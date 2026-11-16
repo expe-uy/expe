@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}{{ textos.TITULO_ALTA_RECONOCER }}{% endblock %}
+{% block contenido %}
+  {# «RESULTADO PRIMERO». Esta página sale de un POST: no tiene dirección propia con el número, y el servidor la manda
+     con `noindex` y sin guardarla. Sin carátula ni fragmento (R1) y sin texto de decretos (R2). #}
+  <div class="pantalla-paso">
+  <h1>{{ textos.WEB_ENCONTRADO_TITULO }}</h1>
+
+  {# Una sola ficha con los tres datos, como lista de descripción: la etiqueta arriba (15 px, gris) y el valor abajo, en el texto de cuerpo. El número
+     va en la letra de la web, sin ficha ámbar ni monoespaciada: no es código. #}
+  <dl class="ficha-datos">
+    <dt>{{ textos.WEB_FICHA_NUMERO }}</dt><dd>{{ iue }}</dd>
+    {% if juzgado %}<dt>{{ textos.WEB_FICHA_JUZGADO }}</dt><dd>{% for linea in juzgado.split("\n") %}{{ linea }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+    {% if ultimo %}<dt>{{ textos.WEB_FICHA_ULTIMO }}</dt><dd>{{ ultimo }}</dd>{% elif sin_movimientos %}<dt>{{ textos.WEB_FICHA_ULTIMO }}</dt><dd>{{ textos.ENCONTRADO_SIN_MOVIMIENTOS }}</dd>{% endif %}
+  </dl>
+
+  {# El paso siguiente es el selector de siempre (`_medios.html`): Telegram —que NO lleva el número en el enlace, R1— y Correo, o solo
+     uno si el otro no está abierto. El correo es el segundo paso, y el que valida es el correo que mandamos
+     (`POST /alta`, el mismo de siempre): el número viaja oculto desde acá. #}
+  <h2>{{ textos.ALTA_RP_AVISAME_TITULO }}</h2>
+  {% set formulario %}
+  <form method="post" action="/alta" class="ficha alta__form">
+    <input type="hidden" name="iue" value="{{ iue }}">
+    <div class="campo">
+      <label for="email">{{ textos.ALTA_CAMPO_EMAIL }}</label>
+      <input type="email" id="email" name="email" required autocomplete="email" inputmode="email">
+    </div>
+    <input type="hidden" name="desde" value="{{ desde_formulario }}">
+    <div class="trampa" aria-hidden="true">
+      <label for="sitio">{{ textos.ALTA_TRAMPA_ETIQUETA }}</label>
+      <input type="text" id="sitio" name="sitio" value="" tabindex="-1" autocomplete="off">
+    </div>
+    <button type="submit" class="boton-accion">{{ textos.ALTA_RP_AVISAME_BOTON }}</button>
+    <p class="tenue">{{ textos.ALTA_RP_CORREO_CONFIRMA }}</p>
+    <p class="tenue">{{ textos.ALTA_RP_NADA_GUARDADO }}</p>
+  </form>
+  {% endset %}
+  {% with formulario=formulario, ayuda_medios=textos.ALTA_RP_AYUDA_MEDIOS, ayuda_telegram=textos.ALTA_AYUDA_TELEGRAM %}{% include "_medios.html" %}{% endwith %}
+  </div>
+{% endblock %}

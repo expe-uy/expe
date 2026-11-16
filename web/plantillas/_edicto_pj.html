@@ -1,0 +1,119 @@
+{# Lo que la página del edicto trae del Poder Judicial, en un solo lugar. Lo usan la página completa y `/e/<token>/pj`, que lo manda
+   después para que la página se vea enseguida: dos formas de dibujarlo serían
+   dos pantallas distintas del mismo hecho. #}
+{# El enlace va adentro del texto, y el texto vive en `textos.py`.
+   Se parte por la marca `{enlace}` y se arma el `<a>` acá. Lo comparten
+   varios estados: copias de este corte serían
+   tres formas de escribir lo mismo. Los bloques separados por línea en blanco
+   son del texto; los cortes de línea de adentro son del ancho del correo y se
+   deshacen, como hace el filtro `parrafos`. #}
+{% macro cola_iue(d) %}
+  {#- El número que hay que escribir allá (y pegado al mismo párrafo
+     desde): la consulta del Poder Judicial no se puede
+     precargar por la dirección —es un formulario de GeneXus y el campo vuelve
+     vacío—, así que el número va con el enlace y no en un párrafo aparte. Solo
+     con UNA IUE: con varias, decir «escribí este» sería elegir por la persona.
+  -#}
+  {%- if d.grupo.ficha.iue %}{{ textos.EDICTOS_PAGINA_ESCRIBIR_IUE.replace("{iue}", d.grupo.ficha.iue) }}{% endif -%}
+{% endmacro %}
+
+{# El bloque de "no pudimos consultar": con UNA IUE y la
+   dirección directa del expediente, lleva el número en su texto y el enlace
+   directo; si no, el buscador con el número pegado (`cola_iue`). Lo usan la
+   página sin script, el respaldo de CSS y la plantilla que dibuja el script. #}
+{% macro error_consulta(d) %}
+  {%- set iue = d.grupo.ficha.iue -%}
+  {%- set directo = (iue | enlace_expediente_pj) if iue else None -%}
+  {% if directo %}
+    {{ con_enlace(textos.EDICTOS_PAGINA_SIN_CONSULTA_DIRECTO.replace("{iue}", iue), directo,
+                  textos.EDICTOS_ENLACE_EXPEDIENTE_PJ) }}
+  {% else %}
+    {{ con_enlace(textos.EDICTOS_PAGINA_SIN_CONSULTA, estados.URL_CONSULTA_IUE,
+                  textos.EDICTOS_ENLACE_CONSULTA_IUE, cola_iue(d)) }}
+  {% endif %}
+{% endmacro %}
+
+{% macro con_enlace(texto, href, etiqueta, cola="") %}
+  {% for bloque in texto.split("\n\n") %}
+    {% set partes = bloque.split("{enlace}") %}
+    {#- La cola va en el último bloque, no en uno nuevo. -#}
+    <p>{{ partes[0] | replace("\n", " ") }}{% if partes|length > 1 %}<a href="{{ href }}" rel="noreferrer" target="_blank">{{ etiqueta }}</a>{{ partes[1] | replace("\n", " ") }}{% endif %}{% if loop.last %}{{ cola }}{% endif %}</p>
+  {% endfor %}
+{% endmacro %}
+
+{# La respuesta de "¿en qué juzgado está?": el juzgado y el rubro.
+   Se dibuja solo cuando esa pregunta se hizo: con `que=medios` la ruta
+   no manda esta zona, y sin consulta (`aviso_sin_consulta`) no se consulta nada. Así que si está
+   dibujada y no hay juzgado, la pregunta se hizo y no volvió con nada, y eso se
+   dice: un botón que se aprieta y deja la pantalla igual promete lo que no cumple. #}
+{# `sola` es que esta zona sea la única que se dibuja, o sea que la persona
+   preguntó SOLO por el juzgado: ahí el texto del tope va acá, porque no hay
+   ninguna otra zona que lo diga. Con las dos preguntas lo dice la de abajo, y
+   repetirlo sería decir dos veces lo mismo. #}
+{% macro arriba(d, sola=False) %}
+{# Con el tipo ya dicho desde la publicación, el rubro no se repite. #}
+{% set rubro = d.consulta.rubro if d.consulta and not d.grupo.tipo else None %}
+{% if not d.juzgado and not rubro and not d.aviso %}
+  {% if d.estado == estados.LIMITE %}
+    {% if sola %}
+      {{ con_enlace(textos.EDICTOS_PAGINA_LIMITE.replace("{hora}", d.hora.strftime("%H:%M")),
+                    estados.URL_CONSULTA_IUE, textos.EDICTOS_ENLACE_CONSULTA_IUE) }}
+    {% endif %}
+  {% else %}
+    {{ textos.EDICTOS_PAGINA_SIN_JUZGADO | parrafos }}
+  {% endif %}
+{% endif %}
+{% set numeros = d.grupo.ficha.todas %}
+{% if d.juzgado or rubro or numeros %}
+  <div class="ficha">
+    <dl class="datos">
+      {# El número de expediente va primero, con uno por renglón si el edicto nombra varios, y no aparece si no nombra ninguno. Es lo que la página le pide usar para confirmar si el edicto es suyo. #}
+      {% if numeros %}
+        <div><dt>{{ textos.EDICTOS_PAGINA_NUMERO }}</dt><dd>{% for n in numeros %}{{ n }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd></div>
+      {% endif %}
+      {% if d.juzgado %}
+        {% set juzgado = d.juzgado %}
+        {# La misma ficha que en la página del expediente, así que la sede va
+           resaltada igual. #}
+        <div><dt>{{ textos.WEB_FICHA_SEDE }}</dt><dd><strong>{{ juzgado.nombre | sede_legible }}</strong>{% include "_juzgado.html" %}</dd></div>
+      {% endif %}
+      {% if rubro %}
+        <div><dt>{{ textos.EDICTOS_PAGINA_RUBRO }}</dt><dd>{{ rubro }}</dd></div>
+      {% endif %}
+    </dl>
+  </div>
+{% endif %}
+{% endmacro %}
+
+{# Lo de abajo: la tabla por medio y el documento, o el texto del estado. #}
+{% macro abajo(d) %}
+{% if d.aviso %}
+  {# Sin consulta: no consultamos, y el enlace va siempre. #}
+  {{ con_enlace(d.aviso[0], d.aviso[1], d.aviso[2]) }}
+{% elif d.estado == estados.CON_RESULTADO %}
+  <p class="tenue">{{ textos.EDICTOS_PAGINA_MEDIOS }}</p>
+  <ul>
+    {% for m in d.consulta.medios %}
+      <li>{{ m.emisor }}:
+        {# Sin los números de publicación. Un número como el que devuelve el Poder Judicial no le
+           dice nada a nadie: quien vaya a buscar la publicación al Diario Oficial
+           va con la FECHA, que es como ese sitio la encuentra. Ocuparían lugar y no
+           sirven. Si el Diario Oficial se buscara por número, se agregan; no se
+           dejan por las dudas. Los campos siguen llegando de la
+           consulta: lo que no va es a la pantalla. #}
+        {{ textos.EDICTOS_PAGINA_PRIMERA }} {{ m.primera_fecha | fecha_de_texto }}{% if m.ultima_fecha %} · {{ textos.EDICTOS_PAGINA_ULTIMA }} {{ m.ultima_fecha | fecha_de_texto }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if d.consulta.direccion_pdf %}
+    <p><a href="/e/{{ token }}/pdf/{{ d.grupo.ficha.publicacion }}/{{ d.grupo.edicto }}">{{ textos.EDICTOS_PAGINA_PDF }}</a></p>
+  {% endif %}
+{% elif d.estado == estados.SIN_RESULTADO %}
+  {{ con_enlace(textos.EDICTOS_PAGINA_SIN_RESULTADO, estados.URL_CONSULTA_IUE,
+                textos.EDICTOS_ENLACE_CONSULTA_IUE, cola_iue(d)) }}
+{% elif d.estado == estados.LIMITE %}
+  {{ con_enlace(textos.EDICTOS_PAGINA_LIMITE.replace("{hora}", d.hora.strftime("%H:%M")),
+                estados.URL_CONSULTA_IUE, textos.EDICTOS_ENLACE_CONSULTA_IUE, cola_iue(d)) }}
+{% else %}
+  {{ error_consulta(d) }}
+{% endif %}
+{% endmacro %}

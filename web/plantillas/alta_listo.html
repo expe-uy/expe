@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titulo %}{{ textos.VERIFICADA_TITULO }}{% endblock %}
+{% block contenido %}
+<div class="pantalla-paso">
+  {# «Listo, ya está», con el expediente a un toque. Lo que expe tiene para dar —dónde está el expediente, el
+     recorrido, la última resolución con el glosario— se ve desde el primer día, no cuando el juzgado se mueva. El botón lleno es el único de la pantalla; lo de
+     los expedientes y la baja pasan a texto tenue, y «Volver al inicio» es el botón secundario de `_volver.html`. #}
+  <h1>{{ textos.VERIFICADA_TITULO }}</h1>
+  {% if ya_hecho %}<p>{{ textos.VERIFICADA_YA_HECHO }}</p>{% else %}<p>{{ textos.VERIFICADA_AVISO.format(email=email, iue=iue) }}</p>{% endif %}
+  {% if enlace_expediente %}
+  <p><a class="boton boton-accion" href="{{ enlace_expediente }}">{{ textos.VERIFICADA_VER_EXPEDIENTE }}</a></p>
+  {% endif %}
+  <p class="tenue">{{ textos.VERIFICADA_NOTA }}</p>
+  <p class="instalar-alta">{{ textos.ALTA_INSTALAR_LINEA }}
+    <a href="/faqs?abrir={{ textos.ANCLA_FAQ_INSTALAR }}#{{ textos.ANCLA_FAQ_ANDROID }}">{{ textos.ALTA_INSTALAR_ANDROID }}</a>
+    <span aria-hidden="true">|</span>
+    <a href="/faqs?abrir={{ textos.ANCLA_FAQ_INSTALAR }}#{{ textos.ANCLA_FAQ_IPHONE }}">{{ textos.ALTA_INSTALAR_IPHONE }}</a></p>
+  {# «Volver al inicio» con la MISMA forma en todas las pantallas (el botón secundario de `_volver.html`). #}
+  {% include "_volver.html" %}
+</div>
+{% endblock %}

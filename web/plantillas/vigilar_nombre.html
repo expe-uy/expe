@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{# Vigilar un nombre desde el enlace de un expediente.
+
+   La misma pregunta que el alta web de edictos, sin el correo: el canal ya
+   está probado por el token. Los apellidos primero (R8) y en dos campos. #}
+
+{% block faqs_href %}/v/{{ token }}/faqs{% endblock %}
+{% block titulo %}{{ textos.VIGILAR_NOMBRE_TITULO }}{% endblock %}
+{% block contenido %}
+  <h1>{{ textos.VIGILAR_NOMBRE_TITULO }}</h1>
+
+  <div class="entrada">{{ textos.EDICTOS_WEB_BAJADA|parrafos }}</div>
+
+  {# Lo mismo que el alta (`alta_edictos.html`): el error DENTRO de la tarjeta, arriba del primer campo, con `role="alert"`, el campo marcado `aria-invalid` y asociado al error, `novalidate` (el que valida es el servidor, con su texto) y `foco.js`, que lleva el foco al error. #}
+  <form method="post" action="/v/{{ token }}/vigilar" class="ficha alta__form" novalidate>
+    {% if error %}
+      <div class="destacado error-campo" id="error-alta" role="alert" tabindex="-1" data-foco>{{ error|parrafos }}</div>
+    {% endif %}
+    <div class="campo">
+      <label for="apellidos">{{ textos.EDICTOS_WEB_APELLIDOS }}</label>
+      <input type="text" id="apellidos" name="apellidos" value="{{ apellidos }}"{% if error %} aria-invalid="true" aria-describedby="error-alta"{% endif %}
+             aria-required="true" autocomplete="family-name" spellcheck="false">
+    </div>
+    <div class="campo">
+      <label for="nombres">{{ textos.EDICTOS_WEB_NOMBRES }}</label>
+      <input type="text" id="nombres" name="nombres" value="{{ nombres }}"{% if error %} aria-invalid="true" aria-describedby="error-alta"{% endif %}
+             aria-required="true" autocomplete="given-name" spellcheck="false">
+    </div>
+    <button type="submit" class="boton-accion">{{ textos.EDICTOS_WEB_BOTON }}</button>
+  </form>
+  <script src="/static/foco.js" defer></script>
+{% endblock %}

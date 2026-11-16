@@ -1,0 +1,48 @@
+[Unit]
+Description=Página de detalle, alta, baja y seguir
+# Si termina con error, avisa por el bot de prueba.
+OnFailure=expe-caido@%n.service
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+# ENDURECIMIENTO DE BAJO RIESGO (hallazgo 5 parte 3): las tres directivas que NO restringen qué se escribe.
+# Ninguna unit usa sudo ni `$HOME` ni comparte `/tmp` con otra, y todas corren como `expe` con el código en `/opt/expe`.
+# `ProtectSystem=strict` con `ReadWritePaths` NO entra acá: necesita medir qué escribe cada servicio en el servidor (fila para después
+# del lanzamiento).
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+# PROCESO VIVO, no un timer. Es el equivalente del KeepAlive del plist de
+# launchd, y existe por el mismo motivo que aquel: arrancado a mano, este
+# proceso se queda con el código que había cuando lo arrancaste, mientras las
+# plantillas Jinja SÍ se leen del disco. El resultado es un servidor sirviendo
+# plantillas nuevas con código viejo, y eso NO se ve como "hay que reiniciar":
+# se ve como Internal Server Error en unas rutas y no en otras.
+Type=exec
+User=expe
+WorkingDirectory=/opt/expe
+EnvironmentFile=/etc/expe/env
+# gunicorn y no `flask run`: el servidor de desarrollo de Werkzeug no maneja
+# concurrencia ni reinicia workers, y acá hay una persona esperando una página
+# con el decreto traído en vivo del PJ.
+#
+# Dos workers y no más: la máquina tiene 442 MB y cada worker es una conexión
+# a Postgres, que está en max_connections=20.
+#
+# SIN --access-logfile, y no es un olvido. El token viaja en el path
+# (/v/<token>), así que un log de accesos es un archivo lleno de credenciales
+# vivas, rotado y guardado semanas. Quien loggea los accesos es nginx, con un
+# formato que enmascara el token. Los errores de gunicorn sí van al journal.
+#
+# Escucha SOLO en localhost. Quien termina TLS es nginx; un puerto de
+# aplicación expuesto es la página sin cifrar, y por ahí viaja el token.
+ExecStart=/opt/expe/.venv/bin/gunicorn --workers 2 --threads 4 \
+    --bind 127.0.0.1:5000 --timeout 60 web.app:app
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

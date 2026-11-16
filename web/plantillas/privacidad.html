@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{# La página de privacidad. Una plantilla propia y no `pagina_publica.html`: acá una sección lleva párrafos Y listas. El texto sale de
+   `textos.PAGINA_PRIVACIDAD_*`, y cada plazo que afirma sale de su constante en `politicas.py`. Sin nombre ni domicilio del responsable de la base de datos:
+   se entregan a pedido de la justicia. Un test fija que no los lleva lo que la web sirve: la página, `textos.py`, `web/*.py` y las
+   plantillas (el NOTICE nombra al titular del código, que es otra cosa). #}
+{% block titulo %}{{ textos.PAGINA_PRIVACIDAD_TITULO }}{% endblock %}
+{% block contenido %}
+  <div class="privacidad">
+  <h1>{{ textos.PAGINA_PRIVACIDAD_TITULO }}</h1>
+  <p class="respuesta">{{ textos.PAGINA_PRIVACIDAD_RESPUESTA }}</p>
+  <p class="revision">{{ textos.PRIVACIDAD_ACTUALIZADA }}</p>
+  {% for subtitulo, bloques in textos.PAGINA_PRIVACIDAD_SECCIONES %}
+    <h2>{{ subtitulo }}</h2>
+    {% for bloque in bloques %}
+      {% if bloque is string %}<p>{{ bloque }}</p>
+      {% else %}<ul>{% for item in bloque %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+    {% endfor %}
+  {% endfor %}
+  <h2 class="fuentes-oficiales">{{ textos.PAGINA_FUENTES_TITULO }}</h2>
+  <ul class="enlaces-publicos enlaces-publicos--fuentes">
+    {% for nombre, url in textos.PAGINA_PRIVACIDAD_FUENTES %}
+      <li><a href="{{ url }}" rel="noopener">{{ nombre }}</a></li>
+    {% endfor %}
+  </ul>
+  </div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{# Por dónde quiere el aviso la persona, según qué medios estén prendidos (`medios.modo`):
+     - «ambos»: dos botones, «Por Telegram» (enlace al bot) y «Por correo», que abre el formulario debajo (`medios.js`,
+       mejora progresiva: sin JavaScript el botón no se muestra y el formulario queda a la vista; abierto si vuelve con un
+       error), y una línea de ayuda (`ayuda_medios`);
+     - «telegram»: solo el botón de Telegram y su ayuda (`ayuda_telegram`);
+     - «correo»: el formulario, que llega ya armado en `formulario`.
+   Los íconos van con `aria-hidden`: el botón se anuncia por su texto. #}
+{% set modo = medios.modo if medios is defined else "correo" %}
+{% if modo == "ambos" %}
+<section class="medios">
+  <div class="acciones-medios">
+    <a class="boton boton-accion medio-telegram" href="{{ medios.bot_url }}" rel="noreferrer noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.3-.2 1.6l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.7c.3-1.3-.5-1.9-1.5-1.4zM8.6 13.6l9.7-6.1c.5-.3.9-.1.5.2l-8.2 7.4-.3 3.4z"/></svg>{{ textos.ALTA_OPCION_TELEGRAM }}</a>
+    <button type="button" class="boton secundario boton-accion medio-correo-boton" aria-controls="formulario-correo" aria-expanded="{{ 'true' if error else 'false' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>{{ textos.ALTA_OPCION_CORREO }}</button>
+  </div>
+  <p class="ayuda">{{ ayuda_medios }}</p>
+  <div id="formulario-correo" class="formulario-correo"{% if not error %} hidden{% endif %}>
+    {{ formulario }}
+  </div>
+  <script src="/static/medios.js" defer></script>
+</section>
+{% elif modo == "telegram" %}
+<section class="medios">
+  <div class="acciones-medios">
+    <a class="boton boton-accion medio-telegram" href="{{ medios.bot_url }}" rel="noreferrer noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.3-.2 1.6l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.7c.3-1.3-.5-1.9-1.5-1.4zM8.6 13.6l9.7-6.1c.5-.3.9-.1.5.2l-8.2 7.4-.3 3.4z"/></svg>{{ textos.ALTA_OPCION_TELEGRAM }}</a>
+  </div>
+  <p class="ayuda">{{ ayuda_telegram }}</p>
+</section>
+{% else %}
+{{ formulario }}
+{% endif %}

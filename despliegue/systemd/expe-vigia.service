@@ -1,0 +1,29 @@
+[Unit]
+Description=Vigía: consulta /salud y avisa por el bot de prueba
+# Si termina con error, avisa por el bot de prueba.
+OnFailure=expe-caido@%n.service
+After=network-online.target expe-web.service
+Wants=network-online.target
+
+[Service]
+# ENDURECIMIENTO DE BAJO RIESGO (hallazgo 5 parte 3): las tres directivas que NO restringen qué se escribe.
+# Ninguna unit usa sudo ni `$HOME` ni comparte `/tmp` con otra, y todas corren como `expe` con el código en `/opt/expe`.
+# ÉSTA ES LA ÚNICA UNIT CON `ProtectSystem=strict`, porque es la única cuya escritura se midió de verdad (`docs/13/escrituras-de-las-units-medidas-con-un-gancho-de-auditoria.md`):
+# escribe `vigia.tmp` y `vigia.json` (el estado) y el estado de `latido`, todo en `/var/lib/expe`. El DIRECTORIO y no los archivos: el estado se crea y se renombra.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/expe
+Type=oneshot
+User=expe
+WorkingDirectory=/opt/expe
+EnvironmentFile=/etc/expe/env
+# El estado entre corridas (cuántos fallos seguidos, si ya se avisó) va a
+# /var/lib/expe, que es del usuario expe; /opt/expe es el código.
+Environment=VIGIA_ESTADO=/var/lib/expe/vigia.json
+ExecStart=/opt/expe/.venv/bin/python -m vigia
+# El latido externo (Healthchecks.io), con el resultado de esta corrida. El `-` hace que un fallo del latido no cambie el de la unit.
+ExecStopPost=-/opt/expe/.venv/bin/python -m latido %n
+StandardOutput=journal
+StandardError=journal

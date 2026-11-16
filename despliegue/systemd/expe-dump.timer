@@ -1,0 +1,12 @@
+# expe: no-habilitar: sin /etc/expe/rclone.conf el volcado sale con 2; se habilita a mano en el paso 4.
+[Unit]
+Description=Copia diaria de la base de producción
+
+[Timer]
+# 03:30, cuando casi nadie escribe (la zona va pegada al OnCalendar; ver expe-mantenimiento.timer).
+OnCalendar=*-*-* 03:30:00 America/Montevideo
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

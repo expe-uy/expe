@@ -1,0 +1,188 @@
+{# El cuerpo de la página del edicto: lo que se arma leyendo las publicaciones.
+   Lo incluye `edicto.html` cuando se lee en el pedido
+   (`?completo=1`) y lo devuelve `/e/<token>/buscar` cuando termina la lectura en
+   segundo plano: es el MISMO bloque, para que las dos páginas no diverjan. #}
+{% import "_edicto_pj.html" as pj with context %}
+{% import "_edicto_fechas.html" as f with context %}
+{# Con el Poder Judicial caído, lo último que vimos; y si quedaron días sin mirar, cuáles, en vez de
+   dejar que «no apareció nada» se lea como que se miró. #}
+{% set caido = linea_pj(fuente_edictos) %}
+{% if caido %}<p class="meta">{{ caido }}</p>{% endif %}
+{% set faltan = edictos_sin_mirar() %}
+{% if faltan %}<p class="meta">{{ faltan }}</p>{% endif %}
+{# El botón al expediente. Según la cuenta:
+   - Ya lo sigue: «Ver los últimos movimientos», a la página del expediente de la
+     cuenta (`/v/<token>`), NO a la del edicto;
+   - No lo sigue: «Seguir este expediente», el flujo (la posición, no la
+     IUE, en la dirección), con su confirmación y su cupo. Es el único lugar de
+     la página que lo ofrece;
+   - Sin tope: se dice, y no hay botón;
+   - La cuenta no puede seguir (sin un destino verificado): ninguno. Nunca un
+     botón que lleve a un error. #}
+{% macro accion(d, iue, indice) %}
+  {% if not seguir.puede %}
+  {% elif iue in seguir.seguidas %}
+    {% if seguir.enlaces.get(iue) %}
+      <p><a class="boton boton-accion" href="{{ seguir.enlaces[iue] }}">{{ textos.EDICTO_BOTON_VER_MOVIMIENTOS }}</a></p>
+    {% endif %}
+  {% elif seguir.lugar <= 0 %}
+    <p class="tenue">{{ textos.EDICTOS_SEGUIR_TOPE | replace("\n", " ") }}</p>
+  {% else %}
+    <form method="post" action="/e/{{ token }}/seguir/{{ d.grupo.ficha.publicacion }}/{{ d.grupo.edicto }}/{{ indice }}">
+      <p class="tenue">{{ textos.EDICTO_SEGUIR_EXPLICA }}</p>
+      <button type="submit" class="boton boton-accion">{{ textos.EDICTO_BOTON_SEGUIR }}</button>
+    </form>
+  {% endif %}
+{% endmacro %}
+{# La línea de las fuentes, una sola vez: con uno o con varios expedientes, las dos ramas llaman a esta macro y dicen
+   la misma frase. «Expedientes» solo sale si hay enlace directo; «Edictos» siempre: la consulta no admite enlace por IUE y el texto dice qué número buscar. #}
+{% macro fuentes_pj(iue) %}
+  {%- set enlace_pj = iue | enlace_expediente_pj %}
+  <p class="fuentes">{{ textos.EDICTOS_VER_FUENTES_ANTES }}<a href="{{ estados.URL_CONSULTA_IUE }}" rel="noreferrer noopener"
+       target="_blank">{{ textos.EDICTOS_VER_FUENTES_EDICTOS }}</a>{{ textos.EDICTOS_VER_FUENTES_IUE.format(iue=iue) }}
+    {%- if enlace_pj %}{{ textos.EDICTOS_VER_FUENTES_O }}<a href="{{ enlace_pj }}" rel="noreferrer noopener"
+       target="_blank">{{ textos.EDICTOS_VER_FUENTES_PJ }}</a>{{ textos.EDICTOS_VER_FUENTES_DESPUES }}{% endif %}.</p>
+{% endmacro %}
+  {# Ninguna publicación se pudo leer: no está en el archivo y la que
+     vuelve en vivo falló o trae otro número, así que no hay entrada que
+     mostrar. Igual van las fechas y el enlace, que no dependen de ninguna
+     consulta: sin eso la pantalla queda casi vacía y no deja saber si no hay
+     nada o si fallamos (R8). Una página sin fechas no existe —van una a una con
+     las publicaciones del aviso, y un rastreo sin coincidencias no lleva
+     enlace—, y por eso la línea se dibuja solo cuando están. #}
+  {% if not detalles and not debiles %}
+    <div class="resolucion-dia">
+      {% if fechas %}{{ f.encontrado(fechas) }}{% endif %}
+      {{ pj.con_enlace(textos.EDICTOS_PAGINA_NO_DISPONIBLE, estados.URL_PUBLICACIONES,
+                    textos.EDICTOS_ENLACE_PUBLICACIONES) }}
+    </div>
+  {% endif %}
+  {% for d in detalles %}
+    {# Un bloque por edicto, con la clase de los días de expedientes: sin ella se pegarían unos con otros y el juzgado de uno
+       se leería como el comienzo del siguiente. #}
+    {# El `id` es la huella del edicto: la historia del expediente enlaza
+       a `#e-<huella>`, para que dos edictos del mismo aviso —que comparten
+       token— lleven a dos lugares distintos de esta página. #}
+    <div class="dia" id="e-{{ d.grupo.ancla }}">
+      {# Un `<h2>` por edicto, para que quien navega por encabezados con un lector de pantalla pueda saltar de uno al siguiente. Solo para lector: a la vista, cada bloque ya se distingue. #}
+      <h2 class="solo-lector">{{ textos.EDICTOS_PAGINA_EDICTO_N.format(n=loop.index) if detalles | length > 1 else textos.EDICTOS_PAGINA_EDICTO_UNO }}</h2>
+      {# La ficha arriba, en el mismo formato que en expedientes: la misma
+         función (`juzgados.ficha`), la misma plantilla (`_juzgado.html`) y el
+         mismo rótulo. El juzgado es la sede ACTUAL, de la Ventanilla: el nombre
+         del edicto dice dónde estaba el expediente, no dónde está (R8,
+         extensión). #}
+      {# Arriba del texto va solo lo que ya tenemos. Con los botones la
+         respuesta del juzgado aparece ABAJO, donde está el botón que la pidió:
+         llenar un hueco arriba le correría el edicto a quien ya está leyendo.
+         Sin JavaScript
+         (`?completo=1`) la ficha va acá. #}
+      {% if not diferido %}{{ pj.arriba(d) }}{% endif %}
+      {# Las publicaciones de ESTE edicto: entre días cambia el número de aviso,
+         no el del edicto. #}
+      {# El tipo de edicto, del título de su grupo: llega del archivo,
+         sin esperar al Poder Judicial. Sin tipo reconocido, no se dice nada. #}
+      {% if d.grupo.tipo %}<p>{{ textos.EDICTOS_PAGINA_RUBRO }}: <strong>{{ d.grupo.tipo }}</strong></p>{% endif %}
+      {{ f.encontrado(d.grupo.fechas | map(attribute=0) | list) }}
+      {# En qué zona apareció el nombre: en la carátula es una
+         parte del juicio; NOMBRADO es el tramo donde el juzgado nombra a las
+         personas del caso —la curadora designada, a quien se emplaza—; y
+         mencionado es cualquier otro lugar del texto. #}
+      {% if d.grupo.zona == estados.edictos.CARATULA %}<p>{{ textos.EDICTOS_PAGINA_ZONA_CARATULA }}</p>
+      {% elif d.grupo.zona == estados.edictos.NOMBRADO %}<p>{{ textos.EDICTOS_PAGINA_ZONA_NOMBRADO }}</p>
+      {% elif d.grupo.zona == estados.edictos.MENCIONADO %}<p>{{ textos.EDICTOS_PAGINA_ZONA_MENCIONADO }}</p>{% endif %}
+      {# La última publicación, solo cuando consta. Es el dato más
+         consecuente de la página: desde ahí se cuenta el plazo. Con la marca
+         ausente no se dice nada, porque puede ser un día que no leímos. #}
+      {% if d.grupo.ultima %}{{ (textos.EDICTOS_PAGINA_ULTIMA_PUBLICACION_UNA if d.grupo.fechas | length == 1 else textos.EDICTOS_PAGINA_ULTIMA_PUBLICACION) | parrafos }}{% endif %}
+      {% if d.grupo.ficha.texto %}<div class="resolucion">{{ d.grupo.ficha.texto }}</div>{% endif %}
+
+      {# Lo que viene del Poder Judicial, después: la página se dibuja con
+         lo del archivo y esto llega por `/e/<token>/pj`. Es una región viva:
+         cuando llega, el lector de pantalla lo anuncia. #}
+      {# Y si el script no llega nunca, el respaldo es de CSS (`.pj-respaldo` en
+         `base.html`): pasado el mismo plazo, aparece «no pudimos consultar» y se va la
+         espera. El script lo apaga al arrancar y reemplaza este contenido. #}
+      {% if diferido and not d.aviso %}
+        {# Un botón por pregunta, abajo del texto del edicto. Cada uno dice cuánto puede tardar ANTES de
+           apretarlo, y cuenta UNA pregunta del tope por hora.
+
+           Las zonas son regiones vivas: llegan vacías y
+           sin `aria-busy`, porque todavía no hay nada en camino; el script la
+           pone al pedir y la baja cuando dibuja, y ahí el lector de pantalla lee
+           lo nuevo. La respuesta de cada pregunta aparece abajo de su botón.
+
+           Los botones no se ven sin el script (`.pj-preguntas` en `base.html`,
+           que los muestra solo con `data-pj`): un botón que no puede hacer nada
+           es peor que no estar. Ahí queda el respaldo de abajo. #}
+        <div class="pj-respaldo">{{ pj.error_consulta(d) }}</div>
+        {# El que dibuja el script, uno por edicto: el número y el enlace son de cada uno. #}
+        <template id="pj-error-{{ d.grupo.edicto }}">{{ pj.error_consulta(d) }}</template>
+        <div class="pj-preguntas">
+          {% for que, rotulo, espera_texto in [
+               (estados.JUZGADO, textos.EDICTOS_PAGINA_PREGUNTA_JUZGADO, textos.EDICTOS_PAGINA_ESPERA_JUZGADO),
+               (estados.MEDIOS, textos.EDICTOS_PAGINA_PREGUNTA_MEDIOS, textos.EDICTOS_PAGINA_ESPERA_MEDIOS)] %}
+            <div class="pj-pregunta">
+              <button type="button" class="boton secundario boton-accion" data-pj-que="{{ que }}">{{ rotulo }}</button>
+              <p class="tenue pj-espera cargando"><span class="puntos" aria-hidden="true"><i></i><i></i><i></i></span>{{ espera_texto }}</p>
+              <div id="pj-{{ que }}-{{ d.grupo.edicto }}" data-pj-zona="{{ que }}" data-pj-edicto="{{ d.grupo.edicto }}" data-pj-pub="{{ d.grupo.ficha.publicacion }}" aria-live="polite"></div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}{{ pj.abajo(d) }}{% endif %}
+
+      {# Los expedientes del edicto, en un solo bloque. Una línea por expediente: el número, el
+         enlace para verlo en el Poder Judicial —que es la salida que queda
+         cuando no se puede seguir acá— y lo que se puede hacer con él.
+
+         El botón sigue siendo la pregunta: tocarlo es decir que sí. La
+         dirección lleva la POSICIÓN en la lista de la entrada, no la IUE: la
+         ruta la vuelve a derivar. #}
+      {% set todas = d.grupo.ficha.todas %}
+      {% if todas and seguir %}
+        <div class="seguir-edicto">
+          {# Con uno solo, el número va en la frase y no en un renglón aparte. Con varios, el título los cuenta y cada uno lleva su
+             número, porque ahí la frase no puede nombrarlos a todos.
+
+             El botón va antes del enlace al Poder Judicial: lo primero que se ofrece es lo nuestro, y
+             el enlace queda debajo como segunda opción. #}
+          {% if todas | length == 1 %}
+            {{ accion(d, todas[0], 0) }}
+            {# Una sola frase con las dos fuentes. «Edictos» no admite enlace directo por IUE (la consulta es un
+               formulario GeneXus que se envía por POST), así que va a la consulta y
+               el texto dice que se busca con ese número. «Expedientes» es la
+               consulta pública con la IUE ya puesta, y «del Poder Judicial» va después, fuera del enlace. #}
+            {{ fuentes_pj(todas[0]) }}
+          {% else %}
+            <p class="seguir-edicto__titulo">{{ textos.EDICTOS_SEGUIR_VARIOS.format(n=todas | length) }}</p>
+          {% endif %}
+          {% if todas | length > 1 %}
+            {% for iue in todas %}
+              <div class="expediente-edicto">
+                <p class="expediente-edicto__iue"><strong>{{ iue }}</strong></p>
+                {{ accion(d, iue, loop.index0) }}
+                {{ fuentes_pj(iue) }}
+              </div>
+            {% endfor %}
+          {% endif %}
+        </div>
+      {% endif %}
+
+    </div>
+  {% endfor %}
+
+  {# Las coincidencias que no son una persona, plegadas. Las palabras
+     aparecen en el edicto pero no como una misma persona: no se dibujan como un
+     edicto —sin texto, sin botones, sin consulta al Poder Judicial—, pero se
+     DICEN. Callarlas sería afirmar que no aparecieron. Solo el número y la
+     fecha. #}
+  {% if debiles %}
+    <details class="debiles">
+      <summary>{% if debiles | length == 1 %}{{ textos.EDICTOS_PAGINA_DEBILES_UNO }}{% else %}{{
+        textos.EDICTOS_PAGINA_DEBILES.replace("{n}", debiles | length | string) }}{% endif %}</summary>
+      <ul>
+        {% for b in debiles %}
+          <li>{{ textos.EDICTOS_PAGINA_DEBIL.replace("{edicto}", b.edicto | string).replace("{fecha}", b.fecha | fecha_corta) }}</li>
+        {% endfor %}
+      </ul>
+    </details>
+  {% endif %}

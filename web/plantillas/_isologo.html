@@ -1,0 +1,4 @@
+{#- Los tres hexágonos del isologo, escritos en un solo lugar: la cabecera y la portada los incluyen a distintos tamaños.
+    El tamaño y el color los pone la clase (`iso_clase`, por omisión `marca__iso`), no el svg. Sin fondo propio: el
+    isologo se apoya en el fondo de la página. Es decorativo (`aria-hidden`): el enlace que lo contiene lleva el nombre. -#}
+<svg class="{{ iso_clase|default('marca__iso') }}" viewBox="0 0 100 100" aria-hidden="true"><polygon points="71.65,41.75 50.00,54.25 28.35,41.75 28.35,16.75 50.00,4.25 71.65,16.75"/><polygon points="46.63,83.25 24.98,95.75 3.33,83.25 3.33,58.25 24.98,45.75 46.63,58.25"/><polygon points="96.67,83.25 75.02,95.75 53.37,83.25 53.37,58.25 75.02,45.75 96.67,58.25"/></svg>

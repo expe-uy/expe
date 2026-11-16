@@ -1,0 +1,27 @@
+[Unit]
+Description=Consulta el PJ y encola avisos
+
+[Timer]
+# La zona va PEGADA al OnCalendar, que es donde systemd la acepta: no existe
+# una clave `Timezone=` en [Timer], y una clave inventada no falla, se ignora
+# con un warning en el journal y el timer dispara en la hora del servidor.
+# Requiere systemd >= 252; en uno más viejo hay que poner el server en
+# America/Montevideo con timedatectl.
+OnCalendar=Mon..Fri *-*-* 8..19:00:00 America/Montevideo
+# Y UNA el sábado a las 09:00 (politicas.HORA_CORRIDA_SABADO). El domingo no corre.
+OnCalendar=Sat *-*-* 09:00:00 America/Montevideo
+# Recupera la corrida perdida si el servidor estuvo caído. Es lo que launchd
+# no puede hacer con la máquina apagada.
+Persistent=true
+# Dispersa el arranque para no pegarle al PJ en el segundo exacto.
+#
+# Y por eso `politicas.MINUTOS_MARGEN_CHEQUEO` no es opcional acá tampoco: con
+# esta dispersión, dos corridas seguidas pueden quedar a 59 minutos una de
+# otra o a 61, y la consulta del worker compara con `<` estricto. Sin margen,
+# la mitad de las corridas no chequearía nada y el journal diría que corrió
+# bien. Acá el jitter es de hasta 60 segundos, o sea doce veces más grande que
+# el de launchd, así que el margen de 5 minutos lo cubre con holgura.
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

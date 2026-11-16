@@ -1,0 +1,88 @@
+{# La ficha del expediente (alias e IUE; la carátula nunca sale, R1): una sola definición para las páginas que la muestran. Dos copias del mismo
+   bloque divergen sin que nadie lo note, y la de la página del decreto tiene que quedar idéntica a la del expediente.
+
+   Son dos tarjetas y no una: la carátula dice QUÉ expediente es, y el estado
+   dice DÓNDE está. El estado adentro de la carátula con una barra
+   dorada haría que la identidad y el estado se lean como un solo bloque
+   (lo que es de otro tipo va separado por espacio).
+
+   `compacta` lo pone quien incluye: las páginas que no traen días usan la
+   ficha con menos aire. #}
+<div class="ficha{% if compacta %} ficha--compacta{% endif %}">
+  {# Cuándo consultamos, primera línea y sola. Sale de `textos.visto(...,
+     ficha=True)`, que es la misma función que la forma pegada y la suelta:
+     si «hoy» se decidiera acá, una de las tres se quedaría vieja. #}
+  {% if visto %}<p class="meta ficha__consulta">{{ visto }}</p>{% endif %}
+  {# Con el Poder Judicial caído, una línea que lo dice, con la fecha de la última consulta buena. #}
+  {% set caido = linea_pj(fuente_expedientes, sus.ultimo_chequeo_at) if visto else "" %}
+  {% if caido %}<p class="meta ficha__consulta">{{ caido }}</p>{% endif %}
+  <div class="cabezal">
+    <h1>{{ sus.alias }}</h1>
+    <span class="iue">{{ sus.iue }}</span>
+  </div>
+  {# El juzgado con «+ Info» pegado al nombre, porque la acción va al final de
+     SU grupo y lo que abre es del juzgado.
+
+     `div` Y NO `p`: un `<details>` adentro de un párrafo es HTML inválido y el
+     navegador CIERRA el `<p>` antes, así que el desplegable caería a otro
+     renglón. #}
+  {% if sus.sede %}
+    <div class="ficha__juzgado">{{ juzgado.nombre_completo if juzgado and juzgado.nombre_completo else sus.sede | sede_legible }}{% if juzgado and juzgado.tiene_datos %}<details class="oficina oficina--linea juzgado--mas">
+      <summary>{{ textos.JUZGADO_MAS_INFO }}</summary>
+      {% include "_juzgado.html" %}
+      {% if juzgado.descripcion %}{{ juzgado.descripcion|parrafos }}{% endif %}
+    </details>{% endif %}</div>
+  {% endif %}
+
+  {# El hallazgo, solo el día en que pasó.
+     Al día siguiente la banda no está y el edicto queda en la historia, que es
+     donde vive: una marca que no se apaga deja de marcar. #}
+  {% if edictos_hoy %}
+    {# SIN ENLACE: con dos edictos, un enlace en la banda apuntaría a uno solo.
+       El enlace vive en la tarjeta de cada edicto, que es una por edicto, y
+       sin enlace no hay token que faltar. #}
+    <p class="hallazgo">
+      {{ textos.FICHA_EDICTO_HOY if edictos_hoy | length == 1
+         else textos.FICHA_EDICTOS_HOY.format(n=edictos_hoy | length) }}
+    </p>
+  {% endif %}
+</div>
+{# El estado actual, en su propia tarjeta. No dice «activo» ni «cerrado»: eso
+   es estado procesal y el ruteo no lo tiene.
+
+   El chip es el mismo que en el recorrido del día —`.paso` con su
+   `details.oficina`— y no una segunda caja parecida: lo mismo se ve igual en
+   todas partes, y al tocarlo abre la explicación de esa
+   oficina. SIN FLECHAS, a diferencia del día: acá el orden ya lo dice la
+   línea de arriba, y repetirlo con flechas lo diría dos veces en la misma
+   tarjeta. #}
+{# Solo en la primera página de la historia: «Último movimiento:» dice dónde está el
+   expediente AHORA, y de la segunda página en adelante se lee como si
+   fuera lo último de ESA página. Queda la carátula, que es la identidad.
+   `sin_estado` lo pone quien incluye (`detalle.html`); sin definir, la
+   tarjeta sale entera. #}
+{% if (ubicacion or paso) and not sin_estado %}
+  {% set oficinas = [ubicacion[0]] if ubicacion else paso[0] %}
+  <div class="estado{% if compacta %} estado--compacta{% endif %}">
+    {# El rótulo es de la tarjeta y no de una frase: sale igual con las
+       dos formas de la línea de abajo. No es un enlace —sin `href`, y la regla de
+       CSS no le pone cursor—: va subrayado con `text-decoration` y en el color del
+       texto, y los enlaces van subrayados en dorado.
+
+       Es un `h2` y no un `p`: se ve como el título de su
+       tarjeta, igual que «Edicto del …» o «Decreto del …» —que son `h2`—, y un
+       lector de pantalla que navega por encabezados se saltaría justo la tarjeta
+       que dice dónde está el expediente (WCAG 1.3.1, nivel A). #}
+    <h2 class="estado__rotulo">{{ textos.ESTADO_ROTULO }}</h2>
+    <p class="estado__linea">{{ textos.ESTADO_DESDE.format(fecha=ubicacion[1] | fecha_corta, oficina=ubicacion[0])
+       if ubicacion else textos.ESTADO_PASO.format(fecha=paso[1] | fecha_corta, recorrido=paso_oficinas) }}</p>
+    <ul class="estado__oficinas">
+      {% for tipo in oficinas %}
+        <li class="paso{% if oficina_alta(tipo) %} oficina--alta{% endif %}"><details class="oficina">
+          <summary>{{ tipo }}</summary>
+          <p class="explicacion">{{ explicar_oficina(tipo) or textos.OFICINA_SIN_EXPLICACION }}</p>
+        </details></li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{# La lista de los nombres que vigila la persona.
+   Muestra el alias y nunca el nombre, igual que la del bot: eso es R8, y
+   `nombres_vigilados` no devuelve el nombre para que ninguna pantalla pueda
+   mostrarlo por descuido.
+
+   «Dejar de vigilar» es un post por nombre, con su id: con dos nombres no
+   existe «el de la cuenta». El id viene del cliente,
+   así que la ruta lo valida contra la cuenta del token. #}
+
+{% block faqs_href %}/v/{{ token }}/faqs{% endblock %}
+{% block titulo %}{{ textos.EDICTOS_WEB_LISTA_TITULO }}{% endblock %}
+{% block contenido %}
+  <h1>{{ textos.EDICTOS_WEB_LISTA_TITULO }}</h1>
+
+  <div class="entrada">{{ textos.EDICTOS_WEB_LISTA|parrafos }}</div>
+
+  {% for v in vigilados %}
+    <div class="ficha">
+      <h2>{{ v.alias }}</h2>
+      <form method="post" action="/v/{{ token }}/vigilar/apagar">
+        <input type="hidden" name="id" value="{{ v.id }}">
+        <button type="submit" class="secundario boton-accion">{{ textos.BOTON_EDICTOS_DEJAR }}</button>
+      </form>
+    </div>
+  {% endfor %}
+
+  {# El tope se dice en vez de ofrecer un botón que no puede cumplir:
+     es el mismo texto del bot, con el número desde `politicas`. #}
+  {% if hay_lugar %}
+    <form method="get" action="/v/{{ token }}/vigilar" class="alta__form">
+      <input type="hidden" name="otro" value="1">
+      <button type="submit" class="boton-accion">{{ textos.BOTON_EDICTOS_VIGILAR_OTRO }}</button>
+    </form>
+  {% else %}
+    <div class="destacado">{{ tope|parrafos }}</div>
+  {% endif %}
+{% endblock %}

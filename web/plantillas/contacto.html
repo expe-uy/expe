@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{# El formulario de contacto. La misma forma que `alta.html` y `alta_edictos.html` (un formulario en tarjeta con etiquetas visibles y el error asociado a su campo), no una maquetación propia.
+   Las dos líneas de arriba, los cuatro campos y la suma salen de `textos`. LA SUMA: el campo es de texto con la pregunta como etiqueta (nombre accesible); la ficha firmada viaja oculta. La prueba de trabajo es la de la
+   búsqueda por nombre (`prueba_de_trabajo.js`) con textos propios del envío: sin ella el servidor lo dice y el `<noscript>` lo adelanta. #}
+{% block faqs_href %}/faqs{% endblock %}
+
+{% block titulo %}{% if error %}{{ textos.TITULO_CORREGIR }}: {% endif %}{{ textos.CONTACTO_TITULO }}{% endblock %}
+{% block contenido %}
+  <h1>{{ textos.CONTACTO_TITULO }}</h1>
+
+  {# Dos párrafos y nada más: invita, y dice lo que no podemos hacer. #}
+  <p class="entrada">{{ textos.CONTACTO_LINEA_INVITA }}</p>
+  <p>{{ textos.CONTACTO_LINEA_SIN_ASESORAMIENTO }}</p>
+
+  {# El error dentro de la tarjeta, arriba del campo que falló (como `alta.html`); el que no es de un campo sale arriba del primero. #}
+  {% macro error_del(campo) %}{% if error and (campo_error == campo or (not campo_error and campo == "nombre")) %}
+    <div class="destacado error-campo" id="error-contacto" role="alert"{% if not campo_error %} tabindex="-1" data-foco{% endif %}>{{ error|parrafos }}</div>
+  {% endif %}{% endmacro %}
+  {% macro invalido(campo) %}{% if error and campo_error == campo %} aria-invalid="true" aria-describedby="error-contacto" autofocus data-foco{% endif %}{% endmacro %}
+
+  <form method="post" action="/contacto" class="ficha alta__form" novalidate data-prueba-de-trabajo>
+    {{ error_del("nombre") }}
+    <div class="campo">
+      <label for="nombre">{{ textos.CONTACTO_NOMBRE }}</label>
+      <input type="text" id="nombre" name="nombre" value="{{ campos.nombre }}" maxlength="{{ largos.CONTACTO_LARGO_NOMBRE + 40 }}"{{ invalido("nombre") }}
+             aria-required="true" autocomplete="name">
+    </div>
+    {{ error_del("correo") }}
+    <div class="campo">
+      <label for="correo">{{ textos.CONTACTO_CORREO }}</label>
+      <input type="email" id="correo" name="correo" value="{{ campos.correo }}" maxlength="{{ largos.CONTACTO_LARGO_CORREO + 40 }}"{{ invalido("correo") }}
+             aria-required="true" autocomplete="email" inputmode="email">
+    </div>
+    {{ error_del("celular") }}
+    <div class="campo">
+      <label for="celular">{{ textos.CONTACTO_CELULAR }}</label>
+      <input type="tel" id="celular" name="celular" value="{{ campos.celular }}" maxlength="{{ largos.CONTACTO_LARGO_CELULAR + 40 }}"{{ invalido("celular") }}
+             autocomplete="tel" inputmode="tel">
+    </div>
+    {{ error_del("comentario") }}
+    <div class="campo">
+      <label for="comentario">{{ textos.CONTACTO_COMENTARIO }}</label>
+      <textarea id="comentario" name="comentario" rows="6" maxlength="{{ largos.CONTACTO_LARGO_COMENTARIO + 500 }}"{{ invalido("comentario") }}
+                aria-required="true">{{ campos.comentario }}</textarea>
+    </div>
+    {{ error_del("suma") }}
+    <div class="campo">
+      <label for="suma">{{ suma }}</label>
+      <input type="text" id="suma" name="suma" value="" maxlength="2" inputmode="numeric" autocomplete="off"{{ invalido("suma") }}
+             aria-required="true">
+    </div>
+    <input type="hidden" name="ficha_suma" value="{{ ficha_suma }}">
+    {# Contra programas ingenuos, igual que las altas. #}
+    <input type="hidden" name="desde" value="{{ desde_formulario }}">
+    <div class="trampa" aria-hidden="true">
+      <label for="sitio">{{ textos.ALTA_TRAMPA_ETIQUETA }}</label>
+      <input type="text" id="sitio" name="sitio" value="" tabindex="-1" autocomplete="off">
+    </div>
+    <input type="hidden" name="desafio" value="{{ desafio_pow() }}">
+    <input type="hidden" name="solucion" value="">
+    <noscript><p class="tenue">{{ textos.CONTACTO_PT_SIN_JS_PREVIO|parrafos }}</p></noscript>
+    <p class="tenue" id="estado-busqueda" role="status" data-espera="{{ textos.CONTACTO_PT_ESPERA }}" data-error="{{ textos.CONTACTO_PT_ERROR }}" data-sin-soporte="{{ textos.CONTACTO_PT_SIN_SOPORTE }}"></p>
+    <button type="submit" class="boton-accion">{{ textos.CONTACTO_BOTON }}</button>
+  </form>
+  <script src="/static/prueba_de_trabajo.js" defer></script>
+
+  {% include "_volver.html" %}
+{% endblock %}

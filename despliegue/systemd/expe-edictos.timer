@@ -1,0 +1,14 @@
+[Unit]
+Description=Bajada de la publicacion diaria de edictos (manana)
+
+[Timer]
+# 07:00 y 20:00 (R8, decision 5). Esta es la de la manana; la de la noche sigue
+# con la tanda en la misma corrida y va en expe-edictos-noche.timer.
+OnCalendar=*-*-* 07:00:00 America/Montevideo
+# Recupera la corrida perdida si el servidor estuvo caido: un dia sin bajar es
+# un dia que la tanda no puede leer, y eso se ve recien en el resumen.
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

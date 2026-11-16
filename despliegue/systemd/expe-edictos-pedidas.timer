@@ -1,0 +1,10 @@
+[Unit]
+Description=Busqueda de edictos al pedirla, cada minuto
+
+[Timer]
+OnCalendar=*-*-* *:*:00 America/Montevideo
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

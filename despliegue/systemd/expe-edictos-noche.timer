@@ -1,0 +1,10 @@
+[Unit]
+Description=Bajada de la noche y tanda de edictos, en la misma corrida
+
+[Timer]
+OnCalendar=*-*-* 20:00:00 America/Montevideo
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

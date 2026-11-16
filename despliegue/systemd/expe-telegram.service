@@ -1,0 +1,36 @@
+[Unit]
+Description=Long polling del bot de Telegram
+# Si termina con error, avisa por el bot de prueba.
+OnFailure=expe-caido@%n.service
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+# ENDURECIMIENTO DE BAJO RIESGO (hallazgo 5 parte 3): las tres directivas que NO restringen qué se escribe.
+# Ninguna unit usa sudo ni `$HOME` ni comparte `/tmp` con otra, y todas corren como `expe` con el código en `/opt/expe`.
+# `ProtectSystem=strict` con `ReadWritePaths` NO entra acá: necesita medir qué escribe cada servicio en el servidor (fila para después
+# del lanzamiento).
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+# PROCESO VIVO. Si se cae, nadie puede dar de alta ni consultar por el bot, y
+# del lado de la persona eso es un bot que no contesta: no hay error que ver.
+# Por eso Restart=always y no on-failure — un long polling que termina con
+# código 0 también dejó de atender.
+Type=exec
+User=expe
+WorkingDirectory=/opt/expe
+EnvironmentFile=/etc/expe/env
+ExecStart=/opt/expe/.venv/bin/python -m telegram.adaptador
+Restart=always
+RestartSec=10
+# Una copia restaurada se niega a correr (`maquina.exigir_instancia`) y sale
+# con este código. NO se reintenta: sin esto, la copia se reiniciaría cada 10
+# segundos para volver a negarse, con un OnFailure por vuelta. El número lo cruza
+# un test contra `maquina.CODIGO_INSTANCIA`.
+RestartPreventExitStatus=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

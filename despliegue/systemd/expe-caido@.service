@@ -1,0 +1,23 @@
+[Unit]
+Description=Avisa por el bot de prueba que %i terminó con error
+
+[Service]
+# ENDURECIMIENTO DE BAJO RIESGO (hallazgo 5 parte 3): las tres directivas que NO restringen qué se escribe.
+# Ninguna unit usa sudo ni `$HOME` ni comparte `/tmp` con otra, y todas corren como `expe` con el código en `/opt/expe`.
+# `ProtectSystem=strict` con `ReadWritePaths` NO entra acá: necesita medir qué escribe cada servicio en el servidor (fila para después
+# del lanzamiento).
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+# LA LLAMA `OnFailure=expe-caido@%n.service` DE CADA UNIT: systemd ya sabe
+# cuándo un servicio murió, y esto se lo cuenta a alguien. Cubre «el proceso
+# murió»; «vivo y roto» lo cubre el vigía contra /salud.
+# Sin OnFailure propio: si el aviso falla, no hay a quién avisarle de eso.
+Type=oneshot
+User=expe
+WorkingDirectory=/opt/expe
+EnvironmentFile=/etc/expe/env
+Environment=VIGIA_ESTADO=/var/lib/expe/vigia.json
+ExecStart=/opt/expe/.venv/bin/python -m vigia --caido %i
+StandardOutput=journal
+StandardError=journal

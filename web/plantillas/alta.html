@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{# Preguntas frecuentes en la cabecera, a la derecha del logo, y una sola vez:
+   es lo que alguien que llega sin saber qué es esto quiere mirar ANTES de
+   poner sus datos, y al fondo sería lo último que se ve. #}
+{% block faqs_href %}/faqs{% endblock %}
+
+{% block titulo %}{% if error %}{{ textos.TITULO_CORREGIR }}: {% endif %}{{ textos.TITULO_ALTA }}{% endblock %}
+{% block contenido %}
+<div class="pantalla-paso">
+  <h1>{{ textos.TITULO_ALTA }}</h1>
+
+  {# UNA LÍNEA, y las dos opciones dicen qué pasa si se eligen. #}
+  <p class="entrada">{{ textos.ALTA_LINEA_RP if (resultado_primero and medios is defined and medios.modo != "ambos") else textos.ALTA_LINEA }}</p>
+
+  {# El error va dentro de la tarjeta, justo arriba del campo que falló, y el campo se marca (borde) y recibe el foco al volver. Conserva el
+     `role="alert"` y el `aria-describedby`. Un error que no es de un campo (el filtro contra programas) sale arriba del primero. El título del error
+cuando el formulario vuelve después de un número que no se encontró, sigue adentro del bloque. #}
+  {% macro error_del(campo) %}{% if error and (campo_error == campo or (not campo_error and campo == "iue")) %}
+    <div class="destacado error-campo" id="error-alta" role="alert"{% if not campo_error %} tabindex="-1" data-foco{% endif %}>
+      {% if titulo_error %}<p>{{ titulo_error }}</p>{% endif %}
+      {{ error|parrafos }}
+    </div>
+  {% endif %}{% endmacro %}
+
+  {# El formulario en tarjeta: es la acción de la página, y flotando entre
+     párrafos se leería como un anexo.
+
+     Primero el número, después el mail. Quien llega buscando su expediente
+     tiene el número en la mano y todavía no decidió si quiere dar su
+     dirección: pedirle primero lo que ya tiene lo hace avanzar, y pedirle el
+     mail de entrada lo frena antes de saber si esto le sirve. #}
+  {% if resultado_primero %}
+  {# «RESULTADO PRIMERO»: solo el número, y el correo se pide después de mostrar el resultado. Por POST y sin el número
+     en la dirección. #}
+  {% set formulario %}
+  <form method="post" action="/alta/buscar" class="ficha alta__form" novalidate data-espera="{{ textos.ALTA_RP_BUSCANDO }}">
+    {# El formulario no lleva título: la etiqueta del campo alcanza. #}
+    {{ error_del("iue") }}
+    <div class="campo">
+      <label for="iue">{{ textos.ALTA_CAMPO_IUE }}</label>
+      <input type="text" id="iue" name="iue" value="{{ iue }}" aria-required="true"{% if error and campo_error == "iue" %} aria-invalid="true" autofocus data-foco{% endif %}
+             aria-describedby="{% if error and campo_error == 'iue' %}error-alta {% endif %}ayuda-iue" autocomplete="off" spellcheck="false">
+      <span class="tenue" id="ayuda-iue">{{ textos.ALTA_AYUDA_IUE }}</span>
+    </div>
+    <input type="hidden" name="desde" value="{{ desde_formulario }}">
+    <div class="trampa" aria-hidden="true">
+      <label for="sitio">{{ textos.ALTA_TRAMPA_ETIQUETA }}</label>
+      <input type="text" id="sitio" name="sitio" value="" tabindex="-1"
+             autocomplete="off">
+    </div>
+    <p class="tenue" id="estado-espera" role="status"></p>
+    <button type="submit" class="boton-accion">{{ textos.ALTA_RP_BOTON_BUSCAR }}</button>
+  </form>
+  {% endset %}
+  {% else %}
+  {% set formulario %}
+  <form method="post" action="/alta" class="ficha alta__form" novalidate>
+    {{ error_del("iue") }}
+    <div class="campo">
+      <label for="iue">{{ textos.ALTA_CAMPO_IUE }}</label>
+      <input type="text" id="iue" name="iue" value="{{ iue }}" aria-required="true"{% if error and campo_error == "iue" %} aria-invalid="true" autofocus data-foco{% endif %}
+             aria-describedby="{% if error and campo_error == 'iue' %}error-alta {% endif %}ayuda-iue" autocomplete="off" spellcheck="false">
+      <span class="tenue" id="ayuda-iue">{{ textos.ALTA_AYUDA_IUE }}</span>
+    </div>
+    {{ error_del("email") }}
+    <div class="campo">
+      <label for="email">{{ textos.ALTA_CAMPO_EMAIL }}</label>
+      <input type="email" id="email" name="email" value="{{ email }}"{% if error and campo_error == "email" %} aria-invalid="true" aria-describedby="error-alta" autofocus data-foco{% endif %}
+             aria-required="true" autocomplete="email" inputmode="email">
+    </div>
+    {# Contra programas ingenuos: la hora en que se armó el
+       formulario, y un campo escondido que una persona no ve y un programa
+       que llena todo llena. Frenan a los ingenuos, no a uno escrito para
+       esto. #}
+    <input type="hidden" name="desde" value="{{ desde_formulario }}">
+    <div class="trampa" aria-hidden="true">
+      <label for="sitio">{{ textos.ALTA_TRAMPA_ETIQUETA }}</label>
+      <input type="text" id="sitio" name="sitio" value="" tabindex="-1"
+             autocomplete="off">
+    </div>
+    {# La explicación va arriba del botón, no debajo: quien toca «Enviar» ya sabe qué va a pasar #}
+    <p class="tenue" id="despues-del-boton">{{ textos.ALTA_DESPUES_DEL_BOTON }}</p>
+    <button type="submit" class="boton-accion" aria-describedby="despues-del-boton">{{ textos.ALTA_BOTON_PEDIR }}</button>
+  </form>
+  {% endset %}
+  {% endif %}
+  {% with formulario=formulario, ayuda_medios=textos.ALTA_AYUDA_MEDIOS, ayuda_telegram=textos.ALTA_AYUDA_TELEGRAM %}{% include "_medios.html" %}{% endwith %}
+
+  {# El tope no va acá: está en la pregunta frecuente de cuántos
+     expedientes se pueden seguir. #}
+
+  {# La otra puerta, y va ABAJO a propósito, no por darle menos importancia:
+     los canales no son equivalentes. El mail no necesita nada instalado y le
+     sirve a cualquiera; Telegram en Uruguay lo tiene bastante menos gente que
+     WhatsApp, y arriba sería una pared antes que una alternativa. #}
+  {% if medios is not defined or medios.modo == "correo" %}
+  <section class="otra-puerta">
+    <h2>{{ textos.ALTA_TELEGRAM_TITULO }}</h2>
+    {{ textos.ALTA_TELEGRAM|parrafos }}
+    <p><a class="boton secundario boton-accion" href="{{ textos.BOT_TELEGRAM_URL }}"
+          rel="noreferrer noopener">{{ textos.ALTA_TELEGRAM_BOTON }}</a></p>
+  </section>
+  {% endif %}
+  <script src="/static/foco.js" defer></script>
+  {% if resultado_primero %}<script src="/static/espera.js" defer></script>{% endif %}
+</div>
+{% endblock %}

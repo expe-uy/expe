@@ -1,0 +1,1672 @@
+{
+  "_meta": {
+    "descripcion": "Directorio de asesoramiento jurídico gratuito que publica el pie de los avisos. Lo arma `scripts/publicar_recursos.py` desde el semilla de `local/`.",
+    "de": "recursos_legales_uy.json",
+    "verificado_en": "Las fechas van por bloque y en null hasta que alguien nuestro verifique contra la fuente: una fecha dice hasta cuándo alguien verificó, no hasta cuándo nos gustaría que valiera. null no es vencido y el bloque se muestra."
+  },
+  "recursos": [
+    {
+      "id": "defensoria-publica",
+      "nombre": "Defensoría Pública (Poder Judicial)",
+      "tipo": "estatal",
+      "cobertura": "todo el país (una defensoría por departamento; en Montevideo por materia)",
+      "materias": [
+        "civil",
+        "familia",
+        "familia especializada (violencia)",
+        "penal",
+        "ejecución penal",
+        "menores infractores",
+        "laboral"
+      ],
+      "servicio": "asesoramiento y representación en juicio",
+      "requisitos": "ingresos de hasta 5 BPC; se consideran otros factores (alquiler, cónyuge, etc.)",
+      "direccion_nacional": "San José 1132, piso 1 — 1907 int. 8651-8655 — dinadef@poderjudicial.gub.uy",
+      "fuente_url": [
+        "https://montevideo.gub.uy/tipo/area-tematica/convivencia/prestadores-de-servicios-juridicos-gratuitos",
+        "https://adepu.uy/servicio-de-la-defensoria-publica-en-el-uruguay/",
+        "https://guiaderecursos.mides.gub.uy/74643/crc32"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "fder-udelar-consultorio-central",
+      "nombre": "Consultorio Jurídico — Facultad de Derecho, Udelar (sede central)",
+      "tipo": "universidad pública",
+      "cobertura": "Montevideo",
+      "materias": [
+        "civil",
+        "familia",
+        "sucesiones",
+        "desalojos",
+        "vivienda",
+        "otros no penales"
+      ],
+      "excluye": [
+        "penal",
+        "violencia doméstica (derivan)"
+      ],
+      "servicio": "asesoramiento y patrocinio; atienden estudiantes de último año supervisados por docentes",
+      "requisitos": "ingresos nominales máximos $55.000 (actualización 2026); cédula y constancia de ingresos; declaración jurada",
+      "direccion": "Colonia 1801 esq. Tristán Narvaja",
+      "horario": "lunes a viernes 8:00-13:30 y 16:00-21:30",
+      "contacto": "0800 3337 / 2408 3311 int. 105",
+      "agenda": "web: https://wold.fder.edu.uy/8745748574758467564765465476574657465/agenda_consultorio/formulario_consultorio.php o presencial",
+      "fuente_url": [
+        "https://montevideo.gub.uy/tipo/area-tematica/convivencia/prestadores-de-servicios-juridicos-gratuitos",
+        "https://www.fder.edu.uy/consultorio-juridico"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "fder-udelar-barriales",
+      "nombre": "Consultorio Jurídico Fder — sedes barriales (Montevideo)",
+      "tipo": "universidad pública",
+      "cobertura": "Montevideo",
+      "requisitos": "mismos que sede central",
+      "sedes": [
+        {
+          "barrio": "40 Semanas",
+          "direccion": "Centro Morel, Cno. Santos 4215",
+          "horario": "sábados 9:00-15:00",
+          "primera_vez": "presencial en horario de atención",
+          "telefono": "2357 3466"
+        },
+        {
+          "barrio": "Sayago",
+          "direccion": "Centro Salesiano, Bv. Batlle y Ordóñez 6182 esq. Cno. Sayago",
+          "horario": "martes y jueves 11:00-14:00",
+          "primera_vez": "martes desde 10:00, 6 números por semana por orden de llegada",
+          "telefono": "2305 4150"
+        },
+        {
+          "barrio": "Las Acacias",
+          "direccion": "CCZ 11, Av. Gral. Flores 4694",
+          "horario": "martes y jueves 10:00-13:00",
+          "primera_vez": "presencial en días de atención",
+          "telefono": "2514 9492"
+        },
+        {
+          "barrio": "Unión",
+          "direccion": "Comisión Fomento de la Unión, Joanicó 3815",
+          "horario": "martes y jueves 9:00-12:00",
+          "primera_vez": "presencial, mismo día, cupos limitados",
+          "telefono": "2508 5959"
+        },
+        {
+          "barrio": "Cerro",
+          "direccion": "CCZ 17, Haití 1606",
+          "horario": "lunes y miércoles 17:00-20:00",
+          "primera_vez": "presencial, mismo día, cupos limitados"
+        },
+        {
+          "barrio": "Casavalle",
+          "direccion": "Centro Cívico Luisa Cuesta, Gustavo Volpe 4060",
+          "horario": "viernes 8:00-14:00",
+          "primera_vez": "presencial"
+        }
+      ],
+      "fuente_url": "https://www.fder.edu.uy/consultorio-juridico/consultorios-barriales",
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "fder-udelar-tematicos",
+      "nombre": "Consultorio Jurídico Fder — convenios temáticos (Montevideo)",
+      "tipo": "universidad pública",
+      "sedes": [
+        {
+          "tema": "vivienda (convenio Intendencia de Montevideo)",
+          "direccion": "Pérez Castellanos 1542 esq. Piedras",
+          "horario": "miércoles y viernes 10:00-13:00",
+          "telefono": "1950 int. 4981"
+        },
+        {
+          "tema": "víctimas de delitos (convenio ASFAVIDE)",
+          "direccion": "Av. Gral. Flores 2419",
+          "horario": "martes, miércoles y jueves 18:00-20:00"
+        },
+        {
+          "tema": "personal del Ministerio del Interior (activos y retirados hasta S.O.M.)",
+          "direccion": "Mercedes 1001",
+          "horario": "lunes, miércoles y viernes 11:00-13:00"
+        },
+        {
+          "tema": "personas con discapacidad (convenio CNHD)",
+          "direccion": "consultar CNHD",
+          "horario": "viernes 8:00-10:00, con agenda; febrero a noviembre",
+          "requisitos": "residencia en Montevideo, tope nominal $53.000; amparos por medicamentos/operaciones: agenda14@fder.edu.uy",
+          "fuente": "https://cnhd.org.uy/servicios/consultorio-juridico/"
+        }
+      ],
+      "fuente_url": [
+        "https://montevideo.gub.uy/tipo/area-tematica/convivencia/prestadores-de-servicios-juridicos-gratuitos",
+        "https://www.fder.edu.uy/consultorio-juridico/consultorios-acentos-tematicos"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "fder-udelar-canelones",
+      "nombre": "Consultorio Jurídico Fder — municipios de Canelones (convenio Intendencia de Canelones)",
+      "tipo": "universidad pública",
+      "cobertura": "Canelones",
+      "sedes": [
+        {
+          "municipio": "Paso Carrasco",
+          "direccion": "Centro de Barrio"
+        },
+        {
+          "municipio": "Barros Blancos",
+          "direccion": "Centro Cívico Salvador Allende"
+        },
+        {
+          "municipio": "18 de Mayo",
+          "direccion": "Casa de la Cultura"
+        }
+      ],
+      "horario": "viernes 9:30-15:30 (al lanzamiento, feb 2025)",
+      "excluye": [
+        "penal",
+        "violencia de género"
+      ],
+      "requisitos": "ingresos mensuales hasta $53.000 nominales (valor al lanzamiento; verificar tope 2026)",
+      "agenda": "web de la Facultad de Derecho",
+      "fuente_url": [
+        "https://www.imcanelones.gub.uy/noticias/comenzaron-funcionar-consultorios-juridicos-facultad-derecho-tres-municipios-canelones",
+        "https://www.fder.edu.uy/node/7485"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "fder-udelar-litoral-norte",
+      "nombre": "Consultorio Jurídico Fder — Cenur Litoral Norte",
+      "tipo": "universidad pública",
+      "cobertura": [
+        "Salto",
+        "Paysandú",
+        "Bella Unión (Artigas)"
+      ],
+      "requisitos": "escasos o nulos ingresos; cédula, constancia de ingresos, declaración jurada",
+      "fuente_url": "https://www.litoralnorte.udelar.edu.uy/paysandu/noticias/1877-consultorio-juridico-de-la-facultad-de-derecho-reinicio-sus-actividades-en-abril",
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "ced-barriales-montevideo",
+      "nombre": "Consultorios jurídicos barriales del CED (Centro Estudiantes de Derecho, Udelar)",
+      "tipo": "gremio estudiantil / extensión",
+      "cobertura": "Montevideo y Las Piedras",
+      "materias": [
+        "familia principalmente: tenencias, visitas, pensiones, divorcios, uniones concubinarias, cambios de nombre, rectificaciones de partida"
+      ],
+      "excluye": [
+        "asuntos que impliquen enriquecimiento del usuario"
+      ],
+      "requisitos": "ingresos del núcleo familiar hasta 2 salarios mínimos nacionales",
+      "oficina": "18 de Julio 1824, hall de la Universidad — lunes a viernes 9:00-12:45 y 16:00-19:45 — 2402 7600 int. 163 — WhatsApp 093 596 002",
+      "sedes": [
+        {
+          "barrio": "Bella Italia",
+          "direccion": "Centro Cultural Mercadito Bella Italia, Carlomagno esq. Víctor Manuel",
+          "horario": "sábados cada 15 días 10:00-12:00"
+        },
+        {
+          "barrio": "Punta de Rieles",
+          "direccion": "Teatro Punta de Rieles, Cno. Maldonado y Cno. Punta de Rieles",
+          "horario": "sábados 10:00-12:00"
+        },
+        {
+          "barrio": "Villa García",
+          "direccion": "Comisión Barrial Villa Centauro, Ruta 8 esq. Cno. Dr. Laudelino Vázquez",
+          "horario": "sábados cada 15 días 10:00-12:00"
+        },
+        {
+          "barrio": "Malvín Norte",
+          "direccion": "Facultad de Ciencias, Iguá 4225 esq. Mataojo",
+          "horario": "sábados 9:30-11:30"
+        },
+        {
+          "barrio": "Piedras Blancas",
+          "direccion": "CCZ 10, Av. José Belloni 4441 esq. Capitán Tula",
+          "horario": "sábados 10:00-12:00"
+        },
+        {
+          "barrio": "Puntas de Manga",
+          "direccion": "Comisión Barrial Giraldez, Faros esq. Firmamento",
+          "horario": "sábados 10:00-12:00"
+        },
+        {
+          "barrio": "La Teja",
+          "direccion": "Asociación Civil El Tejano, Carlos M. Ramírez esq. Rivera Indarte",
+          "horario": "sábados 16:30-18:30"
+        },
+        {
+          "barrio": "Cerro",
+          "direccion": "Local del Foica, Holanda 1715 esq. Grecia",
+          "horario": "sábados 10:00-12:00"
+        },
+        {
+          "barrio": "Casabó",
+          "direccion": "Club Villa Esperanza, Liberia 3940",
+          "horario": "sábados 11:00-13:00"
+        },
+        {
+          "barrio": "Pereira Rossell",
+          "direccion": "Pabellón B del Hospital de la Mujer, 3er piso, Bvar. Artigas 1550",
+          "horario": "viernes 10:30-12:30"
+        },
+        {
+          "barrio": "Centro",
+          "direccion": "Local del SIMA, Martín C. Martínez 1686",
+          "horario": "viernes 14:00-16:00"
+        }
+      ],
+      "fuente_url": [
+        "https://montevideo.gub.uy/tipo/area-tematica/convivencia/prestadores-de-servicios-juridicos-gratuitos",
+        "https://cedfeuu.edu.uy/consultorios-juridicos/"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "ced-mides-interior",
+      "nombre": "Consultorios jurídicos CED–MIDES en el interior",
+      "tipo": "gremio estudiantil / convenio MIDES",
+      "cobertura": "todos los departamentos (programa desde 2012; sedes históricas: Atlántida, Colonia, Melo, Minas, Durazno, Paysandú, Rivera, Artigas, Salto, Fray Bentos, Maldonado, Castillos-Rocha, San José, Tacuarembó, Treinta y Tres, Florida, Trinidad, Mercedes)",
+      "materias": [
+        "familia principalmente"
+      ],
+      "servicio": "orientación, derivación y patrocinio",
+      "requisitos": "personas de bajos recursos",
+      "como_ubicar": "Oficina Territorial MIDES del departamento o Guía de Recursos MIDES (guiaderecursos.mides.gub.uy); oficina CED 2402 7600 int. 163 / WhatsApp 093 596 002",
+      "nota": "las sedes y días cambian por año lectivo; el agente debe confirmar sede vigente por departamento",
+      "fuente_url": [
+        "https://www.impo.com.uy/revista/ced-consultorios-juridicos-gratuitos/",
+        "https://cedfeuu.edu.uy/llamado-a-abogados-consultorios-juridicos-del-ced-en-el-interior-del-pais/",
+        "https://archivo.mides.gub.uy/29324/todo-legal"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "ucu-clinica-juridica",
+      "nombre": "Clínica Jurídica — Universidad Católica del Uruguay",
+      "tipo": "universidad privada",
+      "cobertura": "Montevideo",
+      "materias": [
+        "familia: visitas, pensión alimenticia, tenencias, divorcio, discapacidad, desalojos"
+      ],
+      "periodo": "2º semestre 2026: martes hasta el 3 de noviembre, 9:30-12:20",
+      "sedes": [
+        {
+          "lugar": "Parroquia Nuestra Señora de Fátima, Bélgica 1765 esq. Portugal",
+          "modalidad": "orden de llegada",
+          "fechas_2026": [
+            "18/08",
+            "15/09",
+            "13/10",
+            "03/11"
+          ]
+        },
+        {
+          "lugar": "UCU, Av. 8 de Octubre 2738",
+          "modalidad": "agenda previa por correo",
+          "contacto": "consultoriojuridico@ucu.edu.uy"
+        }
+      ],
+      "fuente_url": "https://www.ucu.edu.uy/Institucionales/Consultoria-Academica-uc2920",
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "claeh-itinerante-maldonado",
+      "nombre": "Consultorio Jurídico Itinerante — Universidad CLAEH (convenio Intendencia de Maldonado)",
+      "tipo": "universidad privada",
+      "cobertura": "Maldonado (San Carlos, Pan de Azúcar y localidades cercanas; traslado coordinado por municipios)",
+      "servicio": "asesoramiento; patrocinio letrado desde 2018; asesoramiento a víctimas de delitos",
+      "horario": "quincenal, 10:00-12:00 (verificar calendario anual)",
+      "fuente_url": [
+        "https://universidad.claeh.edu.uy/derecho/portfolio/consultorio-juridico-itinerante/",
+        "https://maldonadonoticias.com/beta/sociales/27580-el-consultorio-jur%C3%ADdico-implementado-en-pan-de-az%C3%BAcar-atendi%C3%B3-casi-70-consultas.html"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "fundacion-pro-bono-uy",
+      "nombre": "Fundación Pro Bono Uruguay",
+      "tipo": "clearinghouse pro bono (estudios jurídicos)",
+      "cobertura": "todo el país",
+      "estudios_fundadores": [
+        "Dentons Jiménez de Aréchaga",
+        "Ferrere",
+        "Guyer & Regules",
+        "Hughes & Hughes",
+        "Posadas"
+      ],
+      "enfoque": [
+        "derechos humanos",
+        "derecho ambiental",
+        "anticorrupción y gobernanza",
+        "organizaciones sin fines de lucro",
+        "microempresas",
+        "personas o grupos en situación de vulnerabilidad"
+      ],
+      "como_llegan_los_casos": "Vance Center, Red Pro Bono de las Américas, ONGs uruguayas, convenio con Universidad de Montevideo (marzo 2020)",
+      "nota": "no es un consultorio de atención directa al público; conviene canalizar vía ONG o UM",
+      "fuente_url": [
+        "https://fundacionprobonouy.org/",
+        "https://www.um.edu.uy/noticias/presentacion-de-la-fundacion-pro-bono-uruguay",
+        "https://www.ferrere.com/es/novedades/presentacion-de-la-fundacion-pro-bono-uruguay/"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "mtss-consulta-laboral",
+      "nombre": "MTSS — Consulta laboral y salarial (División Consultas)",
+      "tipo": "estatal",
+      "cobertura": "todo el país",
+      "materias": [
+        "laboral",
+        "salarial",
+        "liquidación de haberes (no vinculante)"
+      ],
+      "requisitos": "trabajadores y empleadores de la actividad privada; sin tope de ingresos",
+      "acceso": "Montevideo: agenda por 0800 7171 / *7171 (9:00-17:00) o WhatsApp 098 007 171 opción 1; Juncal 1517 PB, lunes a viernes 8:30-16:00. Interior: Oficinas de Trabajo, lunes a viernes 9:00-15:00. Trámite en línea para liquidación.",
+      "fuente_url": [
+        "https://www.gub.uy/tramites/consulta-laboral-salarial",
+        "https://www.gub.uy/ministerio-trabajo-seguridad-social/politicas-y-gestion/0800-7171-dependencias-del-interior"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "pj-centros-mediacion",
+      "nombre": "Centros de Mediación del Poder Judicial",
+      "tipo": "estatal",
+      "cobertura": "Montevideo (y otros departamentos; verificar)",
+      "servicio": "mediación, información, asesoramiento y derivación",
+      "sedes_montevideo": [
+        {
+          "nombre": "Centro / Ciudad Vieja",
+          "direccion": "Río Branco 1517 esq. Uruguay",
+          "telefono": "1907 int. 4414",
+          "horario": "lunes a viernes 13:00-18:00"
+        },
+        {
+          "nombre": "Centro Comunitario",
+          "direccion": "Río Branco 1517",
+          "telefono": "1907 int. 4413",
+          "horario": "lunes a viernes 13:00-18:00"
+        },
+        {
+          "nombre": "Cerro",
+          "direccion": "Haití 1606 esq. Santín Carlos Rossi",
+          "telefono": "2313 1187",
+          "horario": "lunes a viernes 9:30-14:30"
+        },
+        {
+          "nombre": "Piedras Blancas",
+          "direccion": "Capitán Tula 4133",
+          "telefono": "1907 int. 4378",
+          "horario": "lunes, martes, jueves y viernes 9:30-14:30"
+        },
+        {
+          "nombre": "Unión",
+          "direccion": "8 de Octubre 3972/76",
+          "telefono": "2507 0092",
+          "horario": "lunes a viernes 13:00-18:00"
+        }
+      ],
+      "fuente_url": "https://montevideo.gub.uy/tipo/area-tematica/convivencia/prestadores-de-servicios-juridicos-gratuitos",
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "inddhh",
+      "nombre": "INDDHH — Defensoría del Pueblo",
+      "tipo": "estatal autónomo",
+      "cobertura": "todo el país",
+      "servicio": "consultas y denuncias por vulneraciones de DDHH cometidas por organismos públicos; gratuito, sin firma letrada",
+      "excluye": [
+        "conflictos entre particulares",
+        "asuntos ya en vía judicial",
+        "hechos de más de 6 meses (salvo graves)"
+      ],
+      "nota": "no provee abogados defensores; deriva a Defensorías Públicas o consultorios",
+      "acceso": "Bv. Artigas 1532, Montevideo, lunes a viernes 9:00-16:00; agenda 1948 opción 2; denuncias@inddhh.gub.uy; trámite en línea",
+      "fuente_url": [
+        "https://www.gub.uy/tramites/consulta-denuncia-institucion-nacional-derechos-humanos-defensoria-pueblo",
+        "https://www.gub.uy/institucion-nacional-derechos-humanos-uruguay/politicas-y-gestion/preguntas-frecuentes-sobre-denuncias"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-vecino-montevideo",
+      "nombre": "Defensoría de Vecinas y Vecinos de Montevideo",
+      "tipo": "departamental",
+      "cobertura": "Montevideo",
+      "servicio": "consultas y reclamos sobre gestión departamental/municipal; mediación comunitaria",
+      "acceso": "Juan Carlos Gómez 1472; 0800 1616 / 2916 1616; defensoria@defensoriadelvecino.gub.uy; trámite en línea",
+      "fuente_url": [
+        "https://www.gub.uy/tramites/asuntos-reclamos-consultas-yo-propuestas",
+        "https://www.gub.uy/secretaria-derechos-humanos/preguntas-frecuentes"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "im-violencia-genero",
+      "nombre": "Intendencia de Montevideo — servicios de atención en violencia de género (Comuna Mujer)",
+      "tipo": "departamental",
+      "cobertura": "Montevideo, ocho municipios",
+      "servicio": "atención, asesoramiento jurídico y contención a mujeres mayores de 18 en situación de violencia; atención jurídica a NNA 0-18",
+      "acceso": "WhatsApp 099 019 500 (enviar \"No estás sola\")",
+      "fuente_url": "https://montevideo.gub.uy/tipo/area-tematica/convivencia/prestadores-de-servicios-juridicos-gratuitos",
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-artigas",
+      "nombre": "Defensoría Pública de Artigas",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Artigas",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Luis Alberto de Herrera 322",
+      "telefono": "1907 interno 8821",
+      "correos": [
+        "defartigas@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-atlantida",
+      "nombre": "Defensoría Pública de Atlántida",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Canelones (Atlántida)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "República de Chile entre Montevideo y 18",
+      "telefono": "1907 interno 8630",
+      "correos": [
+        "defatlantida@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-bella-union",
+      "nombre": "Defensoría Pública de Bella Unión",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Artigas (Bella Unión)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Martín Dermit 1454 - Piso 1",
+      "telefono": "1907 interno 8836",
+      "correos": [
+        "defbellaunion@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-canelones",
+      "nombre": "Defensoría Pública de Canelones",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Canelones",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Treinta y Tres 455",
+      "telefono": "1907 interno 8778",
+      "correos": [
+        "defcanelones@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-carmelo",
+      "nombre": "Defensoría Pública de Carmelo",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Colonia (Carmelo)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Lavalleja 381",
+      "telefono": "1907 interno 6517",
+      "correos": [
+        "defcarmelo@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-cerro-largo",
+      "nombre": "Defensoría Pública de Cerro Largo",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Cerro Largo (Melo)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Justino Muniz 635",
+      "telefono": "1907 interno 3610",
+      "correos": [
+        "defcerrolargo@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-ciudad-de-la-costa",
+      "nombre": "Defensoría Pública de Ciudad de la Costa",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Canelones (Ciudad de la Costa)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Av. Luis Giannattasio km. 22.800",
+      "telefono": "1907 interno 8963 (Penal) - 8956 (Familia, Civil y Laboral)",
+      "correos": [
+        "defciudaddelacosta@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-ciudad-del-plata",
+      "nombre": "Defensoría Pública de Ciudad del Plata",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "San José (Ciudad del Plata)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Ruta 1 vieja km 24.500",
+      "telefono": "1907 interno 6765",
+      "correos": [
+        "defciudaddelplata@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-colonia",
+      "nombre": "Defensoría Pública de Colonia",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Colonia",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "18 de Julio 374",
+      "telefono": "1907 interno 6535",
+      "correos": [
+        "defcolonia@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-dolores",
+      "nombre": "Defensoría Pública de Dolores",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Soriano (Dolores)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Av. Grito de Asencio 1586",
+      "telefono": "1907 interno 6040",
+      "correos": [
+        "defdolores@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-durazno",
+      "nombre": "Defensoría Pública de Durazno",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Durazno",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Artigas 569",
+      "telefono": "1907 interno 3410",
+      "correos": [
+        "defdurazno@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-ejecucion-penal",
+      "nombre": "Defensoría Pública de Ejecución Penal",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Misiones 1295",
+      "telefono": "1907 interno 8500",
+      "correos": [
+        "defejecpenal@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-familia",
+      "nombre": "Defensoría Pública de Familia",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Av. Uruguay 941",
+      "telefono": "1907 interno 8285",
+      "correos": [
+        "deffamiliaconsultas@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-familia-especializada",
+      "nombre": "Defensoría Pública de Familia (Especializada)",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Rondeau 1726",
+      "telefono": "1907 interno 8559",
+      "correos": [
+        "deffamesp@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-flores",
+      "nombre": "Defensoría Pública de Flores",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Flores (Trinidad)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Pte. Berro c/ Dr. Herrera C. Justi",
+      "telefono": "1907 interno 6120",
+      "correos": [
+        "defflores@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-florida",
+      "nombre": "Defensoría Pública de Florida",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Florida",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Independencia 854",
+      "telefono": "1907 interno 8644",
+      "correos": [
+        "defflorida@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-fray-bentos",
+      "nombre": "Defensoría Pública de Fray Bentos",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Río Negro (Fray Bentos)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Paraguay esq. Rincón",
+      "telefono": "1907 interno 2764",
+      "correos": [
+        "deffraybentos@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-las-piedras",
+      "nombre": "Defensoría Pública de Las Piedras",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Canelones (Las Piedras)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Av. de las Instrucciones XIII s/n esq. Gral. Rivera",
+      "telefono": "1907 interno 8925 (Penal) - interno 8929 (Familia) - internos 8926 y 8928 (Civil y Laboral)",
+      "correos": [
+        "deflaspiedras@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-lavalleja",
+      "nombre": "Defensoría Pública de Lavalleja",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Lavalleja (Minas)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Treinta y Tres 638",
+      "telefono": "1907 interno 7260",
+      "correos": [
+        "deflavalleja@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-libertad",
+      "nombre": "Defensoría Pública de Libertad",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "San José (Libertad)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "25 de Agosto 1123",
+      "telefono": "1907 interno 6753",
+      "correos": [
+        "deflibertad@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-maldonado",
+      "nombre": "Defensoría Pública de Maldonado",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Maldonado",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Florida y Solís",
+      "telefono": "1907 internos 8681 - 8682",
+      "correos": [
+        "defmaldonado@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-menores-infractores",
+      "nombre": "Defensoría Pública de Menores Infractores",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Misiones 1295 - Planta Baja",
+      "telefono": "1907 interno 8255",
+      "correos": [
+        "defmenores@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-mercedes",
+      "nombre": "Defensoría Pública de Mercedes",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Soriano (Mercedes)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "18 de Julio 374",
+      "telefono": "1907 interno 6030",
+      "correos": [
+        "def.of.mercedes@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-pando",
+      "nombre": "Defensoría Pública de Pando",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Canelones (Pando)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Wilson Ferreira Aldunate 1187",
+      "telefono": "1907 interno 8947 (Familia) - interno 8949 (Civil y Laboral) - interno 8950 (Penal)",
+      "correos": [
+        "defpando@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-paso-de-los-toros",
+      "nombre": "Defensoría Pública de Paso de los Toros",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Tacuarembó (Paso de los Toros)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Wislon Ferreira Aldunate 389",
+      "telefono": "1907 interno 2970",
+      "correos": [
+        "defpasodelostoros@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-paysandu",
+      "nombre": "Defensoría Pública de Paysandú",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Paysandú",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Florida 985",
+      "telefono": "1907 internos 8785 - 8848",
+      "correos": [
+        "def.of.paysandu@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-rio-branco",
+      "nombre": "Defensoría Pública de Río Branco",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Cerro Largo (Río Branco)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Joaquín Travieso 378 unidad 10",
+      "telefono": "1907 interno 3604",
+      "correos": [
+        "defriobranco@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-rivera",
+      "nombre": "Defensoría Pública de Rivera",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Rivera",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Faustino Carámbula 1083",
+      "telefono": "1907 interno 3010",
+      "correos": [
+        "defrivera@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-rocha",
+      "nombre": "Defensoría Pública de Rocha",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Rocha",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "18 de Julio 2088",
+      "telefono": "1907 interno 7755",
+      "correos": [
+        "defrocha@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-rosario",
+      "nombre": "Defensoría Pública de Rosario",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Colonia (Rosario)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Sarandí 576",
+      "telefono": "1907 interno 6525",
+      "correos": [
+        "defrosario@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-salto",
+      "nombre": "Defensoría Pública de Salto",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Salto",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Gral. Artigas 898 esq. Treinta y Tres",
+      "telefono": "1907 internos 8884 - 8885 - 8876",
+      "correos": [
+        "defsalto@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-san-carlos",
+      "nombre": "Defensoría Pública de San Carlos",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Maldonado (San Carlos)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Maldonado 726 entre 18 de Julio y Carlos Reyes",
+      "telefono": "1907 interno 7519",
+      "correos": [
+        "defsancarlos@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-san-jose",
+      "nombre": "Defensoría Pública de San José",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "San José",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Treinta y Tres 437",
+      "telefono": "1907 interno 6760",
+      "correos": [
+        "defsanjose@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-tacuarembo",
+      "nombre": "Defensoría Pública de Tacuarembó",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Tacuarembó",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Gral. Flores 181",
+      "telefono": "1907 interno 2980",
+      "correos": [
+        "deftacuarembo@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-toledo",
+      "nombre": "Defensoría Pública de Toledo",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Canelones (Toledo)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Silvestre Guillén esq. Ruta 6 - La Palmita -",
+      "telefono": "1907 interno 8978",
+      "correos": [
+        "defpublicatoledo@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-treinta-y-tres",
+      "nombre": "Defensoría Pública de Treinta y Tres",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Treinta y Tres",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Juan A. Lavalleja 1096 esq. Rivera",
+      "telefono": "1907 interno 3805",
+      "correos": [
+        "deftreintaytres@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-young",
+      "nombre": "Defensoría Pública de Young",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Río Negro (Young)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Montevideo 3405",
+      "telefono": "1907 interno 2756",
+      "correos": [
+        "defyoung@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-del-chuy",
+      "nombre": "Defensoría Pública del Chuy",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Rocha (Chuy)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Arroyo San Miguel 334",
+      "telefono": "1907 interno 7743",
+      "correos": [
+        "defchuy@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-del-trabajo",
+      "nombre": "Defensoría Pública del Trabajo",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "25 de mayo 523",
+      "telefono": "1907 interno 8101",
+      "correos": [
+        "defpublicatrabajo@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-en-lo-civil",
+      "nombre": "Defensoría Pública en lo Civil",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "25 de Mayo 521",
+      "telefono": "1907 interno 8065",
+      "correos": [
+        "defcivilmontevideo@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-en-lo-criminal",
+      "nombre": "Defensoría Pública en lo Criminal",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Misiones 1295",
+      "telefono": "1907 interno 8545",
+      "correos": [
+        "defcriminal@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "intendencia-defensoria-de-familia",
+      "nombre": "Intendencia Defensoría de Familia",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Av. Uruguay 941",
+      "telefono": "1907 internos 8230 - 8386",
+      "correos": [
+        "int_def_familia@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "dinadef-montevideo",
+      "nombre": "DINADEF",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://adepu.uy/servicio-de-la-defensoria-publica-en-el-uruguay/",
+      "direccion": "San José 1132 / 7º piso",
+      "telefono": "1907 Int 8651 – 8656",
+      "correos": [
+        "dinadef@poderjudicial.gub.uy"
+      ],
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-de-oficio-criminal-montevideo",
+      "nombre": "Defensoria de Oficio Criminal",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://adepu.uy/servicio-de-la-defensoria-publica-en-el-uruguay/",
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-en-lo-criminal-especializada-montevideo",
+      "nombre": "Defensoria Pública en lo Criminal (Especializada)",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://adepu.uy/servicio-de-la-defensoria-publica-en-el-uruguay/",
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-publica-de-familia-especializado-montevideo",
+      "nombre": "Defensoría Publica de Familia Especializado",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://adepu.uy/servicio-de-la-defensoria-publica-en-el-uruguay/",
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-de-ejecucion-penal-montevideo",
+      "nombre": "Defensoría de Ejecución Penal",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://adepu.uy/servicio-de-la-defensoria-publica-en-el-uruguay/",
+      "direccion": "Misiones 1469 1er Piso",
+      "telefono": "1907 Int 8500 – Defensoria de Ejecucion Penal: defejecpenal@poderjudicial.gub.uy defejecpenal@poderjudicial.gub.uy",
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-de-oficio-de-maldonado-maldonado",
+      "nombre": "Defensoría de Oficio de Maldonado",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Maldonado",
+      "fuente_url": "https://adepu.uy/servicio-de-la-defensoria-publica-en-el-uruguay/",
+      "direccion": "Defensor Público de la Cap. RESERVADO",
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "defensoria-de-oficio-de-rivera-rivera",
+      "nombre": "Defensoría de Oficio de Rivera.",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Rivera",
+      "fuente_url": "https://adepu.uy/servicio-de-la-defensoria-publica-en-el-uruguay/",
+      "personas": [],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-centro-especializado-en-familia",
+      "nombre": "Centro de Mediación Centro (especializado en Familia)",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Río Branco 1517",
+      "telefono": "1907 interno 4414",
+      "correos": [
+        "centrodemediacioncv@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-cerro",
+      "nombre": "Centro de Mediación Cerro",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Haití 1606",
+      "telefono": "1907 interno 4375",
+      "correos": [
+        "centromediacioncerro@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-ciudad-de-la-costa",
+      "nombre": "Centro de Mediación Ciudad de la Costa",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Canelones (Ciudad de la Costa)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Avda. Giannatasio km. 23",
+      "telefono": "1907 interno 4412",
+      "correos": [
+        "centrodemediacioncc@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-ciudad-del-plata",
+      "nombre": "Centro de Mediación Ciudad del Plata",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "San José (contactomediacion@poderjudicial.gub.uy)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Ruta 1 vieja Km 26.200",
+      "telefono": "2347.1153",
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-comunitario",
+      "nombre": "Centro de Mediación Comunitario",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Río Branco 1517",
+      "telefono": "1907 interno 4413",
+      "correos": [
+        "centromediacioncomunitario@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-florida",
+      "nombre": "Centro de Mediación Florida",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Florida",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Ursino Barreiro 435",
+      "telefono": "1907 interno 4391",
+      "correos": [
+        "centrodemediacion-florida@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-la-paloma",
+      "nombre": "Centro de Mediación La Paloma",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Rocha (La Paloma)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Centro Cívico del Municipio - Thomas frente al CAIF \"Cupi\" (Barrio Parque)",
+      "telefono": "1955 interno 3619",
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-las-piedras",
+      "nombre": "Centro de Mediación Las Piedras",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Canelones (Las Piedras)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Lavalleja 591 - PB",
+      "telefono": "1907 interno 4395",
+      "correos": [
+        "centromediacionlaspiedras@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-maldonado",
+      "nombre": "Centro de Mediación Maldonado",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Maldonado",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Florida y Solís",
+      "telefono": "1907 interno 8853",
+      "correos": [
+        "centrodemediacion-maldonado@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-mercedes",
+      "nombre": "Centro de Mediación Mercedes",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Soriano (Mercedes)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "18 de julio 360 piso 1",
+      "telefono": "1907 interno 4393",
+      "correos": [
+        "centrodemediacion-mercedes@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-pando",
+      "nombre": "Centro de Mediación Pando",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Canelones (Pando)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Wilson Ferreria Aldunate 1033 bis",
+      "telefono": "1907 interno 4394",
+      "correos": [
+        "centrodemediacionpando@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-paysandu",
+      "nombre": "Centro de Mediación Paysandú",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Paysandú",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Zorrila de San Martín 942 - piso 1",
+      "telefono": "1907 interno 4396",
+      "correos": [
+        "centrodemediacion-paysandu@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-piedras-blancas",
+      "nombre": "Centro de Mediación Piedras Blancas",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Capitán Tula 4133",
+      "telefono": "1907 interno 4378",
+      "correos": [
+        "centrodemediacion-pblancas@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-progreso",
+      "nombre": "Centro de Mediación Progreso",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Canelones (Progreso)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Estadod Unidos del Brasil y Avda. Artigas, al lado de la biblioteca",
+      "telefono": "2369 2707",
+      "correos": [
+        "centromediacionlaspiedras@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-rocha",
+      "nombre": "Centro de Mediación Rocha",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Rocha",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "19 de Abril 95",
+      "telefono": "1907 interno 4392",
+      "correos": [
+        "centrodemediacion-rocha@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-salto",
+      "nombre": "Centro de Mediación Salto",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Salto",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Dámaso Antonio Larrañaga 429",
+      "telefono": "1907 interno 4397",
+      "correos": [
+        "centrodemediacion-salto@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-san-carlos",
+      "nombre": "Centro de Mediación San Carlos",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Maldonado (San Carlos)",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Calle 33 esquina Leonardo Olivera",
+      "telefono": "098 526 830 (solo whatsapp)",
+      "correos": [
+        "centrodemediacion-maldonado@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-san-jose",
+      "nombre": "Centro de Mediación San José",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "San José",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Treinta y Tres 362",
+      "telefono": "1907 interno 4398",
+      "correos": [
+        "c_mediacion_sanjose@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    },
+    {
+      "id": "centro-de-mediacion-union",
+      "nombre": "Centro de Mediación Unión",
+      "tipo": "estatal",
+      "servicio": "asesoramiento y representación en juicio",
+      "cobertura": "Montevideo",
+      "fuente_url": "https://www.poderjudicial.gub.uy/guia-de-oficinas",
+      "direccion": "Marcos Sastre 2847",
+      "telefono": "1907 interno 4376",
+      "correos": [
+        "centrodemediacionunion@poderjudicial.gub.uy"
+      ],
+      "verificado_en": {
+        "contacto": null,
+        "personas": null
+      }
+    }
+  ]
+}

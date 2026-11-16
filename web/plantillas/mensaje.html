@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+<div class="pantalla-paso">
+  <h1>{{ titulo }}</h1>
+    {# `parrafos` y NO `pre-wrap`.
+
+     Los textos de `textos.py` traen el corte duro a los ~70 caracteres porque
+     el mail es de ancho fijo, y el bot los necesita así. En HTML ese corte no
+     significa nada: la frase se parte donde terminaba la línea del mail y no
+     donde termina la columna, y queda "Lo anotamos porque / queremos
+     armarlo". El ancho es del MEDIO, no del texto.
+
+     Es el mismo problema que resuelve `reflow` para Telegram. #}
+  {{ cuerpo|parrafos }}
+
+  {# La confirmación de un alta por correo lleva, al final, la línea de instalar: es donde sirve, y solo a quien ya
+     se dio de alta. Los dos enlaces van a la pregunta frecuente de cómo instalarlo; la barra es decorativa. #}
+  {% if instalar %}
+  <p class="instalar-alta">{{ textos.ALTA_INSTALAR_LINEA }}
+    <a href="/faqs?abrir={{ textos.ANCLA_FAQ_INSTALAR }}#{{ textos.ANCLA_FAQ_ANDROID }}">{{ textos.ALTA_INSTALAR_ANDROID }}</a>
+    <span aria-hidden="true">|</span>
+    <a href="/faqs?abrir={{ textos.ANCLA_FAQ_INSTALAR }}#{{ textos.ANCLA_FAQ_IPHONE }}">{{ textos.ALTA_INSTALAR_IPHONE }}</a></p>
+  {% endif %}
+
+  {% include "_volver.html" %}
+</div>
+{% endblock %}

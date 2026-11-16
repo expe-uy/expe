@@ -1,0 +1,48 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+!.env.example
+.pytest_cache/
+
+# Nada que salga de la base ni del WS entra al repo (R6): la base local de
+# desarrollo tiene expedientes reales, y las respuestas crudas del WS traen la
+# carátula y los nombres de las partes.
+estado.json
+out.json
+*.dump
+*.sql.gz
+*.eml
+dumps/
+
+# Todo lo que caiga acá queda afuera del repo. Es donde van los volcados para
+# mirar a mano: la página de detalle renderizada trae carátula, nombres de las
+# partes y texto de decretos, y de eso el escaneo de R5 no agarra nada. La IUE
+# sí la agarraría; los nombres no los agarra ningún patrón.
+local/
+.DS_Store
+
+# Las consultas exportadas a PDF o Word no se versionan: son artefactos, y
+# versionarlos invita a que alguien mande uno viejo.
+consulta-*.pdf
+consulta-*.doc
+consulta-*.docx
+consulta-*.html
+diccionario.xlsx
+
+# Claves privadas. Están acá porque una quedó en la carpeta del proyecto, y el
+# escaneo de R5 NO las agarra: busca IUEs, sedes, archivos de datos y tokens de
+# bot, o sea que habría dejado pasar una clave SSH entera en un `git add .`. Es
+# una verificación que da una garantía más chica que la que parece
+# dar: el riesgo no es la falla sino la confianza.
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# PDFs EN LA RAÍZ, todos. No es por uno: el listado de autoridades del PJ trae
+# nombres de jueces, actuarios y otras personas, y quedó en la raíz sin ignorar,
+# a un `git add -A` de subirse. La próxima fuente que se baje va a tener el
+# mismo problema, y nadie se va a acordar de agregarla acá (R6).
+/*.pdf

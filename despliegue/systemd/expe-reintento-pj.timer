@@ -1,0 +1,12 @@
+[Unit]
+Description=Reintento del Poder Judicial, cada 20 minutos
+
+[Timer]
+# CADA 20 MINUTOS (`politicas.MINUTOS_REINTENTO_PJ`). El timer dispara siempre; la decisión de probar o no
+# una fuente la toma `fuentes_pj.reclamar_prueba`, que deja a lo sumo una prueba cada 20 minutos por fuente
+# y ninguna si la fuente no viene fallando. Sin fuente caída la corrida no hace ningún pedido.
+OnCalendar=*-*-* *:0/20:00 America/Montevideo
+Persistent=true
+
+[Install]
+WantedBy=timers.target

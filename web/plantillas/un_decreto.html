@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{# Preguntas frecuentes en la cabecera, igual que en la portada: al pie sería
+   lo último que se lee. #}
+{% block faqs_href %}/v/{{ sus.token }}/faqs{% endblock %}
+{% block titulo %}{{ textos.TITULO_UN_DECRETO }}{% endblock %}
+{% block contenido %}
+  <p class="volver-arriba">
+    <a href="/v/{{ token }}/decretos">{{ textos.VOLVER_A_DECRETOS }}</a></p>
+
+  {# La hora de generación va en el pie, una sola vez para toda
+     la página. Acá va la identidad del expediente y nada más. #}
+  {% set compacta = true %}{% include "_ficha.html" %}
+
+  {# La fecha va en el título, junto al número: un número de decreto solo no
+     ubica a nadie en el tiempo. Es la misma forma que las tarjetas de la
+     historia («Resolución del {fecha} · nº {número}»), así que la página y la
+     lista nombran la misma cosa igual. #}
+  <h2 class="titulo-decreto">{% if fecha %}{{ textos.DIA_RESOLVIO_PAGINA_FECHA.format(fecha=fecha | fecha_corta, numeros=numero) }}{% else %}{{ textos.DIA_RESOLVIO_PAGINA_FECHA_SIN_NUMERO.format(fecha="") | trim }} {{ numero }}{% endif %}</h2>
+
+  {# Mismo orden que la página de detalle: primero el texto
+     literal, después el glosario, después el pie. El bloque del decreto es el
+     texto del juzgado y nada más: la advertencia sobre lo que no ven los avisos
+     vive en /faqs. #}
+
+  {% if res.estado == decreto.OK %}
+    <div class="resolucion">{{ html|safe }}</div>
+    {% set a = audiencia %}{% include "_audiencia.html" %}
+    {# Qué buscar en el texto. No dice qué significa: dice dónde mirar. #}
+    <p class="tenue que-mirar">{{ textos.DECRETO_QUE_MIRAR }}</p>
+  {% elif res.estado == decreto.RESERVADO %}
+    <p class="aviso">{{ textos.DECRETO_RESERVADO }}</p>
+  {% elif res.estado == decreto.CAIDO %}
+    {# La consulta en vivo falló: se dice que el Poder Judicial no responde y que puede volver a intentar. #}
+    <p class="aviso">{{ textos.PJ_CAIDO_SIN_DATO }}</p>
+  {% else %}
+    <p class="aviso">{{ textos.RESOLUCION_NO_DISPONIBLE }}</p>
+  {% endif %}
+
+  {# Debajo del texto y nunca arriba: si una explicación se equivoca, el único que puede darse cuenta es
+     quien leyó el original.
+
+     Hoy no explica nada: cuenta cuánta gente lo necesita, que es el número del
+     que depende cómo se haría la explicación. El rótulo
+     habla de lo que la persona necesita y no de lo que haríamos nosotros,
+     porque un botón que no hace nada en silencio es una falla silenciosa con forma de botón.
+
+     Solo acá, porque es la pantalla donde la persona
+     está mirando el texto que querría entender, y una sola alcanza para medir
+     demanda. #}
+  {% if res.estado == decreto.OK %}
+  {# SIN CAJA: un botón suelto no lleva una caja alrededor. #}
+  <form method="post" action="/v/{{ token }}/explicacion" class="consulta--boton">
+    <button type="submit" class="secundario boton-accion" aria-describedby="explicacion-aviso">{{ textos.EXPLICACION_BOTON }}</button>
+  </form>
+  <p class="tenue" id="explicacion-aviso">{{ textos.EXPLICACION_AVISO }}</p>
+  {% endif %}
+
+  {% if terminos %}
+    <h2 class="glosario">{{ textos.GLOSARIO_TITULO }}</h2>
+    <dl>
+      {% for ancla, t in terminos %}
+        <dt id="{{ ancla }}">{{ t.frase }}</dt>
+        <dd>{{ t.definicion }}</dd>
+      {% endfor %}
+    </dl>
+  {% endif %}
+
+  <div class="nota-abogado">
+    {# Primero a quién consultar, después el botón del PJ, que es la acción de
+       menor prioridad: arriba, lo que dice a quién consultar quedaría debajo
+       de algo que saca a la persona de la página.
+
+       Sin "este es el texto tal como figura en el expediente": el decreto ya
+       se ve como cita del juzgado, y la frase quedaría lejos del texto que
+       describe. Los requisitos de la Defensoría están en la pregunta de
+       `/faqs`, y el pie enlaza ahí. #}
+    {{ textos.PIE_PAGINA|parrafos }}
+    {% if contactos %}<p>{{ contactos }}</p>{% endif %}
+    {# El botón lleva a este decreto y no a la búsqueda del expediente. Acá la persona está mirando UN
+       decreto, así que el destino es ese decreto en el sistema del Poder
+       Judicial: la dirección lo acepta por GET, con el número y la IUE en el
+       formato interno (`iue_pj`). Sin ese formato —una IUE con otra forma— cae
+       en el botón, que al menos lleva al expediente. #}
+    {% set interna = sus.iue | iue_pj %}
+    {% if interna and numero %}
+      <p class="verificar"><a class="boton secundario boton-accion" rel="noreferrer noopener"
+         href="{{ textos.PJ_DECRETO }}?DecId={{ numero | urlencode }}&amp;iue={{ interna }}"
+         >{{ textos.PJ_VER_DECRETO }}</a></p>
+    {% else %}
+      {% set iue = sus.iue %}{% include "_boton_pj.html" %}
+    {% endif %}
+
+  </div>
+
+{% endblock %}
+{% block pie_generada %}{% include "_generada.html" %}{% endblock %}

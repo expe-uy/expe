@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{# El alta de edictos por web.
+
+   La misma forma que `alta.html` y no una pantalla propia: las dos son la
+   misma clase de página —un formulario con el correo y lo que se pide— y dos
+   maquetaciones distintas para lo mismo serían dos lugares donde arreglar un
+   problema de layout. Lo que cambia es qué se pide.
+
+   Los apellidos primero, que es decisión de R8: son los que mandan en la
+   coincidencia. Y son dos campos y no uno, por lo mismo que en el bot: con un
+   solo campo no se sabe dónde terminan los apellidos, y la regla exige todos
+   los apellidos y al menos el primer nombre. #}
+
+{% block faqs_href %}/faqs{% endblock %}
+
+{% block titulo %}{% if error %}{{ textos.TITULO_CORREGIR }}: {% endif %}{{ textos.EDICTOS_WEB_TITULO }}{% endblock %}
+{% block contenido %}
+<div class="pantalla-paso">
+  <h1>{{ textos.EDICTOS_WEB_TITULO }}</h1>
+
+  {# UNA LÍNEA, y las dos opciones dicen qué pasa si se eligen. Qué es un
+     edicto lo explica la pregunta frecuente. #}
+  <p class="entrada">{{ textos.EDICTOS_ALTA_LINEA_RP if (resultado_primero and medios is defined and medios.modo != "ambos") else textos.EDICTOS_ALTA_LINEA }}</p>
+
+  {# El error dentro de la tarjeta, arriba del campo que falló (ver `alta.html`); el que no es de un campo sale arriba del primero. #}
+  {% macro error_del(campo) %}{% if error and (campo_error == campo or (not campo_error and campo == "apellidos")) %}
+    <div class="destacado error-campo" id="error-alta" role="alert"{% if not campo_error %} tabindex="-1" data-foco{% endif %}>{{ error|parrafos }}</div>
+  {% endif %}{% endmacro %}
+
+  {% if resultado_primero %}
+  {# «RESULTADO PRIMERO»: solo el nombre, por POST y sin el nombre en la dirección; el correo se pide después del resultado. #}
+  {% set formulario %}
+  {# La prueba de trabajo (`prueba_de_trabajo.py`). Con JavaScript, `prueba_de_trabajo.js` resuelve el desafío antes de mandar; sin él, el
+     servidor lo dice con un texto claro (`EDICTOS_PT_SIN_JS`) y el `<noscript>` de abajo lo adelanta. El estado de espera es una región `status`
+     (la lee el lector de pantalla sin mover el foco). #}
+  <form method="post" action="/edictos/alta/buscar" class="ficha alta__form" novalidate data-prueba-de-trabajo>
+    {# El formulario no lleva título: las etiquetas de los campos alcanzan. #}
+    {{ error_del("apellidos") }}
+    <div class="campo">
+      <label for="apellidos">{{ textos.EDICTOS_WEB_APELLIDOS }}</label>
+      <input type="text" id="apellidos" name="apellidos" value="{{ apellidos }}"{% if error and campo_error == "apellidos" %} aria-invalid="true" aria-describedby="error-alta" autofocus data-foco{% endif %}
+             aria-required="true" autocomplete="family-name" spellcheck="false">
+    </div>
+    <div class="campo">
+      <label for="nombres">{{ textos.EDICTOS_WEB_NOMBRES }}</label>
+      <input type="text" id="nombres" name="nombres" value="{{ nombres }}"
+             aria-required="true" autocomplete="given-name" spellcheck="false">
+    </div>
+    <input type="hidden" name="desde" value="{{ desde_formulario }}">
+    <div class="trampa" aria-hidden="true">
+      <label for="sitio">{{ textos.ALTA_TRAMPA_ETIQUETA }}</label>
+      <input type="text" id="sitio" name="sitio" value="" tabindex="-1"
+             autocomplete="off">
+    </div>
+    <input type="hidden" name="desafio" value="{{ desafio_pow() }}">
+    <input type="hidden" name="solucion" value="">
+    <noscript><p class="tenue">{{ textos.EDICTOS_PT_SIN_JS_PREVIO|parrafos }}</p></noscript>
+    <p class="tenue" id="estado-busqueda" role="status" data-espera="{{ textos.EDICTOS_PT_ESPERA }}" data-error="{{ textos.EDICTOS_PT_ERROR }}" data-sin-soporte="{{ textos.EDICTOS_PT_SIN_SOPORTE }}"></p>
+    <button type="submit" class="boton-accion">{{ textos.ALTA_RP_BOTON_BUSCAR }}</button>
+  </form>
+  <script src="/static/prueba_de_trabajo.js" defer></script>
+  {% endset %}
+  {% else %}
+  {% set formulario %}
+  <form method="post" action="/edictos/alta" class="ficha alta__form" novalidate>
+    {{ error_del("apellidos") }}
+    <div class="campo">
+      <label for="apellidos">{{ textos.EDICTOS_WEB_APELLIDOS }}</label>
+      <input type="text" id="apellidos" name="apellidos" value="{{ apellidos }}"{% if error and campo_error == "apellidos" %} aria-invalid="true" aria-describedby="error-alta" autofocus data-foco{% endif %}
+             aria-required="true" autocomplete="family-name" spellcheck="false">
+    </div>
+    <div class="campo">
+      <label for="nombres">{{ textos.EDICTOS_WEB_NOMBRES }}</label>
+      <input type="text" id="nombres" name="nombres" value="{{ nombres }}"
+             aria-required="true" autocomplete="given-name" spellcheck="false">
+    </div>
+    {{ error_del("email") }}
+    <div class="campo">
+      <label for="email">{{ textos.ALTA_CAMPO_EMAIL }}</label>
+      <input type="email" id="email" name="email" value="{{ email }}"{% if error and campo_error == "email" %} aria-invalid="true" aria-describedby="error-alta" autofocus data-foco{% endif %}
+             aria-required="true" autocomplete="email" inputmode="email">
+    </div>
+    {# Contra programas ingenuos, igual que el otro alta. #}
+    <input type="hidden" name="desde" value="{{ desde_formulario }}">
+    <div class="trampa" aria-hidden="true">
+      <label for="sitio">{{ textos.ALTA_TRAMPA_ETIQUETA }}</label>
+      <input type="text" id="sitio" name="sitio" value="" tabindex="-1"
+             autocomplete="off">
+    </div>
+    <button type="submit" class="boton-accion">{{ textos.EDICTOS_WEB_BOTON }}</button>
+  </form>
+  {% endset %}
+  {% endif %}
+  {% with formulario=formulario, ayuda_medios=textos.EDICTOS_ALTA_AYUDA_MEDIOS, ayuda_telegram=textos.EDICTOS_ALTA_AYUDA_TELEGRAM %}{% include "_medios.html" %}{% endwith %}
+  {# Con «resultado primero», la misma «otra puerta» que el paso 1 de `/alta`, con las MISMAS condiciones de aparición
+     (solo cuando la página no pregunta por el medio, o sea `modo == "correo"`; con los dos medios el selector ya ofrece
+     Telegram) y el enlace con `start=edictos`. #}
+  {% if resultado_primero and (medios is not defined or medios.modo == "correo") %}
+  <section class="otra-puerta">
+    <h2>{{ textos.ALTA_TELEGRAM_TITULO }}</h2>
+    {{ textos.EDICTOS_ALTA_TELEGRAM|parrafos }}
+    <p><a class="boton secundario boton-accion" href="{{ textos.bot_telegram_url('edictos') }}"
+          rel="noreferrer noopener">{{ textos.ALTA_TELEGRAM_BOTON }}</a></p>
+  </section>
+  {% endif %}
+  <script src="/static/foco.js" defer></script>
+</div>
+{% endblock %}

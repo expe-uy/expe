@@ -1,0 +1,42 @@
+{# El botón que lleva al expediente en el sistema del PJ.
+
+   Es un POST porque así recibe el número el buscador del PJ: la persona no
+   tiene que tipearlo de nuevo, que es el paso que este botón existe para
+   ahorrarle. (El enlace directo de `enlace_expediente_pj`, en `web/app.py`,
+   lleva el número en la dirección; el botón no depende de eso.)
+
+   Otra pestaña solo si quien incluye pide `nueva_solapa`, y la diferencia
+   es de dónde se abre cada página.
+
+   - Las páginas CON TOKEN se abren desde los links de Telegram, dentro de
+     su navegador interno. Ese navegador abre los `_blank` como una carga
+     nueva de la URL, o sea un GET, y el cuerpo del POST se pierde: la
+     persona aterriza en la portada en vez de en su expediente. No da error,
+     da la home, que es la peor forma de fallar porque parece que el sitio
+     del PJ no anda. Ahí va en la misma pestaña.
+   - Las pantallas del ALTA se abren desde el sitio, en un navegador normal,
+     donde un POST con `target="_blank"` funciona. Ahí en la misma pestaña
+     la persona perdería el alta a mitad de camino, así que va en otra.
+
+   Lo que esto NO cubre: alguien que llega al alta desde un link dentro de
+   Telegram. Ahí el `_blank` vuelve a perder el POST. Es el caso menos
+   frecuente de los dos y queda anotado, no resuelto.
+
+   Está en un solo lugar a propósito: varias copias de un formulario contra
+   un sitio de un tercero son varias cosas que corregir el día que el PJ
+   cambie un campo, y la que se olvide no va a fallar: va a llevar a la portada.
+
+   `rel="noreferrer"` se queda: en la página de detalle el token va en
+   NUESTRA URL y no tiene por qué viajar al PJ. #}
+{% set partes = iue|partes_iue %}
+{% if partes %}
+  <form method="post" action="{{ textos.PJ_BUSCADOR }}"
+        rel="noreferrer noopener" class="verificar"
+        {%- if nueva_solapa %} target="_blank"{% endif %}>
+    <input type="hidden" name="sede" value="{{ partes.sede }}">
+    <input type="hidden" name="numero" value="{{ partes.numero }}">
+    <input type="hidden" name="anio" value="{{ partes.anio }}">
+    <input type="hidden" name="bAceptar" value="Ver Datos">
+    <button type="submit" class="secundario boton-accion">{{ textos.PJ_VERIFICAR }}</button>
+  </form>
+{% endif %}

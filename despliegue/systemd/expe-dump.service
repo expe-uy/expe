@@ -1,0 +1,25 @@
+[Unit]
+Description=Copia diaria de la base de producción, cifrada, fuera de la máquina
+# Si termina con error, avisa por el bot de prueba.
+OnFailure=expe-caido@%n.service
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+# ENDURECIMIENTO DE BAJO RIESGO: las tres directivas que NO restringen qué se escribe.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+Type=oneshot
+# Una subida colgada no puede quedar sin límite: a las dos horas la unit falla y avisa por OnFailure.
+TimeoutStartSec=2h
+User=expe
+WorkingDirectory=/opt/expe
+EnvironmentFile=/etc/expe/env
+# La credencial del remoto se pone a mano (de `expe`, modo 600); nunca va al repo ni a un chat.
+Environment=RCLONE_CONFIG=/etc/expe/rclone.conf
+ExecStart=/bin/sh /opt/expe/scripts/volcado_diario.sh
+# El latido externo (Healthchecks.io): el chequeo se llama `expe-dump`. El `-` hace que un fallo del latido no cambie el de la unit.
+ExecStopPost=-/opt/expe/.venv/bin/python -m latido %n
+StandardOutput=journal
+StandardError=journal

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo or textos.TITULO_ALTA_CONFIRMAR }}{% endblock %}
+{% block contenido %}
+<div class="pantalla-paso">
+  <h1>{{ titulo or textos.ALTA_CONFIRMAR_TITULO }}</h1>
+
+  {# Solo el número, sin volver a decir "Encontré un expediente en...": eso
+     ya se dijo en la pantalla anterior, y repetirlo se leía como empezar de
+     nuevo. El número alcanza para saber qué se está confirmando.
+
+     `info` llega solo cuando el link de verificación venció y se reofrece el
+     mismo expediente: ahí sí hay algo que explicar antes de confirmar. #}
+  {% if info %}<div class="ficha">{{ info|parrafos }}</div>{% endif %}
+  <p class="ficha ficha--compacta">
+    {{ textos.ALTA_CONFIRMAR_EXPEDIENTE }}: <span class="iue">{{ iue }}</span></p>
+
+  {# La decisión, arriba y junta. A quién avisamos se lee antes de tocar el
+     botón. Sin botón del Poder Judicial: ese va en el paso anterior, donde la
+     persona todavía duda.
+
+     La acción y los campos vienen de afuera: la arma `_reofrecer` cuando el
+     enlace venció, y viajan dirección y número porque lo que sale es un pedido
+     nuevo del mismo expediente. #}
+  <p>{{ textos.ALTA_CONFIRMAR_DESTINO.format(email=email) }}</p>
+  <div class="acciones">
+    <form method="post" action="{{ accion }}">
+      {% if ocultos %}
+        <input type="hidden" name="email" value="{{ email }}">
+        <input type="hidden" name="iue" value="{{ iue }}">
+        {% if token_previo %}
+          <input type="hidden" name="token_previo" value="{{ token_previo }}">
+        {% endif %}
+      {% endif %}
+      <button type="submit" class="boton-accion">{{ boton or textos.ALTA_CONFIRMAR_BOTON }}</button>
+    </form>
+  </div>
+  {# Solo cuando es cierto: en el paso 3 el mail ya está verificado, y decir
+     "al confirmar te mandamos un mail" sería prometer uno que no sale. #}
+  {% if despues %}<p class="tenue">{{ despues }}</p>{% endif %}
+
+  {# Sin salida, quien tipeó mal el número queda encerrado en la
+     confirmación de un expediente que no es el suyo. #}
+  {% include "_volver.html" %}
+</div>
+{% endblock %}

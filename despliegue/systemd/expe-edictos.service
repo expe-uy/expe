@@ -1,0 +1,24 @@
+[Unit]
+Description=Bajada de la publicacion diaria de edictos (manana)
+# Si termina con error, avisa por el bot de prueba.
+OnFailure=expe-caido@%n.service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# ENDURECIMIENTO DE BAJO RIESGO (hallazgo 5 parte 3): las tres directivas que NO restringen qué se escribe.
+# Ninguna unit usa sudo ni `$HOME` ni comparte `/tmp` con otra, y todas corren como `expe` con el código en `/opt/expe`.
+# `ProtectSystem=strict` con `ReadWritePaths` NO entra acá: necesita medir qué escribe cada servicio en el servidor (fila para después
+# del lanzamiento).
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+Type=oneshot
+User=expe
+WorkingDirectory=/opt/expe
+EnvironmentFile=/etc/expe/env
+ExecStart=/opt/expe/.venv/bin/python -m archivo_edictos bajar
+# El latido externo (Healthchecks.io), con el resultado de esta corrida. El `-` hace que un fallo del latido no cambie el de la unit.
+ExecStopPost=-/opt/expe/.venv/bin/python -m latido %n
+StandardOutput=journal
+StandardError=journal

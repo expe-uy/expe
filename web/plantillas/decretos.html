@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{# Preguntas frecuentes en la cabecera, igual que en la portada: al pie sería
+   lo último que se lee. #}
+{% block faqs_href %}/v/{{ sus.token }}/faqs{% endblock %}
+{% block titulo %}{{ textos.TITULO_DECRETOS }}{% endblock %}
+{% block contenido %}
+  <p class="volver-arriba">
+    <a href="/v/{{ token }}">{{ volver }}</a></p>
+
+  {# La hora de generación va en el pie, una sola vez para toda
+     la página. Acá va la identidad del expediente y nada más. #}
+  <div class="ficha ficha--compacta">
+    <div class="cabezal">
+      <h1>{{ sus.alias }}</h1>
+      <span class="iue">{{ sus.iue }}</span>
+      {% if sus.sede %}<p class="tenue">{{ sus.sede | sede_legible }}</p>{% endif %}
+    </div>
+  </div>
+
+  {# Solo la LISTA. El texto de cada resolución se trae cuando la persona
+     abre una: traer todas de golpe serían decenas de consultas al PJ por
+     carga de página, y el texto no se guarda en ningún lado (R2). #}
+  <p class="tenue">{{ textos.DECRETOS_NOTA }}</p>
+
+  {% if decretos %}
+    <ul class="decretos">
+      {% for d in decretos %}
+        <li>
+          <a href="/v/{{ token }}/decreto/{{ d.decreto }}">
+            {{ textos.DECRETOS_LISTA_ITEM.format(fecha=(d.fecha | fecha_corta), numero=d.decreto) }}</a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>{{ textos.DECRETOS_VACIO }}</p>
+  {% endif %}
+
+  <div class="nota-abogado">
+    {# Primero a quién consultar, después el botón del PJ, que es la acción de
+       menor prioridad: arriba, lo que dice a quién consultar quedaría debajo
+       de algo que saca a la persona de la página.
+
+       La página no aclara que es el texto del expediente: el decreto ya se ve
+       como cita del juzgado, y la frase quedaría lejos del texto que describe. Los requisitos de la Defensoría están en la pregunta de
+       `/faqs`, y el pie enlaza ahí. #}
+    {{ textos.PIE_PAGINA|parrafos }}
+    {% if contactos %}<p>{{ contactos }}</p>{% endif %}
+    {% set iue = sus.iue %}{% include "_boton_pj.html" %}
+
+  </div>
+{% endblock %}
+{% block pie_generada %}{% include "_generada.html" %}{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{# La confirmación del alta de edictos por web.
+
+   El nombre a la vista antes de guardar nada, que es el paso que frena el
+   error de tipeo: la búsqueda hacia atrás es una sola por cuenta (R8), así que
+   un nombre mal escrito la gasta sin encontrar nada. El bot hace lo mismo.
+
+   Y es un post y no un enlace: lo que sigue crea el usuario y el seguimiento,
+   y un escáner de correo que hace GET a los enlaces del mensaje lo dispararía
+   solo. Es el mismo motivo que la baja en dos pasos (RFC 8058). #}
+
+{% block titulo %}{{ textos.EDICTOS_WEB_CONFIRMAR_TITULO }}{% endblock %}
+{% block contenido %}
+<div class="pantalla-paso">
+  <h1>{{ textos.EDICTOS_WEB_CONFIRMAR_TITULO }}</h1>
+
+  {# El nombre en su propia línea, en el escalón del título del día, y una segunda salida para corregirlo. #}
+  <div class="entrada">
+    <p>{{ textos.EDICTOS_WEB_CONFIRMAR_NOMBRE }}</p>
+    <h2 class="nombre-a-vigilar">{{ nombre }}</h2>
+    {{ textos.EDICTOS_WEB_CONFIRMAR_RESTO.format(homonimos=textos.homonimos(un_solo_apellido))|parrafos }}
+  </div>
+
+  <form method="post" action="/edictos/alta/verificar/{{ token }}">
+    <button type="submit" class="boton-accion">{{ textos.EDICTOS_WEB_CONFIRMAR_BOTON }}</button>
+  </form>
+  {# La segunda salida no activa nada: borra el pedido pendiente (que si no bloquea la dirección 48 horas) y vuelve a pedir el nombre. #}
+  <form method="post" action="/edictos/alta/verificar/{{ token }}/corregir" class="corregir">
+    <button type="submit" class="como-enlace boton-accion">{{ textos.EDICTOS_WEB_CORREGIR }}</button>
+  </form>
+</div>
+{% endblock %}

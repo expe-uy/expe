@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block titulo %}{{ textos.TITULO_ALTA_RECONOCER }}{% endblock %}
+{% block contenido %}
+<div class="pantalla-paso">
+  {# Primero la información, después la decisión. El título afirma lo que pasó
+     y la pregunta va abajo, pegada a los botones que la contestan: con la
+     pregunta arriba de los datos, habría que leerla antes de tener con qué
+     contestarla. #}
+  <h1>{{ titulo_reconocer or textos.ALTA_RECONOCER_TITULO }}</h1>
+
+  {# La ficha, renglón por renglón. `info` sale de `sesion.info_encontrado`,
+     el mismo bloque que manda el bot: la sede (con su dirección cuando la
+     tengamos), y el fragmento y la fecha, cada uno en su línea. Acá los
+     cortes son de contenido y no del ancho del mail, así que NO pasa por
+     `parrafos`, que junta las líneas: corridos, los tres datos se leían
+     apretados. #}
+  <div class="ficha">
+    {% for bloque in info.split("\n\n") %}
+      <p>{% for linea in bloque.split("\n") %}{{ linea }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+    {% endfor %}
+  </div>
+
+  {# El número y a quién avisamos, acá: el "Sí" da de alta, así que lo que se
+     está aceptando tiene que leerse ANTES de tocarlo.
+
+     El número es lo que se confirma, y va detrás del token del correo, igual
+     que en la página del expediente. #}
+  <p class="ficha ficha--compacta">
+    {{ textos.ALTA_CONFIRMAR_EXPEDIENTE }}: <span class="iue">{{ iue }}</span></p>
+  <p>{{ textos.ALTA_CONFIRMAR_DESTINO.format(email=email) }}</p>
+
+  {# Dos formularios y no dos links: los pasos siguientes actúan sobre el
+     pedido del link, y un escáner de correo que entra de casualidad no puede
+     dispararlos. El número y la dirección NO viajan en el formulario: salen
+     de la fila del pedido.
+
+     El texto del botón es el opt-in que queda guardado como prueba de
+     consentimiento (`destinos.optin_texto`, con la dirección y la fecha). No
+     es una etiqueta: es lo que queda escrito de que la persona aceptó, y por
+     eso dice qué acepta y no "Sí".
+
+     El token se llama `alta_token` y no `token`: `_volver.html` usa `token`
+     para el link al expediente, y este no es un token de vista. #}
+  {# Con «resultado primero» el título ya hace la pregunta y los botones la contestan. #}
+  {% if not resultado_primero %}<p class="pregunta">{{ textos.BOT_RECONOCES }}</p>{% endif %}
+  <div class="acciones">
+    <form method="post" action="/alta/verificar/{{ alta_token }}">
+      <button type="submit" class="boton-accion">{{ textos.ALTA_CONFIRMAR_BOTON }}</button>
+    </form>
+    <form method="post" action="/alta/verificar/{{ alta_token }}/no-seguro">
+      <button type="submit" class="secundario boton-accion">{{ textos.ALTA_BOTON_NO_SEGURO }}</button>
+    </form>
+  </div>
+  {# El Poder Judicial, acá y no en el paso siguiente. Esta es la pantalla
+     donde la persona todavía no sabe si el expediente es el suyo; en la de
+     confirmar ya contestó "Sí" y ofrecerle la carátula sería preguntarle de
+     nuevo. Va abajo de los dos botones: es la ayuda para contestar, no una
+     tercera respuesta. En otra pestaña, para no perder el alta. #}
+  <section class="alta__secundario">
+    {{ textos.ALTA_VER_CARATULA|parrafos }}
+    {% set nueva_solapa = true %}{% include "_boton_pj.html" %}
+  </section>
+
+</div>
+{% endblock %}

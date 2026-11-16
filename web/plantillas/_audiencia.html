@@ -1,0 +1,19 @@
+{# La audiencia que el decreto convoca. Solo con día y mes; la hora se dice o se avisa que no se pudo leer. Con opt-in: ni calendario ni recordatorio sin hora. #}
+{% if a %}
+  <div class="limite audiencia">
+    {# Su propio encabezado, así quien salta por encabezados la encuentra. #}
+    <h3 class="audiencia__titulo">{{ textos.AUDIENCIA_ENCABEZADO }}</h3>
+    <p>{{ a.frase }}</p>
+    {% if a.con_hora %}
+      <p><a class="boton boton-accion" href="/v/{{ token }}/audiencia/{{ a.uid }}.ics">{{ textos.AUDIENCIA_CALENDARIO }}</a></p>
+      <form method="post" action="/v/{{ token }}/audiencia/{{ a.uid }}/recordar">
+        <fieldset><legend>{{ textos.AUDIENCIA_RECORDARMELA }}</legend>
+          {% for k, rotulo in textos.AUDIENCIA_ANTES.items() %}
+            <label><input type="checkbox" name="antes" value="{{ k }}"> {{ rotulo }}</label>
+          {% endfor %}
+        </fieldset>
+        <button type="submit" class="boton-accion secundario">{{ textos.AUDIENCIA_RECORDARMELA }}</button>
+      </form>
+    {% endif %}
+  </div>
+{% endif %}

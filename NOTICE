@@ -1,0 +1,19 @@
+expe
+Copyright (c) 2026 Federico Seineldin
+
+El código de este repositorio se distribuye bajo la Licencia Pública de la Unión
+Europea, versión 1.2 (EUPL-1.2). El texto oficial está en LICENSE.
+SPDX-License-Identifier: EUPL-1.2
+
+Los textos para la persona y el glosario (las explicaciones, las preguntas
+frecuentes y el glosario que contienen textos.py, web/glosario.py y scripts/movimientos.py) se pueden
+usar además bajo Creative Commons Atribución 4.0 Internacional (CC BY 4.0). El
+texto oficial está en LICENSE-CC-BY-4.0.txt. La atribución pedida es:
+«expe (https://expe.com.uy), CC BY 4.0».
+
+expe no es un servicio oficial del Poder Judicial de Uruguay. Los datos que
+muestra salen de la consulta pública del Poder Judicial y de la publicación
+diaria de edictos; este repositorio no incluye ninguno de esos datos.
+
+Dependencias: las de requirements.txt y requirements-dev.txt, cada una con su
+propia licencia.

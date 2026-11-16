@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block titulo %}{{ textos.TITULO_QUE_ES }}{% endblock %}
+{% block contenido %}
+  <h1>{{ textos.QUE_ES_TITULO }}</h1>
+
+  {# «Abrir todas las respuestas» arriba de todo, justo después del título.
+     ABRIR TODAS: con el acordeón, el buscador del navegador no
+     encuentra el texto plegado en varios navegadores. Abiertas, la página es
+     texto común y el buscador las encuentra en cualquiera, porque el texto está
+     dibujado. Es un enlace y no un botón: sin JavaScript. #}
+  <p class="faq-todas"><a href="{{ ('/v/' ~ token ~ '/faqs') if token else '/faqs' }}{{ '' if todas else '?todas=1' }}">{{
+    textos.FAQ_PLEGAR_TODAS if todas else textos.FAQ_ABRIR_TODAS }}</a></p>
+  {# El ancla se arma una sola vez, acá, y la usan el cuerpo y los enlaces de
+     los textos: con dos cálculos los `href` y los `id` serían el mismo hecho
+     escrito dos veces. Sale del título (`textos.ancla_faq`), así
+     que agregar una pregunta no mueve las demás. #}
+  {% set grupos = [] %}
+  {% for titulo, pares in textos.FAQ_AGRUPADA %}
+    {% set filas = [] %}
+    {% for pregunta, respuesta in pares %}
+      {% set _ = filas.append((textos.ancla_faq(pregunta), pregunta, respuesta)) %}
+    {% endfor %}
+    {% set _ = grupos.append((loop.index, titulo, filas)) %}
+  {% endfor %}
+
+  {# Acordeón con `<details>` y `<summary>`, HTML nativo y sin JavaScript:
+     no hace falta ningún script, funciona con los scripts apagados y el plegado
+     lo anuncia el navegador sin que nosotros escribamos nada.
+
+     Sin índice de dos niveles: con todo plegado, la lista de preguntas
+     ES la página. Un índice encima sería la misma lista dos veces.
+
+     Ninguna queda abierta: con una abierta, las de abajo arrancan corridas y
+     la primera pesa más que las demás sin que nadie lo haya decidido.
+
+     La pregunta va en el `summary`, o sea SIEMPRE VISIBLE, y con ella las
+     anclas: el `id` de cada pregunta va en el `<details>` y las viejas `pN` en
+     un `<span>` adentro del `summary`. Así un enlace directo cae en la
+     pregunta, se vea abierta o cerrada. #}
+  {% for g, titulo, filas in grupos %}
+    <h2 class="faq-grupo" id="g{{ g }}">{{ titulo }}</h2>
+    {% for n, pregunta, respuesta in filas %}
+      <details class="faq" id="{{ n }}"{% if todas or pregunta == abrir %} open{% endif %}>
+        {# Las anclas viejas: `/que-es#p22` redirige acá con el
+           fragmento intacto, y tiene que caer en la misma pregunta. Van en el
+           `summary` para que existan también con la pregunta cerrada. #}
+        <summary>{% for vieja in textos.anclas_anteriores(pregunta) %}<span id="{{ vieja }}"></span>{% endfor %}{% for extra in textos.anclas_extra(pregunta) %}<span id="{{ extra }}"></span>{% endfor %}<h3>{{ pregunta }}</h3></summary>
+        <div class="faq__respuesta">{{ respuesta|parrafos_con_anclas(pregunta) }}
+          {% set mas = textos.FAQ_MAS_DETALLE.get(pregunta) %}
+          {% if mas and not token %}{% for ruta, nombre, endpoint in paginas_publicas if endpoint == mas %}
+            <p class="faq__mas">{{ textos.FAQ_MAS_DETALLE_ROTULO }} <a href="{{ ruta }}">{{ nombre }}</a></p>
+          {% endfor %}{% endif %}
+        </div>
+      </details>
+    {% endfor %}
+  {% endfor %}
+
+
+
+  {# La misma faq para las máquinas: buscadores y asistentes leen FAQPage.
+     Se arma una vez desde `textos.FAQ` en `web/app.py`, así que no puede
+     decir algo distinto de lo que se ve arriba. #}
+  <script type="application/ld+json">{{ faq_jsonld }}</script>
+
+
+  {% include "_volver.html" %}
+{% endblock %}

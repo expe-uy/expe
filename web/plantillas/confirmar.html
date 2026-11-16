@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+  <h1>{{ titulo }}</h1>
+    {# `parrafos` y NO `pre-wrap`.
+
+     Los textos de `textos.py` traen el corte duro a los ~70 caracteres porque
+     el mail es de ancho fijo, y el bot los necesita así. En HTML ese corte no
+     significa nada: la frase se parte donde terminaba la línea del mail y no
+     donde termina la columna, y queda "Lo anotamos porque / queremos
+     armarlo". El ancho es del MEDIO, no del texto.
+
+     Es el mismo problema que resuelve `reflow` para Telegram. #}
+  {{ cuerpo|parrafos }}
+  {# El GET solo muestra esto; ejecuta el POST. En la baja y en apagar los
+     edictos, ese POST es también el de `List-Unsubscribe-Post`. #}
+  <form method="post" action="{{ accion }}">
+    <button type="submit" class="boton-accion">{{ boton }}</button>
+  </form>
+  {# Una segunda salida, más grande y más lejos: en la página de la baja,
+     borrar todo. Va debajo y con su título, para que no se toque creyendo que
+     es la baja; y su botón no borra, manda el correo que confirma. #}
+  {# El bloque de borrar, separado como la «otra puerta» (línea arriba y aire): pegado al botón de la baja, la distancia diría que es la misma cosa. #}
+  {% if otra %}
+  <section class="otra-puerta">
+    <h2>{{ otra.titulo }}</h2>
+    {{ otra.cuerpo|parrafos }}
+    <form method="post" action="{{ otra.accion }}">
+      <button type="submit" class="secundario boton-accion">{{ otra.boton }}</button>
+    </form>
+  </section>
+  {% endif %}
+{% endblock %}

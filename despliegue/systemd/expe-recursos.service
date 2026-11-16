@@ -1,0 +1,18 @@
+[Unit]
+Description=Avisos de certificado, disco y memoria
+OnFailure=expe-caido@%n.service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+Type=oneshot
+User=expe
+WorkingDirectory=/opt/expe
+EnvironmentFile=/etc/expe/env
+ExecStart=/opt/expe/.venv/bin/python -m vigilancia_recursos
+ExecStopPost=-/opt/expe/.venv/bin/python -m latido %n
+StandardOutput=journal
+StandardError=journal

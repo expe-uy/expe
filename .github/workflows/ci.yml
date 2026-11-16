@@ -1,0 +1,82 @@
+# Integración continua: corre la suite entera contra un PostgreSQL 17 real.
+# Los roles y las bases de "Precondiciones" existen para que no se saltee en silencio ningún test que usa la base.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    # los documentos solos no corren la suite
+    paths-ignore:
+      - "informes/**"
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:5432/expe_integracion
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Dependencias (con versión fija)
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Cliente de PostgreSQL 17 (el pg_dump de la versión del servicio)
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Precondiciones de la base (los roles y las bases de prueba)
+        run: |
+          psql -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          create role admin nologin;
+          create role expe nologin;
+          create role expe_lectura nologin;
+          create database expe_integracion;
+          create database expe_prueba;
+          SQL
+
+      - name: Los hooks del repo (solo si el repositorio los trae)
+        if: ${{ hashFiles('scripts/hooks/**') != '' }}
+        run: git config core.hooksPath scripts/hooks
+
+      - name: Ningún número de expediente real en lo versionado (solo los de ejemplo)
+        run: python scripts/verificar.py --r5
+
+      - name: La suite entera, incluido el camino real de las migraciones
+        run: |
+          set +e
+          python -m pytest -q --no-header -p no:cacheprovider tests/ -rsfE | tee pytest-salida.txt
+          codigo=${PIPESTATUS[0]}
+          python scripts/resumen_pytest.py pytest-salida.txt >> "$GITHUB_STEP_SUMMARY"
+          python scripts/resumen_pytest.py pytest-salida.txt --anotaciones
+          exit $codigo

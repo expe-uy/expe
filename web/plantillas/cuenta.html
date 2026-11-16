@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{# La página de la cuenta. Un índice de los expedientes de quien entra por correo, con el alias que
+   la persona eligió y el enlace propio de cada uno. Sin IUE ni carátula (R1). #}
+{% block titulo %}{{ textos.TITULO_CUENTA }}{% endblock %}
+{% block contenido %}
+  <h1>{{ textos.TITULO_CUENTA }}</h1>
+  {% if expedientes %}
+    <p>{{ textos.CUENTA_INTRO }}</p>
+    <ul class="enlaces-publicos">
+      {% for e in expedientes %}
+        {# «Expediente 1 · Juzgado Letrado de Ejemplo de 2º Turno · Último movimiento:». Sin IUE ni carátula (R1). #}
+        <li><a href="{{ e.enlace }}">{{ e.alias }}</a>{% if e.sede %} · {{ e.sede }}{% endif %}{% if e.ultimo %} · {{ textos.ENCONTRADO_ULTIMO.format(fecha=e.ultimo) }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>{{ textos.CUENTA_VACIA }}</p>
+  {% endif %}
+{% endblock %}
+{% block pie_generada %}{% include "_generada.html" %}{% endblock %}

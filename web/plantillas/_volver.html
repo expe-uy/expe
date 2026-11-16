@@ -1,0 +1,15 @@
+{# La salida de cualquier página, en un solo lugar.
+
+   A dónde vuelve NO es lo mismo siempre: con token la persona está mirando su
+   expediente y quiere volver a él; sin token está en la parte pública y lo
+   que hay atrás es la portada. Escrito en cada plantilla, eso son siete
+   decisiones que en un año dicen cosas distintas.
+
+   Va al final del contenido y en secundario: es la salida, no la acción. #}
+<p class="volver">
+  {% if token %}
+    <a class="boton secundario boton-accion" href="/v/{{ token }}">{{ textos.VOLVER_AL_EXPEDIENTE }}</a>
+  {% else %}
+    <a class="boton secundario boton-accion" href="/">{{ textos.VOLVER_A_LA_PORTADA }}</a>
+  {% endif %}
+</p>

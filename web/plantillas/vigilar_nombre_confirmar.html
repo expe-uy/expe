@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{# El nombre a la vista antes de guardar nada. Es el paso que frena el
+   error de tipeo, y es un POST: lo que sigue guarda y pide la búsqueda. #}
+
+{% block faqs_href %}/v/{{ token }}/faqs{% endblock %}
+{% block titulo %}{{ textos.EDICTOS_WEB_CONFIRMAR_TITULO }}{% endblock %}
+{% block contenido %}
+  <h1>{{ textos.EDICTOS_WEB_CONFIRMAR_TITULO }}</h1>
+
+  <div class="entrada">
+    {{ textos.EDICTOS_WEB_CONFIRMAR.format(
+         nombre=nombre, homonimos=textos.homonimos(un_solo_apellido), canal=canal)|parrafos }}
+  </div>
+
+  {# El alias se pide acá, en el alta, igual que en el bot:
+     es lo que el aviso puede decir sin decir el nombre, y con dos nombres
+     vigilados el aviso los distingue por él. La pregunta es la misma constante
+     que el bot; lo propio de la página es la etiqueta del campo, porque
+     un párrafo no es una etiqueta. #}
+  <form method="post" action="/v/{{ token }}/vigilar/confirmar" class="ficha alta__form" novalidate>
+    {% if error_alias %}
+      <div class="destacado error-campo" id="error-alta" role="alert" tabindex="-1" data-foco>{{ error_alias|parrafos }}</div>
+    {% endif %}
+    <input type="hidden" name="apellidos" value="{{ apellidos }}">
+    <input type="hidden" name="nombres" value="{{ nombres }}">
+    <div class="entrada">{{ textos.EDICTOS_PREGUNTA_ALIAS|parrafos }}</div>
+    <div class="campo">
+      <label for="alias">{{ textos.EDICTOS_WEB_ALIAS }}</label>
+      <input type="text" id="alias" name="alias" value="{{ alias }}"
+             aria-required="true" maxlength="{{ max_alias }}" spellcheck="false"{% if error_alias %} aria-invalid="true" aria-describedby="error-alta"{% endif %}>
+    </div>
+    <button type="submit" class="boton-accion">{{ textos.EDICTOS_WEB_CONFIRMAR_BOTON }}</button>
+  </form>
+  <script src="/static/foco.js" defer></script>
+{% endblock %}

@@ -1,0 +1,17 @@
+{# Los datos de contacto del juzgado (`juzgados.datos`). Una línea por dato.
+
+   "Tel: 1907 Interno 7771", con `tel:` en la central sola, porque el interno
+   se marca después de que atienden. Lo que no tiene forma de teléfono va tal
+   cual y sin enlace: un enlace que marca mal es peor que ninguno. El formato
+   sale de las mismas constantes que el bot (filtro `telefono`). #}
+{# La marca va arriba de los datos: se lee antes de decidir ir. #}
+{% if juzgado.suprimida %}<span class="juzgado-linea aviso">{{ textos.JUZGADO_SUPRIMIDA }}</span>{% endif %}
+{# EL MAPA, «(mapa)» chico al costado de la ciudad: es corto y no se parte (`white-space: nowrap`). En el bot
+   va aparte. #}
+{# Los que se atienden en otra sede lo dicen arriba de la dirección. #}
+{% if juzgado.atendido_en %}<span class="tenue juzgado-linea">{{ textos.JUZGADO_SE_ATIENDE_EN }}</span><span class="tenue juzgado-linea">{{ juzgado.atendido_en }}</span>{% endif %}
+{% if juzgado.direccion %}<span class="tenue juzgado-linea">{{ juzgado.direccion }} <a class="mapa-chico" href="{{ juzgado.direccion | enlace_mapa }}" rel="noreferrer" target="_blank" aria-label="{{ textos.JUZGADO_MAPA }}">{{ textos.JUZGADO_MAPA_PAGINA }}</a></span>{% endif %}
+{% for t in juzgado.telefonos %}<span class="tenue juzgado-linea">{{ t | telefono }}</span>{% endfor %}
+{% if juzgado.mail %}<span class="tenue juzgado-linea">{{ textos.JUZGADO_CORREO.split("{correo}")[0] }}<a href="mailto:{{ juzgado.mail }}">{{ juzgado.mail }}</a></span>{% endif %}
+{% if juzgado.horario %}<span class="tenue juzgado-linea">{{ juzgado | linea_horario }}</span>{% elif juzgado.horario_por_telefono and juzgado.telefonos %}<span class="tenue juzgado-linea">{{ textos.JUZGADO_HORARIO_POR_TELEFONO }}</span>{% endif %}
+{% if juzgado.suprimida and juzgado.vecinas %}<span class="tenue juzgado-linea">{{ juzgado.vecinas | linea_vecinas }}</span>{% endif %}

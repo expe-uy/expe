@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}{{ textos.TITULO_ALTA_NO_RECONOCE }}{% endblock %}
+{% block contenido %}
+<div class="pantalla-paso">
+  <h1>{{ textos.ALTA_NO_RECONOCE_TITULO }}</h1>
+  {{ textos.ALTA_NO_RECONOCE|parrafos }}
+
+  {# El número y a quién avisamos, porque desde acá también se da de alta: el botón de abajo
+     es el mismo opt-in que el de la otra pantalla, y un consentimiento que no dice a qué se
+     aplica no es consentimiento. #}
+  <p class="ficha ficha--compacta">
+    {{ textos.ALTA_CONFIRMAR_EXPEDIENTE }}: <span class="iue">{{ iue }}</span></p>
+  <p>{{ textos.ALTA_CONFIRMAR_DESTINO.format(email=email) }}</p>
+
+  <div class="acciones">
+    {# Otra pestaña: esta pantalla se abre desde el sitio, en un navegador
+       normal, y la persona tiene que poder volver a esta. #}
+    {% set nueva_solapa = true %}{% include "_boton_pj.html" %}
+    {# Las dos salidas cuelgan del pedido del link. "Es el mío" sigue sin
+       volver a buscar; "otro número" libera la dirección y pide un mail
+       nuevo, porque cambiar el número sobre el mismo link dejaría consultar
+       número tras número con una sola casilla. #}
+    <form method="post" action="/alta/verificar/{{ alta_token }}">
+      <button type="submit" class="secundario boton-accion">{{ textos.ALTA_CONFIRMAR_BOTON }}</button>
+    </form>
+    <form method="post" action="/alta/verificar/{{ alta_token }}/otro-numero">
+      <button type="submit" class="secundario boton-accion">{{ textos.ALTA_BOTON_OTRO_NUMERO }}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

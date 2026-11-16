@@ -1,0 +1,10 @@
+[Unit]
+Description=Avisos de certificado, disco y memoria, una vez por día
+
+[Timer]
+OnCalendar=*-*-* 08:15:00 America/Montevideo
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

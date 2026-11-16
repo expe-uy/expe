@@ -1,0 +1,18 @@
+{# La línea de las fechas, en un solo lugar. La usan el bloque de cada
+   edicto y la pantalla que no pudo leer ninguna publicación: las dos dicen lo
+   mismo porque es el mismo hecho, y las fechas salen del aviso sin consultar
+   nada. Nuestro sujeto y el rango, no las fechas sueltas: son las
+   publicaciones en las que NOSOTROS lo encontramos, y decir "se publicó" le
+   atribuiría a la fuente lo que es nuestro. #}
+{% macro encontrado(fechas) %}
+  {% set dias = fechas | sort %}
+  {# La FECHA es el dato de esa línea y va en peso medio. Sale de `fecha_corta` (un `date` formateado), nunca de un dato de alguien: `| safe` es seguro porque solo entran constantes de `textos`, el número de publicaciones y fechas, y el único HTML es el `<strong>` que armamos acá. #}
+  <p class="fecha-dia">{% if dias | length == 1 %}{{
+    textos.EDICTOS_PAGINA_ENCONTRADO_UNA.replace("{desde}", "<strong>" ~ (dias[0] | fecha_corta) ~ "</strong>") | safe
+  }}{% else %}{{
+    textos.EDICTOS_PAGINA_ENCONTRADO
+      .replace("{veces}", textos.EDICTOS_PAGINA_PUBLICACIONES.replace("{n}", dias | length | string))
+      .replace("{desde}", "<strong>" ~ (dias[0] | fecha_corta) ~ "</strong>")
+      .replace("{hasta}", "<strong>" ~ (dias[-1] | fecha_corta) ~ "</strong>") | safe
+  }}{% endif %}</p>
+{% endmacro %}

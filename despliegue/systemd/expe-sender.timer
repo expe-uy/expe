@@ -1,0 +1,18 @@
+[Unit]
+Description=Despacha la cola de envios
+
+[Timer]
+# La zona va PEGADA al OnCalendar, que es donde systemd la acepta: no existe
+# una clave `Timezone=` en [Timer], y una clave inventada no falla, se ignora
+# con un warning en el journal y el timer dispara en la hora del servidor.
+# Requiere systemd >= 252; en uno más viejo hay que poner el server en
+# America/Montevideo con timedatectl.
+OnCalendar=*-*-* *:00/15:00 America/Montevideo
+# Recupera la corrida perdida si el servidor estuvo caído. Es lo que launchd
+# no puede hacer con la máquina apagada.
+Persistent=true
+# Dispersa el arranque para no pegarle al PJ en el segundo exacto.
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,13 @@
+# Herramientas de verificación, también con versión fija.
+#
+# Instalar con:  pip install -r requirements.txt -r requirements-dev.txt
+
+pytest==9.1.1             # la suite
+pglast==8.4               # parser de PostgreSQL: valida el SQL sin servidor
+
+# Chequeos de accesibilidad con un navegador real (el navegador se instala aparte: python -m playwright install chromium)
+playwright==1.64.1
+axe-playwright-python==0.1.8   # trae axe.min.js empaquetado
+pyee==14.0.0
+greenlet==3.5.6
+pyflakes==3.4.0                # nombres sin definir, que solo se ven al correr una rama poco usada
