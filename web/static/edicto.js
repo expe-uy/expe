@@ -45,26 +45,60 @@
     var plantilla = que === "juzgado" ? sinJuzgado : (propia || error);
     return plantilla ? plantilla.innerHTML : "";
   }
-  /* `data-pj-pedido` en el bloque de la pregunta gobierna de CSS las tres
-     caras del botón: sin pedir se ve el botón; pidiendo, la línea de espera;
-     con la respuesta, ninguna de las dos. Y el botón se va al pedir, así que
-     nadie puede gastar dos preguntas del tope por la misma respuesta. */
+  /* Sin pedir se ve el botón; pidiendo, la línea de espera (su `hidden`); con la
+     respuesta, ninguna de las dos. `data-pj-pedido` saca el botón al pedir, así
+     que nadie puede gastar dos preguntas del tope por la misma respuesta. */
+  function espera_de(zona, ver) {
+    var linea = zona.parentNode.querySelector(".pj-espera");
+    if (!linea) { return; }
+    if (ver) { linea.removeAttribute("hidden"); } else { linea.setAttribute("hidden", ""); }
+  }
   function abrir(zona) {
+    espera_de(zona, true);
     zona.setAttribute("aria-busy", "true");
     zona.parentNode.setAttribute("data-pj-pedido", "si");
   }
   function cerrar(zona, html) {
+    espera_de(zona, false);
     zona.innerHTML = html;
     zona.setAttribute("aria-busy", "false");
     zona.setAttribute("data-lleno", "si");
+    zona.removeAttribute("data-error");
     zona.parentNode.setAttribute("data-pj-pedido", "listo");
+  }
+  /* Con error la zona dice «podés volver a probar»: el botón vuelve, DESPUÉS del mensaje en el orden de lectura (se
+     mueve el mismo botón, con su oyente), y apretarlo pide de nuevo sin recargar. */
+  function fallado(zona, html) {
+    cerrar(zona, html);
+    zona.setAttribute("data-error", "si");
+    var pregunta = zona.parentNode, boton = pregunta.querySelector("[data-pj-que]");
+    pregunta.removeAttribute("data-pj-pedido");
+    if (boton) { pregunta.insertBefore(boton, zona.nextSibling); }
+  }
+  function reabrir(zona) {
+    zona.removeAttribute("data-lleno");
+    zona.removeAttribute("data-error");
+    zona.innerHTML = "";
+  }
+  /* El servidor también contesta el error ya dibujado: `fallo` dice en qué preguntas. */
+  function recibida(zona, grupo, que) {
+    var mal = grupo.fallo && grupo.fallo.indexOf(que) >= 0;
+    (mal ? fallado : cerrar)(zona, grupo[que]);
+  }
+  /* Lo que falta contestar. Al reintentar, una respuesta buena de otro edicto no se borra ni se vuelve a pedir. */
+  function sin_respuesta(que) {
+    var i, salida = [], todas = zonas(que);
+    for (i = 0; i < todas.length; i++) {
+      if (!todas[i].getAttribute("data-lleno") || todas[i].getAttribute("data-error")) { salida.push(todas[i]); }
+    }
+    return salida;
   }
   /* Lo que no se llenó con la respuesta, con el estado que corresponda: una
      zona que se queda esperando es la espera infinita que no puede haber. */
-  function completar(que) {
-    var i, todas = zonas(que);
+  function completar(que, todas) {
+    var i;
     for (i = 0; i < todas.length; i++) {
-      if (!todas[i].getAttribute("data-lleno")) { cerrar(todas[i], perdido(que, todas[i])); }
+      if (!todas[i].getAttribute("data-lleno")) { fallado(todas[i], perdido(que, todas[i])); }
     }
     /* Al llegar la respuesta el botón desaparece; el foco se lleva a la primera respuesta, para que no quede lejos de donde estaba la persona
         (`tabindex="-1"`: se puede enfocar sin entrar en el orden del teclado). */
@@ -82,13 +116,13 @@
      que no vuelva deja sus zonas con su estado. */
   function preguntar(que) {
     var terminado = false;
-    var i, todas = zonas(que);
-    for (i = 0; i < todas.length; i++) { abrir(todas[i]); }
+    var i, todas = sin_respuesta(que);
+    for (i = 0; i < todas.length; i++) { reabrir(todas[i]); abrir(todas[i]); }
 
     function fallar() {
       if (terminado) { return; }
       terminado = true;
-      completar(que);
+      completar(que, todas);
     }
     function pedir(desde) {
       var control = typeof window.AbortController === "function" ? new AbortController() : null;
@@ -105,9 +139,9 @@
           window.clearTimeout(reloj);
           datos.grupos.forEach(function (g) {
             var zona = document.getElementById("pj-" + que + "-" + g.edicto);
-            if (zona && g[que]) { cerrar(zona, g[que]); }
+            if (zona && g[que]) { recibida(zona, g, que); }
           });
-          if (datos.siguiente) { pedir(datos.siguiente); } else { terminado = true; completar(que); }
+          if (datos.siguiente) { pedir(datos.siguiente); } else { terminado = true; completar(que, todas); }
         })
         .catch(function () { window.clearTimeout(reloj); fallar(); });
     }
@@ -118,7 +152,7 @@
        esos datos se pide entera. */
     var gastada = false;
     function pedirUno(k) {
-      if (k >= todas.length) { terminado = true; completar(que); return; }
+      if (k >= todas.length) { terminado = true; completar(que, todas); return; }
       var zona = todas[k], control = typeof window.AbortController === "function" ? new AbortController() : null;
       var reloj = window.setTimeout(function () {
         if (control) { control.abort(); }
@@ -157,7 +191,7 @@
           if (datos.grupos.length) { gastada = true; }
           datos.grupos.forEach(function (g) {
             var z = document.getElementById("pj-" + que + "-" + g.edicto);
-            if (z && g[que]) { cerrar(z, g[que]); }
+            if (z && g[que]) { recibida(z, g, que); }
           });
           pedirUno(k + 1);
       }
@@ -217,6 +251,7 @@
           cuerpo.innerHTML = datos.html;
           cuerpo.setAttribute("aria-busy", "false");
           enlazar();
+          if (window.expeGlosario) { window.expeGlosario(); }
         })
         .catch(perder);
     }

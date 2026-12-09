@@ -16,13 +16,32 @@ SUFIJOS_DE_PRUEBA = ("_test", "_integracion", "_prueba")
 # (`expe_integracion`) dos corridas de tests desde carpetas distintas se borrarían el esquema a mitad de camino (un rojo que no es de nadie). El nombre sale de la carpeta (su nombre más ocho letras de un hash de su ruta completa,
 # así que dos carpetas con el mismo nombre no coinciden), termina en `_test` para que la guarda de `es_base_de_prueba` la acepte, y la base se crea sola y se migra
 # en la fixture `base` de `tests/test_integracion.py`. `DATABASE_URL_TEST` en el entorno sigue mandando: es lo que usa el CI.
+def sufijo_de_trabajador():
+    """Con `pytest -n`, cada worker (`gw0`, `gw1`...) tiene su propia base: las fixtures hacen `drop schema public cascade` y dos workers sobre la misma se pisarían. Sin xdist, vacío."""
+    import os
+    trabajador = os.environ.get("PYTEST_XDIST_WORKER", "")
+    return f"_{trabajador}" if trabajador else ""
+
+
+def propia_de_la_carpeta(nombre, raiz=None):
+    """Un nombre de base (o de rol) que un test crea y borra, propio de esta carpeta: `expe_<nombre>_<hash8>_prueba`.
+
+    Un nombre fijo es el mismo para todas las carpetas, y un cierre y el catálogo corren a la vez en worktrees distintos: uno
+    le borra la base al otro a mitad del test. Termina en `_prueba` para que `es_base_de_prueba` la acepte."""
+    import hashlib
+    import pathlib
+    ruta = pathlib.Path(raiz or pathlib.Path(__file__).parent).resolve()
+    huella = hashlib.sha1(bytes(str(ruta), "utf-8")).hexdigest()[:8] + sufijo_de_trabajador()
+    return f"expe_{nombre}_{huella}_prueba"
+
+
 def nombre_de_base_de_prueba(raiz):
     import hashlib
     import pathlib
     import re
     ruta = pathlib.Path(raiz).resolve()
     carpeta = re.sub(r"[^a-z0-9]+", "_", ruta.name.lower()).strip("_")[:30] or "w"
-    return f"expe_{carpeta}_{hashlib.sha1(str(ruta).encode()).hexdigest()[:8]}_test"
+    return f"expe_{carpeta}_{hashlib.sha1(str(ruta).encode()).hexdigest()[:8]}{sufijo_de_trabajador()}_test"
 
 
 def borrar_base_de_prueba(raiz, entorno=None):
@@ -100,4 +119,29 @@ def nombre_de_base(dsn):
 
 def es_base_de_prueba(dsn):
     return nombre_de_base(dsn).endswith(SUFIJOS_DE_PRUEBA)
+
+
+def migrar_pendientes(dsn):
+    """Pone al día una base de pruebas con las migraciones que le faltan, para que una migración nueva no frene el cierre por una base local atrasada.
+
+    Solo si el nombre de la base termina en `_test`: con `_integracion`, `_prueba` u otra, no toca nada (la de desarrollo tiene expedientes reales, R6).
+    Cada migración es idempotente y se corre con su propio guion. Devuelve los nombres que aplicó."""
+    if not nombre_de_base(dsn).endswith("_test"):
+        return []
+    import os
+    import pathlib
+    import subprocess
+    import sys
+
+    import psycopg
+    import esquema
+    with psycopg.connect(dsn) as conn:
+        if not conn.execute("select to_regclass('public.expedientes')").fetchone()[0]:
+            return []
+        faltan = esquema.faltan(conn)
+    raiz = pathlib.Path(__file__).resolve().parent
+    for nombre in faltan:
+        subprocess.run([sys.executable, str(raiz / "db" / "migraciones" / f"{nombre}.py")],
+                       env={**os.environ, "DATABASE_URL": dsn}, check=True, capture_output=True)
+    return faltan
 

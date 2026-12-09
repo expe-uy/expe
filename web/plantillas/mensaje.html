@@ -12,7 +12,20 @@
      armarlo". El ancho es del MEDIO, no del texto.
 
      Es el mismo problema que resuelve `reflow` para Telegram. #}
-  {{ cuerpo|parrafos }}
+  {# El documento de un edicto que no se pudo traer lleva un enlace adentro del texto, que `parrafos` no arma. #}
+  {% if sin_documento %}
+    {% import "_edicto_pj.html" as pj with context %}
+    {{ pj.error_consulta({"grupo": {"ficha": sin_documento}}) }}
+  {% else %}
+    {{ cuerpo|parrafos }}
+  {% endif %}
+
+  {# La 404 no es una pantalla vacía: las formas de empezar, que arma `pagina_de_error` con las llaves de la
+     portada. La barra es decorativa, como en la línea de instalar. #}
+  {% if salidas %}
+  <p class="salidas-404">{{ textos.NO_ENCONTRADA_EMPEZAR }}
+    {% for href, rotulo in salidas %}<a href="{{ href }}">{{ rotulo }}</a>{% if not loop.last %} <span aria-hidden="true">|</span> {% endif %}{% endfor %}</p>
+  {% endif %}
 
   {# La confirmación de un alta por correo lleva, al final, la línea de instalar: es donde sirve, y solo a quien ya
      se dio de alta. Los dos enlaces van a la pregunta frecuente de cómo instalarlo; la barra es decorativa. #}
@@ -21,6 +34,20 @@
     <a href="/faqs?abrir={{ textos.ANCLA_FAQ_INSTALAR }}#{{ textos.ANCLA_FAQ_ANDROID }}">{{ textos.ALTA_INSTALAR_ANDROID }}</a>
     <span aria-hidden="true">|</span>
     <a href="/faqs?abrir={{ textos.ANCLA_FAQ_INSTALAR }}#{{ textos.ANCLA_FAQ_IPHONE }}">{{ textos.ALTA_INSTALAR_IPHONE }}</a></p>
+  {% endif %}
+
+  {# «Revisá tu correo»: la salida de quien no recibe el correo o tipeó mal la dirección. #}
+  {% if no_llega %}
+  <p class="tenue">{{ textos.ALTA_PEDIDA_NO_LLEGA }} <a href="{{ no_llega }}">{{ textos.ALTA_PEDIDA_OTRA_DIRECCION }}</a></p>
+  {% endif %}
+
+  {# El correo que no salió: «Probar de nuevo» manda el mismo pedido otra vez, con lo que ya se escribió. Por POST, y el
+     número no va en la dirección. #}
+  {% if reintentar %}
+  <form method="post" action="{{ reintentar.accion }}" class="reintentar">
+    {% for nombre, valor in reintentar.campos %}<input type="hidden" name="{{ nombre }}" value="{{ valor }}">{% endfor %}
+    <button type="submit" class="boton-accion">{{ textos.ALTA_NO_SALIO_REINTENTAR }}</button>
+  </form>
   {% endif %}
 
   {% include "_volver.html" %}

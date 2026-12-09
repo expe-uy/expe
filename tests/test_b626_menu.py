@@ -23,7 +23,8 @@ def _sin_chromium():
 _MOTIVO = _sin_chromium()
 pytestmark = pytest.mark.skipif(_MOTIVO is not None, reason=_MOTIVO or "")
 
-ENLACES = ["Sobre expe", "Preguntas frecuentes", "Contacto"]
+# B936 suma «Seguir un expediente» primero, con el alta abierta (como la sirven estos escenarios).
+ENLACES = ["Seguir un expediente", "Sobre expe", "Preguntas frecuentes", "Contacto"]
 
 
 def _servir(ruta):
@@ -41,12 +42,13 @@ def _servir(ruta):
     return f"http://127.0.0.1:{srv.server_port}{ruta}", srv, mp
 
 
-def _abrir(ruta, ancho, js=True):
+def _abrir(ruta, ancho, js=True, inyectar=False):
+    """`inyectar`: el test agrega un estilo, que la CSP de la página no deja (B1049); solo ese navegador la saltea."""
     from playwright.sync_api import sync_playwright
     url, srv, mp = _servir(ruta)
     pw = sync_playwright().start()
     nav = pw.chromium.launch()
-    ctx = nav.new_context(viewport={"width": ancho, "height": 844}, java_script_enabled=js)
+    ctx = nav.new_context(viewport={"width": ancho, "height": 844}, java_script_enabled=js, bypass_csp=inyectar)
     pag = ctx.new_page()
     pag.goto(url)
     return pag, lambda: (nav.close(), pw.stop(), srv.shutdown(), mp.undo())
@@ -135,7 +137,7 @@ def test_B638_el_boton_esta_en_la_primera_fila_en_el_borde_derecho_a_la_altura_d
 
 @pytest.mark.parametrize("ruta", RUTAS_B638)
 def test_B638_con_el_texto_al_200_por_ciento_el_boton_no_baja_ni_la_pagina_desborda(ruta):
-    pag, cerrar = _abrir(ruta, 320)
+    pag, cerrar = _abrir(ruta, 320, inyectar=True)
     try:
         pag.add_style_tag(content="html { font-size: 200% !important }")
         caja = pag.locator(".menu-boton").bounding_box()
@@ -192,9 +194,9 @@ def test_B638_abierto_los_enlaces_ocupan_todo_el_ancho_uno_por_renglon_de_44_px_
     try:
         pag.locator(".menu-boton").click()
         cajas = pag.evaluate("() => [...document.querySelectorAll('#menu-enlaces a')].filter(a => a.offsetParent).map(a => { const r = a.getBoundingClientRect(); return [r.x, r.width, r.height, r.top]; })")
-        assert len(cajas) == 3
+        assert len(cajas) == len(ENLACES)
         assert all(h >= 44 for _, _, h, _ in cajas), cajas
-        assert len({round(t) for *_, t in cajas}) == 3, "uno debajo del otro"
+        assert len({round(t) for *_, t in cajas}) == len(ENLACES), "uno debajo del otro"
         assert all(w >= 250 for _, w, _, _ in cajas), "a todo el ancho"
     finally:
         cerrar()

@@ -208,7 +208,7 @@ def test_activar_de_punta_a_punta(activo):
     assert hablar(repo, "María Fernanda") == textos.EDICTOS_PREGUNTA_ALIAS
     r = hablar(repo, "mamá")
     assert "María Fernanda Rodríguez Silva" in r, "nombres y después apellidos"
-    assert textos.meses_en_palabras(politicas.MESES_NOMBRE_EDICTOS) in r
+    assert textos.de_la_ventana(politicas.MESES_NOMBRE_EDICTOS) in r
     assert r.rstrip().endswith("¿Lo vigilamos?")
     # B345: LA SALIDA SE FUE DE LA CONFIRMACIÓN Y ESTÁ EN EL MENSAJE DE DESPUÉS DEL
     # SÍ, con el comando que es. Este test exigía la frase en la confirmación, y
@@ -234,7 +234,7 @@ def test_un_comando_con_barra_descarta_la_pregunta(activo):
     repo = RepoEdictos()
     hablar(repo, "vigilar", explicito=True)
     assert hablar(repo, "ayuda", explicito=True) != textos.EDICTOS_PREGUNTA_NOMBRES
-    assert repo.estado(None, 1)["eligiendo"] is None
+    assert repo.estado(None, 1)["eligiendo"] == sesion.AYUDA_MENU, "la pregunta se suelta y queda el menú de la ayuda (B909)"
 
 
 def test_sin_letras_se_vuelve_a_pedir_y_a_la_segunda_se_deja_de_preguntar(activo, monkeypatch):
@@ -282,7 +282,7 @@ def test_sin_cupo_se_dice_que_el_seguimiento_solo_mira_lo_nuevo(activo):
     # B624 M17: ya no dice «ya hicimos la búsqueda» (podía ser falso: el cupo agotado no implica que ESE nombre se haya buscado).
     assert "Por ahora no te quedan búsquedas hacia atrás, así que miramos solo las publicaciones desde hoy." in " ".join(r.split())
     assert "Como ya hicimos" not in r and "ya hicimos la búsqueda" not in r
-    assert textos.meses_en_palabras(politicas.MESES_NOMBRE_EDICTOS) not in r
+    assert textos.de_la_ventana(politicas.MESES_NOMBRE_EDICTOS) not in r
     assert hablar(repo, "si") == textos.EDICTOS_ACTIVADO_SOLO_NUEVAS
     assert ("activar", "Rodríguez Silva", "María", False, False) in repo.hecho
 
@@ -447,7 +447,8 @@ def test_el_menu_no_queda_colgado_de_otra_respuesta(activo):
     (sesion.EDICTOS_APAGAR, None, False, [textos.BOTON_BORRAR_NOMBRE_SI, textos.BOTON_BORRAR_NOMBRE_NO]),
     (sesion.EDICTOS_APAGAR, None, True, [textos.BOTON_BORRAR_NOMBRE_SI, textos.BOTON_BORRAR_NOMBRE_NO]),
     (sesion.EDICTOS_CONFIRMAR, "buscar", False, [textos.BOTON_BUSCAR_EDICTOS_SI,
-                                                 textos.BOTON_EDICTOS_NO]),
+                                                 textos.BOTON_EDICTOS_NO,
+                                                 textos.BOTON_EDICTOS_CORREGIR]),
     # B223: Activar y Usar otro nombre; y desde la etapa 5 también «Borrar el
     # nombre», porque una búsqueda suelta ocupa uno de los dos lugares.
     (sesion.EDICTOS_SOBRE_BUSQUEDA, None, True, [textos.BOTON_EDICTOS_SEGUIR_ACTIVAR,
@@ -530,7 +531,8 @@ def test_buscar_de_punta_a_punta_no_deja_seguimiento(activo):
     assert hablar(repo, "Rodríguez Silva") == textos.EDICTOS_PREGUNTA_NOMBRES
     r = hablar(repo, "María Fernanda")
     assert "María Fernanda Rodríguez Silva" in r
-    assert r.rstrip().endswith("¿Buscamos?"), "es una búsqueda, no una activación"
+    # B907: la pregunta del documento de los 21, que es la de buscar y no la de vigilar.
+    assert r.rstrip().endswith("¿Está bien escrito?") and r.startswith("Vamos a buscar"), "es una búsqueda, no una activación"
     # B215/B219 (21/09/2026): la confirmación YA NO dice que es una sola por
     # cuenta, por decisión del responsable (se sacó la frase sin reemplazo). Es
     # un hueco anotado en B219, no un olvido: lo dicen `EDICTOS_CUAL` y, tarde,
@@ -547,7 +549,8 @@ def test_buscar_de_punta_a_punta_no_deja_seguimiento(activo):
     # decisión: la salvedad del homónimo vive en la confirmación de VIGILAR
     # (`EDICTOS_CONFIRMAR`, con `homonimos`) y en el aviso que va CON los
     # resultados, que son las dos que R8 no deja sacar y que no se tocaron.
-    assert r.count("\n\n") == 1, "quedó un párrafo de más en la confirmación"
+    # Desde B907 (documento de los 21, n.º 14) es un solo párrafo: «Vamos a buscar … ¿Está bien escrito?».
+    assert r.count("\n\n") == 0, "quedó un párrafo de más en la confirmación"
     assert hablar(repo, "si") == textos.BUSCAR_EDICTOS_PEDIDA
     assert ("activar", "Rodríguez Silva", "María Fernanda", True, True) in repo.hecho
 
@@ -561,20 +564,18 @@ def test_buscar_con_el_archivo_a_medias_lo_dice_en_el_momento(activo):
 
 
 def test_el_texto_de_la_espera_es_el_del_responsable_en_los_dos_caminos(activo):
-    """B270 (10/10/2026): «Todavía no tenemos esas publicaciones. Te avisamos
-    cuando las tengamos.» Escrito acá a mano, no leído de la constante (14.3), y
-    en el camino de la búsqueda tal cual: el que lo nombra «esas» sin antecedente
-    es el responsable, que lo quiso así para que valga cuando falta la del día y
-    cuando faltan días anteriores. El otro camino lo adapta nombrando el período."""
+    """B930 (bandeja 26/11/2026 14:00) reemplaza el de B270 («Todavía no tenemos esas publicaciones. Te avisamos
+    cuando las tengamos.»): la usuaria externa no supo si aparecía ni si había gastado la búsqueda. Escrito acá a mano,
+    no leído de la constante (14.3). Sigue valiendo lo de B270: que sirva cuando falta la del día y cuando faltan días
+    anteriores, así que no dice «de hoy». El otro camino lo adapta nombrando el período."""
     repo = RepoEdictos(cubierta=False)
     hablar(repo, "buscar_edictos", explicito=True)
     hablar(repo, "Rodríguez Silva")
     hablar(repo, "María Fernanda")
     r = " ".join(hablar(repo, "si").split())
-    # B528 (texto 47): «Listo, anotamos tu búsqueda.»; la segunda oración es la del responsable (B270).
-    assert r == ("Listo, anotamos tu búsqueda. Todavía no tenemos esas publicaciones. "
-                 "Te avisamos cuando las tengamos.")
-    assert "todavía no la podemos hacer" not in r.lower()
+    assert r == ("Anotamos tu búsqueda, pero todavía no la pudimos hacer: nos faltan las publicaciones de algunos "
+                 "días. Ya cuenta como una de tus búsquedas, pero no se pierde: la hacemos sola. Apenas tengamos las "
+                 "publicaciones, te escribimos por acá con el resultado, aparezca tu nombre o no.")
     assert "de hoy" not in r, "el responsable lo sacó: no vale cuando faltan días anteriores"
 
 
@@ -737,9 +738,13 @@ def test_los_dos_botones_de_esa_pregunta_mandan_el_comando(monkeypatch):
     monkeypatch.setattr(ad, "bot_repo", Repo())
     botones = ad.botones_pendientes(dobles.ConexionFalsa(), 1)
     datos = [b["callback_data"] for fila in botones for b in fila]
-    assert datos == ["BUSCAR_EDICTOS", "VIGILAR"]
+    # Llevan la marca de la pregunta, para que un toque viejo no la reabra.
+    marcas = {d.partition("@")[2] for d in datos}
+    assert len(marcas) == 1 and marcas.pop().isdigit()
+    assert [d.partition("@")[0] for d in datos] == ["BUSCAR_EDICTOS", "VIGILAR"]
     for d in datos:
-        assert comandos.parsear(d).nombre == d, "el botón tiene que parsear"
+        comando = d.partition("@")[0]
+        assert comandos.parsear(comando).nombre == comando, "el botón tiene que parsear"
 
 
 def test_no_pregunta_cuando_no_hay_nada_que_elegir(activo):
@@ -1035,7 +1040,9 @@ def _con_la_pregunta(estado_abierto):
 
 def _nada_abierto(repo):
     e = repo.estado(None, 1)
-    return not (e.get("eligiendo") or e.get("confirmacion") or e.get("iue_pendiente"))
+    # El menú de la ayuda (B909, n.º 17) no es una pregunta: «/ayuda» suelta la pregunta y deja ese menú.
+    eligiendo = e.get("eligiendo") if e.get("eligiendo") != sesion.AYUDA_MENU else None
+    return not (eligiendo or e.get("confirmacion") or e.get("iue_pendiente"))
 
 
 @pytest.mark.parametrize("estado_abierto", ESTADOS_ABIERTOS)
@@ -1045,7 +1052,8 @@ def test_de_toda_pregunta_se_sale_con_un_comando(activo, estado_abierto):
     assert _nada_abierto(repo), f"con {estado_abierto}, /ayuda no suelta la pregunta"
 
 
-@pytest.mark.parametrize("estado_abierto", [e for e in ESTADOS_ABIERTOS if e not in PIDEN_NOMBRE])
+@pytest.mark.parametrize("estado_abierto", [e for e in ESTADOS_ABIERTOS
+                                            if e not in PIDEN_NOMBRE and e != sesion.PIDIENDO_IUE])
 def test_de_toda_pregunta_se_sale_escribiendo_otra_cosa(activo, estado_abierto):
     repo = _con_la_pregunta(estado_abierto)
     r = hablar(repo, "Jj")
@@ -1267,12 +1275,14 @@ def test_con_varios_expedientes_YA_NO_PREGUNTA_CUAL_Y_SIGUE_SIN_INFERIR(monkeypa
 
 def test_el_estado_y_el_recibo_nunca_llevan_la_iue(monkeypatch):
     """R1: el mensaje aparece en la pantalla bloqueada de alguien que puede
-    estar conviviendo con la contraparte. Va el alias, nunca el número."""
+    estar conviviendo con la contraparte. Desde B901 el
+    número va en el cuerpo, como en `/expedientes`, y nunca en la primera línea."""
     monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
     repo = _repo_con(sus(5, "divorcio"))
     for texto in ("EDICTOS EXPEDIENTE", "EDICTOS_EXPEDIENTE_DESACTIVAR"):
         r = _sobre(repo, texto, 5)
-        assert "999-99999" not in r and "99999" not in r
+        primera = r.split("\n", 1)[0]
+        assert "999-99999" not in primera and "99999" not in primera
 
 
 def test_con_el_interruptor_apagado_el_comando_no_existe():
@@ -1412,10 +1422,16 @@ def test_la_ficha_de_un_expediente_trae_SUS_acciones_y_SIN_el_alias(monkeypatch)
     etiquetas = [b["text"] for fila in botones for b in fila]
     datos = [b["callback_data"] for fila in botones for b in fila]
     assert all("divorcio" not in e for e in etiquetas), etiquetas
-    # LAS DOS ACCIONES QUE QUEDAN (B313 (1)): el interruptor de edictos se fue,
-    # porque seguir un expediente es todo.
-    assert datos == ["ULTIMOS:5", "BAJA:5"]
+    # LAS ACCIONES QUE QUEDAN (B313 (1)): el interruptor de edictos se fue,
+    # porque seguir un expediente es todo. Y desde B907 («/menos pasa a la ficha»), «Menos
+    # avisos» mientras recibe todos, antes del que deja de seguir.
+    assert datos == ["ULTIMOS:5", "MENOS:5", "BAJA:5"]
     assert not any("EDICTOS" in d for d in datos)
+    # Con menos avisos ya puestos, no se ofrece otra vez.
+    botones = _botones_de_la_lista(
+        monkeypatch, {"id": 5, "alias": "divorcio", "edictos_avisar": True, "nivel": "MENOS"},
+        eligiendo=sesion.EXPEDIENTE_FICHA, eligiendo_id=5)
+    assert [b["callback_data"] for fila in botones for b in fila] == ["ULTIMOS:5", "BAJA:5"]
 
 
 def test_apagado_el_interruptor_la_ficha_NO_OFRECE_EDICTOS(monkeypatch):
@@ -1429,7 +1445,7 @@ def test_apagado_el_interruptor_la_ficha_NO_OFRECE_EDICTOS(monkeypatch):
         eligiendo=sesion.EXPEDIENTE_FICHA, eligiendo_id=5)
     datos = [b["callback_data"] for fila in botones for b in fila]
     assert not any("EDICTOS" in d for d in datos)
-    assert datos == ["ULTIMOS:5", "BAJA:5"]
+    assert datos == ["ULTIMOS:5", "MENOS:5", "BAJA:5"]
 
 
 def test_la_lista_vacia_no_deja_ningun_boton_armado(monkeypatch):
@@ -1989,7 +2005,8 @@ def test_borrar_todo_manda_a_borrar_nombre_y_no_a_edictos(activo):
     no tiene (solo cambia el alias y deja de vigilar)."""
     repo = _repo_con_dos()
     r = hablar(repo, "borrar todo", explicito=True)
-    assert "Si solo querés dejar de vigilar un nombre, usá /borrar_nombre." in r
+    assert ("Si solo querés que dejemos de buscar un nombre en los edictos, usá /borrar_nombre."
+            in " ".join(str(r).split()))  # B933: sin «vigilar»
     assert "/edictos" not in r and "cambiar el nombre" not in r
 
 
@@ -2002,7 +2019,7 @@ def test_la_pregunta_del_alias_se_repite_con_el_mismo_texto_ante_un_comando_mal_
     hablar(repo, "Pedro")
     assert repo.estado(None, 1)["eligiendo"] == sesion.EDICTOS_ALIAS
     hablar(repo, "ayuda", explicito=True)
-    assert repo.estado(None, 1)["eligiendo"] is None
+    assert repo.estado(None, 1)["eligiendo"] == sesion.AYUDA_MENU, "la pregunta se suelta y queda el menú de la ayuda (B909)"
 
 # === B269 (h): CAMBIAR EL NOMBRE CORTO (14/10/2026) ============================
 #

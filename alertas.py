@@ -61,6 +61,14 @@ class Aviso:
 ASUNTO_CORREO = "Expe: aviso del sistema"
 
 
+def bajo_pytest():
+    """Si esto corre adentro de una prueba, o en un proceso que una prueba lanzó (la variable se hereda).
+
+    Mira `os.environ` y no el `entorno` que se le pase a `avisar`: ese puede venir armado a mano.
+    """
+    return "PYTEST_CURRENT_TEST" in os.environ
+
+
 def correo_configurado(entorno=None):
     """Si el entorno trae a quién y desde dónde mandar el correo del aviso."""
     entorno = os.environ if entorno is None else entorno
@@ -70,6 +78,9 @@ def correo_configurado(entorno=None):
 def _por_correo(mensaje, entorno, transporte):
     """True si el correo salió. Nunca revienta y nunca loguea la dirección ni el error del proveedor (lleva la dirección)."""
     if not correo_configurado(entorno):
+        return False
+    if transporte is None and bajo_pytest():
+        log.warning("alertas: bajo pytest no se manda ningún correo")
         return False
     try:
         from sender import transporte as t
@@ -91,6 +102,9 @@ def _por_telegram(mensaje, api, entorno):
     if not token or not chat:
         log.warning("alertas: sin ALERTAS_TELEGRAM_TOKEN o ALERTAS_CHAT_ID, "
                     "no se avisó por Telegram: %s", mensaje)
+        return Aviso(False)
+    if api is None and bajo_pytest():
+        log.warning("alertas: bajo pytest no se manda nada por Telegram")
         return Aviso(False)
     try:
         if api is None:

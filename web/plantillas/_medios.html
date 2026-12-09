@@ -1,27 +1,65 @@
 {# Por dónde quiere el aviso la persona, según qué medios estén prendidos (`medios.modo`):
      - «ambos»: dos botones, «Por Telegram» (enlace al bot) y «Por correo», que abre el formulario debajo (`medios.js`,
        mejora progresiva: sin JavaScript el botón no se muestra y el formulario queda a la vista; abierto si vuelve con un
-       error), y una línea de ayuda (`ayuda_medios`);
-     - «telegram»: solo el botón de Telegram y su ayuda (`ayuda_telegram`);
+       error), y una línea de ayuda (`ayuda_medios`). El botón relleno es el del canal que se está usando: Telegram de
+       entrada, y «Por correo» con el formulario abierto, también cuando vuelve con un error;
+     - «telegram»: solo el botón de Telegram y su ayuda (`ayuda_telegram`); el botón dice `boton_telegram` si la página
+       lo pasa (edictos: «Empezar por Telegram») y si no «Por Telegram»;
      - «correo»: el formulario, que llega ya armado en `formulario`.
-   Los íconos van con `aria-hidden`: el botón se anuncia por su texto. #}
+   Los íconos van con `aria-hidden`: el botón se anuncia por su texto.
+   `elegir_primero` (`/alta` y las dos páginas de resultado, con «ambos»): es una elección entre dos y no dos
+   acciones. Nada viene elegido; los dos botones llevan `aria-pressed` y el elegido suma un tilde, no solo el color.
+   Recién al tocar uno sale lo suyo: «Abrir Telegram» con la ayuda de Telegram (`ayuda_telegram`) o el formulario del
+   correo (elegido de entrada si vuelve con un error, o en el resultado de edictos si ya se había
+   elegido, `correo_elegido`). Sin JavaScript los que eligen no se muestran y las dos cosas
+   quedan a la vista, una debajo de otra. `preguntar`: la pregunta va arriba de los botones (en `/alta` ya la dice la
+   bajada).
+   `guarda_telegram` (las dos páginas de resultado): qué se guarda si se sigue por Telegram; va antes del botón
+   que lo abre, y no sale con el correo. #}
+{% set icono_telegram %}<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.3-.2 1.6l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.7c.3-1.3-.5-1.9-1.5-1.4zM8.6 13.6l9.7-6.1c.5-.3.9-.1.5.2l-8.2 7.4-.3 3.4z"/></svg>{% endset %}
+{% set icono_correo %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>{% endset %}
 {% set modo = medios.modo if medios is defined else "correo" %}
-{% if modo == "ambos" %}
+{% set abierto = error or correo_elegido %}
+{% set marca %}<span class="elegido-marca" aria-hidden="true">✓</span>{% endset %}
+{% if modo == "ambos" and elegir_primero %}
 <section class="medios">
-  <div class="acciones-medios">
-    <a class="boton boton-accion medio-telegram" href="{{ medios.bot_url }}" rel="noreferrer noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.3-.2 1.6l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.7c.3-1.3-.5-1.9-1.5-1.4zM8.6 13.6l9.7-6.1c.5-.3.9-.1.5.2l-8.2 7.4-.3 3.4z"/></svg>{{ textos.ALTA_OPCION_TELEGRAM }}</a>
-    <button type="button" class="boton secundario boton-accion medio-correo-boton" aria-controls="formulario-correo" aria-expanded="{{ 'true' if error else 'false' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>{{ textos.ALTA_OPCION_CORREO }}</button>
+  {% if preguntar %}<p class="medios-pregunta">{{ textos.ALTA_PREGUNTA_MEDIOS }}</p>{% endif %}
+  <div class="acciones-medios" role="group" aria-label="{{ textos.ALTA_PREGUNTA_MEDIOS }}">
+    <button type="button" class="boton secundario boton-accion medio-telegram medio-telegram-boton" aria-controls="paso-telegram" aria-pressed="false">{{ marca }}{{ icono_telegram }}{{ textos.ALTA_OPCION_TELEGRAM }}</button>
+    <button type="button" class="boton{{ ' secundario' if not abierto }} boton-accion medio-correo-boton" aria-controls="formulario-correo" aria-pressed="{{ 'true' if abierto else 'false' }}">{{ marca }}{{ icono_correo }}{{ textos.ALTA_OPCION_CORREO }}</button>
   </div>
-  <p class="ayuda">{{ ayuda_medios }}</p>
-  <div id="formulario-correo" class="formulario-correo"{% if not error %} hidden{% endif %}>
+  <div id="paso-telegram" class="paso-telegram" hidden>
+    {% if guarda_telegram %}<p class="tenue">{{ guarda_telegram }}</p>{% endif %}
+    <div class="acciones-medios">
+      {% if medios.codigo_accion %}<form method="post" action="{{ medios.codigo_accion }}" class="medio-telegram-form">{% for k, v in medios.codigo_campos.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<button type="submit" class="boton boton-accion abrir-telegram">{{ icono_telegram }}{{ textos.ALTA_BOTON_ABRIR_TELEGRAM }}</button></form>
+      {% else %}<a class="boton boton-accion abrir-telegram" href="{{ medios.bot_url }}" rel="noreferrer noopener">{{ icono_telegram }}{{ textos.ALTA_BOTON_ABRIR_TELEGRAM }}</a>{% endif %}
+    </div>
+    <p class="ayuda">{{ ayuda_telegram }}</p>
+  </div>
+  <div id="formulario-correo" class="formulario-correo"{% if not abierto %} hidden{% endif %}>
     {{ formulario }}
   </div>
-  <script src="/static/medios.js" defer></script>
+  <script src="{{ estatico('medios.js') }}" defer></script>
+</section>
+{% elif modo == "ambos" %}
+<section class="medios">
+  <div class="acciones-medios">
+    {% if medios.codigo_accion %}<form method="post" action="{{ medios.codigo_accion }}" class="medio-telegram-form">{% for k, v in medios.codigo_campos.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<button type="submit" class="boton{{ ' secundario' if abierto }} boton-accion medio-telegram">{{ icono_telegram }}{{ textos.ALTA_OPCION_TELEGRAM }}</button></form>
+    {% else %}<a class="boton{{ ' secundario' if abierto }} boton-accion medio-telegram" href="{{ medios.bot_url }}" rel="noreferrer noopener">{{ icono_telegram }}{{ textos.ALTA_OPCION_TELEGRAM }}</a>{% endif %}
+    <button type="button" class="boton{{ ' secundario' if not abierto }} boton-accion medio-correo-boton" aria-controls="formulario-correo" aria-expanded="{{ 'true' if abierto else 'false' }}">{{ icono_correo }}{{ textos.ALTA_OPCION_CORREO }}</button>
+  </div>
+  <p class="ayuda">{{ ayuda_medios }}</p>
+  <div id="formulario-correo" class="formulario-correo"{% if not abierto %} hidden{% endif %}>
+    {{ formulario }}
+  </div>
+  <script src="{{ estatico('medios.js') }}" defer></script>
 </section>
 {% elif modo == "telegram" %}
 <section class="medios">
+  {% if guarda_telegram %}<p class="tenue">{{ guarda_telegram }}</p>{% endif %}
   <div class="acciones-medios">
-    <a class="boton boton-accion medio-telegram" href="{{ medios.bot_url }}" rel="noreferrer noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.3-.2 1.6l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.7c.3-1.3-.5-1.9-1.5-1.4zM8.6 13.6l9.7-6.1c.5-.3.9-.1.5.2l-8.2 7.4-.3 3.4z"/></svg>{{ textos.ALTA_OPCION_TELEGRAM }}</a>
+    {% if medios.codigo_accion %}<form method="post" action="{{ medios.codigo_accion }}" class="medio-telegram-form">{% for k, v in medios.codigo_campos.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<button type="submit" class="boton boton-accion medio-telegram">{{ icono_telegram }}{{ boton_telegram|default(textos.ALTA_OPCION_TELEGRAM) }}</button></form>
+    {% else %}<a class="boton boton-accion medio-telegram" href="{{ medios.bot_url }}" rel="noreferrer noopener">{{ icono_telegram }}{{ boton_telegram|default(textos.ALTA_OPCION_TELEGRAM) }}</a>{% endif %}
   </div>
   <p class="ayuda">{{ ayuda_telegram }}</p>
 </section>

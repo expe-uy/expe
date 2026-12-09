@@ -197,7 +197,7 @@ def fichas_de_entradas(entradas, fecha, numero, buscador):
     elegidas = ([e for e in encontradas if e.fuerte][:politicas.MAX_RESULTADOS_EDICTOS]
                 + [e for e in encontradas if not e.fuerte][:politicas.MAX_RESULTADOS_EDICTOS])
     fichas = [Ficha(fecha, numero, e.edicto, e.ultima, iue_de(e),
-                    edictos.reflujo(edictos.cuerpo_sin_firma(e)), len(iues_en(e.texto)),
+                    edictos.reflujo(edictos.sin_restos_de_pdf(edictos.cuerpo_sin_firma(e))), len(iues_en(e.texto)),
                     tuple(iues_en(e.texto)), buscador.zona(e), e.tipo, e.fuerte)
               for e in elegidas]
     return fichas, len(encontradas)
@@ -537,6 +537,19 @@ def armar(conn, aviso_id, grupos, session, ahora, consultar=None, ubicar=None,
             juzgado=(juzgados.ficha(conn, ahora.date(), ventanilla=sede)
                      if JUZGADO in preguntas else None)))
     return salida, pedidos
+
+
+def fallidas(detalle, preguntas):
+    """Las preguntas cuya zona dice que no pudimos consultar: en esas la página devuelve el botón.
+    El límite por hora no cuenta (tiene su hora), ni una fuente que contestó que no hay datos."""
+    salida = []
+    if JUZGADO in preguntas and not detalle.juzgado:
+        if (detalle.sede.estado == ventanilla.NO_DISPONIBLE if detalle.sede is not None
+                else detalle.estado == NO_CONSULTADO):
+            salida.append(JUZGADO)
+    if MEDIOS in preguntas and detalle.estado == NO_CONSULTADO:
+        salida.append(MEDIOS)
+    return salida
 
 
 def pdf(conn, aviso_id, session, iue, numero_edicto, ahora=None):

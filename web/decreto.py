@@ -33,12 +33,14 @@ class Resolucion:
     texto: str = ""
 
 
-def traer(session, iue, nro_decreto):
+def traer(session, iue, nro_decreto, timeout=None):
     """Nunca lanza. Si algo sale mal, la página muestra el movimiento sin el
     texto: la persona no puede hacer nada con un timeout, y un error técnico
     la deja creyendo que el problema es suyo."""
     try:
-        crudo = pj.consultar_decreto(session, pj.EP_DECRETO, iue, nro_decreto)
+        # El tope se pasa solo si se pidió (el worker): la página llama como siempre.
+        crudo = (pj.consultar_decreto(session, pj.EP_DECRETO, iue, nro_decreto) if timeout is None
+                 else pj.consultar_decreto(session, pj.EP_DECRETO, iue, nro_decreto, timeout=timeout))
     except Exception as e:
         # Solo la clase: el mensaje de una excepción de la consulta puede traer pedazos de la respuesta
         # del Poder Judicial, que es el texto del decreto (R2).

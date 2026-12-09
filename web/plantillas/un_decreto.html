@@ -9,7 +9,8 @@
 
   {# La hora de generación va en el pie, una sola vez para toda
      la página. Acá va la identidad del expediente y nada más. #}
-  {% set compacta = true %}{% include "_ficha.html" %}
+  {# Sin «Último movimiento»: no es de esta resolución, y ya se leyó en el expediente. #}
+  {% set compacta = true %}{% set sin_estado = true %}{% include "_ficha.html" %}
 
   {# La fecha va en el título, junto al número: un número de decreto solo no
      ubica a nadie en el tiempo. Es la misma forma que las tarjetas de la
@@ -22,18 +23,26 @@
      texto del juzgado y nada más: la advertencia sobre lo que no ven los avisos
      vive en /faqs. #}
 
+  {# Si la persona apretó el botón y no se pudo traer el texto, el aviso es la respuesta: lleva el foco. #}
+  {% set anunciar = (' tabindex="-1" data-foco'|safe) if pedido else '' %}
   {% if res.estado == decreto.OK %}
-    <div class="resolucion">{{ html|safe }}</div>
+    <div class="resolucion" id="resolucion-texto">{{ html|safe }}</div>
+    {% import "_copiar.html" as copia with context %}
+    {{ copia.boton("resolucion-texto",
+                   textos.RESOLUCION_ENCABEZADO.format(numero=numero, fecha=fecha | fecha_corta) if fecha else textos.COPIAR_TITULO_RESOLUCION_SIN_FECHA.format(numero=numero),
+                   textos.COPIAR_NOMBRE_RESOLUCION.format(numero=numero)) }}
+    {# «En lenguaje llano», en esta página debajo de la cita (condición 5 de R3), y el resumen solo si la persona lo
+       pidió (6). Con la llave prendida es la única caja de explicación: la de frases no sale. #}
+    {% if llano_activo %}{% set caja_id = "en-llano" %}{% set tok = token %}{% set fecha_res = fecha %}{% include "_en_llano.html" %}{% endif %}
     {% set a = audiencia %}{% include "_audiencia.html" %}
-    {# Qué buscar en el texto. No dice qué significa: dice dónde mirar. #}
-    <p class="tenue que-mirar">{{ textos.DECRETO_QUE_MIRAR }}</p>
+    {% if not llano_activo %}{% include "_formulas_llano.html" %}{% endif %}
   {% elif res.estado == decreto.RESERVADO %}
-    <p class="aviso">{{ textos.DECRETO_RESERVADO }}</p>
+    <p class="aviso"{{ anunciar }}>{{ textos.DECRETO_RESERVADO }}</p>
   {% elif res.estado == decreto.CAIDO %}
     {# La consulta en vivo falló: se dice que el Poder Judicial no responde y que puede volver a intentar. #}
-    <p class="aviso">{{ textos.PJ_CAIDO_SIN_DATO }}</p>
+    <p class="aviso"{{ anunciar }}>{{ textos.PJ_CAIDO_SIN_DATO }}</p>
   {% else %}
-    <p class="aviso">{{ textos.RESOLUCION_NO_DISPONIBLE }}</p>
+    <p class="aviso"{{ anunciar }}>{{ textos.RESOLUCION_NO_DISPONIBLE }}</p>
   {% endif %}
 
   {# Debajo del texto y nunca arriba: si una explicación se equivoca, el único que puede darse cuenta es
@@ -47,7 +56,10 @@
      Solo acá, porque es la pantalla donde la persona
      está mirando el texto que querría entender, y una sola alcanza para medir
      demanda. #}
-  {% if res.estado == decreto.OK %}
+  {# Con la llave prendida el botón vive adentro de la caja «En lenguaje llano», arriba. #}
+  {% if res.estado == decreto.OK and llano_activo %}
+  <script src="{{ estatico('llano.js') }}" defer></script>
+  {% elif res.estado == decreto.OK %}
   {# SIN CAJA: un botón suelto no lleva una caja alrededor. #}
   <form method="post" action="/v/{{ token }}/explicacion" class="consulta--boton">
     <button type="submit" class="secundario boton-accion" aria-describedby="explicacion-aviso">{{ textos.EXPLICACION_BOTON }}</button>
@@ -55,18 +67,15 @@
   <p class="tenue" id="explicacion-aviso">{{ textos.EXPLICACION_AVISO }}</p>
   {% endif %}
 
-  {% if terminos %}
-    <h2 class="glosario">{{ textos.GLOSARIO_TITULO }}</h2>
-    <dl>
-      {% for ancla, t in terminos %}
-        <dt id="{{ ancla }}">{{ t.frase }}</dt>
-        <dd>{{ t.definicion }}</dd>
-      {% endfor %}
-    </dl>
-  {% endif %}
+  {% if pedido %}<script src="{{ estatico('foco.js') }}" defer></script>{% endif %}
+  <script src="{{ estatico('copiar.js') }}" defer></script>
+
+  {# El glosario, plegado: acá solo las palabras subrayadas del texto, porque esta página no tiene
+     recorrido. #}
+  {% include "_glosario.html" %}
 
   <div class="nota-abogado">
-    {# Primero a quién consultar, después el botón del PJ, que es la acción de
+    {# Primero a quién consultar, después el enlace al PJ, que es la acción de
        menor prioridad: arriba, lo que dice a quién consultar quedaría debajo
        de algo que saca a la persona de la página.
 
@@ -75,6 +84,7 @@
        describe. Los requisitos de la Defensoría están en la pregunta de
        `/faqs`, y el pie enlaza ahí. #}
     {{ textos.PIE_PAGINA|parrafos }}
+    {{ textos.PIE_AYUDA_GRATUITA|parrafos }}
     {% if contactos %}<p>{{ contactos }}</p>{% endif %}
     {# El botón lleva a este decreto y no a la búsqueda del expediente. Acá la persona está mirando UN
        decreto, así que el destino es ese decreto en el sistema del Poder
@@ -83,11 +93,12 @@
        en el botón, que al menos lleva al expediente. #}
     {% set interna = sus.iue | iue_pj %}
     {% if interna and numero %}
-      <p class="verificar"><a class="boton secundario boton-accion" rel="noreferrer noopener"
+      {# Un enlace y no un botón con borde: un solo botón por página, y la nota no lleva caja. #}
+      <p class="verificar"><a rel="noreferrer noopener"
          href="{{ textos.PJ_DECRETO }}?DecId={{ numero | urlencode }}&amp;iue={{ interna }}"
          >{{ textos.PJ_VER_DECRETO }}</a></p>
     {% else %}
-      {% set iue = sus.iue %}{% include "_boton_pj.html" %}
+      <div class="salida-pj">{% set iue = sus.iue %}{% include "_boton_pj.html" %}</div>
     {% endif %}
 
   </div>

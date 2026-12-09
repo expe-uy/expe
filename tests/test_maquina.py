@@ -157,6 +157,7 @@ ADENTRO = {
                             "principio de `main`, así que cubre los tres modos",
     "expe-edictos": "bajada de las 07:00: consulta al Poder Judicial",
     "expe-resumen": "manda un correo a administración",
+    "expe-actividad": "manda el parte de la noche al chat de alertas",
     "expe-reintento-pj": "consulta al Poder Judicial (B464)",
 }
 AFUERA = {

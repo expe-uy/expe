@@ -4,10 +4,8 @@ name: ci
 
 on:
   push:
-    branches: [main]
-    # los documentos solos no corren la suite
-    paths-ignore:
-      - "informes/**"
+    # `siguiente-*` también: desde B904 el cierre corre solo los tests afectados, y la suite entera es esta.
+    branches: [main, "siguiente-*"]
   pull_request:
     branches: [main]
 
@@ -19,6 +17,11 @@ jobs:
   suite:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # B1058: la suite en dos máquinas, por archivo (`tests/conftest.py`, `CI_PARTE` y `CI_PARTES`). `ci-verde` espera a la matriz entera.
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2]
     services:
       postgres:
         image: postgres:17
@@ -37,6 +40,8 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
       DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:5432/expe_integracion
+      CI_PARTE: ${{ matrix.parte }}
+      CI_PARTES: "2"
     steps:
       - uses: actions/checkout@v4.2.2
 
@@ -75,8 +80,58 @@ jobs:
       - name: La suite entera, incluido el camino real de las migraciones
         run: |
           set +e
-          python -m pytest -q --no-header -p no:cacheprovider tests/ -rsfE | tee pytest-salida.txt
+          python -m pytest -q --no-header -p no:cacheprovider tests/ -n auto --durations=30 -rsfE --junitxml=junit.xml | tee pytest-salida.txt
           codigo=${PIPESTATUS[0]}
           python scripts/resumen_pytest.py pytest-salida.txt >> "$GITHUB_STEP_SUMMARY"
           python scripts/resumen_pytest.py pytest-salida.txt --anotaciones
           exit $codigo
+
+      # B1076: la duración por archivo de cada parte, para `scripts/duraciones_ci.py` (reparte las dos partes por tiempo).
+      - name: Duraciones por archivo (junit)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: junit-${{ matrix.parte }}
+          path: junit.xml
+          retention-days: 14
+
+  # B1117 y B1245 (la posición de los botones): los tests de navegador, que en `suite` se saltean por falta de Chromium. Trabajo aparte: nadie lo espera.
+  navegador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      # El mismo Python y las mismas dependencias que `suite`.
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Dependencias (con versión fija)
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Chromium
+        run: python -m playwright install --with-deps chromium
+
+      # Un salteado acá es una falla: sin Chromium estos tests no miden nada y el trabajo daría verde igual.
+      - name: Los tests de navegador
+        shell: bash
+        run: |
+          python -m pytest -q --no-header -p no:cacheprovider -rs tests/test_botones_todo_el_sitio.py tests/test_axe_paginas.py tests/test_portada_navegador.py tests/test_b1223_donde_se_toca.py tests/test_b1231_botones_a_la_derecha.py | tee navegador.txt
+          ! grep -q '^SKIPPED' navegador.txt
+
+  # El último commit de main en el que la suite pasó, como la rama `ci-verde` de origin: lo lee el freno de riesgo
+  # bajo de `desplegar.sh`, que no puede preguntarle a GitHub. Es un trabajo aparte, después de la suite y solo en
+  # un push a main, para que el permiso de escribir no lo tenga el código que corre los tests.
+  ci-verde:
+    needs: suite
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Publicar ci-verde en este commit
+        run: git push --force origin "${GITHUB_SHA}:refs/heads/ci-verde"

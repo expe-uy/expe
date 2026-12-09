@@ -13,7 +13,9 @@ Uso:
     DATABASE_URL=... TELEGRAM_TOKEN=... python3 -m telegram.adaptador
 """
 
+import actividad
 import alertas
+import codigos_inicio
 import enlaces
 import errores
 import esquema
@@ -49,14 +51,6 @@ from worker import chequeo
 
 log = logging.getLogger("telegram")
 
-# Cuánto se espera después de un corte de red antes de volver a pedir. Corto:
-# mientras espera, nadie es atendido; y no cero, para no martillar a Telegram
-# si el corte dura.
-# VIVE EN `politicas.py`: lo comparten este bucle y
-# los reintentos del lado que escribe, y dos copias del mismo número son dos
-# números en cuanto alguien toca uno. Acá se lo nombra para el bucle.
-SEGUNDOS_TRAS_CORTE_DE_RED = politicas.SEGUNDOS_TRAS_CORTE_DE_RED
-
 # Para los links de la página en los comandos de lectura. Sin esto contestan
 # igual, sin link: no se promete una página que no se puede armar.
 BASE_URL = os.environ.get("BASE_URL", "")
@@ -77,6 +71,14 @@ def enlace_privacidad(base_url):
 
 
 ENLACE_PRIVACIDAD = enlace_privacidad(BASE_URL)
+
+
+def enlace_terminos(base_url):
+    """La página de términos de uso. Sin URL base no hay enlace."""
+    return f"{base_url.rstrip('/')}/terminos" if base_url else None
+
+
+ENLACE_TERMINOS = enlace_terminos(BASE_URL)
 
 INICIO = "/start"
 
@@ -154,16 +156,14 @@ def _refrescar_pj(sesion_http, corte=None):
 
 
 def comandos_del_menu(ayuda=None):
-    """El menú nativo, sacado de la ayuda. No es una segunda lista.
+    """El menú nativo, sacado de `textos.BOT_COMANDOS`. No es una segunda lista.
 
-    Dos listas de comandos divergen: alguien agrega uno a la ayuda, se olvida
-    del menú, y el menú queda enseñando un vocabulario viejo sin que falle
-    nada. Acá el menú es una vista de la ayuda.
+    La lista de comandos es una sola: el menú y la ayuda son dos vistas de ella.
 
     Telegram pide el comando en minúsculas, sin barra, y una descripción de
     una línea.
     """
-    texto = textos.BOT_AYUDA if ayuda is None else ayuda
+    texto = textos.BOT_COMANDOS if ayuda is None else ayuda
     salida = []
     for linea in texto.splitlines():
         # FORMATO COMPACTO: `/comando - descripción` en un renglón.
@@ -293,11 +293,16 @@ cuál expediente, confirmar una baja, contestar una pregunta abierta.
     # El alias también se escribe: sin esta rama caería en la de abajo,
     # que arma un botón por expediente con el estado como comando, o sea
     # `EDICTOS_ALIAS:7`, que no contesta nada y encima invita a tocarlo.
-    # Un solo botón, «Cancelar», en los tres pasos que se escriben. Sin él
+    # La pregunta del número tampoco se contesta con un botón: el único es «Cancelar», y solo para quien ya sigue
+    # alguno (a alguien nuevo no hay nada que cancelarle). Sin esta rama caería en la genérica de abajo, que arma un
+    # botón por expediente con `pidiendo_iue` como comando, que no contesta nada.
+    if eligiendo == sesion.PIDIENDO_IUE and not bot_repo.suscripciones(conn, usuario_id):
+        return None
+    # Un solo botón, «Cancelar», en los pasos que se escriben. Sin él
     # se saldría con un comando con barra que el texto no dice, y «hola» pasaría por
     # apellido. Manda NO con la marca de la pregunta, como los demás.
     if eligiendo in (sesion.EDICTOS_APELLIDOS, sesion.EDICTOS_NOMBRES,
-                     sesion.EDICTOS_ALIAS):
+                     sesion.EDICTOS_ALIAS, sesion.PIDIENDO_IUE):
         return [[{"text": textos.BOTON_PASO_CANCELAR, "callback_data": f"NO@{marca}"}]]
     # «Dejarlo como "expediente 1"» en la pregunta del nombre del
     # expediente (la del final del alta y la de /alias), que cierra la pregunta.
@@ -308,12 +313,23 @@ cuál expediente, confirmar una baja, contestar una pregunta abierta.
             return None
         return [[{"text": textos.BOTON_ALIAS_DEJAR.format(alias=sus["alias"]),
                   "callback_data": f"NO@{marca}"}]]
+    # «¿Querés ver cómo está ahora?» después del nombre del alta: un solo botón, que es el «sí» con la marca de
+    # la pregunta, y el núcleo manda el enlace a la página.
+    if eligiendo == sesion.VER_AHORA:
+        return [[{"text": textos.BOTON_VER_EXPEDIENTE, "callback_data": f"SI@{marca}"}]]
     if eligiendo == sesion.EDICTOS_CONFIRMAR:
         si = {"cambiar": textos.BOTON_EDICTOS_CAMBIAR_SI,
               "buscar": textos.BOTON_BUSCAR_EDICTOS_SI,
               }.get(sesion.edictos_modo(estado), textos.BOTON_EDICTOS_ACTIVAR)
-        return [[{"text": si, "callback_data": f"SI@{marca}"},
-                 {"text": textos.BOTON_EDICTOS_NO, "callback_data": f"NO@{marca}"}]]
+        filas = [[{"text": si, "callback_data": f"SI@{marca}"},
+                  {"text": textos.BOTON_EDICTOS_NO, "callback_data": f"NO@{marca}"}]]
+        # En la búsqueda, «No, cancelar» no dice cómo corregir. «Corregir el nombre» manda el mismo comando que
+        # «Buscar ahora», con la marca de esta pregunta: vuelve a pedir el nombre y no gasta nada (el cupo se cuenta
+        # recién al «Sí», en `activar_edictos`).
+        if sesion.edictos_modo(estado) == "buscar":
+            filas.append([{"text": textos.BOTON_EDICTOS_CORREGIR,
+                           "callback_data": f"{comandos.BUSCAR_EDICTOS}@{marca}"}])
+        return filas
     if eligiendo == sesion.EDICTOS_SOBRE_BUSQUEDA:
         # TRES BOTONES: activar con el nombre que ya está, usar otro y
         # **borrar el nombre**: una
@@ -331,10 +347,13 @@ cuál expediente, confirmar una baja, contestar una pregunta abierta.
     if eligiendo == sesion.EDICTOS_CUAL:
         # Los dos botones mandan el comando, no un Sí: elegir de la lista ES la
         # elección, y el comando escrito y el botón entran por el mismo camino.
+        # Llevan la marca de la pregunta, como el Sí y el No: tocados después de
+        # cancelar, o después de contestar, son de una pregunta cerrada y no
+        # vuelven a arrancar la búsqueda.
         return [[{"text": textos.BOTON_EDICTOS_CUAL_BUSCAR,
-                  "callback_data": "BUSCAR_EDICTOS"}],
+                  "callback_data": f"{comandos.BUSCAR_EDICTOS}@{marca}"}],
                 [{"text": textos.BOTON_EDICTOS_CUAL_SEGUIR,
-                  "callback_data": "VIGILAR"}]]
+                  "callback_data": f"{comandos.VIGILAR}@{marca}"}]]
     if eligiendo in (sesion.NOMBRES_MENU, sesion.EDICTOS_MENU):
         # La lista de nombres: uno por botón, con su alias y nunca el nombre
         # (R8). El botón lleva la fila porque son varios y un botón es un mensaje
@@ -371,6 +390,16 @@ cuál expediente, confirmar una baja, contestar una pregunta abierta.
         # que editan; abajo, el que saca.
         return [fila, [{"text": textos.BOTON_EDICTOS_DEJAR,
                         "callback_data": f"VIGILAR APAGAR {seg['id']}"}]]
+    if eligiendo == sesion.AYUDA_MENU:
+        # La ayuda: un botón por fila, y cada uno manda el comando que ya existe, sin marca de pregunta (no
+        # contesta ninguna: tocarlo días después hace lo mismo que escribirlo). «Edictos con mi nombre», solo con
+        # el seguimiento prendido. «Borrar todo» no va acá: al lado de los demás se lee como una opción
+        # más; está en /borrar_todo, que nombra el menú de Telegram.
+        filas = [[{"text": textos.BOTON_AYUDA_SEGUIR, "callback_data": comandos.ALTA}],
+                 [{"text": textos.BOTON_AYUDA_EXPEDIENTES, "callback_data": "EXPEDIENTES"}]]
+        if politicas.EDICTOS_ACTIVO:
+            filas.append([{"text": textos.BOTON_AYUDA_EDICTOS, "callback_data": comandos.EDICTOS}])
+        return filas
     if eligiendo in (sesion.EXPEDIENTES_MENU, sesion.EDICTOS_EXPEDIENTE_MENU):
         # La lista: elegir uno, y nada más. Un botón por expediente con el alias
         # solo (nunca la IUE, R1), más el de dar de alta otro; las acciones viven
@@ -396,11 +425,13 @@ cuál expediente, confirmar una baja, contestar una pregunta abierta.
                     if s["id"] == sus_id), None)
         if sus is None:
             return []
-        # Dos acciones: ver los movimientos y dejar de seguirlo. Un botón por
-        # fila, y el que deja de seguir aparte (lo destructivo no va pegado).
+        # Ver los movimientos, recibir menos avisos (solo si recibe todos; el alta no lo nombra) y
+        # dejar de seguirlo. Un botón por fila, y el que deja de seguir al final (lo destructivo no va pegado).
         filas = []
         filas.append([{"text": textos.BOTON_EXPEDIENTE_MOVIMIENTOS,
                        "callback_data": f"ULTIMOS:{sus_id}"}])
+        if sus.get("nivel") != comandos.MENOS:
+            filas.append([{"text": textos.BOTON_MENOS, "callback_data": f"MENOS:{sus_id}"}])
         filas.append([{"text": textos.BOTON_EXPEDIENTE_BAJA,
                        "callback_data": f"BAJA:{sus_id}"}])
         return filas
@@ -441,6 +472,12 @@ cuál expediente, confirmar una baja, contestar una pregunta abierta.
     if confirmacion == "borrar":
         return [[{"text": textos.BOTON_BORRAR_SI, "callback_data": f"SI@{marca}"},
                  {"text": textos.BOTON_BORRAR_NO, "callback_data": f"NO@{marca}"}]]
+    if confirmacion == "menos":
+        # «Sí» manda el mismo `MENOS:<id>` del botón, que con la pregunta armada para ese expediente cambia el
+        # nivel; «No» la cancela. Un botón por fila, como la baja.
+        sid = estado["confirmacion_id"]
+        return [[{"text": textos.BOTON_MENOS_SI, "callback_data": f"MENOS:{sid}"}],
+                [{"text": textos.BOTON_MENOS_NO, "callback_data": f"NO@{marca}"}]]
     if confirmacion != "baja":
         return None
     sid = estado["confirmacion_id"]
@@ -507,10 +544,40 @@ def origen_del_start(texto):
     return origen if origen in politicas.ORIGENES_START else metricas.ORIGEN_OTRO
 
 
+def codigo_del_start(texto):
+    """El código de un `/start c_<código>`, o None si no es un start con un código de esa forma."""
+    partes = (texto or "").strip().split()
+    if len(partes) != 2 or partes[0].split("@")[0].lower() != INICIO:
+        return None
+    return codigos_inicio.en_el_start(partes[1])
+
+
+def _canjear_codigo(conn, texto):
+    """`(tipo, dato)` del código del `/start`, o None si no hay código o no vale (vencido, usado o inexistente, sin distinguir)."""
+    codigo = codigo_del_start(texto)
+    if codigo is None:
+        return None
+    return codigos_inicio.canjear(conn, codigo, datetime.now(politicas.TZ))
+
+
 def _procesar_texto(conn, api, chat_id, texto, consultar, refrescar_pj=None):
     usuario_id, recien_creado = _usuario(conn, chat_id, texto)
+    actividad.anotar(conn, usuario_id)
 
-    origen = origen_del_start(texto)
+    # Un `/start c_<código>` retoma el pedido que la web ya validó. Un código que no vale cae en el `/start` común, sin decir
+    # que hubo un error. El código canjeado cuenta como la puerta de la que vino (`expediente` o `edictos`).
+    desde_codigo = None
+    if codigo_del_start(texto) is not None:
+        desde_codigo = _canjear_codigo(conn, texto)
+        if desde_codigo is None:
+            texto = INICIO
+        else:
+            metricas.contar(conn, datetime.now(politicas.TZ).date(), metricas.entrada_origen(desde_codigo[0]))
+            if desde_codigo[0] == codigos_inicio.EXPEDIENTE:
+                # Lo mismo que si hubiera escrito el número, con la confirmación «¿Es tu expediente?» incluida.
+                texto = desde_codigo[1]
+
+    origen = origen_del_start(texto) if desde_codigo is None else None
     if origen is not None:
         # Agregado del día por puerta; no se guarda nada de la cuenta.
         metricas.contar(conn, datetime.now(politicas.TZ).date(),
@@ -534,13 +601,19 @@ def _procesar_texto(conn, api, chat_id, texto, consultar, refrescar_pj=None):
         recien_creado
         and comandos.parsear(comando).nombre == comandos.DESCONOCIDO)
 
-    if comando.upper() == "START" or recien_llegado_sin_comando:
+    if desde_codigo is not None and desde_codigo[0] == codigos_inicio.EDICTOS:
+        nombre = desde_codigo[1]
+        respuesta = sesion.edictos_con_nombre(conn, bot_repo, usuario_id, nombre["apellidos"], nombre["nombres"])
+        if recien_creado:
+            respuesta = marcado.unir("\n\n", [textos.BOT_NO_SOMOS_PJ, respuesta])
+    elif comando.upper() == "START" or recien_llegado_sin_comando:
         # El núcleo anota que estamos pidiendo el número: el texto
         # lleva el enlace a `/faqs`, que es del canal, y el estado lo
         # decide el núcleo, que es lo que después distingue un número mal
         # escrito de un número suelto.
-        respuesta = sesion.pedir_numero(conn, bot_repo, usuario_id,
-                                        textos.pedir_iue(BASE_URL))
+        # A quien vuelve con expedientes, su lista; quien recién llega no tiene ninguno.
+        respuesta = (sesion.pedir_numero if recien_creado else sesion.bienvenida)(
+            conn, bot_repo, usuario_id, textos.pedir_iue(BASE_URL))
     else:
         respuesta = sesion.responder(
             conn, bot_repo, usuario_id, comando, consultar,
@@ -548,6 +621,7 @@ def _procesar_texto(conn, api, chat_id, texto, consultar, refrescar_pj=None):
             enlace_edicto=_enlace_edicto(BASE_URL),
             enlace_pj=enlace_pj, refrescar_pj=refrescar_pj,
             enlace_preguntas=ENLACE_PREGUNTAS, enlace_privacidad=ENLACE_PRIVACIDAD,
+            enlace_terminos=ENLACE_TERMINOS,
             # Con barra es un comando sin dudas; sin barra, con NOMBRE
             # esperando la palabra, es el nombre.
             explicito=(texto or "").strip().startswith("/"))
@@ -571,12 +645,16 @@ def _procesar_boton(conn, api, callback, consultar, refrescar_pj=None):
     if usuario_id is None:
         api.responder_callback(callback["id"])
         return None
+    actividad.anotar(conn, usuario_id)
 
     # Un botón es un mensaje congelado en el tiempo. "Sí" y
     # "No" contestan UNA pregunta: si la marca no es la de la pregunta
     # abierta, el botón es de otra, y no se ejecuta. Un botón sin marca
     # de pregunta, de un chat anterior, tampoco.
-    if comando in (comandos.SI, comandos.NO):
+    # Los de la elección de edictos llevan marca igual; los mismos comandos sin
+    # marca vienen de otros botones (las listas, las fichas) y no contestan una pregunta.
+    if comando in (comandos.SI, comandos.NO) or (
+            marca and comando in (comandos.BUSCAR_EDICTOS, comandos.VIGILAR)):
         estado_boton = bot_repo.estado(conn, usuario_id)
         if not marca or marca != str(sesion.marca_pregunta(estado_boton)):
             api.responder_callback(callback["id"])
@@ -605,6 +683,7 @@ def _procesar_boton(conn, api, callback, consultar, refrescar_pj=None):
                                  enlace_edicto=_enlace_edicto(BASE_URL),
                                  enlace_pj=enlace_pj,
                                  enlace_preguntas=ENLACE_PREGUNTAS, enlace_privacidad=ENLACE_PRIVACIDAD,
+            enlace_terminos=ENLACE_TERMINOS,
                                  refrescar_pj=refrescar_pj,
                                  # Un botón es un comando sin dudas: con NOMBRE
                                  # esperando la palabra, tocar "Menos avisos"
@@ -667,7 +746,7 @@ def _avisar_del_fallo(api, update, exc, ahora=time.monotonic):
 
 
 def correr(conectar, api, consultar, vueltas=None, refrescar_pj=None,
-           corte=None, dormir=time.sleep):
+           corte=None, dormir=time.sleep, latido=None):
     """Bucle de long polling. `vueltas` limita las iteraciones, para los tests.
 
     Un corte de red no tira el bot: se espera y se vuelve a pedir. Tampoco lo
@@ -684,9 +763,11 @@ def correr(conectar, api, consultar, vueltas=None, refrescar_pj=None,
             if not (e.de_red or e.transitorio):
                 raise
             log.warning("sin respuesta de Telegram (%s); reintento en %s s",
-                        e, SEGUNDOS_TRAS_CORTE_DE_RED)
-            dormir(SEGUNDOS_TRAS_CORTE_DE_RED)
+                        e, politicas.SEGUNDOS_TRAS_CORTE_DE_RED)
+            dormir(politicas.SEGUNDOS_TRAS_CORTE_DE_RED)
             continue
+        if latido:
+            latido()
         for update in updates:
             desde = update["update_id"] + 1
             with conectar() as conn:
@@ -727,6 +808,26 @@ def correr(conectar, api, consultar, vueltas=None, refrescar_pj=None,
                                         aperturas)
                 except Exception:
                     log.warning("no se pudo registrar la duración del update")
+
+
+def _latido(conectar, reloj=time.time):
+    """Anota que Telegram contestó un `getUpdates`, como mucho cada `SEGUNDOS_ENTRE_LATIDOS_BOT`. Lo lee el vigía.
+    Si no puede anotar, lo dice en el log, el bot sigue y se reintenta en la vuelta siguiente."""
+    anotado = None
+
+    def marcar():
+        nonlocal anotado
+        ahora = reloj()
+        if anotado is not None and ahora - anotado < politicas.SEGUNDOS_ENTRE_LATIDOS_BOT:
+            return
+        try:
+            with conectar() as conn:
+                metricas.maximo(conn, datetime.now(politicas.TZ).date(), metricas.BOT_ULTIMO_GETUPDATES, int(ahora))
+        except Exception as e:
+            log.warning("no se pudo anotar que Telegram contestó (%s)", type(e).__name__)
+            return
+        anotado = ahora
+    return marcar
 
 
 def _contador(conectar, clave):
@@ -802,6 +903,7 @@ def main():
     api = mod_api.API(os.environ["TELEGRAM_TOKEN"])
     api.verificar()  # Si el token no sirve, muere acá
     api.publicar_comandos(comandos_del_menu())
+    api.publicar_descripciones(textos.BOT_DESCRIPCION_CORTA, textos.BOT_DESCRIPCION)
 
     # Qué versión está corriendo este proceso. `systemd` lo mantiene vivo y no lo reinicia cuando
     # cambia el código, así que el bot podría contestar con textos de hace horas: queda en el log.
@@ -826,7 +928,7 @@ def main():
     api.al_reintentar_transitorio = lambda codigo: _contador(
         conectar, metricas.telegram_reintento_transitorio(codigo))()
     correr(conectar, api, consultar,
-           args.vueltas, refrescar_pj=_refrescar_pj(http, corte), corte=corte)
+           args.vueltas, refrescar_pj=_refrescar_pj(http, corte), corte=corte, latido=_latido(conectar))
     return 0
 
 

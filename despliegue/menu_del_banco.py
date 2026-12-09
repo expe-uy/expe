@@ -87,7 +87,8 @@ def menu_del_commit(raiz, entorno=None):
 
 def main(argv):
     banco = pathlib.Path(argv[0] if argv else pathlib.Path.home() / "expe-banco")
-    entorno = RAIZ / "local" / "prueba.env"
+    # La del banco (el enlace que dejó `banco.sh`, a la copia principal), no la del repo de trabajo, que puede no tenerla.
+    entorno = banco / "local" / "prueba.env"
     if not entorno.exists():
         print("sin local/prueba.env: no hay bot de prueba que mirar")
         return 0

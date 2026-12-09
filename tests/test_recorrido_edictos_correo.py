@@ -21,6 +21,7 @@ import edictos
 import edictos_inventados as inventada
 import politicas
 import tanda_edictos
+import textos
 from bot import repositorio as bot_repo
 from sender import edictos as sender_edictos
 from sender import transporte
@@ -82,14 +83,16 @@ def test_recorrido_de_edictos_por_correo_de_una_sola_cuenta(recorrido, monkeypat
                           " where usuario_id = %s", (usuario_id,)).fetchall()
     assert avisos == [(seguimiento, [inventada.PUBLICACION], "rastreo")], avisos
 
-    # 2. el aviso sale por el transporte de CORREO, sin decir de qué se trata (R1, R8)
+    # 2. el aviso sale por el transporte de CORREO, sin nombrar a nadie ni el expediente (R1, R8). «Edicto» sí puede
+    # ir en el asunto: decidido: «Que diga edicto», sabiendo que se ve con la pantalla bloqueada.
     r = sender_edictos.correr(conn, None, BASE_URL, transporte_correo=falso, remitente=REMITENTE)
     assert r == {"enviado": 1}, r
     assert len(falso.enviados) == 1
     correo = falso.enviados[0]
     assert correo["To"] == "persona@ejemplo.uy"
     asunto, cuerpo = correo["Subject"], correo.get_content()
-    for prohibido in ("edicto", "Edicto", "juzgado", "expediente", inventada.IUE):
+    assert asunto == textos.EDICTOS_ASUNTO_NOMBRE, asunto
+    for prohibido in ("juzgado", "Juzgado", "expediente", "«", inventada.IUE):
         assert prohibido not in asunto, asunto
     assert not any(c.isdigit() for c in asunto), asunto
     for secreto in (inventada.IUE, "RODRIGUEZ", "Rodríguez", "SILVA", "MARIA"):

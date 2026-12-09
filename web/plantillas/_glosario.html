@@ -1,0 +1,27 @@
+{# El glosario de la página, plegado y debajo de todo. Una sola definición para el expediente, la
+   resolución y el alta: dos copias divergen sin que nadie lo note.
+
+   Junta dos cosas que se tocan en la página y llevan acá: las palabras subrayadas del texto de una resolución
+   (`terminos`, de `glosario.resaltar`) y las oficinas del recorrido del día que tienen explicación (`oficinas`, de
+   `oficinas_explicadas` sobre los mismos días que la página muestra). Sin ninguna de las dos, no sale.
+
+   Plegado, con un título común y no en mayúsculas: hoy es lo que más pesa abajo. Con JavaScript, tocar una palabra
+   despliega su definición ahí mismo (`glosario.js`). Sin él, el enlace lleva acá: los navegadores de hoy abren
+   el `details` al ir a un ancla de adentro. #}
+{% set oficinas = oficinas or [] %}
+{% if terminos or oficinas %}
+  <details class="glosario" id="glosario">
+    <summary>{{ textos.GLOSARIO_TITULO }}</summary>
+    <dl data-cerrar="{{ textos.GLOSARIO_CERRAR }}">
+      {% for ancla, t in terminos or [] %}
+        <dt id="{{ ancla }}">{{ t.frase }}</dt>
+        <dd>{{ t.definicion }}</dd>
+      {% endfor %}
+      {% for ancla, nombre, explicacion in oficinas %}
+        <dt id="{{ ancla }}">{{ nombre }}</dt>
+        <dd>{{ explicacion }}</dd>
+      {% endfor %}
+    </dl>
+  </details>
+  <script src="{{ estatico('glosario.js') }}" defer></script>
+{% endif %}

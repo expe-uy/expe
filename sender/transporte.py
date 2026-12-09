@@ -61,6 +61,9 @@ def _con_las_dos_partes(msg, texto, asunto):
     """Texto primero (la fuente), HTML como alternativa: `multipart/alternative`."""
     msg.set_content(texto)
     msg.add_alternative(html_correo.a_html(texto, asunto), subtype="html")
+    # Sin el idioma declarado, Gmail ofrece traducir del inglés. Va después de armar las partes: antes, `Content-*` se
+    # borra o se muda a la parte de texto.
+    msg["Content-Language"] = "es"
     return msg
 
 

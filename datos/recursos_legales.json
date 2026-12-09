@@ -2,6 +2,7 @@
   "_meta": {
     "descripcion": "Directorio de asesoramiento jurídico gratuito que publica el pie de los avisos. Lo arma `scripts/publicar_recursos.py` desde el semilla de `local/`.",
     "de": "recursos_legales_uy.json",
+    "copiado_el": "2026-10-02",
     "verificado_en": "Las fechas van por bloque y en null hasta que alguien nuestro verifique contra la fuente: una fecha dice hasta cuándo alguien verificó, no hasta cuándo nos gustaría que valiera. null no es vencido y el bloque se muestra."
   },
   "recursos": [
@@ -175,12 +176,12 @@
           "direccion": "Casa de la Cultura"
         }
       ],
-      "horario": "viernes 9:30-15:30 (al lanzamiento, feb 2025)",
+      "horario": "viernes 9:30-15:30 (dato de febrero de 2025)",
       "excluye": [
         "penal",
         "violencia de género"
       ],
-      "requisitos": "ingresos mensuales hasta $53.000 nominales (valor al lanzamiento; verificar tope 2026)",
+      "requisitos": "ingresos mensuales hasta $53.000 nominales (dato de febrero de 2025)",
       "agenda": "web de la Facultad de Derecho",
       "fuente_url": [
         "https://www.imcanelones.gub.uy/noticias/comenzaron-funcionar-consultorios-juridicos-facultad-derecho-tres-municipios-canelones",
@@ -346,7 +347,7 @@
       "tipo": "universidad privada",
       "cobertura": "Maldonado (San Carlos, Pan de Azúcar y localidades cercanas; traslado coordinado por municipios)",
       "servicio": "asesoramiento; patrocinio letrado desde 2018; asesoramiento a víctimas de delitos",
-      "horario": "quincenal, 10:00-12:00 (verificar calendario anual)",
+      "horario": "quincenal, 10:00-12:00",
       "fuente_url": [
         "https://universidad.claeh.edu.uy/derecho/portfolio/consultorio-juridico-itinerante/",
         "https://maldonadonoticias.com/beta/sociales/27580-el-consultorio-jur%C3%ADdico-implementado-en-pan-de-az%C3%BAcar-atendi%C3%B3-casi-70-consultas.html"
@@ -413,7 +414,7 @@
       "id": "pj-centros-mediacion",
       "nombre": "Centros de Mediación del Poder Judicial",
       "tipo": "estatal",
-      "cobertura": "Montevideo (y otros departamentos; verificar)",
+      "cobertura": "Montevideo y otros departamentos",
       "servicio": "mediación, información, asesoramiento y derivación",
       "sedes_montevideo": [
         {

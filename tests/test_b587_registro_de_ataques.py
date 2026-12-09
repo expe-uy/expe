@@ -283,11 +283,11 @@ def test_el_resumen_muestra_lo_registrado_y_alerta_si_faltaba_la_clave():
 def test_la_faq_del_registro_dice_la_ip_las_48_horas_el_cifrado_y_los_dias_salen_de_la_constante():
     import textos
     r = " ".join(next(r for p, r in textos._CON_EDICTOS_PLANA if p == textos.PREGUNTA_ATAQUES).split())
-    assert f"Lo borramos a las {politicas.HORAS_REGISTRO_BUSQUEDAS} horas" in r and "No guardamos el número de expediente ni el nombre que escribiste" in r
+    assert f"los borramos a las {politicas.HORAS_REGISTRO_BUSQUEDAS} horas" in r and "No guardamos el número de expediente ni el nombre que escribiste" in r
     assert f"conservamos {politicas.ATAQUES_DIAS_DE_VIDA} días lo de las últimas {politicas.HORAS_REGISTRO_BUSQUEDAS} horas" in r, "B592: la alerta por volumen alcanza a quien no hizo nada"
     assert "aunque sea una sola vez" in r and "Eso queda cifrado" in r and "el servidor no puede leerlo" in r
     assert "Si no llegás a esos límites, tu nombre no se guarda" in r and "lo comparten todas las personas que usan tu misma conexión" in r
-    assert "Lo que haga falta para una denuncia se conserva hasta que termine" in r
+    assert "Si hace falta para una denuncia, se conserva hasta que esta termine" in r
 
 
 # --- cuarta pasada de seguridad (30/10/2026): techo, tope de filas y fallos que se ven ---------------------------------------------

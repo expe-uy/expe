@@ -2,7 +2,7 @@
 
 Se corren las funciones del guion (extraídas del archivo) con git de verdad y `systemctl` / `sudo` de mentira, como `test_desplegar_units.py`.
 LO QUE NO CUBRE: systemd ni el cambio de usuario reales; eso se mira en el primer despliegue que traiga units."""
-from tests.taller_marca import solo_en_el_taller
+import bases
 import os
 import pathlib
 import re
@@ -125,7 +125,7 @@ def test_una_modificada_se_aplica_con_migrar_y_lo_dice(base, tmp_path):
         migrar_pendientes
         echo "datos_aplicados=$datos_aplicados"
     '''))
-    env = {**os.environ, "EXPE_RESPALDOS": str(tmp_path / "respaldos"), "EXPE_BASE": "expe_migrar_prueba",
+    env = {**os.environ, "EXPE_RESPALDOS": str(tmp_path / "respaldos"), "EXPE_BASE": bases.propia_de_la_carpeta("migrar"),
            "EXPE_ENV": str(entorno), "MARCA": str(marca)}
     r = subprocess.run(["sh", str(guion)], capture_output=True, text=True, env=env)
     assert r.returncode == 0, r.stderr
@@ -244,10 +244,21 @@ def test_fallo_tras_el_merge_sale_con_5_y_dice_como_volver():
 def test_cada_paso_posterior_al_merge_pasa_por_fallo_tras_el_merge():
     cola = DESPLEGAR[DESPLEGAR.index("g merge -q --ff-only origin/main"):DESPLEGAR.index("puerta_salud.py")]
     for paso in ("instalar_units $units_nuevas ||", "reinstalar_units $units_modificadas ||",
-                 "systemctl restart expe-web expe-telegram ||", "systemctl is-active --quiet expe-web expe-telegram ||"):
+                 "systemctl restart expe-web expe-telegram ||", "systemctl is-active --quiet expe-web ||",
+                 "systemctl is-active --quiet expe-telegram ||"):
         assert re.search(re.escape(paso) + r" fallo_tras_el_merge", cola), paso
     for linea in re.findall(r"^systemctl (?:restart|is-active).*$", cola, re.M):
         assert "|| fallo_tras_el_merge" in linea, linea
+
+
+@pytest.mark.parametrize("caida", ["expe-web", "expe-telegram"])
+def test_B1131_con_una_sola_de_las_dos_caida_el_despliegue_falla(caida):
+    """El `systemctl` de mentira hace lo que el de verdad: `is-active` con varias units sale con 0 si alguna está activa."""
+    chequeo = "".join(f"{linea}\n" for linea in re.findall(r"^systemctl is-active.*$", DESPLEGAR, re.M))
+    falso = f'systemctl() {{ shift; [ "$1" = --quiet ] && shift; for u in "$@"; do [ "$u" = {caida} ] || return 0; done; return 3; }}\n'
+    guion = "REPO=/opt/expe\n" + falso + _funcion("fallo_tras_el_merge") + chequeo + "echo SIGUIO\n"
+    r = subprocess.run(["sh", "-c", guion], capture_output=True, text=True)
+    assert r.returncode == 5 and "SIGUIO" not in r.stdout and caida in r.stderr
 
 
 def test_fallo_tras_el_merge_esta_definida_antes_de_usarse():
@@ -266,10 +277,3 @@ def test_la_036_nombra_el_respaldo_de_cada_despliegue_y_su_vencimiento():
 
 
 # ---- punto 7: el freno de catalogo-rojo ya tiene su test con git real -------------------------------------------------------------------
-
-@solo_en_el_taller
-def test_el_freno_del_rojo_tiene_sus_cuatro_casos_con_git_real():
-    texto = (RAIZ / "tests" / "test_catalogo_aparte.py").read_text(encoding="utf-8")
-    for nombre in ("test_un_rojo_ancestro_de_un_verde_que_es_main_no_frena", "test_un_rojo_en_el_mismo_commit_que_el_verde_frena",
-                   "test_un_rojo_posterior_al_verde_y_en_main_frena", "test_un_rojo_de_otra_rama_no_frena_y_se_informa"):
-        assert f"def {nombre}(" in texto, nombre

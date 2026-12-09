@@ -6,6 +6,7 @@
 (4) La cuenta, con sede y último movimiento (en `tests/test_cuenta.py`). (5) La baja nombra el expediente, y el bloque de borrar se separa.
 LOS TEXTOS SE ESCRIBEN ACÁ y no se leen de `textos` (14.3).
 """
+import _base_css
 import pathlib
 import re
 
@@ -15,7 +16,7 @@ import politicas
 from tests.test_alta import montar, pendiente, RepoFalso, IUE  # noqa: F401  (fixture)
 from tests.test_web import montar as montar_web, _montar_edicto  # noqa: F401  (fixture)
 
-BASE = (pathlib.Path(__file__).resolve().parent.parent / "web" / "plantillas" / "base.html").read_text(encoding="utf-8")
+BASE = _base_css.leer((pathlib.Path(__file__).resolve().parent.parent / "web" / "plantillas" / "base.html"))
 
 
 @pytest.fixture
@@ -87,5 +88,6 @@ def test_la_baja_nombra_el_expediente_con_su_alias_y_su_numero_y_separa_el_bloqu
 
 def test_la_baja_hecha_dice_donde_volver_a_cargarlo_y_no_a_quien_escribir():
     import textos
-    assert "volvé a cargar el número en expe.com.uy" in " ".join(textos.BAJA_HECHA.split())
+    # B951: la vuelta por canal (B705, primera tanda); B698: con el correo prendido, las dos.
+    assert "en Telegram, mandale el número al bot; por correo, cargalo en expe.com.uy." in " ".join(textos.BAJA_HECHA.split())
     assert "escribinos" not in textos.BAJA_HECHA

@@ -19,7 +19,7 @@ cuando el formulario vuelve después de un número que no se encontró, sigue ad
   {% macro error_del(campo) %}{% if error and (campo_error == campo or (not campo_error and campo == "iue")) %}
     <div class="destacado error-campo" id="error-alta" role="alert"{% if not campo_error %} tabindex="-1" data-foco{% endif %}>
       {% if titulo_error %}<p>{{ titulo_error }}</p>{% endif %}
-      {{ error|parrafos }}
+      {{ error|parrafos|sin_cortar_iue }}
     </div>
   {% endif %}{% endmacro %}
 
@@ -41,7 +41,7 @@ cuando el formulario vuelve después de un número que no se encontró, sigue ad
       <label for="iue">{{ textos.ALTA_CAMPO_IUE }}</label>
       <input type="text" id="iue" name="iue" value="{{ iue }}" aria-required="true"{% if error and campo_error == "iue" %} aria-invalid="true" autofocus data-foco{% endif %}
              aria-describedby="{% if error and campo_error == 'iue' %}error-alta {% endif %}ayuda-iue" autocomplete="off" spellcheck="false">
-      <span class="tenue" id="ayuda-iue">{{ textos.ALTA_AYUDA_IUE }}</span>
+      <span class="tenue" id="ayuda-iue">{{ textos.ALTA_AYUDA_IUE|sin_cortar_iue }}</span>
     </div>
     <input type="hidden" name="desde" value="{{ desde_formulario }}">
     <div class="trampa" aria-hidden="true">
@@ -50,7 +50,7 @@ cuando el formulario vuelve después de un número que no se encontró, sigue ad
              autocomplete="off">
     </div>
     <p class="tenue" id="estado-espera" role="status"></p>
-    <button type="submit" class="boton-accion">{{ textos.ALTA_RP_BOTON_BUSCAR }}</button>
+    <button type="submit" class="boton-accion">{{ textos.ALTA_RP_BOTON_SEGUIR }}</button>
   </form>
   {% endset %}
   {% else %}
@@ -61,7 +61,7 @@ cuando el formulario vuelve después de un número que no se encontró, sigue ad
       <label for="iue">{{ textos.ALTA_CAMPO_IUE }}</label>
       <input type="text" id="iue" name="iue" value="{{ iue }}" aria-required="true"{% if error and campo_error == "iue" %} aria-invalid="true" autofocus data-foco{% endif %}
              aria-describedby="{% if error and campo_error == 'iue' %}error-alta {% endif %}ayuda-iue" autocomplete="off" spellcheck="false">
-      <span class="tenue" id="ayuda-iue">{{ textos.ALTA_AYUDA_IUE }}</span>
+      <span class="tenue" id="ayuda-iue">{{ textos.ALTA_AYUDA_IUE|sin_cortar_iue }}</span>
     </div>
     {{ error_del("email") }}
     <div class="campo">
@@ -85,7 +85,7 @@ cuando el formulario vuelve después de un número que no se encontró, sigue ad
   </form>
   {% endset %}
   {% endif %}
-  {% with formulario=formulario, ayuda_medios=textos.ALTA_AYUDA_MEDIOS, ayuda_telegram=textos.ALTA_AYUDA_TELEGRAM %}{% include "_medios.html" %}{% endwith %}
+  {% with formulario=formulario, elegir_primero=true, ayuda_telegram=textos.ALTA_AYUDA_TELEGRAM %}{% include "_medios.html" %}{% endwith %}
 
   {# El tope no va acá: está en la pregunta frecuente de cuántos
      expedientes se pueden seguir. #}
@@ -97,12 +97,12 @@ cuando el formulario vuelve después de un número que no se encontró, sigue ad
   {% if medios is not defined or medios.modo == "correo" %}
   <section class="otra-puerta">
     <h2>{{ textos.ALTA_TELEGRAM_TITULO }}</h2>
-    {{ textos.ALTA_TELEGRAM|parrafos }}
-    <p><a class="boton secundario boton-accion" href="{{ textos.BOT_TELEGRAM_URL }}"
+    <p><a class="boton secundario boton-accion" href="{{ textos.bot_telegram_url('expediente') }}"
           rel="noreferrer noopener">{{ textos.ALTA_TELEGRAM_BOTON }}</a></p>
+    <p class="ayuda">{{ textos.ALTA_AYUDA_TELEGRAM }}</p>
   </section>
   {% endif %}
-  <script src="/static/foco.js" defer></script>
-  {% if resultado_primero %}<script src="/static/espera.js" defer></script>{% endif %}
+  <script src="{{ estatico('foco.js') }}" defer></script>
+  {% if resultado_primero %}<script src="{{ estatico('espera.js') }}" defer></script>{% endif %}
 </div>
 {% endblock %}

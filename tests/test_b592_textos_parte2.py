@@ -24,7 +24,8 @@ def test_ningun_texto_de_la_busqueda_dice_que_no_se_guardo_nada():
 def test_la_frase_de_antes_del_correo_dice_que_la_ip_se_guarda_y_cuanto():
     t = _plano(textos.ALTA_RP_NADA_GUARDADO)
     assert "no guardamos lo que buscaste" in t
-    assert f"Sí guardamos tu dirección IP y la hora durante {H} horas" in t
+    # B935: el mismo dato, dicho como medida de seguridad
+    assert f"guardamos desde dónde se hizo la búsqueda (la dirección IP) y la hora, durante {H} horas" in t
 
 
 def test_el_tope_no_dice_en_un_rato_y_avisa_que_se_guarda_lo_escrito():
@@ -80,4 +81,6 @@ def test_las_preguntas_del_nombre_cuentan_la_excepcion():
 
 def test_la_otra_parte_se_entera_habla_de_avisos():
     r = _plano(dict(textos._CON_EDICTOS_PLANA)["¿La otra parte, los abogados o el juzgado se enteran de que estoy siguiendo el expediente?"])
-    assert "los avisos que te mandamos no muestran los nombres" in r
+    assert "los avisos no muestran los nombres" in r
+    # B901: el número va en el cuerpo, y la respuesta ya no dice que no.
+    assert "ni el número de expediente" not in r and "no en el asunto ni en la primera línea" in r

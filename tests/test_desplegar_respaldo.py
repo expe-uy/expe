@@ -15,7 +15,7 @@ import bases
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 GUION = (RAIZ / "despliegue" / "desplegar.sh").read_text()
-BASE = "expe_respaldo_prueba"
+BASE = bases.propia_de_la_carpeta("respaldo")
 DSN = f"postgresql:///{BASE}"
 FUNCION = GUION[GUION.index("# RESPALDO-INICIO"):GUION.index("# RESPALDO-FIN")]
 

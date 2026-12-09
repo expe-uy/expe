@@ -57,19 +57,20 @@ def test_los_recordatorios_ya_vencidos_no_se_crean_y_son_a_la_hora_de_montevideo
     assert cuando == datetime(2099, 10, 16, 9, 0, tzinfo=politicas.TZ)
 
 
-def test_lo_que_lista_el_usuario_no_trae_iue_ni_caratula(base):
+def test_lo_que_lista_el_usuario_trae_el_numero_y_no_la_caratula(base):
+    """B901: el número va en `/audiencias` y en la página de la cuenta; la carátula no está en la base."""
     uid, _, exp = _sus(base)
     adb.guardar(base, exp, ad.Audiencia(date(2099, 11, 3), None, True), "12", HOY, HOY)
     f = adb.del_usuario(base, uid, HOY)
     assert f[0]["alias"] == "mi juicio" and f[0]["hora"] is None and f[0]["anio_inferido"]
-    assert set(f[0]) == {"alias", "fecha", "hora", "anio_inferido", "decreto_fecha"}
+    assert set(f[0]) == {"alias", "iue", "fecha", "hora", "anio_inferido", "decreto_fecha"} and f[0]["iue"] == IUE
 
 
 def test_el_ics_no_lleva_iue_ni_nombres_y_usa_el_uid():
     a = {"uid": "AbC123", "fecha": date(2099, 11, 3), "hora": time(10, 30), "decreto_fecha": HOY}
     t = adb.ics(a, "mi juicio")
     assert "UID:AbC123@expe" in t and "SUMMARY:Audiencia · mi juicio" in t
-    assert "DTSTART;TZID=America/Montevideo:20991103T103000" in t and IUE not in t
+    assert "DTSTART:20991103T133000Z" in t and IUE not in t
     sin_hora = adb.ics({**a, "hora": None}, "mi juicio")
     assert "DTSTART;VALUE=DATE:20991103" in sin_hora
 
@@ -155,7 +156,7 @@ def test_la_frase_de_la_prorroga_dice_de_cuando_a_cuando_y_segun_que_resolucion(
     sid, exp, x = _convocada(base)
     y = adb.guardar(base, exp, ad.Audiencia(date(2099, 11, 20), time(15, 30), False, reemplaza=True), "40", D2, HOY)
     frase = textos.audiencia_frase(y)
-    assert "La audiencia del 3 de noviembre se pasó al 20 de noviembre a las 15:30" in frase
-    assert "según la resolución del 10/10/2099" in frase and "no reemplaza la citación del juzgado" in frase
+    assert "La audiencia del 3 de noviembre se pasó al viernes 20 de noviembre de 2099 a las 15:30" in frase
+    assert "según la resolución del 10/10/2099" in frase and textos.AUDIENCIA_MAS_INFO in frase
     sin_hora = textos.audiencia_frase({**y, "hora": None})
-    assert "No pudimos leer la hora" in sin_hora and "se pasó al 20 de noviembre" in sin_hora
+    assert "No pudimos leer la hora" in sin_hora and "se pasó al viernes 20 de noviembre de 2099" in sin_hora

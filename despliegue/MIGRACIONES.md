@@ -47,6 +47,12 @@ Cada migración declara en su propio archivo (`db/migraciones/`) cómo comprobar
 | **035** `altas_pendientes.usado_at` | columna nullable | **Sí, en este orden:** primero se vuelve atrás el despliegue y después la columna (el código nuevo la nombra y falla sin ella). |
 | **036** el texto libre del primer mensaje del bot | reemplaza `destinos.optin_texto` de Telegram por la constante | **No se puede, a propósito:** no guarda lo que reemplaza, que es justo el dato que se deja de tener. Se aplica con `--migrar`, y conviene contar antes cuántas filas tiene `destinos.optin_texto`. |
 | **037** el conteo del lenguaje judicial | dos tablas (semana, fuente, palabra o huella, conteos; ninguna columna de persona) | Sí: `REVERTIR`. Se aplica con `--migrar`. |
+| **038** las bajas de nombre vigilado | una tabla (la cuenta y el momento; nunca el nombre) | Sí: `REVERTIR`. Se aplica con `--migrar`. Aditiva: el código anterior no la nombra. |
+| **039** el día de la última actividad de cada cuenta | columna nullable en `usuarios` (solo la fecha) | Sí: `REVERTIR`. Se aplica con `--migrar`. Aditiva: el código anterior no la nombra. |
+| **040** el texto de las fórmulas del lenguaje judicial | deja en nulo el `texto` de `lenguaje_formulas` (la columna queda; R2: no se persiste) | **No se puede, a propósito:** no guarda lo que borra, que es justo el dato que se deja de tener. Lo cubre el respaldo que hace `--migrar`. |
+| **041** `codigos_inicio` | tabla nueva: códigos de un solo uso del «Seguir por Telegram» (15 minutos, se borra al canjear) | No. Nada del código anterior la lee; `drop table` pierde solo códigos que vencen solos. |
+| **042** «Edicto erróneo» | dos tablas nuevas, solo hashes: `edictos_avisos_huellas` (huella de cada edicto de un aviso por nombre) y `edictos_descartados` (las que la persona marcó, por nombre vigilado) | No. Nada del código anterior las lee; `REVERTIR` borra las dos y se pierde solo qué edictos marcó cada persona. |
+| **043** la hora de cada envío | dos columnas en `envios`: `creado_at` y `enviado_at` (nula). Las filas de antes quedan con `creado_at` en la hora de la migración y `enviado_at` nulo | Sí: `REVERTIR` (se pierden solo las horas), **después** de volver atrás el código: el sender nuevo nombra `enviado_at`. Se aplica con `--migrar`. Aditiva: el código anterior no las nombra. |
 
 Las migraciones **015** y **018** están en `db/migraciones/espera/`: **no existen para el sistema** (el esquema lee solo el directorio principal). Están escritas y probadas, y esperan una decisión.
 

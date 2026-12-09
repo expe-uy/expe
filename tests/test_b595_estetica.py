@@ -1,4 +1,5 @@
 """B595 parte 1 (31/10/2026, auditoría estética del 30/10): lo que estaba ROTO, sin cambiar ningún texto existente. Datos inventados (R5)."""
+import _base_css
 import pathlib
 import re
 
@@ -7,7 +8,7 @@ import pytest
 import textos
 from web import app as mod_app
 
-BASE = (pathlib.Path(__file__).resolve().parent.parent / "web" / "plantillas" / "base.html").read_text(encoding="utf-8")
+BASE = _base_css.leer((pathlib.Path(__file__).resolve().parent.parent / "web" / "plantillas" / "base.html"))
 
 
 @pytest.fixture
@@ -42,7 +43,7 @@ def test_el_500_es_una_pagina_de_expe_con_su_titulo(app):
 
 
 def _fin_del_css():
-    return BASE[:BASE.index("</style>")]
+    return BASE
 
 
 def test_el_borde_de_error_se_aplica_porque_su_regla_viene_despues_de_las_generales():
@@ -98,7 +99,7 @@ def test_B614_las_tarjetas_del_alta_son_parejas_y_no_dejan_relleno_de_mas():
     css = _fin_del_css()
     for regla in ("main p.ficha { max-width: none; }", ".ficha--compacta { padding: var(--e-3) var(--aire); }",
                   "h1 + .ficha { margin-top: var(--e-4); }", ".medios .ficha > h2:first-child { margin-top: 0; }",
-                  ".ficha > :last-child, .estado > :last-child, .dia > :last-child { margin-bottom: 0; }"):
+                  ".ficha > :last-child, .dia > :last-child { margin-bottom: 0; }"):
         assert regla in css, regla
     assert css.index(".ficha > :last-child") > css.index(".ficha__juzgado {"), "tiene que ir después del margen que anula"
 
@@ -110,7 +111,7 @@ def test_B614_el_resultado_de_edictos_lleva_la_respuesta_en_su_tarjeta_y_el_paso
     # B653 (el responsable, 10/11/2026 23:04): el resultado ya NO va en una tarjeta ni en un recuadro: es texto de cuerpo, y el paso siguiente (el subtítulo de 22 px) va después de él.
     assert '<section class="resultado-busqueda">' in plantilla and '<section class="ficha resultado-busqueda">' not in plantilla
     assert plantilla.index('<section class="resultado-busqueda">') < plantilla.index("data-foco") < plantilla.index("</section>")
-    assert plantilla.index("</section>") < plantilla.index("EDICTOS_RP_AVISAME_TITULO_CON"), "el paso siguiente va FUERA del resultado"
+    assert plantilla.index("</section>") < plantilla.index("EDICTOS_DETALLE_PASO_TITULO"), "el paso siguiente va FUERA del resultado"
 
 
 def test_B614_la_fecha_de_la_publicacion_del_edicto_va_en_peso_medio():

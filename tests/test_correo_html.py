@@ -5,6 +5,7 @@ from html.parser import HTMLParser
 import pytest
 
 from sender import html_correo, transporte
+from tests.test_contraste import ratio
 
 TEXTO = (
     "Hubo un movimiento en un expediente que seguís. Entrá al enlace para ver qué pasó, con una\n"
@@ -77,7 +78,7 @@ def comparable_html(html):
     """El texto visible de la HTML sin los textos nuevos de B642 (botones, enlaces con texto, la línea de respaldo) ni las direcciones."""
     import textos
     v = visible(html)
-    for etiqueta in ([e for _, e in textos.CORREO_BOTONES] + [textos.CORREO_BOTON_POR_DEFECTO, textos.CORREO_ENLACE_CUENTA, textos.CORREO_ENLACE_BAJA,
+    for etiqueta in ([e for _, e in textos.CORREO_BOTONES] + [textos.CORREO_BOTON_POR_DEFECTO, textos.CORREO_ENLACE_CUENTA, textos.CUENTA_BOTON_MENOS, textos.CORREO_ENLACE_BAJA,
                                                               textos.CORREO_ENLACE_APAGAR, textos.CORREO_ENLACE_BORRAR, textos.CORREO_SI_EL_BOTON_NO_FUNCIONA,
                                                               textos.CORREO_BOTON_VER_MOVIMIENTOS, textos.CORREO_BOTON_DEJAR_DE_SEGUIRLO, textos.CORREO_BOTON_DEJAR_DE_SEGUIR]):
         v = v.replace(etiqueta, " ")
@@ -135,6 +136,27 @@ def test_la_html_es_accesible_y_de_una_columna(mensaje):
     assert ">acá<" not in html.lower() and ">aquí<" not in html.lower()
 
 
+def test_todo_el_cuerpo_queda_dentro_de_una_sola_region_principal(mensaje):
+    """B1197: el lector de pantalla salta al contenido; nada queda afuera, tampoco el aviso legal del pie."""
+    _, html = _partes(mensaje)
+    cuerpo = re.search(r"<body[^>]*>(.*)</body>", html, re.S).group(1).strip()
+    assert html.count('role="main"') == 1
+    assert cuerpo.startswith('<div role="main">') and cuerpo.endswith("</div>")
+    # El `</div>` del final es el que cierra la región, no el de un bloque de adentro.
+    nivel, vuelve_a_cero = 0, []
+    for m in re.finditer(r"<(/?)div\b", cuerpo):
+        nivel += -1 if m.group(1) else 1
+        if nivel == 0:
+            vuelve_a_cero.append(m.start())
+    assert vuelve_a_cero == [len(cuerpo) - len("</div>")]
+
+
+@pytest.mark.parametrize("tema", [html_correo.CLARO, html_correo.OSCURO], ids=["claro", "oscuro"])
+def test_el_aviso_legal_llega_a_aa_sobre_el_fondo(tema):
+    """B1199: el pie va fuera de la caja, así que se mide contra `fondo` y no contra la superficie."""
+    assert ratio(tema["legal"], tema["fondo"]) >= 4.5
+
+
 def test_la_puntuacion_final_no_entra_en_el_enlace():
     html = html_correo.a_html("Mirá https://ej.uy/v/abc.", "A")
     assert 'href="https://ej.uy/v/abc"' in html and ">https://ej.uy/v/abc</a>." in html
@@ -153,7 +175,7 @@ def test_las_lineas_cortadas_del_texto_se_juntan_y_las_cortas_no():
     assert "corta<br>otra corta" in html
 
 
-def test_los_correos_reales_del_recorrido_llevan_las_dos_partes_y_ni_caratula_ni_iue(recorrido):
+def test_los_correos_reales_del_recorrido_llevan_las_dos_partes_y_nunca_la_caratula(recorrido):
     from tests.test_recorrido_correo import EMAIL, IUE, _dar_de_alta
     cliente, falso, conn = recorrido
     _dar_de_alta(cliente, falso, conn)
@@ -161,7 +183,8 @@ def test_los_correos_reales_del_recorrido_llevan_las_dos_partes_y_ni_caratula_ni
     for m in falso.enviados:
         assert m.get_content_type() == "multipart/alternative", m["Subject"]
         _, html = _partes(m)
-        assert IUE not in html and "PEREZ" not in html and "GOMEZ" not in html   # R1 sobre la HTML
+        assert "PEREZ" not in html and "GOMEZ" not in html   # R1 sobre la HTML: la carátula nunca
+        assert IUE not in m["Subject"] and IUE not in m.get_content().split("\n", 1)[0]   # B901: el número, solo en el cuerpo
         assert comparable_html(html) == comparable_texto(m.get_content())
 
 
@@ -333,3 +356,24 @@ def test_B617_las_seis_invitaciones_son_un_renglon_corto_terminado_en_dos_puntos
         lineas = c.split("{link}")[0].rstrip("\n").split("\n")
         previa = lineas[-1]
         assert previa.rstrip().endswith(":") and len(previa.strip()) < html_correo.LARGO_DE_CORTE, previa
+
+
+# --- B941: el logo sale del origen de expe, nunca del primer enlace si ese es de afuera ---------------------------------
+
+MAPA = "https://www.google.com/maps/search/?api=1&query=Calle+Inventada+123%2C+Villa+Inventada%2C+Uruguay"
+
+
+def _origen_del_logo(html):
+    return re.findall(r'<img src="(https?://[^/"]+)/static/correo-logo\.png" srcset="(https?://[^/"]+)/static/correo-logo-2x\.png 2x"', html)
+
+
+def test_el_logo_no_sale_del_mapa_del_juzgado_que_va_antes_del_boton():
+    """El recordatorio de audiencia y el edicto de un expediente seguido traen la ficha del juzgado, con el mapa, ANTES del enlace
+    principal: el logo se pedía a www.google.com y salía roto (B941)."""
+    texto = f"Tenés una audiencia.\n\nJuzgado Letrado de Ejemplo\nVer en el mapa: {MAPA}\n\nVer el expediente:\nhttps://ej.uy/v/tokvista\n\nPara dejar de seguirlo:\nhttps://ej.uy/b/tokbaja"
+    assert _origen_del_logo(html_correo.a_html(texto, "Recordatorio de una audiencia")) == [("https://ej.uy", "https://ej.uy")]
+
+
+def test_sin_boton_el_logo_sale_del_ultimo_enlace_que_es_el_del_pie():
+    texto = f"Juzgado Letrado de Ejemplo\nVer en el mapa: {MAPA}\n\nTus expedientes: https://ej.uy/m/tokcuenta"
+    assert _origen_del_logo(html_correo.a_html(texto, "A")) == [("https://ej.uy", "https://ej.uy")]

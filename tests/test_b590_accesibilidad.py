@@ -30,7 +30,7 @@ def test_el_error_del_alta_lleva_el_foco_y_el_campo_apunta_a_el_y_a_su_ayuda(mon
     campo = re.search(r'<input[^>]*name="iue"[^>]*>', cuerpo).group(0)
     assert 'aria-describedby="error-alta ayuda-iue"' in campo and 'aria-invalid="true"' in campo and "data-foco" in campo
     assert 'id="ayuda-iue"' in cuerpo, "la ayuda del formato tiene su id y el campo la nombra"
-    assert '<script src="/static/foco.js" defer></script>' in cuerpo
+    assert re.search(r'<script src="/static/foco\.js\?v=[0-9a-f]{10}" defer></script>', cuerpo)
 
 
 def test_sin_error_el_campo_igual_nombra_su_ayuda_y_no_pide_el_foco(montar, monkeypatch):
@@ -64,7 +64,7 @@ def test_la_busqueda_de_expedientes_anuncia_su_espera_y_no_deshabilita_el_boton(
     cliente, *_ = montar()
     cuerpo = cliente.get("/alta").get_data(as_text=True)
     assert f'data-espera="{textos.ALTA_RP_BUSCANDO}"' in cuerpo and 'id="estado-espera" role="status"' in cuerpo
-    assert '<script src="/static/espera.js" defer></script>' in cuerpo
+    assert re.search(r'<script src="/static/espera\.js\?v=[0-9a-f]{10}" defer></script>', cuerpo)
     js = (ESTATICOS / "espera.js").read_text(encoding="utf-8")
     assert 'setAttribute("aria-disabled", "true")' in js and ".disabled" not in js and "preventDefault" in js, "se frena el doble envío por código"
 
@@ -84,13 +84,13 @@ def test_el_resultado_de_edictos_tiene_un_titulo_distinto_y_lleva_el_foco_a_la_r
     cliente, repo, *_ = montar()
     _con_base_compartida(repo, monkeypatch)
     hay = cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True)
-    assert "<title>Hay al menos un edicto con este nombre · expe</title>" in hay
-    assert re.search(r"<h2 tabindex=\"-1\" data-foco>Hay al menos un edicto", hay) and "/static/foco.js" in hay
+    assert "<title>Encontramos al menos un edicto con este nombre · expe</title>" in hay
+    assert re.search(r"<h2 tabindex=\"-1\" data-foco>Encontramos al menos un edicto", hay) and "/static/foco.js" in hay
     archivo_con("EDICTO\nOTRO DISTINTO, BETO\nExpediente 02-88888/2088\nEdicto Nro. 12 - Aviso Nro. 22\n")
     nada = cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True)
     assert "<title>No encontramos ese nombre en los edictos · expe</title>" in nada
     # B653: el resultado sin coincidencia es texto de cuerpo (sin título ni caja) y sigue recibiendo el foco, sin contorno visible
-    assert re.search(r"<p class=\"resultado-texto\" tabindex=\"-1\" data-foco>Buscamos «[^»]+» en los edictos de los últimos", nada)
+    assert re.search(r"<p class=\"resultado-texto\" tabindex=\"-1\" data-foco>Buscamos «[^»]+» en los edictos del último año", nada)
 
 
 def test_el_titulo_de_la_pestana_dice_que_hay_que_corregir_cuando_hay_un_error(montar, monkeypatch):
@@ -104,18 +104,18 @@ def test_el_titulo_de_la_pestana_dice_que_hay_que_corregir_cuando_hay_un_error(m
 def test_la_audiencia_de_la_pagina_de_la_resolucion_tiene_su_encabezado():
     h = (PLANTILLAS / "_audiencia.html").read_text(encoding="utf-8")
     assert '<h3 class="audiencia__titulo">{{ textos.AUDIENCIA_ENCABEZADO }}</h3>' in h
-    assert textos.AUDIENCIA_ENCABEZADO == "Una audiencia en esta resolución"
+    assert textos.AUDIENCIA_ENCABEZADO == "Audiencia"
 
 
 def test_en_la_pagina_del_edicto_el_foco_va_a_la_primera_respuesta():
     js = (ESTATICOS / "edicto.js").read_text(encoding="utf-8")
-    cuerpo = js[js.index("function completar(que)"):].split("\n  }\n")[0]
+    cuerpo = js[js.index("function completar("):].split("\n  }\n")[0]
     assert 'setAttribute("tabindex", "-1")' in cuerpo and ".focus()" in cuerpo
 
 
 def test_la_portada_no_se_desborda_a_320_px_con_el_texto_al_200_por_ciento():
     """B603: los botones de la portada nueva pasan en renglón (`flex-wrap`) y, en angosto, parten su texto en vez de desbordar."""
-    html = (PLANTILLAS / "portada.html").read_text(encoding="utf-8")
+    html = (ESTATICOS / "portada.css").read_text(encoding="utf-8")
     botones = html[html.index(".px-botones {"):].split("}")[0]
     angosto = html[html.index("@media (max-width: 52rem)"):]
     assert "flex-wrap: wrap" in botones and "flex-wrap: wrap" in html[html.index(".px-barra__fila {"):].split("}")[0]

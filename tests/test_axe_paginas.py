@@ -87,3 +87,15 @@ def test_resultado_de_edictos_con_el_texto_al_200_por_ciento_no_se_sale_del_anch
                                                   etiquetas=axe_paginas.ETIQUETAS_WCAG_A_AA, texto_al_200=True)
     assert not sin_auditar, f"páginas que no se pudieron auditar: {sin_auditar}"
     assert not _hallazgos(por_pagina), _hallazgos(por_pagina)
+
+
+def test_los_estados_despues_de_apretar_no_tienen_violaciones():
+    """B1168: la página del edicto plegada, abierta y con el Poder Judicial en error, y «Explicar esta resolución» con resumen,
+    sin resumen y cargando, a 1280 y 375 px en los dos temas. Cero violaciones de cualquier impacto."""
+    from scripts import axe_paginas
+    lista = axe_paginas.estados()
+    assert len(lista) == 10
+    por_pagina, sin_auditar = axe_paginas.revisar(lista, None)
+    assert not sin_auditar, f"páginas que no se pudieron auditar: {sin_auditar}"
+    assert len(por_pagina) == len(lista)
+    assert not _hallazgos(por_pagina), _hallazgos(por_pagina)

@@ -66,6 +66,20 @@ def test_sube_el_volcado_cifrado_y_lo_deja_legible(tmp_path):
     assert bajado.read_bytes() == CONTENIDO
 
 
+def test_la_copia_sale_con_la_configuracion_y_el_home_de_solo_lectura(tmp_path):
+    """Lo que `ProtectSystem=strict` le deja a `expe-dump`: no puede escribir `rclone.conf` ni su `HOME` (`/opt/expe`)."""
+    env, _ = _mundo(tmp_path)
+    casa = tmp_path / "casa"
+    casa.mkdir()
+    casa.chmod(0o500)
+    (tmp_path / "rclone.conf").chmod(0o400)
+    r = _correr(env, VOLCADO_AHORA="20261028-033000", HOME=str(casa))
+    casa.chmod(0o700)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert _remoto(env) == ["expe-20261028-033000.dump"]
+    assert not list(casa.iterdir())
+
+
 def test_la_retencion_borra_lo_de_mas_de_15_dias_y_nada_mas_nuevo(tmp_path):
     env, _ = _mundo(tmp_path)
     for marca in ("20261010-033000", "20261012-033000", "20261013-033000", "20261020-033000", "20261027-033000"):

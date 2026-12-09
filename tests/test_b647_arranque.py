@@ -84,6 +84,8 @@ VALORES_DE_PRODUCCION = {
     "ATAQUES_CLAVE_PUBLICA_ARCHIVO": "/ruta/que/no/existe/ataques.pub",
     "EXPE_CODIGO_PUBLICADO": "1",
     "EXPE_CODIGO_URL": "https://example.org/expe",
+    "EXPE_LLANO_IA": "1",
+    "EXPE_INICIO_CON_CODIGO": "1",
 }
 SOLO_DEL_BANCO = {
     "DATABASE_URL",
@@ -112,6 +114,8 @@ def _entorno_de_produccion():
     entorno["DATABASE_URL"] = dsn_de_prueba(RAIZ)
     entorno["BASE_URL"] = "https://ejemplo.invalido"
     entorno["TELEGRAM_TOKEN"] = "123456:token-de-prueba"
+    # Con `EXPE_LLANO_IA=1`, la web no arranca sin la clave (`llano_ia.exigir_clave`); la lee el entorno, no `politicas`.
+    entorno["ANTHROPIC_API_KEY"] = "sk-" + "ant-" + "de-mentira-0123456789"
     entorno["PYTHONDONTWRITEBYTECODE"] = "1"
     return entorno
 

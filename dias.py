@@ -14,6 +14,8 @@ Lo comparten el mail, la página y Telegram. Una segunda versión
 de esta lógica sería una segunda idea de qué es una novedad.
 """
 
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -114,29 +116,6 @@ def _quieto(dia):
     """
     return (len(dia.recorrido) == 1 and not dia.decretos
             and dia.edicto is None and not dia.titulo)
-
-
-def repite_el_estado(dia, ubicacion):
-    """Si la tarjeta de este día dice lo mismo que la de estado.
-
-    **CUÁNDO:** es el día actual del expediente, y su contenido entero es una
-    sola oficina, sin resolución ni edicto (`_quieto`). La tarjeta de estado ya
-    dice la fecha, la oficina y el chip que abre su explicación, así que esa
-    tarjeta del día repetiría la misma información una pantalla más abajo. **Con
-    varias oficinas, resolución o edicto NO repite nada**: el día tiene algo que
-    contar y se muestra entero.
-
-    **Por fecha y no por posición:** el primer día de la lista puede ser un
-    edicto, que se ordena por su fecha entre los movimientos. El día actual es
-    el que la tarjeta de estado nombra (`ubicacion[1]`), y `_juntar_quietos` ya
-    lo deja fuera de todo rango (`hasta` es `None`).
-
-    **VIVE ACÁ** y la página solo pregunta: quien decide qué es un día
-    «quieto» es `_quieto`, y una segunda definición sería otra idea de qué día
-    tiene algo que contar.
-    """
-    return (ubicacion is not None and dia.hasta is None
-            and dia.fecha == ubicacion[1] and _quieto(dia))
 
 
 def _juntar_quietos(dias, actual=None):
@@ -332,6 +311,39 @@ def explicacion_oficina(tipo):
     return clasificar(tipo)["explicacion"]
 
 
+def en_minuscula(explicacion):
+    """Después de los dos puntos va minúscula, salvo una sigla («ETEC es…»). La usan el aviso y la ficha del bot."""
+    if len(explicacion) > 1 and explicacion[1].islower():
+        return explicacion[0].lower() + explicacion[1:]
+    return explicacion
+
+
+def explicaciones_del_aviso(nombres, ya_explicadas=frozenset()):
+    """[(nombre, explicación)] de las oficinas que nombra la línea de ubicación del aviso, para que «pasó de Mesa De
+    Giro a Oficina Actuaria» no quede en jerga: una vez por oficina, en el orden en que pasó, y sin las que no tienen
+    explicación, ni las que el aviso ya explica en su propio renglón (`ya_explicadas`, por clave), ni las que hablan
+    de un plazo (`HABLAN_DE_UN_PLAZO`: esas quedan en la página). El nombre va crudo,
+    como en el chip de la página, para que la persona lo reconozca en la línea de arriba."""
+    vistas, salida = set(ya_explicadas), []
+    for nombre in nombres:
+        ficha = clasificar(nombre)
+        explicacion = (ficha.get("explicacion") or "").strip()
+        if not explicacion or ficha["clave"] in vistas or ficha["clave"] in movimientos_mod.HABLAN_DE_UN_PLAZO:
+            continue
+        vistas.add(ficha["clave"])
+        salida.append((" ".join(nombre.split()), explicacion))
+    return salida
+
+
+def claves_explicadas_en_el_correo(dia, sin_titulo=False):
+    """Las claves de las oficinas cuyo detalle `render_mail` ya escribe ese día, con la misma definición de renglones
+    (`_renglones_aviso`): la línea de ubicación no las repite."""
+    _, lineas = _renglones_aviso(dia, sin_titulo)
+    hecha_titulo = _linea_hecha_titulo(dia, sin_titulo)
+    lineas = lineas + ([hecha_titulo] if _detalle_en_el_correo(hecha_titulo) else [])
+    return {l.clave for l in lineas if l.urgente and l.detalle and l.clave}
+
+
 def oficina_alta(tipo):
     """True si la oficina es de señal alta. La página la marca en el
     recorrido, para que el decreto del día no la tape."""
@@ -404,6 +416,12 @@ def _titulo_pagina(dia):
         return textos.DIA_ESTUVO_EN.format(
             desde=fechas.corta(dia.fecha), hasta=fechas.corta(dia.hasta),
             oficina=frase_paso(oficinas_de(dia.recorrido)).removeprefix("por "))
+    oficinas = oficinas_de(dia.recorrido)
+    if len(oficinas) == 1:
+        # Una sola: la fecha y el nombre. «pasó por Escrito» hace leer
+        # un lugar donde no lo hay; el bot y el correo siguen con su frase.
+        return textos.DIA_PAGINA_UNA_OFICINA.format(
+            fecha=fechas.corta(dia.fecha), oficina=oficinas[0])
     if dia.recorrido:
         # La misma constante que el bot, sin los días hábiles: dos constantes
         # para la misma oración serían dos oraciones. El punto se saca
@@ -534,6 +552,21 @@ def _renglones_aviso(dia, sin_titulo=False):
     return _titulo_aviso(dia), lineas
 
 
+def _linea_hecha_titulo(dia, sin_titulo=False):
+    """El renglón que `_renglones_aviso` juntó con el título (el día de una sola oficina), o None. Su título ya salió
+    arriba, pero su detalle no: sin esto, «Entró al casillero de edictos» de un día viejo iba al correo sin decir qué es
+    un edicto, y el de Archivo sin negar que el juicio terminó. Sale de `_renglones_aviso` y no de otra copia de su
+    condición: juntó una línea si devolvió una menos."""
+    if dia.titulo or sin_titulo:
+        return None
+    _, quedan = _renglones_aviso(dia)
+    return dia.lineas[1] if len(quedan) < len(dia.lineas) - 1 else None
+
+
+def _detalle_en_el_correo(linea):
+    return bool(linea and linea.urgente and linea.detalle)
+
+
 def render_mail(dia, sin_titulo=False):
     """El día tal como va al mail.
 
@@ -551,6 +584,10 @@ def render_mail(dia, sin_titulo=False):
     titulo, lineas = _renglones_aviso(dia, sin_titulo)
     partes = ([textos.LINEA_DIA.format(fecha=fechas.corta(dia.fecha),
                                        titulo=titulo)] if titulo else [])
+    hecha_titulo = _linea_hecha_titulo(dia, sin_titulo)
+    if _detalle_en_el_correo(hecha_titulo):
+        partes += textwrap.wrap(hecha_titulo.detalle, 62, initial_indent=textos.SANGRIA_DIA,
+                                subsequent_indent=textos.SANGRIA_DIA)
     for linea in lineas:
         partes.append(textos.SANGRIA_DIA + linea.titulo)
         if linea.urgente and linea.detalle:
@@ -625,8 +662,27 @@ def secuencia(movs):
     return oficinas_de([m["tipo"] for m in movs if not _es_decreto(m)])
 
 
+# Las siglas que quedan en mayúsculas aunque el resto del nombre vaya en minúscula.
+# Las del diccionario (`scripts/movimientos.py`) y las del glosario.
+SIGLAS_DE_OFICINA = frozenset({"ALDE", "BADE", "CEPA", "DPS", "ETEC", "ITF", "NOTI", "OFAC", "PRES", "REMI", "TIMP"})
+
+
+def nombre_de_oficina(tipo):
+    """El nombre de una oficina como se muestra: mayúscula solo en la primera palabra, salvo las siglas.
+    «Mesa De Prueba» sale «Mesa de prueba». Cambia lo que se ve; el `tipo` guardado queda como lo escribe el Poder
+    Judicial."""
+    crudas = (tipo or "").split()
+    # Una sigla que no tenemos, sola y escrita entera en mayúscula, queda como está.
+    if len(crudas) == 1 and len(crudas[0]) <= 4 and crudas[0].isupper():
+        return crudas[0]
+    palabras = [p.upper() if p.upper() in SIGLAS_DE_OFICINA else p.lower() for p in crudas]
+    if palabras and palabras[0] not in SIGLAS_DE_OFICINA:
+        palabras[0] = palabras[0][:1].upper() + palabras[0][1:]
+    return " ".join(palabras)
+
+
 def oficinas_de(tipos):
-    """Los nombres crudos, sin repetir dos seguidos, escritos para una frase.
+    """Los nombres, sin repetir dos seguidos, escritos para una frase.
 
     Está aparte de `secuencia` porque el aviso la necesita desde
     `dia.recorrido`, que son los tipos crudos: con dos definiciones, una de las
@@ -634,7 +690,7 @@ def oficinas_de(tipos):
     """
     salida = []
     for tipo in tipos:
-        nombre = " ".join((tipo or "").split())
+        nombre = nombre_de_oficina(tipo)
         if nombre and (not salida or reglas.normalizar(salida[-1]) != reglas.normalizar(nombre)):
             salida.append(nombre)
     return salida
@@ -665,6 +721,29 @@ def frase_paso(nombres, envolver=None):
     if len(ns) >= 3:
         partes += [" y por último a ", ns[-1]]
     return marcado.unir("", partes) if envolver else "".join(partes)
+
+
+def ancla_oficina(tipo):
+    """El `id` de la explicación de una oficina en el glosario de la página: el recorrido del día enlaza ahí.
+    Sin tildes y en minúsculas, así que «Despacho» y «DESPACHO» van al mismo lugar, y con su prefijo propio, que no
+    choca con el `def-` de los términos del glosario."""
+    nombre = unicodedata.normalize("NFKD", " ".join((tipo or "").split())).encode("ascii", "ignore").decode()
+    return "oficina-" + (re.sub(r"[^a-z0-9]+", "-", nombre.lower()).strip("-") or "sin-nombre")
+
+
+def oficinas_explicadas(listas):
+    """Las oficinas de estas listas de nombres (el recorrido de cada día) que tienen explicación, para el glosario de
+    la página: (ancla, nombre, explicación), en el orden en que aparecen y una sola vez por ancla. La que no tiene
+    explicación no entra, y en el recorrido va sin enlace: un enlace que lleva a «todavía no sabemos» no dice nada."""
+    salida, vistas = [], set()
+    for nombres in listas:
+        for tipo in nombres or ():
+            explicacion = explicacion_oficina(tipo)
+            ancla = ancla_oficina(tipo)
+            if explicacion and ancla not in vistas:
+                vistas.add(ancla)
+                salida.append((ancla, nombre_de_oficina(tipo), explicacion))
+    return salida
 
 
 def frase_lector(nombres):

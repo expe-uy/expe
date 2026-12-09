@@ -14,9 +14,7 @@ PLANTILLAS = sorted(pathlib.Path("web/plantillas").glob("*.html"))
 
 
 def _estilo():
-    m = re.search(r"<style>(.*?)</style>", BASE.read_text(), re.S)
-    assert m, "el estilo dejó de estar en un solo bloque de base.html"
-    return m.group(1)
+    return pathlib.Path("web/static/base.css").read_text(encoding="utf-8")
 
 
 def _sin_quiebres(css):
@@ -337,43 +335,47 @@ def _regla(css, selector):
     return m.group(1)
 
 
-def test_el_rotulo_de_la_tarjeta_va_subrayado_sin_ser_un_enlace():
-    """B326, decisión del responsable: «Último movimiento:» va **subrayado en el
-    color del texto, en 17 y peso 600 —el mismo token que los títulos de las
-    otras tarjetas—**, y NO es un enlace. La primera versión lo puso en 15 y el
-    responsable lo corrigió mirando la captura: el 15 era un error de la
-    especificación. Lo que lo separa de un enlace está en la hoja y no se ve
-    leyendo la plantilla:
+def test_el_ultimo_movimiento_es_una_linea_de_la_ficha_y_no_una_tarjeta():
+    """B975 (B973, E3: «todo con tus sugerencias»). Antes, B326: «Último movimiento:» era el título
+    subrayado de una tarjeta propia. Ahora es una línea de la ficha, en el tamaño del cuerpo, con el rótulo en el peso
+    de los títulos de tarjeta, y la hoja no le da ni borde ni fondo: lo que se sacó fueron tres cajas.
 
-    - subrayado con `text-decoration`, **no `border-bottom`**: el borde no sigue
-      el texto cuando envuelve y se vería como una línea suelta;
-    - color del TEXTO, no el acento: los enlaces van subrayados en dorado, y un
-      rótulo dorado se leería como uno;
-    - nada interactivo: ni `cursor` ni `pointer`.
+    **SE COMPARA CONTRA OTRAS REGLAS, no contra números escritos acá**: el rótulo pesa lo que el título de una
+    tarjeta del día (`.dia > h2`), y la línea mide lo que el cuerpo (`--t-base`).
 
-    **EL TAMAÑO SE COMPARA CONTRA EL TÍTULO DE LA TARJETA, no contra un número
-    escrito acá**: si alguien cambia el token de `.dia > h2`, el rótulo tiene que
-    seguirlo, y un `17` en este test lo dejaría atrás sin avisar.
-
-    LO QUE NO CUBRE: que se vea bien. Eso se mira en la captura (14.3).
+    LO QUE NO CUBRE: que se vea bien. Eso se mira en las capturas de `informes/b975/` (14.3).
     """
     css = _estilo()
-    regla = _regla(css, ".estado__rotulo")
-    assert "text-decoration: underline" in regla
-    assert "border-bottom" not in regla and "cursor" not in regla
-    assert "color: var(--texto);" in regla, "el rótulo va en el color del texto"
-    assert "var(--acento)" not in regla and "var(--realce)" not in regla
-    titulo = _regla(css, ".dia > h2")
-    for propiedad in ("font-size", "font-weight"):
-        mio = re.search(propiedad + r":\s*([^;]+);", regla)
-        suyo = re.search(propiedad + r":\s*([^;]+);", titulo)
-        assert mio and suyo and mio.group(1) == suyo.group(1), (
-            f"el rótulo tiene que usar el mismo {propiedad} que el título de una "
-            f"tarjeta: {mio and mio.group(1)} contra {suyo and suyo.group(1)}")
-    # Y la plantilla no lo vuelve un enlace.
+    linea = _regla(css, ".ficha__estado")
+    assert "font-size: var(--t-base)" in linea
+    assert "border" not in linea and "background" not in linea
+    peso = re.search(r"font-weight:\s*([^;]+);", _regla(css, ".ficha__estado strong")).group(1)
+    assert peso == re.search(r"font-weight:\s*([^;]+);", _regla(css, ".dia > h2")).group(1)
+    assert not re.search(r"(?m)^\.estado\b", _sin_quiebres(css)), "la tarjeta de antes no queda en la hoja"
     ficha = pathlib.Path("web/plantillas/_ficha.html").read_text()
-    assert re.search(r'<h2 class="estado__rotulo">[^<]*</h2>', ficha), (
-        "el rótulo es un encabezado sin enlace adentro")
+    assert '<p class="ficha__estado"><strong>{{ textos.ESTADO_ROTULO }}</strong>' in ficha
+
+
+def test_abajo_la_nota_va_sin_caja_y_el_glosario_plegado_sin_mayusculas():
+    """B975 (B973, E1, E2, E5 y E6). Lo que dice la propuesta, medido en la hoja:
+
+    - la nota del abogado sin fondo ni radio, con una línea arriba (era una caja más entre cinco del mismo peso);
+    - el glosario es un `details` con un título común: sin MAYÚSCULAS y en el color del texto;
+    - lo secundario pasa de 15 a 16 px (`--t-sm`), y 13 queda solo para el pie;
+    - «Todo el expediente», del tamaño del título de la página.
+
+    LO QUE NO CUBRE: que se vea bien. Eso se mira en las capturas de `informes/b975/` (14.3).
+    """
+    css = _estilo()
+    nota = _regla(css, ".nota-abogado")
+    assert "background" not in nota and "border-radius" not in nota
+    assert "border-top: 1px solid var(--borde)" in nota
+    resumen = _regla(css, "details.glosario > summary")
+    assert "uppercase" not in resumen and "color: var(--texto)" in resumen
+    assert "h2.glosario" not in css
+    assert re.search(r"--t-sm:\s*1rem;", css), "lo secundario en 16 px"
+    assert re.search(r"--t-xs:\s*0\.8125rem;", css), "13 px, el pie"
+    assert "font-size: var(--t-xl)" in _regla(css, ".rotulo-pagina")
 
 
 def test_el_enlace_al_poder_judicial_es_un_enlace_como_los_otros():
@@ -464,37 +466,10 @@ def _tamanio_en_rem(css, selector):
     return pasos[v.group(1)]
 
 
-def test_la_frase_de_la_tarjeta_va_en_cuerpo_para_que_el_titulo_sea_el_rotulo():
-    """B326: la frase baja a 15/400. **El título de la tarjeta es el rótulo, no la
-    frase**, y con los dos en peso 600 seguidos no se distinguen cuál es cuál.
-
-    **LAS TRES RELACIONES QUE IMPORTAN SE COMPARAN ENTRE REGLAS, no contra un
-    número escrito acá** (la primera versión de este docstring decía que se
-    comparaba contra `.dia p` y el código solo buscaba dos cadenas: lo encontró la
-    revisión del tercer cierre, 14.3):
-
-    - el rótulo es MÁS GRANDE que la frase, que es el punto de la corrección: con
-      los dos en el mismo tamaño pasa exactamente lo que el responsable corrigió;
-    - la frase es del tamaño del cuerpo de una tarjeta (`.dia p, .dia li`);
-    - el rótulo pesa más que la frase.
-
-    LO QUE NO CUBRE: un override de estas reglas dentro de un `@media`, porque
-    `_regla` mira la hoja base. Hoy ninguno las toca.
-    """
-    css = _estilo()
-    rotulo = _tamanio_en_rem(css, ".estado__rotulo")
-    frase = _tamanio_en_rem(css, ".estado__linea")
-    cuerpo = _tamanio_en_rem(css, ".dia p, .dia li")
-    assert rotulo > frase, (
-        f"el rótulo ({rotulo}rem) tiene que ser más grande que la frase "
-        f"({frase}rem): es el título de la tarjeta")
-    assert frase == cuerpo, (
-        f"la frase ({frase}rem) es cuerpo y tiene que medir lo que el cuerpo de "
-        f"una tarjeta ({cuerpo}rem)")
-    assert "font-weight: var(--peso-cuerpo)" in _regla(css, ".estado__linea")
-    assert "font-weight: var(--peso-medio)" in _regla(css, ".estado__rotulo")
-    # Y no queda una regla huérfana del enlace de la banda, que ya no existe.
-    assert ".hallazgo .accion" not in css
+def test_no_queda_una_regla_huerfana_del_enlace_de_la_banda():
+    """B326: el enlace de la banda del hallazgo ya no existe, y su regla tampoco. (Lo que este test medía además, la
+    frase y el rótulo de la tarjeta de estado, se fue con la tarjeta en B975.)"""
+    assert ".hallazgo .accion" not in _estilo()
 
 
 def test_un_hecho_y_su_enlace_se_separan_igual_en_los_dos_lugares():

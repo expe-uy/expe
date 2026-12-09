@@ -322,6 +322,20 @@ class API:
         except TelegramError as e:
             log.warning("no se pudo publicar el menú de comandos: %s", e)
 
+    def publicar_descripciones(self, corta, larga):
+        """Lo que Telegram muestra del bot antes de que la persona toque «Iniciar»: la corta en la página de
+        `t.me/<bot>`, la larga en el chat vacío. Se publica al arrancar, como el menú, para que el texto salga de
+        `textos.py` y cambie con el despliegue en vez de vivir a mano en BotFather.
+
+        Un fallo acá NO tumba el bot (es la ficha, no el servicio), pero se dice cuál de las dos no quedó."""
+        for metodo, campo, texto in (("setMyShortDescription", "short_description", corta),
+                                     ("setMyDescription", "description", larga)):
+            try:
+                self._pedir(metodo, {campo: texto}, timeout=20)
+                log.info("%s publicada: %d caracteres", metodo, len(texto))
+            except TelegramError as e:
+                log.warning("no se pudo publicar %s: %s", metodo, e)
+
     def actualizaciones(self, desde=None):
         datos = {"timeout": TIMEOUT_POLL, "allowed_updates": ["message",
                                                               "callback_query"]}

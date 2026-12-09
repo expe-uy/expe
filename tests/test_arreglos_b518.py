@@ -1,5 +1,6 @@
 """B518 (bandeja 26/10/2026): los arreglos chicos de la revisión de diseño. El correo tiene su test en
 `tests/test_correo_html.py`; acá, lo de la web."""
+import _base_css
 import re
 from pathlib import Path
 
@@ -33,22 +34,25 @@ def test_las_pantallas_del_alta_y_los_mensajes_no_llevan_la_hora(montar):
         assert 'class="generada"' not in html and fechas.con_hora(INSTANTE) not in html, ruta
 
 
-def test_la_barra_del_navegador_sigue_a_la_pagina_negra_solo_en_la_portada(montar):
-    """Hallazgo 5: crema (y su par oscuro) en las interiores, negro en la portada; el manifiesto arranca en crema."""
+def test_la_barra_del_navegador_sigue_a_la_pagina_y_la_portada_es_como_las_demas(montar):
+    """Hallazgo 5: crema (y su par oscuro) en las interiores; el manifiesto arranca en crema. B977: la portada dejó de ser
+    negra, así que lleva la misma barra que las demás, y el `theme_color` del manifiesto (que arranca en `/`) es crema."""
     cliente, _ = montar(None)
     interior = cliente.get("/faqs").get_data(as_text=True)
     assert 'content="#f7f5f2" media="(prefers-color-scheme: light)"' in interior
     assert 'content="#12120e" media="(prefers-color-scheme: dark)"' in interior
     assert 'name="theme-color" content="#000000"' not in interior
     portada = cliente.get("/").get_data(as_text=True)
-    assert 'name="theme-color" content="#000000"' in portada and "#f7f5f2" not in portada.split("</head>")[0].split("theme-color")[1][:60]
+    assert 'content="#f7f5f2" media="(prefers-color-scheme: light)"' in portada
+    assert 'content="#12120e" media="(prefers-color-scheme: dark)"' in portada
+    assert "#000000" not in portada
     manifiesto = cliente.get("/manifest.json").get_json()
-    assert manifiesto["background_color"] == "#f7f5f2" and manifiesto["theme_color"] == "#000000"
+    assert manifiesto["background_color"] == "#f7f5f2" and manifiesto["theme_color"] == "#f7f5f2"
 
 
 def test_el_hallazgo_del_dia_no_usa_color_mix_y_ninguna_propiedad_lo_usa_sin_respaldo():
     """Hallazgo 8: un navegador viejo descarta la propiedad entera. `.hallazgo` toma el fondo del chip."""
-    css = (PLANTILLAS / "base.html").read_text(encoding="utf-8")
+    css = _base_css.leer((PLANTILLAS / "base.html"))
     regla = re.search(r"\.hallazgo \{([^}]*)\}", css).group(1)
     assert "background: var(--acento-2)" in regla and "color-mix" not in regla
     sin_comentarios = re.sub(r"/\*.*?\*/", "", css, flags=re.S)

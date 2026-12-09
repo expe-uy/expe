@@ -85,14 +85,17 @@ class RepoSobreConexion:
                 return "tok-baja"
         return self.crear_token(conn, suscripcion_id, "baja", None)
 
-    def marcar_enviado(self, conn, envio_id, proveedor_id):
+    def token_de_cuenta(self, conn, usuario_id, vence_at, minimo_dias):
+        return "tok-cuenta"
+
+    def marcar_enviado(self, conn, envio_id, proveedor_id, tabla="envios"):
         conn.escribir(lambda d: d["envios"][envio_id].update(
             estado="enviado", proveedor_id=proveedor_id))
 
-    def marcar_fallido(self, conn, envio_id, error):
+    def marcar_fallido(self, conn, envio_id, error, tabla="envios"):
         conn.escribir(lambda d: d["envios"][envio_id].update(estado="fallido"))
 
-    def marcar_reintento(self, conn, envio_id, error, espera):
+    def marcar_reintento(self, conn, envio_id, error, espera, tabla="envios"):
         conn.escribir(lambda d: d["envios"][envio_id].update(estado="reintentar"))
 
     def marcar_descartado(self, conn, envio_id, detalle):

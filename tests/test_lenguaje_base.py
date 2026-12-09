@@ -1,5 +1,6 @@
 """B402 tramo 2: el registro del conteo del lenguaje contra Postgres real. Nada del caso llega a las tablas."""
 import logging
+import pathlib
 from datetime import date
 
 import pytest
@@ -20,22 +21,33 @@ def _fila(conn, fuente="edictos"):
     return conn.execute("select veces, fuentes_distintas, texto from lenguaje_formulas where fuente = %s", (fuente,)).fetchone()
 
 
-def test_el_texto_se_guarda_recien_con_cinco_fuentes_distintas(base):
+N = 5  # Cuántas fuentes tenía el umbral que B1012 sacó: con N o más, el texto tampoco se guarda
+
+
+def test_b1012_el_texto_no_se_guarda_en_ninguna_fuente_ni_con_muchas_fuentes(base):
     conteo = _conteo()
     assert conteo[1], "la oración de prueba tiene que ser una fórmula"
-    for i in range(1, politicas.FUENTES_PARA_GUARDAR_FORMULA + 1):
-        lenguaje.registrar(base, LUNES, "movimientos", conteo, True)
-        veces, fuentes, texto = _fila(base, "movimientos")
-        assert (veces, fuentes) == (i, i)
-        assert (texto is not None) == (i >= politicas.FUENTES_PARA_GUARDAR_FORMULA)
+    for fuente in lenguaje.FUENTES:
+        for i in range(1, N * 3 + 1):
+            lenguaje.registrar(base, LUNES, fuente, conteo, True)
+        veces, fuentes, texto = _fila(base, fuente)
+        assert (veces, fuentes) == (N * 3, N * 3) and texto is None, fuente
+    assert base.execute("select count(*) from lenguaje_formulas where texto is not null").fetchone()[0] == 0
+
+
+def test_b1012_lenguaje_no_nombra_la_columna_texto_al_escribir():
+    import inspect
+    fuente = inspect.getsource(lenguaje.registrar)
+    insercion = fuente[fuente.index("insert into lenguaje_formulas"):]
+    assert "texto" not in insercion.lower()
 
 
 def test_los_decretos_suman_veces_y_nunca_fuentes(base):
     conteo = _conteo()
-    for _ in range(politicas.FUENTES_PARA_GUARDAR_FORMULA + 2):
+    for _ in range(N + 2):
         lenguaje.registrar(base, LUNES, "decretos", conteo, False)
     veces, fuentes, texto = _fila(base, "decretos")
-    assert veces == politicas.FUENTES_PARA_GUARDAR_FORMULA + 2
+    assert veces == N + 2
     assert fuentes == 0 and texto is None
 
 
@@ -106,14 +118,14 @@ def _volcado(conn):
     return " ".join(str(f) for t in ("lenguaje_palabras", "lenguaje_formulas") for f in conn.execute(f"select * from {t}").fetchall())
 
 
-def test_cinco_publicaciones_dejan_la_formula_y_ninguna_cosa_del_caso(base, monkeypatch, tmp_path):
+def test_cinco_publicaciones_dejan_la_huella_y_ninguna_cosa_del_caso(base, monkeypatch, tmp_path):
     import archivo_edictos
     monkeypatch.setattr(politicas, "LENGUAJE_ACTIVO", True)
     for i in range(1, 5):
         archivo_edictos.escribir_derivados(tmp_path, date(2099, 1, 4 + i), _paginas(i), conn=base)
-    assert _fila(base)[2] is None, "con cuatro publicaciones todavía no hay texto"
+    assert _fila(base)[2] is None
     archivo_edictos.escribir_derivados(tmp_path, date(2099, 1, 9), _paginas(5), conn=base)
-    # B645: de los edictos se guarda huella y conteo, NUNCA el texto, ni con cinco fuentes.
+    # De los edictos se guarda huella y conteo, NUNCA el texto, ni con cinco fuentes.
     assert _fila(base) == (5, 5, None)
     volcado = _volcado(base).lower()
     for ajeno in ("zzqxwv", "999-99999", "1.234.567", "inventado"):
@@ -150,17 +162,16 @@ def test_los_movimientos_nuevos_se_cuentan_una_vez_por_expediente(base, monkeypa
     assert base.execute("select count(*) from lenguaje_palabras where fuente = 'movimientos'").fetchone()[0] > 0
 
 
-def test_el_reporte_semanal_lista_el_texto_y_cuenta_las_que_no_lo_tienen(base):
+def test_el_reporte_semanal_cuenta_las_formulas_y_no_trae_ningun_texto(base):
     from scripts import lenguaje_semanal
     conteo = _conteo()
-    for _ in range(politicas.FUENTES_PARA_GUARDAR_FORMULA):
+    for _ in range(N):
         lenguaje.registrar(base, LUNES, "movimientos", conteo, True)
     otra = lenguaje.contar("el plazo de la parte es de diez dias")
     lenguaje.registrar(base, LUNES, "movimientos", otra, True)
     salida = "\n".join(lenguaje_semanal.reporte(base, LUNES))
-    assert COMUN in salida
-    assert "el plazo de la parte" not in salida
-    assert "1 fórmulas más sin texto todavía, con 1 apariciones" in salida
+    assert COMUN not in salida and "el plazo de la parte" not in salida
+    assert "fórmulas: 2 distintas, con 6 apariciones" in salida
     assert "palabras distintas" in salida
 
 
@@ -206,9 +217,16 @@ def test_dos_lotes_del_mismo_expediente_son_una_sola_fuente(base, monkeypatch):
     assert visto == [("movimientos", True), ("movimientos", False)]
 
 
-def test_b645_el_texto_de_un_edicto_no_se_guarda_ni_con_muchas_fuentes(base):
-    for _ in range(politicas.FUENTES_PARA_GUARDAR_FORMULA * 3):
-        lenguaje.registrar(base, LUNES, "edictos", _conteo(), True)
-    veces, fuentes, texto = _fila(base)
-    assert (veces, fuentes) == (15, 15) and texto is None
-    assert base.execute("select count(*) from lenguaje_formulas where fuente = 'edictos' and texto is not null").fetchone()[0] == 0
+def test_b1012_la_migracion_040_borra_el_texto_y_dice_cuantas_filas(base):
+    import importlib.util
+    ruta = pathlib.Path(__file__).resolve().parent.parent / "db" / "migraciones" / "040_formulas_sin_texto.py"
+    spec = importlib.util.spec_from_file_location("m040", ruta)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    for h, t in (("h1", "una oracion"), ("h2", "otra oracion"), ("h3", None)):
+        base.execute("insert into lenguaje_formulas (semana, fuente, huella, veces, fuentes_distintas, texto)"
+                     " values (%s, 'movimientos', %s, 1, 1, %s)", (LUNES, h, t))
+    assert m.aplicar(base) == 2
+    assert base.execute("select count(*) from lenguaje_formulas where texto is not null").fetchone()[0] == 0
+    assert base.execute("select count(*) from lenguaje_formulas").fetchone()[0] == 3
+    assert m.aplicar(base) == 0

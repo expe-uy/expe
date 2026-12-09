@@ -24,7 +24,7 @@ def resolver(conn, token, tipo):
             """
             select t.token, t.tipo, t.vence_at, t.usado_at, t.envio_id,
                    s.usuario_id, s.id as suscripcion_id, s.alias, s.nivel, s.activa, s.optin_at,
-                   x.id as expediente_id, x.iue, x.sede, x.estado,
+                   x.id as expediente_id, x.iue, x.sede, x.estado, x.estado_avisado_at,
                    x.ultimo_mov_at, x.movimientos_totales,
                    -- CUÁNDO MIRAMOS. Distinto de cuándo se armó la página:
                    -- el decreto se trae en vivo, la lista de movimientos sale
@@ -50,11 +50,11 @@ def cuenta_token(conn, token):
 
 
 def expedientes_de_la_cuenta(conn, usuario_id):
-    """Las suscripciones ACTIVAS de la cuenta, en orden: id, alias, la SEDE y la fecha del último movimiento («Expediente 1 · Juzgado … · último
-    movimiento …», para distinguir uno de otro). **Ni IUE ni carátula (R1)**: la página de la cuenta es un índice, y cada expediente se abre con SU propia credencial.
-    La sede y la fecha son lo que la página de cada expediente ya muestra con su token."""
+    """Las suscripciones ACTIVAS de la cuenta, en orden: id, alias, el número, la SEDE y la fecha del último movimiento («Expediente 1 ·
+    Número de expediente: … · Juzgado … · Último movimiento: …», para distinguir uno de otro). La carátula no va: no se guarda (R1).
+    La página de la cuenta es un índice detrás de su token, y cada expediente se abre con SU propia credencial."""
     with conn.cursor(row_factory=dict_row) as cur:
-        cur.execute("select s.id as suscripcion_id, s.alias, x.sede, x.ultimo_mov_at"
+        cur.execute("select s.id as suscripcion_id, s.alias, s.nivel, x.iue, x.sede, x.ultimo_mov_at"
                     "  from suscripciones s join expedientes x on x.id = s.expediente_id"
                     " where s.usuario_id = %s and s.activa order by s.id", (usuario_id,))
         return cur.fetchall()
@@ -87,9 +87,13 @@ def edicto_token(conn, token):
                    -- Y DE QUÉ NOMBRE: con dos nombres vigilados no
                    -- existe «el nombre declarado» y la página
                    -- tiene que saber cuál buscar. Nulo en un aviso por IUE.
-                   a.seguimiento_id
+                   a.seguimiento_id,
+                   -- El alias que la persona le puso a ese nombre (B1155). Nulo en una búsqueda de una sola vez:
+                   -- ahí el alias lo puso el sistema y no se vigila nada.
+                   case when g.solo_busqueda then null else g.alias end as alias_nombre
               from edictos_tokens t
               join edictos_avisos a on a.id = t.aviso_id
+              left join edictos_seguimientos g on g.id = a.seguimiento_id
               left join suscripciones s on s.id = a.suscripcion_id
               left join expedientes e on e.id = s.expediente_id
              where t.token = %s
@@ -102,6 +106,7 @@ def edicto_token(conn, token):
 # La historia del expediente con sus edictos vive en `bot/repositorio.py`: la miran el bot y la página,
 # y dos copias darían dos ideas distintas de qué es un edicto del expediente (cuántas publicaciones, desde cuándo).
 edictos_del_expediente = bot_repo.edictos_del_expediente
+sin_edictos_tras_buscar = bot_repo.sin_edictos_tras_buscar
 
 
 def resolver_edicto(conn, token):
@@ -122,10 +127,39 @@ def resolver_edicto(conn, token):
             # otro. `null` cuando el aviso es por IUE o no sabe de qué nombre
             # es, y ahí el camino de abajo lo dice.
             "select t.token, t.usuario_id, t.aviso_id, t.vence_at, t.usado_at,"
-            "       a.seguimiento_id"
+            "       a.seguimiento_id, s.solo_busqueda"
             "  from edictos_tokens t join edictos_avisos a on a.id = t.aviso_id"
+            "  left join edictos_seguimientos s on s.id = a.seguimiento_id"
             " where t.token = %s", (token,))
         return cur.fetchone()
+
+
+def busqueda_sin_vigilar(conn, aviso_id):
+    """El id de la búsqueda de ese aviso si es solo una búsqueda y el aviso fue por correo, o None."""
+    fila = conn.execute(
+        "select s.id from edictos_avisos a join edictos_seguimientos s on s.id = a.seguimiento_id"
+        " join destinos d on d.id = a.destino_id"
+        " where a.id = %s and s.solo_busqueda and d.tipo = 'email'", (aviso_id,)).fetchone()
+    return fila[0] if fila else None
+
+
+def descartar_edicto(conn, seg_id, aviso_id):
+    """Marca como «Edicto erróneo» los edictos de ese aviso, para ese nombre vigilado. Devuelve cuántas huellas
+    marcó o ya estaban marcadas: 0 es un aviso sin huellas (de antes, o por IUE) y no se marcó nada.
+
+    Solo hashes (R8): copia las huellas del aviso a la tabla de descartadas. La vigilancia no se toca."""
+    conn.execute(
+        "insert into edictos_descartados (seguimiento_id, huella)"
+        " select %s, h.huella from edictos_avisos_huellas h where h.aviso_id = %s"
+        " on conflict do nothing", (seg_id, aviso_id))
+    return conn.execute("select count(*) from edictos_avisos_huellas where aviso_id = %s",
+                        (aviso_id,)).fetchone()[0]
+
+
+def edictos_del_aviso(conn, aviso_id):
+    """Cuántos edictos trae ese aviso (las huellas de `edictos_avisos_huellas`): 0 si no hay nada para marcar."""
+    return conn.execute("select count(*) from edictos_avisos_huellas where aviso_id = %s",
+                        (aviso_id,)).fetchone()[0]
 
 
 def rastreo_edictos_hecho(conn, seg_id):

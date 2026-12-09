@@ -37,6 +37,10 @@ class Repo:
     def rastreo_edictos_hecho(self, conn, seg_id):
         return False
 
+    # B1123: si el aviso es de una búsqueda sin vigilar, la salida dice «borrar» y no «dejar de vigilar».
+    def busqueda_sin_vigilar(self, conn, aviso_id):
+        return None
+
 
 FILA = {"token": "t", "usuario_id": 7, "aviso_id": 1,
         "vence_at": datetime.datetime(2099, 1, 1), "usado_at": None,
@@ -91,7 +95,7 @@ def test_un_aviso_que_no_es_de_ningun_nombre_no_apaga_nada_ni_dice_que_lo_hizo(c
     for pedido in (c.get("/e/tok/apagar"), c.post("/e/tok/apagar")):
         html = pedido.get_data(as_text=True)
         assert pedido.status_code == 200
-        assert textos.EDICTOS_APAGADO not in html, "no hicimos nada: no lo dice"
+        assert textos.EDICTOS_APAGADO_WEB not in html, "no hicimos nada: no lo dice"
         assert "no hay nada para dejar de vigilar" in " ".join(html.split())
     assert repo.apagados == []
 

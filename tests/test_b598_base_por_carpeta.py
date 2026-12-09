@@ -25,7 +25,7 @@ def test_la_misma_carpeta_siempre_da_la_misma_base_y_se_declara_de_prueba(tmp_pa
     c.mkdir()
     n = bases.nombre_de_base_de_prueba(c)
     assert n == bases.nombre_de_base_de_prueba(c)
-    assert re.fullmatch(r"expe_[a-z0-9_]+_[0-9a-f]{8}_test", n) and len(n) <= 63
+    assert re.fullmatch(r"expe_[a-z0-9_]+_[0-9a-f]{8}(_gw[0-9]+)?_test", n) and len(n) <= 63
     assert bases.es_base_de_prueba(bases.dsn_de_prueba(c, entorno={}))
 
 

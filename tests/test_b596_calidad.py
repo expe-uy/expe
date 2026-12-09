@@ -1,4 +1,5 @@
 """B596, la parte de calidad (hallazgos H de un informe interno, no publicado): un test por hallazgo arreglado."""
+import politicas
 import http.server
 import pathlib
 import re
@@ -32,10 +33,10 @@ def test_H6_sin_tocar_nada_la_feria_mayor_sigue_siendo_del_25_de_diciembre_al_31
 
 # --- H3: los estados del Poder Judicial tienen UNA definición ----------------------------------------------------------------------------
 
-def test_H3_el_bot_y_el_worker_comparten_la_definicion_de_los_estados():
+def test_H3_el_bot_no_tiene_una_copia_de_los_estados():
+    """Una copia de los estados en el bot es la segunda definición que H3 sacó: se usan los de `worker.reglas`."""
     from bot import sesion
-    from worker import reglas
-    assert sesion.ESTADO_OK is reglas.ESTADO_OK and sesion.ESTADO_RESERVA is reglas.ESTADO_RESERVA
+    assert not hasattr(sesion, "ESTADO_OK") and not hasattr(sesion, "ESTADO_RESERVA")
 
 
 @pytest.mark.parametrize("escrito", ["DATOS DEL EXPEDIENTE", "Datos del Expediente", "  datos del   expediente ", "DATOS DEL EXPEDIÉNTE"])

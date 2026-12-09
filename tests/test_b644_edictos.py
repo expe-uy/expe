@@ -65,9 +65,9 @@ def test_punto_5_la_fecha_de_nuestro_archivo_y_la_de_los_diarios_dicen_de_que_fu
     fechas ya no compiten como «última». Las frases del plazo NO cambian (desde cuál corre el plazo es una pregunta para el abogado)."""
     assert textos.EDICTOS_PAGINA_ENCONTRADO_UNA == "Lo encontramos en una publicación del sitio de edictos del Poder Judicial, la del {desde}."
     assert textos.EDICTOS_PAGINA_ENCONTRADO == "Lo encontramos en {veces} del sitio de edictos del Poder Judicial, del {desde} al {hasta}."
-    assert (textos.EDICTOS_PAGINA_PRIMERA, textos.EDICTOS_PAGINA_ULTIMA) == ("Primera salida", "última salida")
-    assert "Esa publicación figura como la última." in textos.EDICTOS_PAGINA_ULTIMA_PUBLICACION_UNA
-    assert "El plazo de un edicto se cuenta desde la última publicación." in textos.EDICTOS_PAGINA_ULTIMA_PUBLICACION_UNA
+    assert (textos.EDICTOS_PAGINA_PRIMERA, textos.EDICTOS_PAGINA_HASTA_DIARIO) == ("Primera salida", "En el diario, hasta el")
+    assert textos.EDICTOS_PAGINA_HASTA_SITIO == "Estuvo publicado en el sitio del Poder Judicial hasta el {hasta}."
+    assert "última" not in textos.EDICTOS_PAGINA_HASTA_SITIO + textos.EDICTOS_PAGINA_HASTA_DIARIO
     cliente, _, _ = _con_iues(montar, monkeypatch, [IUE_EDICTO])
     plano = _plano(cliente.get("/e/tok?completo=1").get_data(as_text=True))
     assert "Lo encontramos en una publicación del sitio de edictos del Poder Judicial, la del" in plano

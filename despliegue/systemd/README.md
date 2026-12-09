@@ -14,6 +14,7 @@ Los tres de edictos (`expe-edictos`, `expe-edictos-noche`, `expe-edictos-pedidas
 
 Lo que no es opcional:
 
+- **`ProtectSystem=strict` y `ReadWritePaths=/var/lib/expe` en todas las units.** Cada servicio ve el sistema de archivos de solo lectura, salvo esa carpeta y su `/tmp` propio. Lo que un servicio escriba en otro lado falla con «Read-only file system».
 - **`Persistent=true`** en todos los timers. Si el
   servidor estuvo caído a la hora del disparo, systemd lo corre al arrancar.
   Sin eso, una caída de una hora se traga una corrida y nadie se entera.

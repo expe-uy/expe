@@ -11,7 +11,7 @@
   {% if busqueda.apariciones %}
   <div class="destacado" role="note">
     <p>{{ textos.EDICTOS_RP_HOMONIMOS_UNA_LINEA }}</p>
-    {% if un_solo_apellido %}<p>{{ textos.homonimos(un_solo_apellido) }}</p>{% endif %}
+    {% if un_solo_apellido %}<p>{{ textos.EDICTOS_RP_UN_APELLIDO }}</p>{% endif %}
   </div>
   {% endif %}
 
@@ -22,7 +22,7 @@
   <section class="resultado-busqueda">
   {% if busqueda.apariciones %}
     <p class="buscado">{{ textos.EDICTOS_RP_BUSCAMOS_NOMBRE.format(nombre=(nombres ~ " " ~ apellidos).strip()) }}</p>
-    <h2 tabindex="-1" data-foco>{{ textos.EDICTOS_RP_HAY.format(de_la_ventana=ventana) }}</h2>
+    <h2 tabindex="-1" data-foco>{{ textos.EDICTOS_RP_HAY.format(en_la_ventana=ventana_en) }}</h2>
   {% elif busqueda.completa %}
     <p class="resultado-texto" tabindex="-1" data-foco>{{ textos.EDICTOS_RP_NINGUNO_CUERPO.format(nombre=(nombres ~ " " ~ apellidos).strip(), de_la_ventana=ventana) }}</p>
     <p class="ayuda">{{ textos.EDICTOS_RP_NINGUNO_AYUDA }}</p>
@@ -33,11 +33,12 @@
   {# Sin ningún medio abierto (`medios.modo == "ninguno"`: ni el bot ni el correo) no se ofrece un paso que no se puede cumplir; antes de abrir las puertas
      la búsqueda muestra el resultado y nada más. #}
   {% if medios.modo != "ninguno" %}
-  <h2>{{ textos.EDICTOS_RP_AVISAME_TITULO_CON if busqueda.apariciones else textos.EDICTOS_RP_AVISAME_TITULO }}</h2>
+  <h2>{{ textos.EDICTOS_DETALLE_PASO_TITULO if busqueda.apariciones else textos.EDICTOS_RP_AVISAME_TITULO }}</h2>
   {% set formulario %}
   <form method="post" action="/edictos/alta" class="ficha alta__form" novalidate>
     <input type="hidden" name="apellidos" value="{{ apellidos }}">
     <input type="hidden" name="nombres" value="{{ nombres }}">
+    {% if busqueda.apariciones %}<input type="hidden" name="hay" value="1">{% endif %}
     <div class="campo">
       <label for="email">{{ textos.ALTA_CAMPO_EMAIL }}</label>
       <input type="email" id="email" name="email" aria-required="true" autocomplete="email" inputmode="email">
@@ -47,13 +48,13 @@
       <label for="sitio">{{ textos.ALTA_TRAMPA_ETIQUETA }}</label>
       <input type="text" id="sitio" name="sitio" value="" tabindex="-1" autocomplete="off">
     </div>
-    <button type="submit" class="boton-accion">{{ textos.ALTA_RP_AVISAME_BOTON }}</button>
+    <button type="submit" class="boton-accion">{{ textos.EDICTOS_DETALLE_PASO_BOTON if busqueda.apariciones else textos.ALTA_RP_AVISAME_BOTON }}</button>
     <p class="tenue">{{ textos.ALTA_RP_CORREO_CONFIRMA }}</p>
     <p class="tenue">{{ textos.ALTA_RP_NADA_GUARDADO }}</p>
   </form>
   {% endset %}
-  {% with formulario=formulario, ayuda_medios=textos.EDICTOS_RP_AYUDA_MEDIOS, ayuda_telegram=textos.EDICTOS_ALTA_AYUDA_TELEGRAM %}{% include "_medios.html" %}{% endwith %}
+  {% with formulario=formulario, elegir_primero=true, preguntar=true, ayuda_telegram=textos.ALTA_AYUDA_TELEGRAM, guarda_telegram=textos.ALTA_RP_TELEGRAM_GUARDA %}{% include "_medios.html" %}{% endwith %}
   {% endif %}
-  <script src="/static/foco.js" defer></script>
+  <script src="{{ estatico('foco.js') }}" defer></script>
 </div>
 {% endblock %}

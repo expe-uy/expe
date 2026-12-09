@@ -1,8 +1,9 @@
 """B618 (5): los enlaces chicos y los renglones de checkbox miden al menos 44 px de alto (2.75rem), en el CSS que sirve la base."""
+import _base_css
 import pathlib
 import re
 
-CSS = (pathlib.Path(__file__).resolve().parent.parent / "web" / "plantillas" / "base.html").read_text(encoding="utf-8")
+CSS = _base_css.leer((pathlib.Path(__file__).resolve().parent.parent / "web" / "plantillas" / "base.html"))
 
 
 def _regla(selector):

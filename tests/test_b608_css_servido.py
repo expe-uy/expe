@@ -6,7 +6,7 @@ import css_servido
 from tests.test_alta import montar  # noqa: F401  (fixture)
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
-FUENTE = (RAIZ / "web" / "plantillas" / "base.html").read_text(encoding="utf-8")
+FUENTE = "<style>" + (RAIZ / "web" / "static" / "base.css").read_text(encoding="utf-8").replace("{{ espera_pagina_edicto }}", "60") + "</style>"
 
 
 def _estilo(html):
@@ -26,15 +26,13 @@ def test_quitar_los_comentarios_no_cambia_ninguna_regla():
     assert sin.count("{%") == FUENTE.count("{%") and sin.count("{{") == FUENTE.count("{{")
 
 
-def test_la_pagina_servida_pesa_menos_y_lleva_el_mismo_css_sin_comentarios(montar):
+def test_el_css_servido_no_lleva_comentarios_y_es_el_de_la_fuente(montar):
     cliente, *_ = montar()
     html = cliente.get("/").get_data(as_text=True)
-    assert "/*" not in _estilo(html)
-    antes = len(FUENTE.encode()); servido = len(css_servido.quitar_comentarios_css(FUENTE).encode())
-    # Lo servido se ahorra al menos todo lo que pesan los comentarios; un número fijo fallaría al acortarlos.
-    comentarios = sum(len(m.group(0).encode()) for m in re.finditer(r"/\*.*?\*/", _estilo(FUENTE), re.S))
-    assert comentarios > 0 and antes - servido >= comentarios, (antes, servido, comentarios)
-    assert len(html.encode()) < antes
+    url = re.search(r'href="(/static/base\.css\?v=[0-9a-f]+)"', html).group(1)
+    servido = cliente.get(url).get_data(as_text=True)
+    assert "/*" not in servido
+    assert re.sub(r"\s+", "", servido) == re.sub(r"\s+", "", re.sub(r"/\*.*?\*/", "", _estilo(FUENTE), flags=re.S))
 
 
 def test_solo_toca_lo_de_adentro_de_style():

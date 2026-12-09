@@ -32,7 +32,7 @@ def puerta(monkeypatch):
 def test_la_confirmacion_pone_el_nombre_en_su_linea_y_ofrece_corregirlo(montar_alta, puerta):
     cliente, *_ = montar_alta(repo=RepoAlta(pendiente_edictos()))
     html = cliente.get("/edictos/alta/verificar/tok").get_data(as_text=True)
-    assert "Vigilaremos este nombre:" in html
+    assert "¿Vigilamos este nombre?" in html and "Vigilaremos" not in html
     assert re.search(r'<h2 class="nombre-a-vigilar">Ana Inventado Ejemplo</h2>', html), "el nombre, en su propia línea"
     assert "El nombre está mal escrito: buscar de nuevo" in html
     assert 'action="/edictos/alta/verificar/tok/corregir"' in html and 'method="post"' in html
@@ -70,7 +70,7 @@ def test_corregir_sin_las_llaves_no_existe(montar_alta, monkeypatch):
 
 def test_el_texto_de_la_otra_pantalla_sigue_igual_que_siempre():
     """`EDICTOS_WEB_CONFIRMAR` se arma de las dos partes (14.4) y la pantalla de la cuenta sigue leyéndolo entero."""
-    assert textos.EDICTOS_WEB_CONFIRMAR.startswith("Vigilaremos este nombre: {nombre}.\n\n{homonimos}\n\nSi lo vigilamos")
+    assert textos.EDICTOS_WEB_CONFIRMAR.startswith("{nombre}\n\n{homonimos}\n\nSi lo vigilamos")
 
 
 # --- (3) la página del edicto encontrado -------------------------------------
@@ -95,11 +95,10 @@ def test_por_iue_la_frase_tambien_va_en_el_amarillo(montar, monkeypatch):
     assert limite and "Consultá cuanto antes" in _plano(limite.group(1))
 
 
-def test_con_una_sola_publicacion_dice_esa_publicacion_figura_como_la_ultima():
-    assert textos.EDICTOS_PAGINA_ULTIMA_PUBLICACION_UNA.startswith("Esa publicación figura como la última.")
-    assert textos.EDICTOS_PAGINA_ULTIMA_PUBLICACION.startswith("Una de esas publicaciones figura como la última.")
+def test_la_fecha_del_sitio_se_dice_sin_ultima_y_sin_plazo():
+    assert not hasattr(textos, "EDICTOS_PAGINA_ULTIMA_PUBLICACION")
     plantilla = (__import__("pathlib").Path(__file__).parent.parent / "web/plantillas/_edicto_cuerpo.html").read_text(encoding="utf-8")
-    assert "ULTIMA_PUBLICACION_UNA if d.grupo.fechas | length == 1" in plantilla
+    assert "EDICTOS_PAGINA_HASTA_SITIO" in plantilla
 
 
 def test_las_dos_preguntas_son_botones_secundarios():

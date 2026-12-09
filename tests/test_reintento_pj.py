@@ -2,6 +2,7 @@
 
 Contra Postgres real y con el reloj en la mano (`ahora` se pasa, no se espera)."""
 
+from worker import reglas
 import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -51,7 +52,7 @@ class PJ:
         self.pedidos += 1
         if self.cae:
             raise chequeo.pj.Mantenimiento("m")
-        return {"estado": chequeo.ESTADO_OK, "iue_consultada": iue, "movimientos": []}
+        return {"estado": reglas.ESTADO_OK, "iue_consultada": iue, "movimientos": []}
 
 
 # --- una sola prueba cada 20 minutos por fuente ---------------------------------------

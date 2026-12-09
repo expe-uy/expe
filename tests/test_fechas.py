@@ -71,6 +71,8 @@ CON_MOTIVO = {
     # `AAAA-MM-DD.pdf` es un NOMBRE DE ARCHIVO en disco, no una pantalla: en ISO
     # ordena solo, que es para lo que existe. Nadie lo lee como fecha.
     "archivo_edictos.py": "nombra archivos en disco, no pantallas",
+    # `anthropic-version: 2023-06-01` es la versión de la API que va en una cabecera HTTP; nadie la lee como fecha.
+    "llano_ia.py": "la versión de la API va en una cabecera, no en una pantalla",
 }
 
 

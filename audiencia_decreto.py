@@ -116,6 +116,37 @@ def _hora(texto, desde):
     return None
 
 
+# Si la resolución les pide a las partes ir EN PERSONA a la audiencia. Lo que decide es el texto de una sola oración, y
+# la regla es esta: si no se puede detectar con seguridad, no se dice nada; nunca al revés.
+# Por eso pide las cuatro cosas en la MISMA oración —«audiencia», una obligación con el verbo de ir, «personalmente» y que
+# el sujeto sean las partes— y basta una sola de las salvedades para callarse. Un falso negativo deja la caja como estaba;
+# un falso positivo le dice a alguien que tiene que ir cuando la resolución no lo pide, o se lo pide a otro.
+_DEBE_IR = re.compile(r"\b(?:deber[áa]n?|debiendo|tendr[áa]n?\s+que)\s+(?:(?:las|ambas)\s+partes\s+)?"
+                      r"(?:comparecer|concurrir|asistir|presentarse)\b", re.I)
+_PERSONAL = re.compile(r"\bpersonalmente\b|\ben\s+forma\s+personal\b|\bde\s+(?:forma|manera|modo)\s+personal\b"
+                       r"|\ben\s+persona\b", re.I)
+# Solo las partes: un testigo, un perito o «el actor» solo no son la persona que lee, o no sabemos si lo son.
+_LAS_PARTES = re.compile(r"\b(?:las|ambas)\s+partes\b", re.I)
+# Lo que vuelve optativo, condicional, negado o ajeno lo de ir en persona: con cualquiera de estas, nada.
+_SALVEDAD = re.compile(
+    r"\bno\s+(?:ser[áa]n?\s+necesari|deber[áa]n?|es\s+necesari|se\s+requiere)|\bpodr[áa]n?\b|\bsalvo\b|\bexcepto\b"
+    r"|\bapoderad|\brepresentad|\brepresentante|\bvideoconferencia|\bvirtual|\bremot|\bzoom\b|\bsi\s+as[íi]\s+lo\b"
+    r"|\btestigo|\bperito|\bnotif[íi]quese\s+personalmente", re.I)
+# Una oración termina en un punto que no está entre dos cifras («hora 10.30» sigue), en «;» o en un salto de línea.
+_FIN_DE_ORACION = re.compile(r"(?<!\d)\.|\.(?!\d)|;|\n")
+
+
+def pide_ir_en_persona(texto):
+    """True solo si una oración de la resolución les pide a las partes ir personalmente a la audiencia; si hay duda, False.
+
+    Lee el texto en memoria y devuelve un booleano, nunca una letra del texto (R2), y no se guarda en ningún lado."""
+    for oracion in _FIN_DE_ORACION.split(texto or ""):
+        if (clas.AUDIENCIA.search(oracion) and _DEBE_IR.search(oracion) and _PERSONAL.search(oracion)
+                and _LAS_PARTES.search(oracion) and not _SALVEDAD.search(oracion)):
+            return True
+    return False
+
+
 def extraer(texto, fecha_decreto):
     """La audiencia que el decreto convoca, o None si no hay una que se pueda ofrecer.
 

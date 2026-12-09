@@ -5,8 +5,9 @@ de envío en hora de Montevideo. Este módulo las manda, y es lo que hace cierta
 
 Por el canal del aviso: a todos los destinos verificados y no bloqueados de la persona, como los demás avisos. Telegram sin el pie; el correo con el pie fijo y la baja.
 
-Lo que manda: el alias, la fecha y la hora, la fecha de la resolución que la citó (que es lo que la persona verifica) y el enlace a la resolución. NUNCA la IUE, la carátula ni el
-texto de nada (R1, R2).
+Lo que manda: el alias, la fecha y la hora, la fecha de la resolución que la citó (que es lo que la persona verifica), si después hubo otra y de qué fecha, el juzgado
+(nombre, dirección, mapa y teléfono, si la tabla de sedes los tiene), el número de expediente y el enlace a la resolución. NUNCA
+la carátula ni el texto de nada (R2), ni nada del expediente en el asunto o la primera línea.
 
 Dos decisiones que cambian qué pasa cuando algo falla, y se escriben acá:
   - **Un recordatorio que llega tarde no se manda**: «mañana» dicho dos días después es peor que nada. Cada tipo tiene su vida (`politicas.VIDA_RECORDATORIO_AUDIENCIA`); lo que la
@@ -18,6 +19,7 @@ import logging
 from datetime import datetime, timedelta
 
 import errores
+import juzgados
 import metricas
 import politicas
 import textos
@@ -49,10 +51,11 @@ def _siguiente(conn, ahora, ya):
     """UN recordatorio vencido de hora (y sus datos), trabado para que otro proceso no lo tome a la vez; None si no hay."""
     return conn.execute(
         """select r.id, r.antes, a.fecha, a.hora, a.anio_inferido, a.decreto_fecha,
-                  s.id as suscripcion_id, s.alias, s.usuario_id
+                  s.id as suscripcion_id, s.alias, s.usuario_id, x.sede, x.iue, a.uid
              from recordatorios_audiencia r
              join audiencias a on a.id = r.audiencia_id
              join suscripciones s on s.id = r.suscripcion_id
+             join expedientes x on x.id = s.expediente_id
             where r.enviado_at is null and r.enviar_at <= %s and s.activa and a.fecha >= %s
               and r.id <> all(%s)
             order by r.enviar_at, r.id limit 1
@@ -66,17 +69,53 @@ def _destinos(conn, usuario_id):
         "and bloqueado_at is null order by id", (usuario_id,)).fetchall()
 
 
+def _decreto_que_cito(conn, suscripcion_id, decreto_fecha):
+    """El número de la resolución de `decreto_fecha` en el expediente de la suscripción, si es UNA sola; si no, None."""
+    numeros = [r[0] for r in conn.execute(
+        """select distinct m.decreto from movimientos m join suscripciones s on s.expediente_id = m.expediente_id
+            where s.id = %s and m.fecha = %s and coalesce(m.decreto, '') <> ''""", (suscripcion_id, decreto_fecha)).fetchall()]
+    return numeros[0] if len(numeros) == 1 else None
+
+
+def _resoluciones_despues(conn, suscripcion_id, decreto_fecha):
+    """(cuántas resoluciones hay en el expediente con fecha posterior a `decreto_fecha`, la fecha de la última). Las del mismo
+    día no cuentan: el Poder Judicial no da la hora y no se sabe si son de antes o de después de la que citó."""
+    n, ultima = conn.execute(
+        """select count(distinct m.decreto), max(m.fecha) from movimientos m join suscripciones s on s.expediente_id = m.expediente_id
+            where s.id = %s and m.fecha > %s and coalesce(m.decreto, '') <> ''""", (suscripcion_id, decreto_fecha)).fetchone()
+    return (n, ultima)
+
+
+def _juzgado(conn, sede, ahora):
+    """La ficha del juzgado del expediente, o None. Nunca frena el recordatorio: si falla, sale sin el juzgado."""
+    try:
+        return juzgados.ficha(conn, ahora.date(), sede=sede)
+    except Exception as e:
+        errores.loguear(log, "recordatorio sin el juzgado", e)
+        return None
+
+
 def _mandar(conn, fila, transportes, base_url, remitente, ahora):
     """Manda un recordatorio a cada destino entregable. Devuelve cuántos salieron."""
-    (_id, antes, fecha, hora, inferido, decreto_fecha, suscripcion_id, alias, usuario_id) = fila
-    aud = {"fecha": fecha, "hora": hora, "decreto_fecha": decreto_fecha}
-    # «Ver la resolución» va a `/v/<token>/decretos`, la misma ruta que arma `telegram.adaptador._enlace_vista`: el token de vista
-    # sin envío, solo, abre la página del expediente y no la resolución.
-    enlace = (f"{base_url.rstrip('/')}/v/" + repo.crear_token(conn, suscripcion_id, "vista", ahora + timedelta(days=politicas.TOKEN_VISTA_DIAS))
-              + "/decretos")
-    # En Telegram la dirección va en un botón de URL y no escrita (el lector de pantalla deletrea unos 40 caracteres aleatorios); el correo sí la lleva escrita.
-    texto = textos.audiencia_recordatorio(antes, alias, aud, enlace)
-    texto_telegram = textos.audiencia_recordatorio(antes, alias, aud)
+    (_id, antes, fecha, hora, inferido, decreto_fecha, suscripcion_id, alias, usuario_id, sede, iue, uid) = fila
+    despues = _resoluciones_despues(conn, suscripcion_id, decreto_fecha)
+    aud = {"fecha": fecha, "hora": hora, "decreto_fecha": decreto_fecha, "despues": despues}
+    # «Ver la resolución» abre la resolución que citó a la audiencia (`/v/<token>/decreto/<n>`), no la lista.
+    # El número sale del movimiento de ese día: `audiencias.decreto` no se llena nunca (R2). Si ese día hay más de una resolución, o
+    # ninguna registrada, no se adivina: va a la lista de resoluciones (`/decretos`), con la que citó entre ellas. Si después hubo
+    # otra, también va a la lista: el texto le pide leer la nueva, y ahí están las dos.
+    numero = None if despues[0] else _decreto_que_cito(conn, suscripcion_id, decreto_fecha)
+    token = repo.crear_token(conn, suscripcion_id, "vista", ahora + timedelta(days=politicas.TOKEN_VISTA_DIAS))
+    raiz = f"{base_url.rstrip('/')}/v/{token}"
+    enlace = raiz + (f"/decreto/{numero}" if numero else "/decretos")
+    agendar = f"{raiz}/audiencia/{uid}.ics"
+    # El juzgado va en el cuerpo (nombre, dirección y teléfono): el de una hora antes llega a la pantalla bloqueada, y quien
+    # no abre el enlace tiene que saber a dónde ir. Sin datos de la sede, el nombre de la sede; sin sede, nada.
+    juzgado = juzgados.datos_aviso(_juzgado(conn, sede, ahora), textos, sede)
+    mapa = juzgado["mapa"] if juzgado else None
+    texto = textos.audiencia_recordatorio(antes, alias, aud, iue, juzgado, mapa, agendar, enlace, correo=True)
+    texto_telegram = textos.audiencia_recordatorio(antes, alias, aud, iue, juzgado)
+    botones = textos.botones_audiencia(mapa, agendar, enlace)
     salieron = 0
     for destino_id, tipo, valor, ultimo_msg_at in _destinos(conn, usuario_id):
         transp = transportes.get(tipo)
@@ -86,14 +125,14 @@ def _mandar(conn, fila, transportes, base_url, remitente, ahora):
         if tipo == "telegram":
             from sender import envio  # Perezoso: `envio` importa este módulo al cargarse (ciclo de imports)
             envio.esperar_turno("telegram", ultimo_msg_at)
-            mensaje = (valor, texto_telegram, [[{"text": textos.BOTON_VER_RESOLUCION_RECORDATORIO, "url": enlace}]])
+            mensaje = (valor, texto_telegram, botones)
         else:
             if not remitente:
                 continue
             link_baja = f"{base_url.rstrip('/')}/b/{repo.token_de_baja(conn, suscripcion_id)}"
             # El enlace de baja visible (además de la cabecera `List-Unsubscribe`): quien lo lee en un lector de pantalla o en un cliente que
             # esconde las cabeceras tiene que poder dejar de recibirlo desde el propio correo, como en los avisos de movimiento.
-            mensaje = mod_transporte.armar_mensaje(remitente, valor, textos.AUDIENCIA_RECORDATORIO_ASUNTO,
+            mensaje = mod_transporte.armar_mensaje(remitente, valor, textos.audiencia_recordatorio_asunto(antes, hora),
                                                    f"{texto}\n\n{textos.FIRMA_CORREO}\n\n{textos.BAJA.format(link_baja=link_baja)}\n\n{textos.PIE}", link_baja)
         resultado = transp.enviar(mensaje)
         repo.marcar_ultimo_mensaje(conn, destino_id)

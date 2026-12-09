@@ -23,9 +23,10 @@ El informe no lleva datos: por cada hallazgo, la regla, el impacto y el selector
 elemento. Nada del HTML de la página.
 """
 
+import dataclasses
 import sys
 import threading
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -33,7 +34,10 @@ sys.path.insert(0, str(RAIZ))
 sys.path.insert(0, str(RAIZ / "tests"))
 
 import dobles                                              # noqa: E402
+import llano_ia                                            # noqa: E402
 import politicas                                           # noqa: E402
+import textos                                              # noqa: E402
+import ventanilla                                          # noqa: E402
 from _pytest.monkeypatch import MonkeyPatch                # noqa: E402
 from sender import transporte                              # noqa: E402
 from werkzeug.serving import make_server                   # noqa: E402
@@ -41,6 +45,7 @@ from web import app as mod_app                             # noqa: E402
 from web import decreto as mod_decreto                     # noqa: E402
 
 import test_alta                                           # noqa: E402
+import test_b959_llano_ia as test_llano                    # noqa: E402
 import test_vigilar_nombre_web as test_vigilar            # noqa: E402
 import test_web                                            # noqa: E402
 from web import alta as mod_alta                          # noqa: E402
@@ -81,8 +86,8 @@ class _Montar:
         return self.app.test_client(), repo
 
 
-def _montar_alta(mp, repo=None):
-    """El `montar` de `tests/test_alta.py`, sin pytest."""
+def _montar_alta(mp, repo=None, base_url="https://ej.uy", remitente="avisos@ej.uy"):
+    """El `montar` de `tests/test_alta.py`, sin pytest. La galería pasa el dominio de producción."""
     repo = repo or test_alta.RepoFalso()
     bot_repo = test_alta.BotRepoFalso()
     mp.setattr(mod_alta, "repo", repo)
@@ -100,7 +105,7 @@ def _montar_alta(mp, repo=None):
     mp.setattr(mod_alta.pj, "consultar_iue", consultar_iue)
     return mod_app.crear_app(dsn="postgresql://falso", sesion_pj=object(),
                              transporte=transporte.TransporteFalso(),
-                             remitente="avisos@ej.uy", base_url="https://ej.uy")
+                             remitente=remitente, base_url=base_url)
 
 
 def _montar_vigilar(mp, vigilados=()):
@@ -124,8 +129,11 @@ def _montar_cuenta(mp, vence_en_dias=10, expedientes=2):
         {"token": token, "usuario_id": 5, "vence_at": ahora + timedelta(days=vence_en_dias)}
         if token == "tok" else None)
     repo.marcar_cuenta_usada = lambda conn, token: None
+    # Con número, sede y último movimiento, como los trae la base. Los números son inventados (R5).
+    inventados = [("1-12345/2025", "Jdo.Ldo. Ejemplo 2ºT", date(2026, 9, 3)), ("2-345/2099", None, None)]
     repo.expedientes_de_la_cuenta = lambda conn, uid: [
-        {"suscripcion_id": 100 + n, "alias": f"Expediente {n + 1}"}
+        {"suscripcion_id": 100 + n, "alias": f"Expediente {n + 1}", "iue": inventados[n % 2][0],
+         "sede": inventados[n % 2][1], "ultimo_mov_at": inventados[n % 2][2]}
         for n in range(expedientes)]
     mp.setattr(mod_app.bot_repo, "token_de_vista",
                lambda conn, sus, vence, minimo_dias=0: "vista%d" % sus, raising=False)
@@ -171,6 +179,20 @@ def escenarios():
             return m.app
         return preparar
 
+    def borrar_todo():
+        """`/borrar/tok` lista, antes del botón, los expedientes y las audiencias que vienen: los pide al repositorio, a
+        `bot_repo.suscripciones` y a `audiencias_db.del_usuario`, y acá van sus dobles."""
+        def preparar(mp):
+            app, repo = _montar(mp, fila(tipo="borrar", usado_at=None, **base), movs, [], [])
+            repo.usuario_de = lambda conn, sus: 5
+            mp.setattr(mod_app.bot_repo, "suscripciones", lambda conn, uid: [
+                {"id": 3, "alias": "Expediente 1", "iue": "999-99999/2099"}], raising=False)
+            mp.setattr(mod_app.audiencias_db, "del_usuario", lambda conn, uid, hoy: [
+                {"alias": "Expediente 1", "iue": "999-99999/2099", "fecha": (ahora + timedelta(days=12)).date(),
+                 "hora": time(10, 30), "anio_inferido": False, "decreto_fecha": date(2026, 9, 3)}])
+            return app
+        return preparar
+
     def sin_nada():
         def preparar(mp):
             app, _ = _montar(mp, None)
@@ -184,6 +206,7 @@ def escenarios():
         ("portada", "/", sin_nada()),
         ("preguntas frecuentes", "/faqs", sin_nada()),
         ("privacidad (B636)", "/privacidad", sin_nada()),
+        ("asesoramiento gratuito (B913)", "/ayuda-gratuita", sin_nada()),
         ("sobre expe", "/sobre-expe", sin_nada()),
         ("contacto (B627)", "/contacto", sin_nada()),
         ("cómo ver un expediente", "/como-ver-un-expediente", sin_nada()),
@@ -195,7 +218,9 @@ def escenarios():
         ("alta de edictos (con un error)", ("POST", "/edictos/alta",
          {"email": "sin-arroba", "apellidos": "Inventado", "nombres": "Ana"}),
          lambda mp: _montar_alta(mp)),
-        ("alta de expediente, verificar el correo", "/alta/verificar/tok",
+        ("alta de expediente, el enlace del correo: ¿es tu expediente?", "/alta/verificar/tok",
+         lambda mp: _montar_alta(mp, test_alta.RepoFalso(pendiente=test_alta.pendiente()))),
+        ("alta de expediente, ¿es tu expediente? con un nombre que no vale", ("POST", "/alta/verificar/tok", {"alias": "2"}),
          lambda mp: _montar_alta(mp, test_alta.RepoFalso(pendiente=test_alta.pendiente()))),
         ("alta de edictos, verificar el correo", "/edictos/alta/verificar/tok",
          lambda mp: _montar_alta(mp, test_alta.RepoFalso(
@@ -233,7 +258,8 @@ def escenarios():
         ("alta de expediente, enlace de verificación vencido o usado", "/alta/verificar/tok",
          lambda mp: _montar_alta(mp, test_alta.RepoFalso(pendiente=None))),
         ("contacto (con un error)", ("POST", "/contacto", {"nombre": "", "correo": "", "comentario": ""}), sin_nada()),
-        ("borrar todo, confirmar", "/borrar/tok", expediente(fila(tipo="borrar", usado_at=None, **base))),
+        ("borrar todo, confirmar", "/borrar/tok", borrar_todo()),
+        ("borrar todo, «no borres nada»", "/borrar/tok/no", borrar_todo()),
         ("baja hecha", ("POST", "/b/tok", {}), expediente(fila(tipo="baja", **base))),
         # Los estados que los dobles de antes no producían (un edicto que nombra expedientes), con números inventados (R5)
         ("edicto que nombra un expediente que la persona sigue", "/e/tok?completo=1",
@@ -243,6 +269,131 @@ def escenarios():
         ("edicto que nombra dos expedientes", "/e/tok?completo=1",
          edicto_con_expedientes([test_web.IUE_EDICTO, test_web.IUE_OTRA], seguidos=[test_web.IUE_OTRA])),
     ]
+    return lista
+
+
+# LOS ESTADOS: lo que aparece recién cuando la persona aprieta algo. Cada uno lleva en `preparar.paso` los gestos que
+# llegan hasta él, y cada paso ESPERA lo que tiene que quedar a la vista: si no aparece, el guion falla en vez de medir otra
+# pantalla. Van aparte de `escenarios()` porque la galería y los volcados dibujan sin apretar nada. El número es el inventado
+# de los textos de usuario (R5).
+IUE_ESTADOS = "1-12345/2025"
+RESOLUCION = "3031/2026"
+# Un resumen que `llano_ia.agrega_de_mas` o `atribuye_de_mas` descarta: es como se llega a «sin resumen».
+RESUMEN_DESCARTADO = "El juzgado le da 10 días a la otra parte."
+
+
+def _con_paso(preparar, paso):
+    preparar.paso = paso
+    return preparar
+
+
+def _edicto_listo(p):
+    p.wait_for_selector(".dia", timeout=20000)
+
+
+def _preguntar(p):
+    """Aprieta las dos preguntas al Poder Judicial y espera a que ninguna quede esperando."""
+    _edicto_listo(p)
+    botones = p.locator("[data-pj-que]").all()
+    assert botones, "la página del edicto no dibujó sus preguntas"
+    for boton in botones:
+        boton.click()
+        p.wait_for_function("() => [...document.querySelectorAll('.pj-espera')].every(e => e.hidden)", timeout=30000)
+
+
+def _abrir_todo(p):
+    p.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
+
+
+def _edicto_abierto(p):
+    _preguntar(p)
+    p.wait_for_selector("[data-pj-zona][data-lleno]", state="attached")
+    assert not p.locator("[data-pj-zona][data-error]").count(), "«abierto» no es el estado de error"
+    _abrir_todo(p)
+
+
+def _edicto_pedido_fallido(p):
+    """El pedido falla, sale el mensaje y vuelve el botón."""
+    p.route("**/e/tok/pj**", lambda ruta: ruta.fulfill(status=502, body=""))
+    _preguntar(p)
+    p.wait_for_selector("[data-pj-zona][data-error]", state="attached")
+    assert all(b.is_visible() for b in p.locator("[data-pj-que]").all()), "con el error el botón vuelve"
+    _abrir_todo(p)
+
+
+def _edicto_pj_caido(p):
+    """El servidor contesta, y lo que dice es que el Poder Judicial no respondió."""
+    _preguntar(p)
+    p.wait_for_selector("[data-pj-zona][data-error]", state="attached")
+    assert all(b.is_visible() for b in p.locator("[data-pj-que]").all()), "con el error el botón vuelve"
+    _abrir_todo(p)
+
+
+def _explicar(p):
+    p.get_by_role("button", name=textos.EXPLICACION_BOTON_IA).first.click()
+
+
+def _con_resumen(p):
+    _explicar(p)
+    p.wait_for_selector(".llano__entendio")
+
+
+def _sin_resumen(p):
+    _explicar(p)
+    p.get_by_text(textos.LLANO_IA_SIN_RESUMEN).wait_for()
+
+
+def _cargando(p):
+    # El pedido de `llano.js` no contesta nunca: queda la espera a la vista todo lo que tarde axe. El guion va adentro de
+    # una función: suelto, Playwright llamaría al doble y esperaría su promesa para siempre.
+    p.evaluate("() => { window.fetch = () => new Promise(() => {}); }")
+    _explicar(p)
+    p.locator("form[data-llano] [aria-busy=true]").first.wait_for(state="visible")
+
+
+def _preparar_edicto(caido=False):
+    def preparar(mp):
+        # El banco contesta en el acto: sin esto, cada pregunta espera 3 s por pasada y el test no entra en el cierre.
+        mp.setattr(politicas, "SEGUNDOS_ENTRE_SONDEOS_EDICTO", 1)
+        montar = _Montar(mp)
+        token = test_web._token_edicto()
+        ficha = dataclasses.replace(test_web._ficha(), iue=IUE_ESTADOS, todas=(IUE_ESTADOS,))
+        test_web._con_edicto(montar, mp, ficha=ficha, fila_token=token,
+                             consulta=test_web._consulta("error") if caido else None)
+        if caido:
+            mp.setattr(test_web.mod_resultado, "ubicacion",
+                       lambda session, iue: ventanilla.Ubicacion(ventanilla.NO_DISPONIBLE))
+        mp.setattr(mod_app.bot_repo, "suscripciones", lambda conn, uid: [], raising=False)
+        mp.setattr(mod_app.bot_repo, "puede_seguir", lambda conn, uid: True, raising=False)
+        return montar.app
+    return preparar
+
+
+def _preparar_explicacion(respuesta):
+    def preparar(mp):
+        mp.setattr(llano_ia, "habilitado", lambda entorno=None: True)
+        mp.setattr(llano_ia, "cliente_del_entorno", lambda: test_llano.Modelo(respuesta))
+        montar = _Montar(mp)
+        movs = [mov("Decreto", RESOLUCION, date(2026, 9, 8))]
+        montar(fila(iue=IUE_ESTADOS), movs, decretos=[{"decreto": RESOLUCION, "fecha": date(2026, 9, 8)}])
+        mp.setattr(mod_decreto.pj, "consultar_decreto", lambda s, u, i, n: test_llano.CORTA)
+        return montar.app
+    return preparar
+
+
+def estados():
+    """Los escenarios con gestos: mismo formato que `escenarios()`, y `preparar.paso(pagina)` después de abrir."""
+    lista = [
+        ("edicto, plegado", "/e/tok", _con_paso(_preparar_edicto(), _edicto_listo)),
+        ("edicto, abierto", "/e/tok", _con_paso(_preparar_edicto(), _edicto_abierto)),
+        ("edicto, el pedido al Poder Judicial falla", "/e/tok", _con_paso(_preparar_edicto(), _edicto_pedido_fallido)),
+        ("edicto, el Poder Judicial no responde", "/e/tok", _con_paso(_preparar_edicto(caido=True), _edicto_pj_caido)),
+    ]
+    for pagina, ruta in (("el expediente", "/v/tok"), ("un decreto", "/v/tok/decreto/" + RESOLUCION)):
+        for estado, respuesta, paso in (("con resumen", test_llano.RESUMEN, _con_resumen),
+                                        ("sin resumen", RESUMEN_DESCARTADO, _sin_resumen),
+                                        ("cargando", test_llano.RESUMEN, _cargando)):
+            lista.append((f"{pagina}, explicar: {estado}", ruta, _con_paso(_preparar_explicacion(respuesta), paso)))
     return lista
 
 
@@ -292,7 +443,8 @@ def revisar(lista, informe, anchos=None, temas=None, etiquetas=None, texto_al_20
                     for tema in (temas or TEMAS):
                         ctx = navegador.new_context(
                             viewport={"width": ancho, "height": 900},
-                            color_scheme=tema)
+                            color_scheme=tema,
+                            bypass_csp=texto_al_200)   # B1117: la CSP no deja inyectar el estilo; solo la saltea la pasada que inyecta
                         pagina = ctx.new_page()
                         if isinstance(ruta, tuple):
                             # Un post que devuelve el formulario con su error: se pide
@@ -307,12 +459,14 @@ def revisar(lista, informe, anchos=None, temas=None, etiquetas=None, texto_al_20
                         else:
                             respuesta = pagina.goto(url)
                             estado = respuesta.status
-                        if "/e/" in ruta and "completo" not in ruta:
+                        if "/e/" in ruta and "completo" not in ruta and not hasattr(preparar, "paso"):
                             # La página busca en segundo plano y sondea cada 3 s
                             pagina.wait_for_timeout(1500)
                         if estado >= 500 or (estado == 404 and not ESPERA_ERROR(nombre)):
                             ctx.close()
                             break
+                        if hasattr(preparar, "paso"):
+                            preparar.paso(pagina)
                         if texto_al_200:
                             pagina.add_style_tag(content="html { font-size: 200% !important; }")
                             pagina.wait_for_timeout(200)
@@ -380,6 +534,6 @@ def escribir(por_pagina, sin_auditar, salida):
 
 if __name__ == "__main__":
     salida = sys.argv[1] if len(sys.argv) > 1 else "local/axe-informe.md"
-    por_pagina, sin_auditar = revisar(escenarios(), salida)
+    por_pagina, sin_auditar = revisar(escenarios() + estados(), salida)
     total = escribir(por_pagina, sin_auditar, salida)
     print(salida, total, "no auditadas:", [n for n, _, _ in sin_auditar])

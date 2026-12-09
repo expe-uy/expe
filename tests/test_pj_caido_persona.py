@@ -83,6 +83,20 @@ def test_los_dias_sin_mirar_se_dicen_en_vez_de_no_aparecio_nada(base):
     assert fp.dias_sin_leer(base, date(2026, 10, 1)) == [date(2026, 10, 20), date(2026, 10, 22)]
 
 
+def test_el_dia_que_agoto_sus_intentos_no_promete_volver_a_intentar(base):
+    d20, d22 = date(2026, 10, 20), date(2026, 10, 22)
+    assert textos.edictos_faltan([], [d20]) == (
+        "No pudimos mirar los edictos del 20/10/2026, porque el Poder Judicial no respondió.")
+    assert textos.edictos_faltan([], [d20, d22]) == (
+        "No pudimos mirar los edictos de 2 días, desde el 20/10/2026, porque el Poder Judicial no respondió.")
+    assert textos.edictos_faltan([d22], [d20]) == (
+        f"{textos.edictos_faltan([], [d20])} {textos.edictos_faltan([d22])}")
+    base.execute("insert into edictos_dias (fecha, estado, intentos) values (%s,'no_leida',%s), (%s,'no_leida',%s)",
+                 (d20, politicas.INTENTOS_DIA_EDICTOS, d22, politicas.INTENTOS_DIA_EDICTOS - 1))
+    assert fp.dias_sin_leer(base, date(2026, 10, 1)) == [d22]
+    assert fp.dias_sin_leer(base, date(2026, 10, 1), agotados=True) == [d20]
+
+
 # --- los lugares ---------------------------------------------------------------------------
 
 def test_la_ficha_web_muestra_la_linea_solo_con_la_fuente_caida(montar, monkeypatch):

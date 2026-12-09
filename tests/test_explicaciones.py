@@ -36,7 +36,8 @@ CLASIFICADOS_CON_FUENTE = {
 }
 # Ni lectura tentativa: se le inventaría un significado. En Confianza estaba
 # acá y salió el 14/09/2026, con el Manual para Actuarios y el CGP art. 107.
-SIN_EXPLICACION = {"casillero tributos impagos"}
+# Casillero Tributos Impagos salió el 28/11/2026 (B957), con la Tabla Única de Giros y el texto aprobado.
+SIN_EXPLICACION = set()
 
 
 def _sin_nivel():

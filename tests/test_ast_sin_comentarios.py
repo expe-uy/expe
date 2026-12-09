@@ -9,13 +9,19 @@ y el cambio del archivo `ast_sin_comentarios.txt` va en el mismo commit, a la vi
 """
 import ast
 import hashlib
+import os
 import pathlib
 import subprocess
 import sys
 
+import pytest
+
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 GUARDADO = pathlib.Path(__file__).with_name("ast_sin_comentarios.txt")
 FUERA = {"tests", "scripts", "informes", "docs", ".venv", ".git", "local", "datos", "node_modules", "__pycache__", "migraciones", ".claude"}
+
+# B1000: corre solo al publicar (`scripts/exportar_publico.py` lo prende con EXPE_PUBLICANDO=1), no en CI ni en el cierre.
+solo_al_publicar = pytest.mark.skipif(not os.environ.get("EXPE_PUBLICANDO"), reason="corre al exportar el público (B1000)")
 
 
 def _sin_docstrings(arbol):
@@ -41,6 +47,7 @@ def actuales():
     return {f: huella(RAIZ / f) for f in modulos()}
 
 
+@solo_al_publicar
 def test_el_codigo_no_cambio_salvo_los_comentarios():
     guardado = {l.split()[1]: l.split()[0] for l in GUARDADO.read_text(encoding="utf-8").splitlines() if l.strip()}
     ahora = actuales()

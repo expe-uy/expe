@@ -156,7 +156,16 @@ def cruzar_iues_del_archivo(carpeta, fecha, iues):
             for pedida, ns in posiciones.items()}
 
 
-def _buscar_en(lista, pedidos, rastreos=frozenset()):
+class _Hallado(dict):
+    """`{índice del plan: rango de páginas}`, con `huellas`: `{índice: [huella, ...]}` de las entradas que coincidieron.
+
+    Es un `dict` para que todo lo que ya lee el resultado lo siga leyendo igual; las huellas viajan al lado porque el rango
+    de páginas las pierde. Un hash del número de edicto y la IUE, nunca un nombre (R8). Pickle conserva el atributo, y la
+    lectura en paralelo devuelve esto desde otro proceso."""
+    huellas = {}
+
+
+def _buscar_en(lista, pedidos, rastreos=frozenset(), descartadas=None):
     """{índice del plan: (página desde, página hasta)} de los que coincidieron.
     Lo único que sale de leer una publicación son números de página: ni el
     texto, ni el nombre, ni qué entrada (R8).
@@ -176,12 +185,20 @@ y sacarlas sin eso convertiría un «aparece, pero no como una
     # adentro por pedido— y sostiene las dos cosas: una pasada por publicación y
     # una sola entrada viva.
     hallado = edictos.buscar_varios(lista, pedidos, con_debiles=bool(rastreos))
-    salida = {}
+    # `descartadas`: {índice: huellas} que esa persona marcó como «Edicto erróneo» para ese nombre. Se sacan ANTES
+    # de armar el rango: si todas las del día están marcadas no hay coincidencia, y si queda alguna, el rango es solo el suyo.
+    descartadas = descartadas or {}
+    salida = _Hallado()
+    salida.huellas = {}
     for i, encontradas in hallado.items():
         if i not in rastreos:
             encontradas = [e for e in encontradas if e.fuerte]
+        marcadas = descartadas.get(i)
+        if marcadas:
+            encontradas = [e for e in encontradas if edictos.huella_de(e) not in marcadas]
         if encontradas:
             salida[i] = edictos.rango_de_paginas(encontradas)
+            salida.huellas[i] = sorted({edictos.huella_de(e) for e in encontradas})
     return salida
 
 
@@ -192,9 +209,9 @@ def _leer_y_buscar(tarea):
     El aviso al log lo escribe el proceso que lee, que puede no
     tener el log configurado: lo que no se pierde es la cuenta, que va en la fila.
     """
-    carpeta, fecha, pedidos, rastreos = tarea
+    carpeta, fecha, pedidos, rastreos, descartadas = tarea
     lista = leer_del_archivo(carpeta)(fecha)
-    return fecha, (None if lista is None else _buscar_en(lista, pedidos, rastreos))
+    return fecha, (None if lista is None else _buscar_en(lista, pedidos, rastreos, descartadas))
 
 
 def _leer_todas(leer, fechas, planes):
@@ -209,14 +226,16 @@ def _leer_todas(leer, fechas, planes):
     tareas = [(getattr(leer, "carpeta", None), f,
                [(i, p["seg"]["apellidos"], p["seg"]["nombres"])
                 for i, p in enumerate(planes) if f in p["a_leer"]],
-               frozenset(i for i, p in enumerate(planes) if p["rastreo"]))
+               # La releída conserva las débiles, como la búsqueda que no pudo leer ese día.
+               frozenset(i for i, p in enumerate(planes) if p["rastreo"] or p.get("releida")),
+               {i: p["descartadas"] for i, p in enumerate(planes) if p.get("descartadas")})
               for f in fechas]
     en_paralelo = (tareas and tareas[0][0] is not None
                    and politicas.PROCESOS_EDICTOS > 1 and len(tareas) > 1)
     if not en_paralelo:
-        for _, fecha, pedidos, rastreos in tareas:
+        for _, fecha, pedidos, rastreos, descartadas in tareas:
             lista = leer(fecha)
-            yield fecha, (None if lista is None else _buscar_en(lista, pedidos, rastreos))
+            yield fecha, (None if lista is None else _buscar_en(lista, pedidos, rastreos, descartadas))
         return
     # "Spawn" y no "fork": la conexión a Postgres está abierta, y un proceso que
     # hereda su descriptor sin usarlo igual es una forma de romperla.
@@ -332,6 +351,36 @@ def _plan(seg, dias, desde, hoy):
     return False, a_leer, ({f for f in sin_leer if f >= inicio} | releer) - leidas
 
 
+def _plan_releida(seg, dias, desde):
+    """(días a leer, días que siguen sin leer) de una búsqueda de una sola vez ya hecha: solo los que le quedaron sin
+    leer, nunca uno posterior. El que resultó no tener publicación deja de contar como sin leer."""
+    releer = {f for f in (seg["dias_por_releer"] or []) if f >= desde}
+    estado = {f: dias[f]["estado"] for f in releer if f in dias}
+    a_leer = {f for f in releer if estado.get(f) == archivo.LEIDA}
+    return a_leer, {f for f in releer - a_leer if estado.get(f) != archivo.SIN_PUBLICACION}
+
+
+def _soltar_marcas_de_demora(conn):
+    """Pone en null la marca de «ya le dijimos que espera» de quien no tiene esperando la búsqueda que la puso.
+
+    La marca es de la persona (`usuarios.edictos_demora_avisada_at`) y dice que el aviso de demora o de tope ya salió.
+    Sirve mientras espera la búsqueda por la que salió; cuando esa búsqueda termina o se borra, la marca vieja callaría
+    a la siguiente. **Se suelta cuando no queda esperando ninguna búsqueda de la persona pedida hasta el momento del
+    aviso**: una pedida después es otra búsqueda, y no la frena.
+
+    Un solo lugar, al empezar cada tanda, y no uno por cada camino que termina o borra una búsqueda (la tanda que la
+    resuelve, apagar o cambiar desde el bot o la web, borrar todo): un camino nuevo que se olvidara de soltarla
+    volvería, sin que nada falle, al aviso una sola vez por persona. Ningún tope cambia: la marca solo decide si se
+    repite un mensaje.
+    """
+    conn.execute(
+        "update usuarios u set edictos_demora_avisada_at = null"
+        " where u.edictos_demora_avisada_at is not null"
+        "   and not exists (select 1 from edictos_seguimientos s"
+        "                    where s.usuario_id = u.id and s.rastreo_hecho_at is null"
+        "                      and s.rastreo_pedido_at <= u.edictos_demora_avisada_at)")
+
+
 def _avisar_demora(conn, seg, ahora):
     """El aviso de que todavía no pudimos buscar. Devuelve
     1 si salió.
@@ -342,10 +391,9 @@ def _avisar_demora(conn, seg, ahora):
     minuto lo resuelve; con el archivo incompleto la búsqueda sale sin hacer
     nada, y este aviso lo manda la tanda de la noche.
 
-    Una vez: `demora_avisada_at` lo marca, y hoy no se borra nunca, así que sale
-    una sola vez por persona y no una por búsqueda. Sin la marca el mismo
-    mensaje saldría en cada corrida mientras el archivo esté a medias, que es
-    acoso y además enseña a ignorarlo.
+    Una vez por búsqueda: `demora_avisada_at` lo marca, y `_soltar_marcas_de_demora` la vuelve a null cuando la
+    búsqueda que la puso termina o se borra, así que la siguiente puede avisar otra vez. Sin la marca el mismo mensaje
+    saldría en cada corrida mientras el archivo esté a medias, que es acoso y además enseña a ignorarlo.
 
     Lo que no cubre: si la tanda no corre, este aviso tampoco sale. Del otro lado eso lo agarra la alerta de rastreos
     trabados del resumen, que no depende de la tanda.
@@ -481,9 +529,39 @@ def _columnas(coincidencias, dias):
             [c["huella"] for c in orden])
 
 
-def _guardar(conn, seg, rastreo, coincidencias, leidos, sin_leer, dias):
+def _descartadas(conn, ids):
+    """{id del nombre vigilado: huellas que la persona marcó como «Edicto erróneo»}. Solo hashes (R8)."""
+    if not ids:
+        return {}
+    salida = {}
+    for seg_id, huella in conn.execute(
+            "select seguimiento_id, huella from edictos_descartados where seguimiento_id = any(%s)",
+            (list(ids),)).fetchall():
+        salida.setdefault(seg_id, set()).add(huella)
+    return salida
+
+
+def _guardar_huellas(conn, aviso_id, huellas):
+    """La huella de cada edicto del aviso, para que «Edicto erróneo» sepa cuál marcar."""
+    for h in sorted(set(huellas)):
+        conn.execute("insert into edictos_avisos_huellas (aviso_id, huella) values (%s, %s)"
+                     " on conflict do nothing", (aviso_id, h))
+
+
+def _sin_las_ya_avisadas(conn, seg_id, coincidencias, huellas):
+    """Las fechas que traen algún edicto que ningún aviso de ese nombre trae. Un día sin huellas se queda."""
+    ya = {h for (h,) in conn.execute(
+        "select h.huella from edictos_avisos_huellas h join edictos_avisos a on a.id = h.aviso_id"
+        " where a.seguimiento_id = %s", (seg_id,)).fetchall()}
+    return {f: r for f, r in coincidencias.items() if not huellas.get(f) or set(huellas[f]) - ya}
+
+
+def _guardar(conn, seg, rastreo, coincidencias, leidos, sin_leer, dias, huellas=None, releida=False):
     """Los avisos de una persona y lo que queda para la próxima. Si entre la
-    lectura y acá apagó el seguimiento o cambió el nombre, no se escribe nada."""
+    lectura y acá apagó el seguimiento o cambió el nombre, no se escribe nada.
+
+    `releida` es una búsqueda de una sola vez que volvió sobre sus días sin leer: lo que aparezca sale como resultado
+    de la búsqueda (`rastreo`, cuyos textos no afirman ninguna vigilancia), y sin nada nuevo no sale ningún mensaje."""
     with conn.transaction():
         # Por `id` y no por (usuario, nombre): es exacto, y además es la unidad
         # con la que el `update` del final tiene que cerrar.
@@ -495,36 +573,42 @@ def _guardar(conn, seg, rastreo, coincidencias, leidos, sin_leer, dias):
             return 0
         numeros_leidos = sorted(dias[f]["numero"] for f in leidos if dias[f]["numero"] is not None)
         avisos = 0
-        if rastreo:
+        if releida:
+            coincidencias = _sin_las_ya_avisadas(conn, seg["id"], coincidencias, huellas or {})
+        if rastreo or (releida and coincidencias):
             # El número y la fecha de cada coincidencia, en el mismo orden: son el
             # mismo dato, y la fecha es la que sobrevive a la rotación (R8).
             # Y la página de cada una, en el mismo orden: solo la página.
             orden = sorted(coincidencias, key=lambda f: dias[f]["numero"])
             nums = [dias[f]["numero"] for f in orden]
             desde, hasta = _paginas(coincidencias, orden)
-            conn.execute(
+            aviso_id = conn.execute(
                 "insert into edictos_avisos (usuario_id, destino_id, motivo, publicacion_desde,"
                 " publicacion_hasta, publicaciones, fechas, paginas_desde, paginas_hasta,"
                 " fecha_desde, fecha_hasta, dias_sin_leer, publicaciones_leidas,"
                 " seguimiento_id)"
-                " values (%s, %s, 'rastreo', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                " values (%s, %s, 'rastreo', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+                " returning id",
                 (seg["usuario_id"], seg["destino_id"], numeros_leidos[0], numeros_leidos[-1],
                  nums, orden, desde, hasta, min(leidos), max(leidos), sorted(sin_leer),
-                 len(leidos), seg["id"]))
+                 len(leidos), seg["id"])).fetchone()[0]
+            _guardar_huellas(conn, aviso_id, [h for f in orden for h in (huellas or {}).get(f, ())])
             avisos = 1
         else:
             # De a un edicto por vez (R8): un aviso por publicación.
             for f in sorted(coincidencias):
                 n = dias[f]["numero"]
                 desde, hasta = _paginas(coincidencias, [f])
-                conn.execute(
+                aviso_id = conn.execute(
                     "insert into edictos_avisos (usuario_id, destino_id, motivo,"
                     " publicacion_desde, publicacion_hasta, publicaciones, fechas,"
                     " paginas_desde, paginas_hasta, fecha_desde, fecha_hasta,"
                     " publicaciones_leidas, seguimiento_id)"
-                    " values (%s, %s, 'nuevo', %s, %s, %s, %s, %s, %s, %s, %s, 1, %s)",
+                    " values (%s, %s, 'nuevo', %s, %s, %s, %s, %s, %s, %s, %s, 1, %s)"
+                    " returning id",
                     (seg["usuario_id"], seg["destino_id"], n, n, [n], [f], desde, hasta,
-                     f, f, seg["id"]))
+                     f, f, seg["id"])).fetchone()[0]
+                _guardar_huellas(conn, aviso_id, (huellas or {}).get(f, ()))
                 avisos += 1
         ultima = max([seg["ultima_publicacion_leida"] or 0] + numeros_leidos) or None
         # Por `id` y no por `usuario_id`: con dos nombres vigilados, por usuario pisaría
@@ -866,6 +950,8 @@ def correr(conn, hoy, leer, ahora=None, solo_rastreos=False):
                 metricas.contar(conn, hoy, metricas.EDICTOS_IUES_FALLIDOS)
             except Exception as e2:
                 log.error("edictos: tampoco se pudo contar la falla del camino por IUE (%s)", type(e2).__name__)
+    # Antes de leer los seguimientos, para que la marca que traen ya sea la de la búsqueda que espera.
+    _soltar_marcas_de_demora(conn)
     segs = seguimientos(conn)
     if solo_rastreos:
         segs = [s for s in segs if _pendiente(s) and s["destino_id"] is not None]
@@ -887,15 +973,19 @@ def correr(conn, hoy, leer, ahora=None, solo_rastreos=False):
         return cuenta
     hechos_hoy = metricas.del_dia(conn, hoy).get(metricas.EDICTOS_RASTREOS_HECHOS, 0)
 
+    descartadas = _descartadas(conn, [s["id"] for s in segs])
     planes = []
     for seg in segs:
-        if seg["solo_busqueda"] and seg["rastreo_hecho_at"]:
-            # Una búsqueda resuelta no mira hacia adelante:
-            # es lo único que la distingue del seguimiento. La fila se queda
-            # porque el enlace del resultado necesita el nombre para volver a
-            # encontrar la entrada, y se va con BORRAR TODO o al apagar.
-            continue
-        rastreo, a_leer, sin_leer = _plan(seg, dias, desde, hoy)
+        releida = bool(seg["solo_busqueda"] and seg["rastreo_hecho_at"])
+        if releida:
+            # Una búsqueda resuelta no mira hacia adelante: es lo único que la
+            # distingue del seguimiento. Pero su resultado promete volver sobre
+            # los días que no pudo leer, y esos se releen cuando ya están.
+            rastreo, (a_leer, sin_leer) = False, _plan_releida(seg, dias, desde)
+            if not a_leer:
+                continue
+        else:
+            rastreo, a_leer, sin_leer = _plan(seg, dias, desde, hoy)
         if seg["destino_id"] is None:
             cuenta["sin_destino"] += 1
             continue
@@ -918,8 +1008,9 @@ def correr(conn, hoy, leer, ahora=None, solo_rastreos=False):
                 cuenta["demoras"] += _avisar_tope(conn, seg)
                 continue
             cuenta["rastreos"] += 1
-        planes.append({"seg": seg, "rastreo": rastreo, "a_leer": a_leer,
-                       "sin_leer": set(sin_leer), "leidos": set(), "coincidencias": {}})
+        planes.append({"seg": seg, "rastreo": rastreo, "releida": releida, "a_leer": a_leer,
+                       "sin_leer": set(sin_leer), "leidos": set(), "coincidencias": {},
+                       "descartadas": descartadas.get(seg["id"], set()), "huellas": {}})
 
     # Cada publicación se lee UNA vez, y se compara contra todos los que la necesitan.
     fechas = sorted(set().union(*(p["a_leer"] for p in planes)))
@@ -939,6 +1030,7 @@ def correr(conn, hoy, leer, ahora=None, solo_rastreos=False):
                 p["leidos"].add(fecha)
                 if i in hallado:
                     p["coincidencias"][fecha] = hallado[i]
+                    p["huellas"][fecha] = getattr(hallado, "huellas", {}).get(i, [])
     except ArchivoIlegible:
         metricas.contar(conn, hoy, metricas.EDICTOS_LECTURA_FALLIDA)
         raise
@@ -952,7 +1044,7 @@ def correr(conn, hoy, leer, ahora=None, solo_rastreos=False):
             cuenta["fallidos" if solo_rastreos else "sin_archivo"] += 1
             continue
         escritos = _guardar(conn, p["seg"], p["rastreo"], p["coincidencias"],
-                            p["leidos"], p["sin_leer"], dias)
+                            p["leidos"], p["sin_leer"], dias, p["huellas"], p["releida"])
         cuenta["avisos"] += escritos
         if p["rastreo"] and not escritos:
             # El nombre cambió o se borró mientras se leía: la búsqueda se

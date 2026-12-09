@@ -24,7 +24,7 @@ import esquema
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 GUION = (RAIZ / "despliegue" / "desplegar.sh").read_text()
 
-BASE = "expe_desplegar_prueba"
+BASE = bases.propia_de_la_carpeta("desplegar")
 DSN = f"postgresql:///{BASE}"
 
 
@@ -187,7 +187,7 @@ def test_el_directorio_que_se_consulta_es_legible_por_quien_pregunta():
 def base_completa():
     """Una base con TODAS las migraciones: `db/schema.sql` deja el mismo
     esquema que aplicarlas (B143)."""
-    nombre = "expe_desplegar_completa_prueba"
+    nombre = bases.propia_de_la_carpeta("desplegar_completa")
     dsn = f"postgresql:///{nombre}"
     assert bases.es_base_de_prueba(dsn)
     try:
@@ -436,6 +436,9 @@ def test_el_guion_de_juguete_no_deja_nada_en_la_raiz_del_repo(tmp_path):
         _autocopia("desplegar.sh", "desplegar", repo, destino,
                    mutado=mutado, tope=3)
         nuevos = set(os.listdir(RAIZ)) - antes
+        if os.environ.get("PYTEST_XDIST_WORKER"):
+            # B1037: con otros workers corriendo, otro test puede crear un archivo en la raíz a la vez; acá solo importa lo que dejaría este guion
+            nuevos = {n for n in nuevos if n.endswith(".sh") or n.startswith("desplegar")}
         assert not nuevos, (
             f"con mutado={mutado} el guion dejó {sorted(nuevos)} en la raíz")
 

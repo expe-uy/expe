@@ -11,8 +11,8 @@ def test_b1_la_voz_es_siempre_la_de_somos_expe():
 
 
 def test_b2_para_dejar_de_seguir_se_dice_dejar_de_seguir():
-    texto = next(v for k, v in vars(textos).items() if isinstance(v, str) and "primero dejá de seguir alguno" in v)
-    assert "/baja" in texto
+    # Desde B907 (documento de los 21) el tope ofrece un botón por expediente en vez de /baja.
+    assert "dejar de seguir" in textos.BOT_TOPE
     assert not any(isinstance(v, str) and "dale de baja" in v for v in vars(textos).values())
 
 
@@ -25,5 +25,6 @@ def test_b11_el_boton_no_dice_que_cancela():
 
 
 def test_b16_la_pregunta_de_apellidos_no_supone_que_el_nombre_es_propio():
-    assert "Si tenés dos" not in textos.EDICTOS_PREGUNTA_APELLIDOS
-    assert "Si son dos, escribí los dos." in textos.EDICTOS_PREGUNTA_APELLIDOS
+    # B907 P3 (bandeja 25/11/2026 14:35): el tono nuevo sin el «tus» ni el «si tenés dos» del documento de los 21.
+    assert "tenés" not in textos.EDICTOS_PREGUNTA_APELLIDOS and "tus apellidos" not in textos.EDICTOS_PREGUNTA_APELLIDOS
+    assert "(los dos, si son dos)" in textos.EDICTOS_PREGUNTA_APELLIDOS

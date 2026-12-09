@@ -51,6 +51,8 @@ ALTA = "ALTA"
 QUE_ES = "QUE_ES"
 # `/privacidad` lleva a la página de privacidad, igual que `/preguntas` a las preguntas frecuentes.
 PRIVACIDAD = "PRIVACIDAD"
+# `/terminos` lleva a la página de términos de uso, como `/privacidad`.
+TERMINOS = "TERMINOS"
 ULTIMOS = "ULTIMOS"
 JUZGADO = "JUZGADO"
 # Las audiencias que los decretos convocan, de todos los expedientes de la persona.
@@ -211,7 +213,7 @@ def parsear(texto):
                  "DECRETOS": DECRETOS, "ULTIMOS": ULTIMOS, "JUZGADO": JUZGADO,
                  "AUDIENCIAS": AUDIENCIAS,
                  "QUEES": QUE_ES,
-                 "PRIVACIDAD": PRIVACIDAD,
+                 "PRIVACIDAD": PRIVACIDAD, "TERMINOS": TERMINOS,
                  # /Preguntas es el nombre, igual que en
                  # la web ("Preguntas frecuentes"). QUE ES y /que_es también
                  # valen.

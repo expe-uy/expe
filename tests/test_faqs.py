@@ -7,6 +7,7 @@ servidor, así que lo que lo sostiene es que `/faqs` declare cada ancla vieja
 dentro de la pregunta a la que apuntaba.
 """
 
+import _base_css
 import pathlib
 import re
 import unicodedata
@@ -175,12 +176,12 @@ def test_el_enlace_del_texto_se_convierte_despues_de_escapar(montar, monkeypatch
 def test_la_portada_con_el_bot_publico_ofrece_las_puertas_y_no_el_bot(montar, monkeypatch):
     """B481 (bandeja `2e48f15`): Telegram es un MEDIO y no un destino. Con `BOT_PUBLICO` prendido la portada ofrece las
     dos puertas de acción y la línea de «por ahora», pero NO el botón del bot ni su texto: el bot se elige en la página de
-    acción."""
+    acción. Lo que se mira es el ENLACE: la dirección sí va en el `sameAs` del JSON-LD, que no se toca ni se ve."""
     cliente, _ = montar(fila())
-    assert textos.BOT_TELEGRAM_URL not in cliente.get("/").get_data(as_text=True)
+    assert f'href="{textos.BOT_TELEGRAM_URL}' not in cliente.get("/").get_data(as_text=True)
     monkeypatch.setattr(politicas, "BOT_PUBLICO", True)
     html = cliente.get("/").get_data(as_text=True)
-    assert textos.BOT_TELEGRAM_URL not in html and "Abrir expe bot en Telegram" not in html
+    assert f'href="{textos.BOT_TELEGRAM_URL}' not in html and "Abrir expe bot en Telegram" not in html
     assert "Si no tenés Telegram, instalalo" not in html and "¿No tenés Telegram?" not in html
     assert 'href="/alta"' in html and textos.PORTADA_PUERTA_EXPEDIENTES in html
     assert textos.PORTADA_PROXIMAMENTE not in html
@@ -189,7 +190,8 @@ def test_la_portada_con_el_bot_publico_ofrece_las_puertas_y_no_el_bot(montar, mo
     assert "/faqs" in html
 
 
-def test_la_portada_sin_bot_publico_no_dice_que_funciona_por_telegram(montar):
+def test_la_portada_sin_bot_publico_no_dice_que_funciona_por_telegram(montar, monkeypatch):
+    monkeypatch.setattr(politicas, "BOT_PUBLICO", False)
     cliente, _ = montar(fila())
     html = cliente.get("/").get_data(as_text=True)
     assert textos.PORTADA_POR_AHORA not in html
@@ -229,7 +231,7 @@ def test_faqs_abrir_despliega_solo_la_pregunta_pedida(montar):
 def test_las_anclas_vacias_del_summary_no_son_items_del_flex():
     """21/10/2026: cada `<span id>` vacío del summary era un ítem flex y sumaba
     un gap; la sangría dependía de cuántas anclas viejas tenía cada pregunta."""
-    css = (pathlib.Path(__file__).parent.parent / "web/plantillas/base.html").read_text(encoding="utf-8")
+    css = _base_css.leer(pathlib.Path(__file__).parent.parent / "web/plantillas/base.html")
     assert re.search(r"details\.faq > summary > span\[id\]:empty \{ position: absolute; \}", css)
 
 
@@ -297,6 +299,9 @@ CSV_B397 = RAIZ / "datos" / "faqs-revisadas-2026-10-18.txt"
 RETOQUES_B397 = [
     # B584 (30/10/2026), decidido por el chat en modo sin el responsable (revisión de textos): «todos los días» sobre la cadencia es falso, el worker corre de lunes a
     # viernes (`politicas.DIAS_WORKER`); B606 (31/10/2026, el responsable) suma la corrida del sábado a la mañana. El CSV aprobado queda como está; esta es la diferencia, con su motivo.
+    # B1021: el aviso deja de prometer «al instante»; dice «varias veces al día».
+    (5, "avisarte al instante y sin costo", "avisarte sin costo, varias veces al día"),
+    (10, "Apenas aparece ahí, lo detectamos y te avisamos.", "Revisamos varias veces al día; cuando aparece ahí, te avisamos."),
     (10, "todos los días", "de lunes a viernes y una vez el sábado a la mañana"),
     # El responsable, 23/10/2026 19:34: el defensor de oficio, sin aclaración extra. La frase sale de UNA constante que comparten
     # la pregunta y `/edictos` (`textos.EDICTO_CITADO_FRASE`).
@@ -306,6 +311,8 @@ RETOQUES_B397 = [
     (39, "en un expediente propio.", "en un expediente propio. " + textos.CODIGO_FRASE),
     # «IUE» tiene que ir con la palabra «número» al lado (test_claridad).
     (3, "Figura con la sigla IUE", "El número figura con la sigla IUE"),
+    # El tope es por cuenta, y cada canal es una cuenta aparte (chat de decisiones, 17/11/2026 11:25). Sin nombrar el canal, para que no haga falta taparla.
+    (18, "Hasta 3 a la vez.", "Hasta 3 a la vez por cuenta. Si te anotaste por dos canales, cada uno es una cuenta aparte, con su propio tope."),
     # Oraciones de más de 30 palabras partidas en dos (test_claridad).
     (11, "del aviso, porque ahí adentro es donde", "del aviso. Ahí adentro es donde"),
     (13, "consulta pública, y tampoco seguimos", "consulta pública. Tampoco seguimos"),
@@ -321,7 +328,6 @@ RETOQUES_B397 = [
      "un trámite, como una sucesión, un remate o una prescripción, o para"),
     # Las siglas van definidas (test_claridad).
     (13, "ministerios, BPS, intendencias", "ministerios, BPS (Banco de Previsión Social), intendencias"),
-    (38, "ni una API de integración.", "ni una API de integración (la forma en que dos sistemas se conectan entre sí)."),
     # El futuro va en sintético (B168).
     (12, "y vas a tener que consultar", "y tendrás que consultar"),
     (26, "no lo vamos a encontrar", "no lo encontraremos"),
@@ -349,7 +355,40 @@ RETOQUES_B397 = [
      "Cuando abrís el enlace, el texto de las resoluciones lo traemos del Poder Judicial en ese momento y no lo guardamos. "
      # B636 (el responsable, 03/11/2026: «sumá la frase de /privacidad al final de esa respuesta y cambiá «unas horas» por 48 horas»): la IP se guarda 48 horas
      # (`politicas.HORAS_REGISTRO_BUSQUEDAS`, 14.5) y la respuesta lleva a la página de privacidad. El CSV aprobado queda como está.
-     "La lista completa, con cada plazo, está en la [página de privacidad](https://expe.com.uy/privacidad)."),
+     "La lista completa, con cada plazo, está en la [página de privacidad](https://expe.com.uy/privacidad). "
+     # B697 (bandeja 16/11/2026 16:10): la pregunta frecuente que habla de los datos también lleva a los términos de uso.
+     "Cómo se usa expe y qué no hace está en los [términos de uso](https://expe.com.uy/terminos)."),
+    # B901: el número y el juzgado van en el cuerpo del aviso, nunca en el asunto ni en la
+    # primera línea; la carátula no va. La frase decía que no llevaba el número, y eso dejó de ser cierto.
+    (28, "que te mandamos no muestran los nombres de las partes ni el número de expediente, solo el nombre con el que vos lo identificás.",
+     "no muestran los nombres de las partes, y el número de expediente va adentro, no en el asunto ni en la primera línea."),
+    # B936 (auditoría de la web, bandeja 26/11/2026 14:50): un comando no puede parecer algo que se escribe en la web. Con el
+    # bot público cada uno va con «en Telegram» (lo mide `test_b936_paginas_fijas`); este test corre con el bot apagado,
+    # donde una pregunta que no está tapada no nombra Telegram, así que el comando sale. La tapada (4) lo dice siempre.
+    (3, "en los edictos con /buscar_edictos:", "en los edictos:"),
+    (4, "y /borrar_todo borra todo en el acto.", "y si en Telegram escribís /borrar_todo, se borra todo en el acto."),
+    (20, "Búsqueda (/buscar_edictos):", "Búsqueda:"),
+    (20, "Vigilancia (/vigilar):", "Vigilancia:"),
+    (22, "Cuando lo borrás (/borrar_nombre o /borrar_todo) desaparece", "Cuando lo borrás desaparece"),
+    (25, "se puede cambiar desde /vigilar, hasta", "se puede cambiar hasta"),
+    # B950 (reabre B704; la mitad de Telegram es la que el responsable aprobó para B704): la página es una sola y «en el
+    # chat» no dice de qué chat. La tapada (6) nombra Telegram siempre; MENOS y MAS solo salen con el bot público, y
+    # este test corre con el bot apagado.
+    (6, "El bot te lo confirma en el momento", "En Telegram, el bot te lo confirma en el momento"),
+    (9, " Si sentís que son demasiados mensajes, podés pedir solo lo más importante, como las resoluciones del juez: "
+        "en el chat escribís MENOS, y si querés volver a recibir todo, MAS.", ""),
+]
+# B1100: las oraciones que se sacan por tono. Van al final porque se aplican en orden.
+RETOQUES_B397 += [
+    (8, "; preguntá antes si cumplís los requisitos.", "."),
+    (10, " Revisamos varias veces al día; cuando aparece ahí, te avisamos.", ""),
+    (11, " Para saber cómo impacta cada paso en tu trámite, apoyate en un abogado o consultá en el juzgado.", ""),
+    (16, " Si estás esperando algo urgente, revisá la consulta oficial del Poder Judicial o preguntá en el juzgado.", ""),
+    (17, "Los tiempos judiciales suelen ser lentos. Hay etapas", "Hay etapas"),
+    (26, " Por eso, si sabés que está por salir un edicto importante, no dejes de revisar las publicaciones.", ""),
+    (34, " Mientras tanto, no dependas solo de expe: seguí mirando tu expediente en el sistema del Poder Judicial o en "
+         "el juzgado.", ""),
+    (37, ". Preguntá si cumplís los requisitos de atención.", "."),
 ]
 # Y el período de la búsqueda por nombre, que sigue a `politicas` (14.4): el CSV
 # decía «seis meses» y desde el 13/10/2026 son doce.
@@ -368,8 +407,10 @@ def test_las_39_son_las_del_csv_aprobado():
     import csv
     filas = list(csv.DictReader(CSV_B397.open(encoding="utf-8")))
     assert len(filas) == 39
-    # Las posteriores al CSV (B412, 20/10/2026) se suman acá y no lo reescriben.
-    _POSTERIORES = {textos.PREGUNTA_INSTALAR, textos.PREGUNTA_AUDIENCIAS, textos.PREGUNTA_ATAQUES}
+    # Las posteriores al CSV (B412, 20/10/2026; B720, B721 y B722, 27/11/2026) se suman acá y no lo reescriben.
+    _POSTERIORES = {textos.PREGUNTA_INSTALAR, textos.PREGUNTA_AUDIENCIAS, textos.PREGUNTA_ATAQUES,
+                    textos.PREGUNTA_EXPE_MAS, textos.PREGUNTA_CONSULTA_AUDIENCIAS,
+                    textos.PREGUNTA_EXPEDIENTE_POR_NOMBRE}
     publicadas = {p: r for p, r in textos._CON_EDICTOS_PLANA
                   if p not in _POSTERIORES}
     assert len(publicadas) == 39
@@ -400,7 +441,7 @@ def test_el_icono_de_la_pantalla_de_inicio_es_dorado_como_la_portada():
     import struct
     import zlib
     raiz = pathlib.Path(__file__).parent.parent
-    css = (raiz / "web/plantillas/base.html").read_text(encoding="utf-8")
+    css = _base_css.leer(raiz / "web/plantillas/base.html")
     oscuro = css[css.index("@media (prefers-color-scheme: dark)"):]
     hexa = re.search(r"--acento:\s*#([0-9a-f]{6})", oscuro).group(1)
     esperado = tuple(int(hexa[i:i + 2], 16) for i in (0, 2, 4))
@@ -425,14 +466,14 @@ def test_el_icono_de_la_pantalla_de_inicio_es_dorado_como_la_portada():
 
 
 def _css():
-    return (pathlib.Path(__file__).parent.parent / "web/plantillas/base.html").read_text(encoding="utf-8")
+    return _base_css.leer(pathlib.Path(__file__).parent.parent / "web/plantillas/base.html")
 
 
 def test_los_botones_toman_el_ancho_de_la_etiqueta_y_no_el_de_la_pantalla():
     """21/10/2026, pedido del responsable: en el teléfono parecían un bloque de
     punta a punta. El ancho lo da la etiqueta (`fit-content`, con tope en el 100%
     para que una larga parta en dos renglones) y un grupo toma el de la más larga
-    con una grilla, nunca `width: 100%`. (B653: el grupo ahora es una fila que corta línea, a la izquierda, y el alto es de 40 px.)"""
+    con una grilla, nunca `width: 100%`. (B653: el grupo ahora es una fila que corta línea, a la izquierda, y el alto es de 42 px desde B765.)"""
     css = _css()
     accion = css[css.index(".boton-accion {"):]
     accion = accion[:accion.index("}")]
@@ -444,4 +485,4 @@ def test_los_botones_toman_el_ancho_de_la_etiqueta_y_no_el_de_la_pantalla():
     grupo = css[css.index("\n.acciones {\n"):]
     grupo = grupo[:grupo.index("}")]
     assert "display: flex" in grupo and "flex-wrap: wrap" in grupo and "justify-content: flex-start" in grupo and "gap: 0.75rem" in grupo
-    assert "min-height: var(--btn-alto)" in css and "--btn-alto: 2.5rem" in css
+    assert "min-height: var(--btn-alto)" in css and "--btn-alto: 2.625rem" in css

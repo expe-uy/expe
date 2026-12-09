@@ -30,7 +30,9 @@ def test_el_alta_tiene_un_paso_menos_y_termina_preguntando_el_nombre():
 def test_lo_que_escribe_despues_del_alta_es_el_nombre_y_un_comando_lo_descarta():
     repo = _repo_en_reconoce()
     responder(repo, "sí")
-    assert responder(repo, "divorcio") == textos.BOT_ALIAS_PUESTO.format(alias="divorcio")
+    # B932: detrás del recibo, qué sigue; B971: y si quiere ver el expediente.
+    assert responder(repo, "divorcio") == ("Ya está: en los avisos aparecerá como «divorcio». Te escribimos por acá "
+                                           "cuando haya novedades.\n\n¿Querés ver cómo está ahora?")
     assert ("alias", 1, "divorcio") in repo.hecho
     # un comando (con barra o desde un botón) no es un nombre: el alias queda automático
     repo = _repo_en_reconoce()
@@ -82,6 +84,9 @@ def test_el_boton_del_bot_respeta_b313_y_el_de_la_web_sigue_siendo_el_suyo():
     assert not re.search(r"\bavis", textos.BOTON_RECONOZCO, re.I)
     assert textos.ALTA_CONFIRMAR_BOTON == "Sí, avisame de este expediente"
     assert "Con /alias" not in textos.BOT_ALTA_HECHA
-    # B624 M3: sin «divorcio» (el alias se ve con el celular bloqueado): el consejo de B528, la misma constante.
-    assert textos.BOT_ALTA_ALIAS_PREGUNTA == ('¿Cómo querés llamarlo? ' + textos.EDICTOS_ALIAS_CONSEJO +
-                                             ' Si no, lo llamamos «{alias}».')
+    # B624 M3: sin «divorcio» (el alias se ve con el celular bloqueado). Desde B907, el texto del documento de los 21
+    # (24/11/2026); desde B932 (auditoría de Telegram, bandeja 26/11/2026 14:00), sin «celular bloqueado».
+    assert textos.BOT_ALTA_ALIAS_PREGUNTA == (
+        "¿Con qué nombre querés verlo en los avisos? Elegí uno que no diga de qué es el juicio: así, si alguien ve "
+        "tus notificaciones, no se entera de qué se trata.\n\nEscribí el nombre acá abajo. Si preferís no elegir, "
+        "aparecerá como «{alias}».")

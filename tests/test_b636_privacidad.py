@@ -48,7 +48,7 @@ def test_cada_plazo_que_la_pagina_dice_sale_de_su_constante(montar):
     assert f"{politicas.ATAQUES_DIAS_DE_VIDA} días" in h
     assert f"{politicas.MESES_INACTIVIDAD} meses" in h and f"{politicas.DIAS_HASTA_BAJA} días" in h
     assert f"durante {textos.meses_en_palabras(politicas.MESES_ARCHIVO_EDICTOS)}. " in h
-    assert f"los primeros {textos.LARGO_FRAGMENTO} caracteres" in h
+    assert "te mostramos la carátula, sin guardarla." in h  # B901 (23:00): la carátula entera, ya no 15 caracteres
     assert f"{politicas.DIAS_COPIAS_SEGURIDAD} días" in h and f"{politicas.DIAS_REGISTROS_SERVIDOR} días" in h
 
 
@@ -121,7 +121,7 @@ def test_el_comando_privacidad_del_bot_lleva_a_la_pagina_con_texto_y_sin_enlace_
 def test_privacidad_esta_en_la_ayuda_y_en_el_menu_de_telegram():
     """El menú nativo de Telegram sale de la ayuda: un comando que no está en ella no se ve."""
     from telegram import adaptador
-    assert "/privacidad - " in textos.BOT_AYUDA
+    assert "/privacidad - " in textos.BOT_COMANDOS
     assert "privacidad" in [c["command"] for c in adaptador.comandos_del_menu()]
 
 
@@ -132,7 +132,10 @@ def test_el_pedido_recibe_el_enlace_de_privacidad_en_su_lugar_y_no_cruzado_con_e
     nombres = [f.name for f in dataclasses.fields(sesion.Pedido)]
     assert nombres.index("enlace_preguntas") + 1 == nombres.index("enlace_privacidad") < nombres.index("explicito")
     fuente = (RAIZ / "bot" / "sesion.py").read_text(encoding="utf-8")
-    assert "enlace_pj, refrescar_pj, enlace_preguntas, enlace_privacidad, explicito)" in fuente
+    # B697: `enlace_terminos` va después de `explicito` y se pasa por nombre, así no cruza a ninguno.
+    assert nombres.index("explicito") < nombres.index("enlace_terminos")
+    assert ("enlace_pj, refrescar_pj, enlace_preguntas, enlace_privacidad, explicito,\n"
+            "               enlace_terminos=enlace_terminos)") in fuente
 
 
 def test_el_comando_privacidad_esta_en_el_despacho_del_bot():

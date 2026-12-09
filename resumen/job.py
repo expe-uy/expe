@@ -32,8 +32,8 @@ from datetime import date, datetime, timedelta
 import psycopg
 
 import anomalia
+import cuadre_avisos
 import archivo_edictos
-import tanda_edictos
 import calendario
 import circulares
 import fechas
@@ -42,8 +42,10 @@ import maquina
 import direcciones
 import metricas
 import politicas
+import suma_firmada
 import recursos
 import topes
+from bot import repositorio as bot_repo
 from resumen import calendario_vencido
 from resumen import repositorio as repo
 from sender import transporte as mod_transporte
@@ -80,6 +82,7 @@ def juntar(conn, dia, ahora=None):
         "dia": dia,
         "conteos": conteos,
         "envios": envios,
+        "cuadre": cuadre_avisos.del_dia(conn, dia),
         "totales": repo.totales(conn),
         "tipos_nuevos": repo.tipos_desconocidos_nuevos(conn, dia),
         "tipos_urgentes": repo.tipos_desconocidos_sobre_umbral(
@@ -115,7 +118,7 @@ def juntar(conn, dia, ahora=None):
         "edictos_sin_reintentos": archivo_edictos.sin_reintentos(conn, dia),
         "edictos_atraso": archivo_edictos.atraso_del_archivo(conn, dia),
         "edictos_leidas_sin_archivo": archivo_edictos.leidas_sin_archivo(conn, dia),
-        "edictos_trabados": tanda_edictos.trabados(conn, ahora),
+        "edictos_trabados": bot_repo.rastreos_trabados(conn, ahora),
         # Las circulares nuevas de la Suprema Corte, un día por semana.
         "circulares": revisar_circulares(conn, dia),
     }
@@ -851,6 +854,15 @@ def capacidad(datos):
                          f"{sum(pedidos.values())} ({detalle_p})" if detalle_p
                          else sum(pedidos.values())))
 
+    # El resumen en lenguaje llano: pedidos y cómo terminaron. Sale aunque esté en cero, como la de arriba.
+    llano = {k.split(":", 1)[1]: v for k, v in c.items() if k.startswith(metricas.PREFIJO_LLANO_IA)}
+    detalle_l = ", ".join(f"{e}: {n}" for e, n in sorted(llano.items()))
+    sin_explicar = c.get(metricas.LLANO_PUNTOS_SIN_EXPLICAR, 0)
+    if sin_explicar:
+        detalle_l += f"; puntos sin explicar: {sin_explicar}"
+    partes.append(_linea("en lenguaje llano", f"{sum(llano.values())} ({detalle_l})" if detalle_l
+                         else sum(llano.values())))
+
     # Por qué puerta entró alguien al bot: agregado del día, sin personas.
     entradas = {k.split(":", 1)[1]: v for k, v in c.items()
                 if k.startswith(metricas.PREFIJO_ENTRADA_ORIGEN)}
@@ -1277,6 +1289,24 @@ def mails_de_la_web(datos):
     return lineas
 
 
+def formulario_de_contacto(datos):
+    """Cuántos mensajes salieron por el formulario y cuántos frenó cada filtro. Salen siempre, también en cero: son el
+    número para decidir si un filtro sobra."""
+    c = datos["conteos"]
+    filas = [("enviados", metricas.CONTACTO_ENVIADOS),
+             ("frenados: trampa", metricas.CONTACTO_FRENADO_TRAMPA),
+             ("frenados: sin hora", metricas.CONTACTO_FRENADO_SIN_HORA),
+             ("frenados: rápido", metricas.CONTACTO_FRENADO_RAPIDO)]
+    filas += [(f"frenados: suma {que}", metricas.contacto_frenado_suma(motivo))
+              for que, motivo in (("vacía", suma_firmada.FALTA), ("mal", suma_firmada.INCORRECTA),
+                                  ("vencida", suma_firmada.VENCIDA), ("repetida", suma_firmada.USADA),
+                                  ("inválida", suma_firmada.INVALIDA))]
+    filas += [("frenados: prueba de trabajo", metricas.CONTACTO_FRENADO_PRUEBA),
+              ("frenados: tope por conexión", metricas.CONTACTO_FRENADO_TOPE_IP),
+              ("frenados: tope del día", metricas.CONTACTO_FRENADO_TOPE_DIA)]
+    return ["FORMULARIO DE CONTACTO", *(_linea(etiqueta, c.get(clave, 0)) for etiqueta, clave in filas), ""]
+
+
 def cuerpo(datos):
     c, t = datos["conteos"], datos["totales"]
     enviados = _avisos_enviados(datos["envios"])
@@ -1306,6 +1336,11 @@ def cuerpo(datos):
                ""]
 
     partes.append("AVISOS")
+    detectados, cuadrados = datos.get("cuadre", (0, 0))
+    partes.append(_linea("detectados / enviados", f"{detectados} / {cuadrados}"))
+    if detectados != cuadrados:
+        partes.append(f"ALERTA: {detectados - cuadrados} aviso(s) detectado(s) que no salieron. "
+                      "Mirá `python -m cuadre_avisos --dias 2` en el servidor.")
     if datos["envios"]:
         for e in datos["envios"]:
             partes.append(_linea(f"{e['motivo']} · {e['estado']}", e["n"]))
@@ -1391,6 +1426,7 @@ def cuerpo(datos):
     partes += seccion_edictos(datos)
     partes += consultas_de_personas(datos)
     partes += mails_de_la_web(datos)
+    partes += formulario_de_contacto(datos)
     partes += capacidad(datos)
     partes += retardo_del_pj(datos)
     partes += alerta_sin_consultar(datos)

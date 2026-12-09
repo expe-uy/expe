@@ -17,6 +17,7 @@ Este test corre alta, primera corrida, segunda corrida y aviso, y verifica
 Se salta si no hay Postgres.
 """
 
+from worker import reglas
 import logging
 import os
 import pathlib
@@ -66,7 +67,7 @@ NUEVO = {"fecha": f"{HOY:%d/%m/%Y}", "tipo": "Decreto", "decreto": "88/2026",
 
 
 def _respuesta(movs):
-    return {"estado": chequeo.ESTADO_OK, "iue_consultada": IUE, "caratula": "",
+    return {"estado": reglas.ESTADO_OK, "iue_consultada": IUE, "caratula": "",
             "movimientos": movs}
 
 
@@ -122,7 +123,7 @@ def _lineas_de_movimiento(cuerpo):
 def test_el_primer_aviso_real_no_arrastra_el_historial(base, monkeypatch):
     conn = base
     sus = _alta(conn)
-    assert sus["alias"] == "expediente 1"
+    assert sus["alias"] == "Expediente 1"
 
     # --- primera corrida: registra y no avisa -------------------------------
     r1 = _corrida(conn, monkeypatch, HISTORIAL)
@@ -151,9 +152,11 @@ def test_el_primer_aviso_real_no_arrastra_el_historial(base, monkeypatch):
     assert textos.DIA_RESOLVIO in lineas[0]
     assert f"{HOY:%d/%m/%Y}" in lineas[0]
 
-    # y no se cuela nada que no deba
-    assert IUE not in cuerpo
-    assert "Ejemplo" not in cuerpo              # la sede tampoco viaja
+    # B901: el número y el juzgado van en el cuerpo, en su renglón; ni en el asunto ni en la primera línea
+    asunto = transp.enviados[0]["Subject"]
+    assert f"\nNúmero de expediente: {IUE}\nJuzgado: " in cuerpo
+    assert IUE not in asunto and "Ejemplo" not in asunto
+    assert IUE not in cuerpo.split("\n", 1)[0] and "Ejemplo" not in cuerpo.split("\n", 1)[0]
 
 
 def test_lo_publicado_entre_el_alta_y_la_primera_corrida_se_avisa(base, monkeypatch):
@@ -320,7 +323,7 @@ def test_el_expediente_que_desaparece_encola_una_sola_vez(base, monkeypatch):
     _corrida(conn, monkeypatch, HISTORIAL)          # primera: no avisa
 
     def desaparecido(s, u, iue, timeout=None):
-        return {"estado": chequeo.ESTADO_NO_ESTA, "movimientos": []}
+        return {"estado": reglas.ESTADO_NO_ESTA, "movimientos": []}
 
     monkeypatch.setattr(chequeo.pj, "consultar_iue", desaparecido)
     for _ in range(3):
@@ -346,7 +349,7 @@ def test_cuando_vuelve_a_aparecer_se_limpia_el_candado(base, monkeypatch):
     _corrida(conn, monkeypatch, HISTORIAL)
     conn.execute("update expedientes set ultimo_chequeo_at = now() - interval '1 day'")
     monkeypatch.setattr(chequeo.pj, "consultar_iue",
-                        lambda s, u, i, timeout=None: {"estado": chequeo.ESTADO_NO_ESTA,
+                        lambda s, u, i, timeout=None: {"estado": reglas.ESTADO_NO_ESTA,
                                          "movimientos": []})
     chequeo.procesar(conn, None, worker_repo.expedientes_a_chequear(conn)[0], HOY)
     assert conn.execute(
@@ -410,7 +413,7 @@ def test_el_backoff_saltea_el_expediente_que_viene_fallando(base):
     no el backoff. Lo que hay que sostener es que un fallo DUPLICA la espera,
     valga lo que valga la espera.
     """
-    base_horas = worker_repo.HORAS_ENTRE_CHEQUEOS
+    base_horas = politicas.HORAS_ENTRE_CHEQUEOS
     conn = base
     _alta(conn)
     exp_id = conn.execute("select id from expedientes").fetchone()[0]
@@ -443,7 +446,7 @@ def test_una_corrida_buena_limpia_el_backoff(base):
     for _ in range(3):
         worker_repo.registrar_fallo(conn, exp_id)
 
-    worker_repo.actualizar_expediente(conn, exp_id, chequeo.ESTADO_OK, "s", None)
+    worker_repo.actualizar_expediente(conn, exp_id, reglas.ESTADO_OK, "s", None)
 
     assert conn.execute("select fallos from expedientes").fetchone()[0] == 0
 
@@ -466,7 +469,7 @@ def test_el_alias_automatico_no_reutiliza_numeros(base):
     for n in range(1, 4):
         iue = f"999-9999{n}/2099"
         alias.append(bot_repo.alta(conn, usuario_id, iue, iue, None, "si")["alias"])
-    assert alias == ["expediente 1", "expediente 2", "expediente 3"]
+    assert alias == ["Expediente 1", "Expediente 2", "Expediente 3"]
 
     primera = conn.execute(
         "select id from suscripciones order by id limit 1").fetchone()[0]
@@ -474,7 +477,7 @@ def test_el_alias_automatico_no_reutiliza_numeros(base):
 
     cuarta = bot_repo.alta(conn, usuario_id, "02-88888/2088",
                            "02-88888/2088", None, "si")
-    assert cuarta["alias"] == "expediente 4"
+    assert cuarta["alias"] == "Expediente 4"
 
 
 # --- la reserva -------------------------------------------------------------
@@ -490,7 +493,7 @@ def test_la_reserva_avisa_con_su_motivo_y_no_da_de_baja(base, monkeypatch):
     _corrida(conn, monkeypatch, HISTORIAL)
 
     conn.execute("update expedientes set ultimo_chequeo_at = now() - interval '1 day'")
-    _estado_fijo(monkeypatch, chequeo.ESTADO_RESERVA)
+    _estado_fijo(monkeypatch, reglas.ESTADO_RESERVA)
     chequeo.procesar(conn, None, worker_repo.expedientes_a_chequear(conn)[0], HOY)
 
     assert conn.execute(
@@ -514,7 +517,7 @@ def test_retomamos_los_avisos_es_cierto(base, monkeypatch):
     _corrida(conn, monkeypatch, HISTORIAL)
 
     conn.execute("update expedientes set ultimo_chequeo_at = now() - interval '1 day'")
-    _estado_fijo(monkeypatch, chequeo.ESTADO_RESERVA)
+    _estado_fijo(monkeypatch, reglas.ESTADO_RESERVA)
     chequeo.procesar(conn, None, worker_repo.expedientes_a_chequear(conn)[0], HOY)
     conn.execute("delete from envios")               # el aviso de reserva, ya visto
 
@@ -536,7 +539,7 @@ def test_una_reserva_seguida_de_desaparicion_no_encadena_dos_avisos(base, monkey
     _alta(conn)
     _corrida(conn, monkeypatch, HISTORIAL)
 
-    for estado in (chequeo.ESTADO_RESERVA, chequeo.ESTADO_NO_ESTA):
+    for estado in (reglas.ESTADO_RESERVA, reglas.ESTADO_NO_ESTA):
         conn.execute("update expedientes set ultimo_chequeo_at = now()"
                      " - interval '1 day'")
         _estado_fijo(monkeypatch, estado)
@@ -553,7 +556,7 @@ def test_el_aviso_de_reserva_no_promete_un_link(base, monkeypatch):
     _alta(conn)
     _corrida(conn, monkeypatch, HISTORIAL)
     conn.execute("update expedientes set ultimo_chequeo_at = now() - interval '1 day'")
-    _estado_fijo(monkeypatch, chequeo.ESTADO_RESERVA)
+    _estado_fijo(monkeypatch, reglas.ESTADO_RESERVA)
     chequeo.procesar(conn, None, worker_repo.expedientes_a_chequear(conn)[0], HOY)
 
     transp = transporte.TransporteFalso()
@@ -564,7 +567,7 @@ def test_el_aviso_de_reserva_no_promete_un_link(base, monkeypatch):
     cuerpo = transp.enviados[0].get_content()
     assert "https://ej.uy/v/" not in cuerpo
     assert "https://ej.uy/b/" in cuerpo               # la baja sí va siempre
-    assert IUE not in cuerpo
+    assert f"Número de expediente: {IUE}" in cuerpo and IUE not in cuerpo.split("\n", 1)[0]   # B901
     assert conn.execute(
         "select count(*) from tokens where tipo = 'vista'").fetchone()[0] == 0
 
@@ -722,6 +725,66 @@ def test_borrar_todo_no_borra_el_expediente_ni_sus_movimientos(base, monkeypatch
     assert conn.execute("select count(*) from expedientes").fetchone()[0] == 1
     assert conn.execute(
         "select count(*) from movimientos").fetchone()[0] == len(HISTORIAL)
+
+
+def test_dos_cuentas_con_el_mismo_expediente_cada_una_recibe_su_aviso_una_vez(base, monkeypatch):
+    """B954 (reabre B295): una persona se da de alta por correo y por Telegram, y son
+    dos cuentas sobre una fila de `expedientes`. Cada una recibe el movimiento UNA
+    vez, por su canal y con su alias; otra corrida el mismo día no duplica; y borrar
+    una cuenta no le saca nada a la otra, que sigue recibiendo el siguiente."""
+    conn = base
+    por_canal = {}
+    for canal, valor, alias in (("email", "prueba@ejemplo.uy", None),
+                                ("telegram", "999", "Cautelar")):
+        uid = conn.execute("insert into usuarios default values returning id").fetchone()[0]
+        conn.execute("insert into destinos (usuario_id, tipo, valor, verificado_at)"
+                     " values (%s, %s, %s, now())", (uid, canal, valor))
+        sus = bot_repo.alta(conn, uid, IUE, IUE, None, "si", alias=alias)
+        por_canal[canal] = (uid, sus["id"])
+    assert conn.execute("select count(*) from expedientes").fetchone()[0] == 1
+    assert conn.execute("select count(*) from suscripciones").fetchone()[0] == 2
+
+    def corrida(movs):
+        conn.execute("update expedientes set ultimo_chequeo_at = now() - interval '1 day'")
+        return _corrida(conn, monkeypatch, movs)
+
+    def despachar():
+        transp = {"email": transporte.TransporteFalso(), "telegram": transporte.TransporteFalso()}
+        for envio in sender_repo.reclamar(conn):
+            assert sender_envio.procesar(conn, transp, envio, "https://ej.uy",
+                                         "avisos@ej.uy") == "enviado"
+        return transp
+
+    corrida(HISTORIAL)
+    assert corrida(HISTORIAL + [NUEVO])["encolados"] == 2
+    assert corrida(HISTORIAL + [NUEVO])["encolados"] == 0, "la misma novedad no se encola dos veces"
+    filas = conn.execute("select suscripcion_id, count(*) from envios group by 1 order by 1").fetchall()
+    assert filas == sorted([(por_canal["email"][1], 1), (por_canal["telegram"][1], 1)])
+
+    transp = despachar()
+    assert len(transp["email"].enviados) == 1 and len(transp["telegram"].enviados) == 1
+    correo = transp["email"].enviados[0].get_content()
+    chat, cuerpo_tg, _botones = transp["telegram"].enviados[0]
+    assert chat == "999"
+    assert "Expediente 1" in correo and "Cautelar" not in correo
+    assert "Cautelar" in cuerpo_tg and "Expediente 1" not in cuerpo_tg
+    assert not sender_repo.reclamar(conn), "no queda nada en la cola"
+
+    # Borrar la cuenta de Telegram no toca la del correo.
+    bot_repo.borrar_todo(conn, por_canal["telegram"][0])
+    assert conn.execute("select usuario_id from suscripciones").fetchall() == [
+        (por_canal["email"][0],)]
+    assert conn.execute("select count(*) from destinos where tipo = 'email'").fetchone()[0] == 1
+
+    # El aviso de hoy pasa a ser de ayer, para que el uno-por-día no tape el siguiente.
+    conn.execute("update envios set fecha_lote = fecha_lote - 1")
+    otro = dict(NUEVO, decreto="89/2026")
+    r = corrida(HISTORIAL + [NUEVO, otro])
+    assert (r["movimientos_nuevos"], r["encolados"]) == (1, 1)
+    assert conn.execute("select suscripcion_id from envios where estado = 'pendiente'"
+                        ).fetchall() == [(por_canal["email"][1],)]
+    transp = despachar()
+    assert len(transp["email"].enviados) == 1 and not transp["telegram"].enviados
 
 
 # --- la migración del hash --------------------------------------------------
@@ -1045,10 +1108,10 @@ def test_dentro_del_dia_todas_las_lecturas_van_del_mas_viejo_al_mas_nuevo(base):
     for nombre, filas in lecturas.items():
         assert [f["tipo"] for f in filas] == cronologico, nombre
         # B228: la última del día es donde está, en todas las lecturas igual.
-        assert dias.donde_esta(filas) == ("Mesa De Giro", date(2026, 9, 8)), nombre
+        assert dias.donde_esta(filas) == ("Mesa de giro", date(2026, 9, 8)), nombre
         # Las filas de acá no traen número de decreto, y la detección es por
         # el campo (sección 6.1): "Decreto" sin número cuenta como oficina.
-        assert dias.paso_por(filas) == (cronologico, date(2026, 9, 8)), nombre
+        assert dias.paso_por(filas) == (["Despacho del juez", "Decreto", "Mesa de giro"], date(2026, 9, 8)), nombre
 
 
 def test_los_decretos_son_todos_salvo_que_se_pida_un_limite(base):
@@ -1111,7 +1174,8 @@ def test_la_migracion_de_edictos_es_idempotente_y_sale_del_esquema(base):
     # así que dropearla acá revienta. La 006 tampoco la crea más —su `ddl()`
     # sale de `db/schema.sql`, donde ya no está—, y por eso el conjunto de
     # abajo, que sale del módulo, sigue cuadrando sin tocarlo.
-    base.execute("drop table edictos_tokens; drop table edictos_avisos;"
+    base.execute("drop table edictos_avisos_huellas; drop table edictos_descartados;"
+                 " drop table edictos_tokens; drop table edictos_avisos;"
                  " drop table edictos_cambios_nombre; drop table edictos_seguimientos;"
                  " drop table edictos_dias;"
                  " drop table edictos_llenados;")
@@ -1127,7 +1191,8 @@ def test_la_migracion_de_edictos_es_idempotente_y_sale_del_esquema(base):
     # `edictos_busquedas` es de la 021. Se nombra, en vez de filtrar por algo,
     # para que una tabla nueva de la 006 siga entrando sola a este test (14.5).
     # `edictos_iues` estaba acá hasta el 05/10/2026, y se fue con la 022.
-    assert tablas - {"edictos_busquedas", "edictos_pj"} == set(m.TABLAS)
+    # `edictos_bajas_nombre` es de la 038.
+    assert tablas - {"edictos_busquedas", "edictos_pj", "edictos_bajas_nombre"} == set(m.TABLAS)
 
 
 @pytest.mark.parametrize("motivo, publicaciones", [
@@ -1330,6 +1395,17 @@ def test_cambiar_el_alias_de_un_nombre_no_toca_el_de_otra_cuenta(base):
         "cambiar el alias no puede gastar un cambio de nombre de R8")
 
 
+def test_el_alta_con_nombre_lo_usa_y_el_automatico_salta_el_que_la_persona_eligio(base):
+    """B700: el alta por correo puede traer el nombre que la persona eligió. Y como el automático es «Expediente N», con
+    mayúscula, una persona que escribió «Expediente 2» a mano no puede hacer chocar el siguiente automático contra el
+    `unique` de la cuenta: se saltea ese número, comparado sin distinguir mayúsculas como `por_alias`."""
+    conn = base
+    uid = conn.execute("insert into usuarios default values returning id").fetchone()[0]
+    a = bot_repo.alta(conn, uid, "999-99991/2099", "999-99991/2099", None, "si", alias="Expediente 2")
+    b = bot_repo.alta(conn, uid, "999-99992/2099", "999-99992/2099", None, "si")
+    assert (a["alias"], b["alias"]) == ("Expediente 2", "Expediente 3")
+
+
 def test_el_alias_automatico_es_el_primero_libre_y_no_choca_con_uno_que_quedo(base):
     """Con `count(*) + 1` una fila borrada en el medio daba un alias que ya
     existía y el unique reventaba con un 500."""
@@ -1424,6 +1500,56 @@ def test_la_demora_y_el_tope_miran_la_fila_y_no_la_cuenta(base):
     assert conn.execute("select seguimiento_id from edictos_avisos").fetchall() == [(pendiente,)]
     # y la marca es de la PERSONA: el tope del mismo día no le manda otro
     assert tanda_edictos._avisar_tope(conn, segs[pendiente]) == 0
+
+
+@pytest.mark.parametrize("como", ["termina", "se_borra"])
+def test_la_marca_de_demora_vuelve_a_null_y_la_busqueda_siguiente_avisa_otra_vez(base, como):
+    """El aviso de demora o de tope es uno por búsqueda, no uno por persona
+    (B694): la marca `usuarios.edictos_demora_avisada_at` se borra cuando la
+    búsqueda que la puso termina o se borra, y la búsqueda siguiente vuelve a
+    avisar. Contra Postgres y con la tanda entera, no con las funciones sueltas:
+    la marca se limpia al empezar la tanda, así que una llamada directa a
+    `_avisar_demora` no ejercería el arreglo.
+
+    Y el control del otro lado, en el mismo test: mientras la primera sigue
+    esperando, un segundo nombre pedido después del aviso no recibe otro."""
+    import tanda_edictos
+    conn = base
+    hoy = datetime.now(politicas.TZ).date()
+    sin_archivo = lambda f: []  # noqa: E731 — archivo vacío: la búsqueda queda esperando
+    uid = conn.execute("insert into usuarios default values returning id").fetchone()[0]
+    conn.execute("insert into destinos (usuario_id, tipo, valor, verificado_at)"
+                 " values (%s, 'telegram', '1', now())", (uid,))
+    primera = bot_repo.activar_edictos(conn, uid, "Inventado Uno", "Ana", True, alias="mamá")
+    conn.execute("update edictos_seguimientos set rastreo_pedido_at = now() - interval '5 days'"
+                 " where id = %s", (primera,))
+
+    assert tanda_edictos.correr(conn, hoy, sin_archivo)["demoras"] == 1
+    # El aviso salió hace cuatro días, uno después de pedirla: así la segunda
+    # búsqueda, pedida hace dos, es posterior al aviso y ya pasó el umbral.
+    conn.execute("update usuarios set edictos_demora_avisada_at = now() - interval '4 days'"
+                 " where id = %s", (uid,))
+
+    segunda = bot_repo.activar_edictos(conn, uid, "Inventado Dos", "Beto", True, alias="yo")
+    conn.execute("update edictos_seguimientos set rastreo_pedido_at = now() - interval '2 days'"
+                 " where id = %s", (segunda,))
+    assert tanda_edictos.correr(conn, hoy, sin_archivo)["demoras"] == 0, (
+        "con la primera esperando todavía, la persona ya sabe que espera")
+
+    if como == "termina":
+        conn.execute("update edictos_seguimientos set rastreo_hecho_at = now() where id = %s",
+                     (primera,))
+    else:
+        bot_repo.apagar_edictos(conn, uid, primera)
+
+    assert tanda_edictos.correr(conn, hoy, sin_archivo)["demoras"] == 1, (
+        "la búsqueda que puso la marca ya no espera: la siguiente avisa otra vez")
+    motivos = conn.execute("select seguimiento_id from edictos_avisos where motivo = 'demora'"
+                           " order by id").fetchall()
+    esperados = [(primera,), (segunda,)] if como == "termina" else [(segunda,)]
+    assert motivos == esperados
+    # Y la marca nueva es de la segunda: la tanda siguiente no la borra ni avisa de nuevo.
+    assert tanda_edictos.correr(conn, hoy, sin_archivo)["demoras"] == 0
 
 
 @pytest.mark.parametrize("quien", ["bot", "web"])
@@ -2052,6 +2178,69 @@ def test_una_busqueda_resuelta_no_mira_hacia_adelante(base, monkeypatch):
                         (busca,)).fetchone()[0] == 1, "la fila sostiene el enlace"
 
 
+def test_una_busqueda_de_una_vez_relee_sus_dias_sin_leer(base, monkeypatch):
+    """B1175. El resultado dice «Lo volvemos a intentar y, si aparece algo, te avisamos»: la tanda relee esos días, y
+    solo esos. Lo que ya se avisó no sale otra vez."""
+    from datetime import timedelta
+    import edictos
+    import tanda_edictos
+    conn = base
+    monkeypatch.setattr(politicas, "DIAS_ARCHIVO_EDICTOS", 10)
+    monkeypatch.setattr(politicas, "DIAS_NOMBRE_EDICTOS", 10)
+    hoy = date(2099, 1, 20)
+    dia = lambda n: hoy - timedelta(days=n)
+    uid = conn.execute("insert into usuarios default values returning id").fetchone()[0]
+    conn.execute("insert into destinos (usuario_id, tipo, valor, verificado_at)"
+                 " values (%s, 'telegram', '1', now())", (uid,))
+    bot_repo.activar_edictos(conn, uid, "Inventado Ejemplo", "Ana", True, solo_busqueda=True)
+    conn.execute("insert into edictos_dias (fecha, estado, numero, bytes) values (%s, 'leida', 101, 10)", (dia(5),))
+    for n in (2, 3, 4):
+        conn.execute("insert into edictos_dias (fecha, estado, intentos) values (%s, 'no_leida', 1)", (dia(n),))
+    _completar_ventana(conn, hoy, 10)
+
+    def entrada(numero):
+        return edictos.Entrada(f"INVENTADO EJEMPLO, ANA. Edicto Nro. {numero} - Aviso Nro. {numero}",
+                               numero, numero, False, pagina_desde=1, pagina_hasta=1)
+
+    publicado, leidas = {dia(5): [entrada(1)]}, []
+
+    def leer(f):
+        leidas.append(f)
+        return publicado.get(f, [])
+
+    def avisos():
+        return conn.execute("select motivo, fechas, dias_sin_leer from edictos_avisos order by id").fetchall()
+
+    tanda_edictos.correr(conn, hoy, leer)
+    assert avisos() == [("rastreo", [dia(5)], [dia(4), dia(3), dia(2)])]
+    hecho = conn.execute("select rastreo_hecho_at from edictos_seguimientos").fetchone()[0]
+
+    # Se bajan dos de los tres: uno repite el edicto ya avisado y el otro no tenía publicación. Hay además una nueva.
+    conn.execute("update edictos_dias set estado = 'leida', numero = 102, bytes = 10 where fecha = %s", (dia(4),))
+    conn.execute("update edictos_dias set estado = 'sin_publicacion' where fecha = %s", (dia(3),))
+    conn.execute("insert into edictos_dias (fecha, estado, numero, bytes) values (%s, 'leida', 104, 10)", (hoy,))
+    publicado[dia(4)], publicado[hoy] = [entrada(1)], [entrada(9)]
+    leidas.clear()
+    manana = hoy + timedelta(days=1)
+    assert tanda_edictos.correr(conn, manana, leer, solo_rastreos=True)["avisos"] == 0 and leidas == [], \
+        "releer es de la tanda de la noche"
+    cuenta = tanda_edictos.correr(conn, manana, leer)
+    assert leidas == [dia(4)], "solo el que le faltaba, nunca una publicación posterior"
+    assert cuenta["avisos"] == 0 and cuenta["rastreos"] == 0 and len(avisos()) == 1
+
+    # El último trae un edicto que no había salido: llega como resultado de la búsqueda.
+    conn.execute("update edictos_dias set estado = 'leida', numero = 103, bytes = 10 where fecha = %s", (dia(2),))
+    publicado[dia(2)] = [entrada(2)]
+    leidas.clear()
+    cuenta = tanda_edictos.correr(conn, manana, leer)
+    assert leidas == [dia(2)] and cuenta["avisos"] == 1 and cuenta["rastreos"] == 0
+    assert avisos()[1:] == [("rastreo", [dia(2)], [])]
+    assert conn.execute("select rastreo_hecho_at, dias_por_releer from edictos_seguimientos").fetchone() == (hecho, [])
+
+    leidas.clear()
+    assert tanda_edictos.correr(conn, manana, leer)["avisos"] == 0 and leidas == []
+
+
 def test_la_tanda_respeta_el_tope_de_rastreos_del_dia(base, monkeypatch):
     import tanda_edictos
     conn = base
@@ -2248,20 +2437,17 @@ def test_un_dia_de_tres_oficinas_se_ve_en_el_orden_de_paso_de_punta_a_punta(
                                     datetime.now(politicas.TZ) + timedelta(days=30))
     html = _web_real(monkeypatch).get(f"/v/{token}").get_data(as_text=True)
 
-    i = html.index('<div class="recorrido">')
-    recorrido = html[i:html.index("</ol>", i)]
-    assert (recorrido.index("Mesa De Giro</summary>")
-            < recorrido.index("Oficina Actuaria</summary>")
-            < recorrido.index("Despacho Del Juez</summary>")), "paso: primero → último"
-    assert ("Ese día pasó de Mesa De Giro a Oficina Actuaria y por último a Despacho "
-            "Del Juez.") in recorrido
+    # El recorrido es un renglón por día (B1134), en el orden de paso, con las flechas solo para la vista.
+    import re
+    i = html.index('<li class="recorrido">')
+    recorrido = html[i:html.index("</li>", i)]
+    visible = " ".join(re.sub(r'<span class="solo-lector">.*?</span>|<[^>]+>', "", recorrido).split())
+    assert visible.endswith("Mesa de giro → Oficina actuaria → Despacho del juez"), "paso: primero → último"
     # «Está en» es la ÚLTIMA oficina del día, no la primera de la lista del WS ni
     # la más vieja.
-    import re
-    ficha = " ".join(" ".join(re.findall(
-        r'<p class="estado__linea">(.*?)</p>', html, flags=re.S)).split())
-    assert "Despacho Del Juez" in ficha
-    assert "Mesa De Giro" not in ficha and "Oficina Actuaria" not in ficha
+    ficha = re.search(r'<li class="ficha__estado">(.*?)</li>', html, re.S).group(1)
+    assert "Despacho del juez" in ficha
+    assert "Mesa de giro" not in ficha and "Oficina actuaria" not in ficha
 
 
 def test_la_misma_oficina_dos_veces_en_un_dia_se_guarda_dos_veces(base):
@@ -3039,6 +3225,33 @@ def test_un_edicto_que_ya_habiamos_avisado_no_vuelve_a_ser_hallado_hoy(base):
     historia = bot_repo.edictos_del_expediente(base, sus["id"])
     assert len(historia) == 1 and historia[0]["publicaciones"] == 2, historia
     assert historia[0]["hallado"] == hoy - timedelta(days=7), historia[0]
+
+
+def test_B909_la_ficha_dice_que_no_encontramos_edictos_solo_con_la_busqueda_hecha_y_sin_publicaciones(base):
+    """B909 n.º 6 (bandeja 25/11/2026 14:35): «No encontramos edictos publicados de este expediente.» Contra Postgres,
+    porque lo decide el SQL. Sin la búsqueda hecha no afirma nada; con un aviso con publicaciones, aunque sea sin
+    huellas (que `edictos_del_expediente` deja afuera), tampoco; con los edictos apagados, tampoco."""
+    usuario_id, sus = _alta_con_telegram(base)
+    destino = base.execute("select id from destinos where usuario_id = %s", (usuario_id,)).fetchone()[0]
+
+    def aviso(motivo, publicaciones, huellas):
+        base.execute(
+            "insert into edictos_avisos (usuario_id, destino_id, suscripcion_id, motivo, publicacion_desde,"
+            " publicacion_hasta, publicaciones, fechas, lineas, huellas, fecha_desde, fecha_hasta)"
+            " values (%s, %s, %s, %s, 5, 5, %s, %s, %s, %s, '2099-01-01', '2099-01-30')",
+            (usuario_id, destino, sus["id"], motivo, publicaciones,
+             [date(2099, 1, 5)] * len(publicaciones), [1] * len(publicaciones), huellas))
+
+    assert bot_repo.sin_edictos_tras_buscar(base, sus["id"]) is False, "sin la búsqueda hecha no afirma nada"
+    aviso("rastreo", [], None)
+    assert bot_repo.sin_edictos_tras_buscar(base, sus["id"]) is True
+    base.execute("update suscripciones set edictos_avisar = false where id = %s", (sus["id"],))
+    assert bot_repo.sin_edictos_tras_buscar(base, sus["id"]) is False, "con los edictos apagados no lo dice"
+    base.execute("update suscripciones set edictos_avisar = true where id = %s", (sus["id"],))
+    aviso("nuevo", [5], None)
+    assert bot_repo.edictos_del_expediente(base, sus["id"]) == [], "el sin huellas no está en la historia"
+    assert bot_repo.sin_edictos_tras_buscar(base, sus["id"]) is False, "y aun así hay un edicto: no lo niega"
+    assert bot_repo.sin_edictos_tras_buscar(base, sus["id"] + 1000) is False
 
 
 def test_un_edicto_DISTINTO_del_mismo_expediente_si_avisa_aparte(base, tmp_path):

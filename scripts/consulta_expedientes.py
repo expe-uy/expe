@@ -23,6 +23,7 @@ Requiere: requests
 
 import argparse
 import json
+import os
 import re
 import time
 import xml.etree.ElementTree as ET
@@ -106,6 +107,11 @@ MARCA_MANTENIMIENTO = re.compile(r"temporalmente\s+no\s+disponible|tareas\s+de\s
 
 
 def post_soap(session, url, cuerpo, soap_action, timeout=None):
+    if os.environ.get("EXPE_PJ_INVENTADO") == "1":
+        # El Poder Judicial inventado del banco (`pj_inventado.py`). Solo con la variable se importa, y fuera del banco se niega
+        # (`pj_inventado.exigir`): no contesta nada, ni inventado ni real.
+        import pj_inventado
+        return pj_inventado.responder(url, cuerpo, soap_action)
     headers = dict(HEADERS_BASE)
     headers["SOAPAction"] = f'"{soap_action}"'
     r = session.post(url, data=cuerpo.encode("utf-8"), headers=headers,
@@ -200,9 +206,9 @@ def consultar_iue(session, url, iue, timeout=None):
     return ultimo
 
 
-def consultar_decreto(session, url, iue, nro_decreto):
+def consultar_decreto(session, url, iue, nro_decreto, timeout=None):
     cuerpo = SOAP_DECRETO.format(iue=escape(iue), decreto=escape(nro_decreto))
-    root = post_soap(session, url, cuerpo, ACTION_DECRETO)
+    root = post_soap(session, url, cuerpo, ACTION_DECRETO, timeout=timeout)
     return texto(root, "texto_decreto")
 
 

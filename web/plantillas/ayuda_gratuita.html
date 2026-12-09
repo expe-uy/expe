@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{# /ayuda-gratuita: el directorio de `recursos.py` por grupo, con la fuente al lado de cada recurso. Ninguno se
+   presenta como verificado: el párrafo de arriba dice de dónde salen los datos y cuándo se copiaron. Qué dato va y cuál
+   no lo decide `recursos.para_la_pagina`, no esta plantilla. Sin teléfonos tocables a propósito: los números traen
+   internos y varias opciones en un mismo renglón, y un `tel:` armado de eso marcaría otro número.
+   Cada grupo va plegado en un `details` con su título como `summary`
+   (abierta entera, la página es larguísima en un teléfono). Sin índice: los cuatro títulos plegados ya son el índice. El
+   título sigue siendo un h2 con su id, así que se navega por encabezados y un enlace a `#clave` sigue llegando. Los
+   rótulos de cada dato van sin negrita, en el color secundario. #}
+{% block titulo %}{{ textos.AYUDA_GRATUITA_TITULO }}{% endblock %}
+{% block contenido %}
+  <div class="documento ayuda-gratuita">
+  <h1>{{ textos.AYUDA_GRATUITA_TITULO }}</h1>
+  <p class="respuesta">{{ textos.AYUDA_GRATUITA_RESPUESTA }}</p>
+  {% if grupos %}
+  <p class="revision">{{ de_donde }}</p>
+  {% for clave, recursos in grupos %}
+  <details class="grupo-ayuda">
+    <summary><h2 id="{{ clave }}">{{ textos.AYUDA_GRATUITA_GRUPOS[clave] }}</h2></summary>
+    {% for r in recursos %}
+    <article class="recurso" aria-labelledby="r-{{ r.id }}">
+      <h3 id="r-{{ r.id }}">{{ r.nombre }}</h3>
+      {% for rotulo, valor in r.datos %}
+      <p><span class="rotulo">{{ rotulo }}:</span> {{ valor }}</p>
+      {% endfor %}
+      {% if r.sedes %}
+      <h4>{{ textos.AYUDA_GRATUITA_SEDES }}</h4>
+      <ul>
+        {% for sede in r.sedes %}
+        <li>{% if sede.nombre %}<strong>{{ sede.nombre }}</strong>. {% endif %}{% for rotulo, valor in sede.datos %}{{ rotulo }}: {{ valor }}.{% if not loop.last %} {% endif %}{% endfor %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if r.fuentes %}
+      <p class="fuente">{{ textos.AYUDA_GRATUITA_FUENTE }}:
+        {% for sitio, url in r.fuentes %}<a href="{{ url }}" rel="noopener noreferrer">{{ sitio }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </details>
+  {% endfor %}
+  {% else %}
+  <p>{{ textos.AYUDA_GRATUITA_SIN_DATOS }}</p>
+  <p><a href="{{ textos.AYUDA_GRATUITA_SIN_DATOS_ENLACE[1] }}" rel="noopener noreferrer">{{ textos.AYUDA_GRATUITA_SIN_DATOS_ENLACE[0] }}</a></p>
+  {% endif %}
+  </div>
+{% endblock %}

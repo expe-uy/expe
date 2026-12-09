@@ -10,7 +10,7 @@ Esta carpeta tiene todo lo que hace falta para poner expe en un servidor Linux, 
 | levantar el servidor desde cero o desde una copia | `RESTAURAR.md` |
 | operar a mano | «Operar el servidor» |
 
-**Palabras que se usan en esta guía.** *Units* y *timers*: archivos de systemd (`systemd/`); un timer arranca su unit de cero en cada corrida. *Workers*: los dos procesos de `gunicorn` de la web (no los timers). *La tanda*: la corrida de los edictos (`expe-edictos-noche.timer`). *El archivo* o *la ventana* de edictos: las publicaciones diarias del Poder Judicial que se guardan en disco, y los meses que cubren. *El vigía*: el timer que consulta `/salud` y avisa si algo cae. *La prueba de trabajo* y *la suma*: filtros contra los programas automáticos en dos formularios, cuyas fichas firma `firmas.py`. *R8*: la regla del proyecto de no construir un índice de nombres de personas (ver `ARQUITECTURA.md`). *El freno del catálogo*: ver «Desplegar».
+**Palabras que se usan en esta guía.** *Units* y *timers*: archivos de systemd (`systemd/`); un timer arranca su unit de cero en cada corrida. *Workers*: los dos procesos de `gunicorn` de la web (no los timers). *La tanda*: la corrida de los edictos (`expe-edictos-noche.timer`). *El archivo* o *la ventana* de edictos: las publicaciones diarias del Poder Judicial que se guardan en disco, y los meses que cubren. *El vigía*: el timer que consulta `/salud` y avisa si algo cae. *La prueba de trabajo* y *la suma*: filtros contra los programas automáticos en dos formularios, cuyas fichas firma `firmas.py`. *R8*: la regla del proyecto de no construir un índice de nombres de personas (ver `ARQUITECTURA.md`). *El freno del CI*: ver «Desplegar».
 
 ## Primera instalación
 
@@ -116,11 +116,13 @@ El guion se **re-ejecuta con la versión que trae `origin/main`**: después del 
 | `--con-textos` | deja pasar cambios de `textos.py` y de las plantillas |
 | `--con-units` | instala las units nuevas y reinstala las modificadas después del `merge` (con el código que las usa ya en el disco), recarga systemd y reinicia los timers cuyo calendario cambió. Una unit **borrada o renombrada** frena siempre y se cambia a mano |
 | `--dependencias-instaladas` | declara que `requirements.txt` ya se instaló en el `.venv` |
-| `--comprobar` | evalúa solo el freno del catálogo y sale |
+| `--comprobar` | evalúa solo el freno del CI y sale |
 
 Una migración que declara `SIN_VERIFICACION` (porque reescribe datos) solo se aplica con `--migrar` si además declara `DATOS_IDEMPOTENTE = True`; si no, el script frena y la nombra.
 
-**El freno del catálogo.** El proyecto verifica sus tests con pruebas de mutación y publica el veredicto en el propio repositorio, como dos ramas de `origin`: `catalogo-verde` es el último commit cuyo catálogo se sostuvo entero, y `catalogo-rojo` existe mientras el último no. El despliegue **frena** si `catalogo-rojo` es de lo que se despliega, si no existe `catalogo-verde`, si `catalogo-verde` no es ancestro de `origin/main`, o si entre los dos cambió algún `.py` o `.html`. No hay bandera que lo saltee: una opción así sería el `--no-verify` del despliegue.
+**El freno del CI.** Lo que se despliega tiene que ser lo que el CI ya pasó en verde: `origin/ci-verde`, que el CI publica al pasar sobre `main`, tiene que ser ancestro de `origin/main` y no diferir de él salvo en `informes/`. Si no, sale con 9. Las pruebas de mutación corren una vez por semana sobre lo grave y no frenan un despliegue. Además, si el `.env` de producción tiene `EXPE_PJ_INVENTADO`, sale con 11 antes de tocar nada.
+
+**El freno de riesgo bajo.** Con `--riesgo-bajo`, el despliegue suma al freno del CI otro: se niega si el diff entre lo que corre y lo que sube toca una ruta de `despliegue/riesgo_alto.txt` o cambia una línea de código o de plantilla con uno de sus patrones (la base, el despliegue, las dependencias, las llaves y los topes, las firmas, los datos de personas, las credenciales), y si el CI no pasó sobre ese commit. El CI publica el último commit de `main` en el que pasó como la rama `ci-verde` de `origin`; los documentos de `informes/` no lo corren y no cuentan. Lo decide `scripts/riesgo_bajo.py` de la versión que está corriendo, con la lista de esa versión, así que un cambio en la lista va sin `--riesgo-bajo`.
 
 **Si desplegás un fork, además, cambiá la identidad de expe,** que se hereda sin aviso: la variable `PJ_USER_AGENT` (el User-Agent con que se identifica el sistema ante el Poder Judicial; por omisión es el de expe, con su dominio y su contacto), el `server_name` de `nginx/expe.conf` y el dominio de `certbot` en `nginx/README.md`, las direcciones de contacto de `direcciones.py`, y la clave de IndexNow de `politicas.py` (cada despliegue avisa a los buscadores con ella; si no la usás, sacá ese aviso).
 
@@ -146,7 +148,7 @@ El commit tiene que ser `origin/main` o un ancestro suyo, y no puede haber códi
 sudo sh /opt/expe/despliegue/volver.sh
 ```
 
-Vuelve el código al commit que `desplegar.sh` anotó en `/var/lib/expe/desplegado-anterior`, saca de `/etc/systemd/system` las units que el despliegue deshecho había agregado y mira `/salud`. **Frena si entre los dos commits hay migraciones**: esa vuelta la decide una persona con `MIGRACIONES.md`. **Salvo** que todas las migraciones del tramo sean archivos nuevos que solo agregan (el código viejo no las nombra): entonces se nombran, `sudo sh /opt/expe/despliegue/volver.sh --migraciones-aditivas 032 033 034`, y las tablas quedan. Una migración modificada, borrada o no nombrada sigue frenando. Para deshacer la vuelta, `desplegar.sh` otra vez. No pasa por el freno del catálogo.
+Vuelve el código al commit que `desplegar.sh` anotó en `/var/lib/expe/desplegado-anterior`, saca de `/etc/systemd/system` las units que el despliegue deshecho había agregado y mira `/salud`. **Frena si entre los dos commits hay migraciones**: esa vuelta la decide una persona con `MIGRACIONES.md`. **Salvo** que todas las migraciones del tramo sean archivos nuevos que solo agregan (el código viejo no las nombra): entonces se nombran, `sudo sh /opt/expe/despliegue/volver.sh --migraciones-aditivas 032 033 034`, y las tablas quedan. Una migración modificada, borrada o no nombrada sigue frenando. Para deshacer la vuelta, `desplegar.sh` otra vez. No pasa por el freno del CI.
 
 Si se volvió a un commit anterior a estos guiones, el script no está en el disco y se arranca desde `origin/main`. La copia va a `/run`, que es de root, con un nombre que `mktemp` no deja adivinar: en `/tmp` cualquier usuario podría cambiarla antes de que corra como root.
 

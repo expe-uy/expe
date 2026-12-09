@@ -66,7 +66,7 @@ def test_telegram_muere_al_construir_sin_token():
     from telegram.api import API
 
     with pytest.raises(ValueError):
-        API(token="")
+        API(token="", dormir=lambda _: None)
 
 
 # --- todo valor compartido vive en politicas.py, nunca duplicado ------------
@@ -92,7 +92,7 @@ PLAZOS = [
     # B473: «los últimos 12 meses» de la portada (T3) es la ventana del archivo y de la búsqueda por nombre de edictos.
     (r"(\d+) meses", {politicas.MESES_INACTIVIDAD, politicas.MESES_ARCHIVO_EDICTOS,
                       politicas.MESES_NOMBRE_EDICTOS}),
-    (r"(\d+) minutos", {politicas.MINUTOS_CONFIRMACION}),
+    (r"(\d+) minutos", {politicas.MINUTOS_CONFIRMACION, politicas.MINUTOS_ANTES_DE_LA_AUDIENCIA}),
 ]
 
 

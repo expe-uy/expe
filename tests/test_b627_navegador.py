@@ -86,7 +86,7 @@ def test_con_un_error_los_otros_campos_siguen_llenos_y_el_error_queda_asociado(s
         assert pag.get_by_label(textos.CONTACTO_NOMBRE).input_value() == "Persona Inventada"
         assert pag.get_by_label(textos.CONTACTO_COMENTARIO).input_value() == "Un comentario de prueba"
         assert pag.get_by_label(textos.CONTACTO_CORREO).get_attribute("aria-invalid") == "true"
-        assert textos.ALTA_EMAIL_INVALIDO in pag.get_by_role("alert").first.inner_text()
+        assert textos.ALTA_EMAIL_SIN_ARROBA in pag.get_by_role("alert").first.inner_text()
         assert transp.enviados == []
     finally:
         nav.close(); pw.stop()

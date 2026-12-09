@@ -14,13 +14,13 @@
 {% block titulo %}{{ textos.TITULO_PORTADA }}{% endblock %}
 {% block og_titulo %}{{ textos.TITULO_PORTADA }}{% endblock %}
 {% block cabeza %}
+<link rel="stylesheet" href="{{ estatico('portada.css') }}">
 {# La verificación de propiedad para Search Console y Bing, solo si la variable está en el entorno. #}
 {% if config.get('VERIFICACION_GOOGLE') %}<meta name="google-site-verification" content="{{ config['VERIFICACION_GOOGLE'] }}">{% endif %}
 {% if config.get('VERIFICACION_BING') %}<meta name="msvalidate.01" content="{{ config['VERIFICACION_BING'] }}">{% endif %}
 <script type="application/ld+json">{{ sitio_jsonld(meta_pagina.canonical.rstrip("/")) }}</script>
 {% endblock %}
 {% block cuerpo_clase %}portada{% endblock %}
-{% block barra_del_navegador %}<meta name="theme-color" content="#000000">{% endblock %}
 
 {# El diseño de la portada: los textos viven en `textos.py`, los colores salen de los tokens de abajo y la letra es la del sistema.
 
@@ -35,7 +35,7 @@
 {% block marca %}
 {% with faqs_url = '/faqs' %}
 <header class="px-barra">
-  <div class="px-ancho px-barra__fila">
+  <nav class="px-ancho px-barra__fila" aria-label="{{ textos.PORTADA_NAV_ARIA }}">
     <div class="px-barra__marca">
       <a class="px-inicio" href="/" aria-label="{{ textos.PORTADA_INICIO_ARIA }}">
         {% with iso_clase = "px-iso" %}{% include "_isologo.html" %}{% endwith %}
@@ -44,23 +44,23 @@
       {# El ☰ en la fila del isologo, pegado al borde derecho (ver `base.html`). #}
       {% include "_barra_menu_boton.html" %}
     </div>
-    <nav class="px-nav" aria-label="{{ textos.PORTADA_NAV_ARIA }}">
+    <div class="px-nav">
       <div class="menu-enlaces" id="menu-enlaces">
         <a class="px-nav__enlace px-nav__enlace--solo-escritorio" href="#como">{{ textos.PORTADA_NAV_COMO }}</a>
         {% with clase = "px-nav__enlace" %}{% include "_barra_enlaces.html" %}{% endwith %}
       </div>
-    </nav>
-  </div>
+    </div>
+  </nav>
 </header>
 {% endwith %}
 {% endblock %}
 
-{% macro puertas(cierre=False) %}
+{% macro puertas() %}
   {# Con las puertas apagadas, el «Próximamente»: un botón deshabilitado, sin enlace, que el teclado alcanza. #}
   {% if puerta_expedientes or puerta_edictos %}
   <div class="px-botones">
     {% if puerta_expedientes %}<a class="px-boton px-boton--pri" href="/alta">{{ textos.PORTADA_PUERTA_EXPEDIENTES }}</a>{% endif %}
-    {% if puerta_edictos %}<a class="px-boton px-boton--sec" href="/edictos/alta">{{ textos.PORTADA_CIERRE_PUERTA_EDICTOS if cierre else textos.PORTADA_PUERTA_EDICTOS }}</a>{% endif %}
+    {% if puerta_edictos %}<a class="px-boton px-boton--sec" href="/edictos/alta">{{ textos.PORTADA_PUERTA_EDICTOS }}</a>{% endif %}
   </div>
   {% else %}
   <div class="px-botones"><button type="button" class="px-boton px-boton--apagado" aria-disabled="true">{{ textos.PORTADA_PROXIMAMENTE }}</button></div>
@@ -108,30 +108,27 @@
 <section class="px-franja" aria-labelledby="porque">
   <div class="px-ancho px-seccion">
     <h2 id="porque" class="px-h2">{{ textos.PORTADA_PORQUE }}</h2>
-    {# Seis tarjetas ABIERTAS (sin desplegables), con el texto literal de `textos.PORTADA_PUNTOS` (o `_CON_CORREO`). El ícono es
-       decoración: `aria-hidden`, y el orden es el de la tupla. #}
-    <div class="px-puntos">
+    {# CUATRO PUNTOS EN UNA LISTA, sin tarjetas, con el texto literal de `textos.PORTADA_PUNTOS` (o `_CON_CORREO`).
+       El ícono es decoración: `aria-hidden`, y el orden es el de la tupla. #}
+    <ul class="px-puntos">
       {% set iconos = ["M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0",
                        "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 9h8M8 13h5",
-                       "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4",
-                       "M5 2h14a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2",
                        "M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM16 2v4M8 2v4M3 10h18",
                        "M16 18l6-6-6-6M8 6l-6 6 6 6"] %}
       {% for rotulo, frase in puntos %}
-      <article class="px-punto">
+      <li class="px-punto">
         <span class="px-punto__icono" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="{{ iconos[loop.index0] }}"/></svg></span>
-        <h3 class="px-h3">{{ rotulo }}</h3>
-        <p>{{ frase }}</p>
-      </article>
+        <div><h3 class="px-h3">{{ rotulo }}</h3><p>{{ frase }}</p></div>
+      </li>
       {% endfor %}
-    </div>
+    </ul>
   </div>
 </section>
 
 <section class="px-franja px-franja--honda" aria-labelledby="px-final">
   <div class="px-ancho px-seccion px-cierre">
     <h2 id="px-final" class="px-h2 px-h2--cierre">{{ textos.PORTADA_CIERRE_TITULO }}</h2>
-    {{ puertas(True) }}
+    {{ puertas() }}
   </div>
 </section>
 {% endblock %}
@@ -140,119 +137,15 @@
 <footer class="px-pie">
   <div class="px-ancho px-pie__fila">
     <span class="px-pie__texto">{{ textos.PORTADA_PIE_TEXTO }}</span>
-    <span class="px-pie__nav"><a href="/privacidad">{{ textos.PRIVACIDAD_ENLACE }}</a>{% if codigo_url %} · <a href="{{ codigo_url }}">{{ textos.CODIGO_ENLACE }}</a>{% endif %}</span>
+    <span class="px-pie__nav"><a href="/privacidad">{{ textos.PRIVACIDAD_ENLACE }}</a> · <a href="/terminos">{{ textos.TERMINOS_ENLACE }}</a>{% if codigo_url %} · <a href="{{ codigo_url }}">{{ textos.CODIGO_ENLACE }}</a>{% endif %}</span>
   </div>
 </footer>
-<script src="/static/registro.js" defer></script>
+<script src="{{ estatico('registro.js') }}" defer></script>
 {% endblock %}
 
 {# El CSS de la portada va sin comentarios; estas son sus decisiones:
-   - NEGRA SIEMPRE: es la única página que no sigue el tema del navegador; redefine los TOKENS y no escribe colores sueltos, salvo los grises de las tarjetas que no tienen token.
+   - CLARA COMO EL RESTO DEL SITIO. Sigue el tema del navegador con los tokens de `:root` de `base.html` y no escribe colores sueltos; los `--px-*` son alias de esos tokens.
    - Los botones toman el alto de `--btn-alto` y los colores de los tokens `--btn-*` de `base.html`; el secundario lleva solo el borde.
-   - A 320 px con el texto al 200 % el botón parte su texto en vez de desbordar (1.4.10). #}
+   - A 320 px con el texto al 200 % el botón parte su texto en vez de desbordar (1.4.10).
+   - Cada punto de «por qué» pone el texto debajo del ícono cuando al lado le quedan menos de 8rem, y parte una palabra que no entre (1.4.10). #}
 {# En el teléfono, la barra es una cabecera de aplicación (igual que en `base.html`): una fila con el isologo a la izquierda y el ☰ a la derecha, barra fija arriba y la lista debajo a todo el ancho; con el texto muy grande el ☰ no baja a otra línea (consulta de contenedor `barra`). #}
-{% block estilo_pagina %}
-body.portada {
-  color-scheme: dark;
-  --fondo: #000000; --texto: #f2f0ea; --texto-2: #b3aea3; --acento: #e8c46a; --borde: #2a2a24;
-  --letra: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --px-honda: #070706; --px-linea: #1d1c17; --px-tarjeta: #0f0f0c; --px-borde: #23221c; --px-tenue: #9a958a;
-  --px-ancho: 72rem;
-  max-width: none; padding: 0; text-align: left; background: var(--fondo); color: var(--texto);
-  font-family: var(--letra); -webkit-font-smoothing: antialiased; min-height: 100svh;
-}
-html:has(body.portada) { background: #000000; }
-body.portada main { width: 100%; max-width: none; margin: 0; }
-body.portada main p, body.portada main ol { max-width: none; }
-.px-ancho { max-width: var(--px-ancho); margin: 0 auto; padding-inline: clamp(1.25rem, 5vw, 3rem); }
-.px-solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-body.portada a:focus-visible, body.portada button:focus-visible { outline: 3px solid #f5c451; outline-offset: 3px; }
-
-.px-barra { border-bottom: 1px solid var(--px-linea); }
-.px-barra__fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; min-height: 4.5rem; }
-.px-inicio { display: flex; align-items: center; gap: .6rem; color: var(--texto); text-decoration: none; min-height: 2.75rem; }
-.px-iso { width: 2.4rem; height: 2.4rem; display: block; flex: none; }
-.px-iso polygon { fill: var(--acento); }
-.px-inicio__nombre { font-weight: 700; font-size: 1.875rem; letter-spacing: -.02em; }
-.px-barra__marca { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; }
-.px-nav { display: flex; align-items: center; gap: 1.25rem; }
-.px-nav__enlace { color: var(--texto-2); text-decoration: none; font-size: var(--t-sm); font-weight: 500; display: inline-flex; align-items: center; min-height: 2.75rem; }
-.px-nav__enlace:hover { color: var(--texto); text-decoration: underline; }
-
-.px-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 4rem; align-items: center; padding-block: clamp(3rem, 9vw, 6.5rem); }
-.px-sobre { margin: 0 0 1.25rem; font-size: var(--t-sm); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--acento); }
-.px-titular { margin: 0; font-size: clamp(2rem, 6vw, 4.25rem); line-height: 1.04; letter-spacing: -.035em; font-weight: 700; max-width: 14ch; color: var(--texto); overflow-wrap: anywhere; }
-.px-bajada { margin: 1.5rem 0 0; font-size: clamp(1.125rem, 2.2vw, 1.3125rem); line-height: 1.55; color: #c9c4b8; max-width: 34rem; }
-.px-nota { margin: 1rem 0 0; font-size: var(--t-sm); color: var(--px-tenue); }
-.px-botones { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2.25rem; }
-.px-boton { display: inline-flex; align-items: center; justify-content: center; min-height: var(--btn-alto); padding: 0 1rem; border-radius: var(--radio-chico);
-  font-family: inherit; font-weight: 600; font-size: var(--btn-letra); text-decoration: none; box-sizing: border-box; cursor: pointer; }
-.px-boton--pri { background: var(--btn-lleno); color: var(--btn-sobre); border: 1.5px solid var(--btn-lleno); }
-.px-boton--pri:hover { background: #f0d27f; border-color: #f0d27f; color: var(--btn-sobre); }
-.px-boton--sec { background: transparent; border: 1.5px solid var(--btn-borde); color: var(--texto); }
-.px-boton--sec:hover { border-color: var(--acento); color: var(--texto); }
-.px-boton--apagado { background: transparent; border: 1.5px solid var(--texto-2); color: var(--texto-2); cursor: default; }
-
-.px-telefono { margin: 0; display: flex; justify-content: center; position: relative; }
-.px-telefono__marco { width: 100%; max-width: 23rem; border-radius: 2rem; padding: .75rem; background: linear-gradient(160deg, #26231a, #0e0d0a); border: 1px solid #2c2a22; box-sizing: border-box; }
-.px-telefono__pantalla { border-radius: 1.5rem; background: #12120e; padding: 1.25rem 1.1rem 1.5rem; display: flex; flex-direction: column; gap: .9rem; }
-.px-chat__cabeza { display: flex; align-items: center; gap: .6rem; padding-bottom: .75rem; border-bottom: 1px solid #23221c; }
-.px-chat__avatar { width: 2.25rem; height: 2.25rem; border-radius: 999px; background: var(--acento); display: flex; align-items: center; justify-content: center; }
-.px-chat__iso { width: 1.1rem; height: 1.1rem; }
-.px-chat__iso polygon { fill: #0b0a06; }
-.px-chat__nombre { display: block; font-weight: 600; font-size: .95rem; }
-.px-chat__rotulo { display: block; font-size: .8rem; color: var(--px-tenue); }
-.px-chat__burbuja { align-self: flex-start; max-width: 92%; background: #1f1e18; border-radius: 1.1rem 1.1rem 1.1rem .3rem; padding: .9rem 1rem; font-size: .95rem; line-height: 1.5; }
-.px-chat__burbuja p { margin: .5rem 0 0; color: #c9c4b8; }
-.px-chat__burbuja p.px-chat__fuerte { margin: 0; font-weight: 600; color: var(--texto); }
-.px-chat__boton { display: inline-block; border: 1px solid #4a4026; color: var(--acento); border-radius: 999px; padding: .35rem .8rem; font-weight: 600; font-size: .875rem; margin-top: .25rem; }
-.px-chat__hora { align-self: flex-start; font-size: .75rem; color: #8a857a; padding-left: .25rem; }
-
-.px-franja { border-top: 1px solid var(--px-linea); }
-.px-franja--honda { background: var(--px-honda); }
-.px-seccion { padding-block: clamp(3rem, 8vw, 5.5rem); }
-.px-h2 { margin: 0; font-size: clamp(1.75rem, 3.5vw, 2.5rem); letter-spacing: -.025em; line-height: 1.15; font-weight: 700; color: var(--texto); overflow-wrap: anywhere; }
-.px-h2--cierre { font-size: clamp(1.625rem, 3.2vw, 2.25rem); max-width: 22ch; }
-.px-h3 { margin: 0; font-size: 1.125rem; letter-spacing: -.01em; line-height: 1.3; font-weight: 600; color: var(--texto); }
-.px-pasos { list-style: none; margin: 2.5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
-.px-pasos li { display: flex; flex-direction: column; gap: .75rem; }
-.px-pasos .px-h3 { font-size: 1.25rem; }
-.px-paso__numero { font-size: 2.75rem; font-weight: 700; color: var(--acento); line-height: 1; letter-spacing: -.04em; }
-.px-pasos p, .px-punto p { margin: 0; color: var(--texto-2); line-height: 1.6; font-size: 1.0625rem; }
-.px-punto p { font-size: 1rem; }
-.px-puntos { margin-top: 2.5rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
-.px-punto { background: var(--px-tarjeta); border: 1px solid var(--px-borde); border-radius: 1.25rem; padding: 1.5rem; display: flex; flex-direction: column; gap: .75rem; }
-.px-punto__icono { width: 2.75rem; height: 2.75rem; border-radius: .8rem; background: #1d1a10; color: var(--acento); display: flex; align-items: center; justify-content: center; }
-.px-cierre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2rem; padding-block: clamp(3rem, 8vw, 5rem); }
-.px-cierre .px-botones { margin-top: 0; }
-
-.px-pie { border-top: 1px solid var(--px-linea); }
-.px-pie__fila { padding-block: 1.25rem; display: flex; flex-wrap: wrap; gap: .5rem 2rem; align-items: center; justify-content: space-between; }
-.px-pie__texto { font-size: 1rem; color: #c9c4b8; }
-.px-pie__nav a { color: #c9c4b8; text-decoration: underline; font-size: 1rem; display: inline-flex; align-items: center; min-height: 2.75rem; }
-
-@media (max-width: 52rem) {
-  .px-hero { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
-  .px-pasos, .px-puntos { grid-template-columns: minmax(0, 1fr); }
-    .px-boton { white-space: normal; text-align: center; max-width: 100%; padding-block: .5rem; overflow-wrap: anywhere; }
-  .px-botones { gap: .6rem; }
-  .px-nav__enlace--solo-escritorio { display: none; }
-  .px-barra { position: sticky; top: 0; z-index: 20; background: var(--fondo); }
-  .px-barra__fila { flex-direction: column; align-items: stretch; gap: 0; min-height: 0; }
-  .px-barra__marca { justify-content: flex-end; gap: 0 .5rem; min-height: 4.5rem; }
-  .px-inicio { margin-right: auto; }
-  .px-barra__fila { container: barra / inline-size; }
-  .px-nav { flex-wrap: wrap; gap: 0 1.25rem; }
-  .con-js .px-nav .px-nav__enlace { min-height: 2.75rem; width: 100%; padding-block: .25rem; }
-  .con-js .px-nav .menu-enlaces.abierto { border-top: 1px solid var(--px-linea); }
-}
-@container barra (max-width: 17rem) {
-  .px-barra__marca > .menu-boton { order: 1; }
-  .px-barra__marca::after { content: ""; order: 2; flex-basis: 100%; height: 0; }
-  .px-inicio__nombre { font-size: var(--t-base); }
-  .px-iso { width: 1.6rem; height: 1.6rem; }
-  .px-inicio { gap: .25rem; }
-  .px-barra__marca { column-gap: 0; }
-}
-@media (prefers-reduced-motion: reduce) { body.portada * { transition: none !important; } }
-{% endblock %}

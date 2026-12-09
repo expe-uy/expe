@@ -8,6 +8,7 @@ Qué se afirma, con las dos llaves del lanzamiento (`ALTA_WEB_ACTIVA` = correo, 
 LOS TEXTOS SE ESCRIBEN ACÁ y no se leen de `textos` (14.3).
 """
 
+import _base_css
 import re
 
 import pytest
@@ -26,14 +27,23 @@ def _llaves(monkeypatch, correo, telegram, edictos=True):
 
 
 # B490 (bandeja 25/10/2026 05:46) Y B653 (el responsable, 10/11/2026 23:02): TEXTOS LITERALES DEL RESPONSABLE. Se escriben ACÁ y no se leen de `textos` (14.3).
+# B906: la página de edictos se reescribe, y «el bot» y «la app» salen de lo que lee la persona.
 PAGINAS = {
     "/alta": dict(start="expediente", titulo="Seguir un expediente",
                   linea="Te avisamos cada vez que se mueva. ¿Por dónde querés los avisos?",
-                  ayuda="Con Telegram, el bot te pide el número. Con correo, lo completás acá."),
-    "/edictos/alta": dict(start="edictos", titulo="Buscar edictos con tu nombre",
-                          linea="Te avisamos si aparece un edicto con tu nombre. ¿Por dónde querés los avisos?",
-                          ayuda="Con Telegram, el bot te pide el nombre. Con correo, lo completás acá."),
+                  ayuda="Se abre Telegram. Tocá Iniciar (abajo de todo, o Start si tu Telegram está en inglés) y seguimos ahí.",   # B1121: sale al elegir
+                  ayuda_telegram="Se abre Telegram. Tocá Iniciar (abajo de todo, o Start si tu Telegram está en inglés) y seguimos ahí.", boton_telegram="Por Telegram"),
+    "/edictos/alta": dict(start="edictos", titulo="¿Hay un edicto con tu nombre?",
+                          linea="Buscamos en los edictos del último año y te avisamos si tu nombre aparece en uno nuevo. ¿Por dónde querés los avisos?",
+                          linea_sola="Buscamos en los edictos del último año y te avisamos si tu nombre aparece en uno nuevo.",
+                          ayuda=("Se abre Telegram. Tocá Iniciar (abajo de todo, o Start si tu Telegram está en inglés) y te pedimos "
+                                 "tu nombre como figura en la cédula."),   # B1125: sale al elegir, como en /alta
+                          ayuda_telegram=("Se abre Telegram. Tocá Iniciar (abajo de todo, o Start si tu Telegram está en inglés) y te pedimos "
+                                          "tu nombre como figura en la cédula."),
+                          boton_telegram="Empezar por Telegram"),
 }
+QUE_ES_UN_EDICTO = ("Un edicto es un aviso que publica el juzgado cuando no puede encontrar a una persona para notificarla. "
+                    "Si sale a tu nombre, te pueden dar por notificado aunque nunca lo hayas leído.")
 SIN_TELEGRAM = "¿No tenés Telegram? Elegí correo."   # B653: se fue de las pantallas; el test lo sostiene
 SE_FUERON = (PREGUNTA, "expe te avisa cuando hay novedades", "Lo seguís una vez",
              "Si no tenés Telegram, instalalo", "Cuando a una persona no la encuentran", "Enterate cuando se mueva",
@@ -55,8 +65,11 @@ def test_con_los_dos_medios_la_pagina_dice_los_textos_exactos_y_los_que_se_fuero
     assert f'<p class="entrada">{d["linea"]}</p>' in cuerpo
     assert f'href="https://t.me/ExpeUYbot?start={d["start"]}"' in cuerpo, "el start es el nombre de la puerta"
     # B653 REHECHA: las dos opciones son DOS BOTONES (maqueta aprobada): «Por Telegram» (enlace, principal, con el avión) y «Por correo» (botón secundario, con el sobre que abre el formulario debajo)
-    assert re.search(r'<a class="boton boton-accion medio-telegram" href="https://t\.me/[^"]*"[^>]*><svg [^>]*aria-hidden="true"[^>]*>.*?</svg>Por Telegram</a>', cuerpo, re.S)
-    assert re.search(r'<button type="button" class="boton secundario boton-accion medio-correo-boton" aria-controls="formulario-correo" aria-expanded="false"><svg [^>]*aria-hidden="true"[^>]*>.*?</svg>Por correo</button>', cuerpo, re.S)
+    # B1121 y B1125: en las dos puertas es una elección entre dos, sin nada elegido
+    for clase, panel, rotulo in (("medio-telegram medio-telegram-boton", "paso-telegram", "Por Telegram"),
+                                 ("medio-correo-boton", "formulario-correo", "Por correo")):
+        assert re.search(rf'<button type="button" class="boton secundario boton-accion {clase}" aria-controls="{panel}" aria-pressed="false">'
+                         rf'<span class="elegido-marca" aria-hidden="true">✓</span><svg [^>]*aria-hidden="true"[^>]*>.*?</svg>{rotulo}</button>', cuerpo, re.S)
     assert f'<p class="ayuda">{d["ayuda"]}</p>' in cuerpo, "UNA sola línea de ayuda debajo de los dos botones"
     assert "tarjeta" not in cuerpo, "las tarjetas de elección se fueron"
     assert SIN_TELEGRAM not in cuerpo, "«¿No tenés Telegram? Elegí correo.» se fue (B653)"
@@ -75,7 +88,7 @@ def test_la_ayuda_va_en_una_linea_debajo_de_los_dos_botones(montar, monkeypatch,
     _llaves(monkeypatch, True, True)
     cliente, *_ = montar()
     cuerpo = _cuerpo(cliente.get(ruta).get_data(as_text=True))
-    assert cuerpo.index(d["linea"]) < cuerpo.index('class="boton boton-accion medio-telegram"') < cuerpo.index("medio-correo-boton")
+    assert cuerpo.index(d["linea"]) < cuerpo.index("boton-accion medio-telegram") < cuerpo.index("medio-correo-boton")
     assert cuerpo.index("medio-correo-boton") < cuerpo.index(f'<p class="ayuda">{d["ayuda"]}</p>') < cuerpo.index('id="formulario-correo"')
     assert cuerpo.count('<p class="ayuda">') >= 1 and cuerpo.count(d["ayuda"]) == 1
 
@@ -92,8 +105,36 @@ def test_con_un_solo_medio_la_pagina_no_pregunta_y_va_directo_con_el_mismo_titul
     cuerpo = _cuerpo(cliente.get(ruta).get_data(as_text=True))
     assert f"<h1>{d['titulo']}</h1>" in cuerpo and d["linea"] in cuerpo
     assert "<form" not in cuerpo and "medio-correo-boton" not in cuerpo and SIN_TELEGRAM not in cuerpo
-    assert f'href="https://t.me/ExpeUYbot?start={d["start"]}"' in cuerpo and "Se abre la app y el bot te pide el" in cuerpo
+    assert f'href="https://t.me/ExpeUYbot?start={d["start"]}"' in cuerpo and f'<p class="ayuda">{d["ayuda_telegram"]}</p>' in cuerpo
+    assert re.search(rf'</svg>{d["boton_telegram"]}</a>', cuerpo), "el único botón dice lo que la página le pasa"
     assert "Por ahora, expe funciona por Telegram." not in cuerpo
+    assert "el bot" not in cuerpo.lower() and "la app" not in cuerpo.lower(), "B906: palabras nuestras"
+
+
+def test_B906_la_pagina_de_edictos_dice_que_es_un_edicto_antes_de_la_linea_y_el_titulo_pregunta(montar, monkeypatch):
+    """B906 (sobre la captura de la página con solo Telegram): el título decía buscar y la
+    bajada avisar, y no decía qué es un edicto ni por qué importa. El orden es el del texto aprobado."""
+    d = PAGINAS["/edictos/alta"]
+    _llaves(monkeypatch, False, True)
+    cliente, *_ = montar()
+    cuerpo = _cuerpo(cliente.get("/edictos/alta").get_data(as_text=True))
+    orden = [f"<h1>{d['titulo']}</h1>", f'<p class="entrada">{QUE_ES_UN_EDICTO}</p>', d["linea"],
+             f"{d['boton_telegram']}</a>", d["ayuda_telegram"]]
+    posiciones = [cuerpo.index(x) for x in orden]
+    assert posiciones == sorted(posiciones)
+    # Con «resultado primero» y un solo medio, la línea no pregunta por dónde.
+    monkeypatch.setattr(politicas, "ALTA_RESULTADO_PRIMERO", True)
+    cuerpo = _cuerpo(cliente.get("/edictos/alta").get_data(as_text=True))
+    assert f'<p class="entrada">{d["linea_sola"]}</p>' in cuerpo and QUE_ES_UN_EDICTO in cuerpo
+
+
+def test_B906_doce_meses_se_dicen_el_ultimo_anio():
+    """B906 («dijimos un año no?»): la ventana de doce meses se lee «del último año»; la de un
+    mes (la prueba del flow) y las demás, como antes."""
+    assert textos.de_la_ventana(12) == "del último año"
+    assert textos.de_la_ventana(1) == "del último mes"
+    assert textos.de_la_ventana(3) == "de los últimos tres meses"
+    assert politicas.MESES_NOMBRE_PRODUCCION == 12
 
 
 def test_un_formulario_que_vuelve_con_error_viene_abierto(montar, monkeypatch):
@@ -102,7 +143,7 @@ def test_un_formulario_que_vuelve_con_error_viene_abierto(montar, monkeypatch):
     r = cliente.post("/alta", data={"email": "sin-arroba", "iue": "1-12345/2025"})
     assert r.status_code == 400
     html = r.get_data(as_text=True)
-    assert 'aria-expanded="true"' in html and not re.search(r'<div id="formulario-correo" class="formulario-correo" hidden>', html), \
+    assert 'aria-pressed="true"' in html and not re.search(r'<div id="formulario-correo" class="formulario-correo" hidden>', html), \
         "con un error, la persona tiene que ver el formulario y el motivo"
 
 
@@ -169,7 +210,7 @@ def test_la_plantilla_de_mensaje_con_instalar_lleva_la_linea_y_sin_instalar_no(m
 # B486 (bandeja 25/10/2026 04:00): lo que el chat decidió tras el recorrido de las puertas. Sin cambiar textos.
 import pathlib  # noqa: E402
 
-_BASE = (pathlib.Path(__file__).resolve().parent.parent / "web" / "plantillas" / "base.html").read_text(encoding="utf8")
+_BASE = _base_css.leer(pathlib.Path(__file__).resolve().parent.parent / "web" / "plantillas" / "base.html")
 
 
 def test_los_dos_botones_van_al_lado_a_la_izquierda_con_12_px_y_una_sola_linea_de_ayuda():
@@ -185,12 +226,12 @@ def test_la_pagina_baja_al_formulario_con_un_script_propio_y_sin_el_sigue_andand
     cliente, *_ = montar()
     r = cliente.get(ruta)
     html = r.get_data(as_text=True)
-    assert '<script src="/static/medios.js" defer></script>' in html
+    assert re.search(r'<script src="/static/medios\.js\?v=[0-9a-f]{10}" defer></script>', html)
     # sin el script, la tarjeta de Correo no se muestra y el formulario queda a la vista
     assert ".pantalla-paso .medios:not(.con-medios-js) .medio-correo-boton { display: none; }" in _BASE
     assert r.headers["Content-Security-Policy"].endswith("; script-src 'self'"), "propio, sin `connect-src`"
     js = (pathlib.Path(__file__).resolve().parent.parent / "web" / "static" / "medios.js").read_text(encoding="utf8")
-    assert 'querySelector("main .destacado")' in js and "error.scrollIntoView(" in js and "formulario.scrollIntoView(" in js and "prefers-reduced-motion" in js
+    assert """querySelector("main .destacado[role='alert']")""" in js and "error.scrollIntoView(" in js and "formulario.scrollIntoView(" in js and "prefers-reduced-motion" in js
     assert 'boton.setAttribute("aria-expanded", abierto ? "true" : "false");' in js and "formulario.hidden" in js, "la tarjeta avisa si el formulario está abierto"
     assert not re.search(r"https?:|fetch\(|XMLHttpRequest", js), "no pide nada ni nombra direcciones"
 
@@ -201,15 +242,15 @@ def test_con_un_solo_medio_no_hay_script_de_medios(montar, monkeypatch):
     assert "medios.js" not in cliente.get("/alta").get_data(as_text=True)
 
 
-def test_el_boton_unico_mide_40_px_con_esquinas_de_8_y_no_es_pildora():
-    """B653 REHECHA (maqueta aprobada por el responsable, 11/11/2026): UN SOLO botón en toda la web: 40 px de alto, 16 px de relleno a los costados, esquinas de 8 px, letra de 16 px en seminegrita, ancho
+def test_el_boton_unico_mide_42_px_con_esquinas_de_8_y_no_es_pildora():
+    """B653 REHECHA (maqueta aprobada por el responsable, 11/11/2026): UN SOLO botón en toda la web: 42 px de alto (B765), 16 px de relleno a los costados, esquinas de 8 px, letra de 16 px en seminegrita, ancho
     según su texto; el principal ámbar con texto oscuro y el secundario con borde de 1,5 px. Un ícono de 18 px a la izquierda del texto."""
     boton = re.search(r"\nbutton, \.boton \{([^}]*)\}", _BASE).group(1)
     assert "min-height: var(--btn-alto)" in boton and "padding: 0 var(--e-4)" in boton and "border-radius: var(--radio-chico)" in boton
     assert "font-size: var(--btn-letra)" in boton and "font-weight: var(--peso-medio)" in boton and "gap: var(--e-2)" in boton
     assert "border: 1.5px solid var(--btn-lleno)" in boton and "background: var(--btn-lleno)" in boton and "color: var(--btn-sobre)" in boton
     assert "--btn-lleno: #e8c46a" in _BASE and "--btn-sobre: #1a1606" in _BASE and "--btn-borde: #5a5240" in _BASE
-    assert "--btn-alto: 2.5rem" in _BASE and "--btn-letra: 1rem" in _BASE and "--radio-chico: 0.5rem" in _BASE
+    assert "--btn-alto: 2.625rem" in _BASE and "--btn-letra: 1rem" in _BASE and "--radio-chico: 0.5rem" in _BASE
     assert "999" not in boton and "pastilla" not in boton
     assert "button svg, .boton svg { width: 1.125rem; height: 1.125rem; flex: none; }" in _BASE, "el ícono, de 18 px"
     sec = re.search(r"\nbutton\.secundario, \.boton\.secundario \{([^}]*)\}", _BASE).group(1)

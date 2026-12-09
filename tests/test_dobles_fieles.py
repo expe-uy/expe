@@ -43,6 +43,9 @@ CASOS = [
     # B266, volver a mandar el enlace de un resultado (24/09/2026).
     ("tests.test_edictos_reenviar", "RepoConResultado", "bot.repositorio"),
     ("tests.test_edictos_reenviar", "RepoWeb", "web.repositorio"),
+    # B1055, «Edicto erróneo».
+    ("tests.test_b1055_edicto_erroneo_web", "_RepoWeb", "web.repositorio"),
+    ("tests.test_b1055_edicto_erroneo_web", "_RepoSender", "sender.edictos"),
 ]
 
 # Los dobles que NO imitan un repositorio real, con su motivo. Una lista de

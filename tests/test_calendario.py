@@ -189,7 +189,7 @@ def test_sin_dato_la_frase_se_corta_sin_explicar_nada():
     frase = textos.BOT_DONDE_ESTA.format(
         oficina="Oficina Actuaria", fecha="09/09/2026",
         habiles=textos.habiles(None))
-    assert frase.endswith("desde el 09/09/2026.")
+    assert frase == "Desde el 09/09/2026 está en Oficina Actuaria."
     assert "hábiles" not in frase
     assert "calendario" not in frase.lower()
 
@@ -198,7 +198,7 @@ def test_con_dato_la_frase_lo_dice():
     frase = textos.BOT_DONDE_ESTA.format(
         oficina="Oficina Actuaria", fecha="09/09/2026",
         habiles=textos.habiles(4))
-    assert "09/09/2026. Hace 4 días hábiles." in frase
+    assert "Oficina Actuaria. Hace 4 días hábiles." in frase
 
 
 def test_cero_dias_habiles_no_dice_nada():

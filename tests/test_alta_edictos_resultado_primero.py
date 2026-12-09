@@ -111,20 +111,21 @@ def test_el_resultado_dice_solo_hay_o_no_hay_y_NO_el_detalle_ni_el_texto_ni_la_i
     assert r.status_code == 200
     cuerpo = r.get_data(as_text=True)
     plano = _plano(cuerpo.split("</head>", 1)[1])      # B590: el título de la pestaña ahora también dice «Hay al menos un edicto…»; el orden es el del cuerpo
-    assert "hay al menos un edicto con este nombre de los últimos" in plano
+    assert "encontramos al menos un edicto con este nombre en el último año" in plano
     # B577: SIN CUENTA SOLO «HAY» O «NO HAY»: ni fecha, ni tipo, ni número del edicto, ni cantidad
     assert "publicado el" not in plano and not re.search(r"edicto \d+", plano) and not re.search(r"aparece en \d+ edicto", plano)
     assert fechas.corta(fecha) not in cuerpo and "sucesión" not in plano
     assert "buscamos «ana inventado ejemplo»." in plano, "el nombre, en texto común y no en el chip"
-    assert plano.index("hay al menos un edicto") < plano.index("¿te mandamos el detalle y te avisamos si aparece otro?")
+    assert plano.index("encontramos al menos un edicto") < plano.index("¿te mandamos el edicto que encontramos?")
     # el aviso, antes de cualquier resultado
     # B653: en UNA línea, arriba del resultado
-    assert plano.index("puede ser otra persona con el mismo nombre: buscamos por nombre, no por cédula.") < plano.index("hay al menos un edicto")
+    assert plano.index("puede ser otra persona con el mismo nombre: buscamos por nombre, no por cédula.") < plano.index("encontramos al menos un edicto")
     for no_sale in ("999-99999", "Nadie Nada", "OTRO DISTINTO", "Montevideo, 5 de enero"):
         assert no_sale not in cuerpo
     # el paso siguiente es el correo, hacia el alta de siempre, con el nombre oculto
     assert 'action="/edictos/alta"' in cuerpo and f'name="apellidos" value="{APELLIDOS}"' in cuerpo
-    assert ">Avisarme<" in cuerpo and "¿Te mandamos el detalle y te avisamos si aparece otro?" in cuerpo
+    # B1123 («primero el detalle»): con un edicto encontrado se ofrece mandarlo, no vigilar
+    assert ">Mandarme el edicto<" in cuerpo and "¿Te mandamos el edicto que encontramos?" in cuerpo and 'name="hay" value="1"' in cuerpo
 
 
 def test_si_no_deja_el_correo_NO_SE_GUARDA_NADA_de_lo_buscado(montar, puerta, archivo_con, caplog):
@@ -176,11 +177,11 @@ def test_cada_busqueda_lee_las_publicaciones_en_el_momento_y_no_deja_indice(mont
     fecha = archivo_con(ENTRADA)
     antes = sorted(p.name for p in tmp_path.iterdir())
     cliente, *_ = montar()
-    assert "hay al menos un edicto" in _plano(cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True))
+    assert "encontramos al menos un edicto" in _plano(cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True))
     archivo.ruta_precomputado(tmp_path, fecha).write_text(
         edictos.guardar_precomputado(list(edictos.entradas_de_paginas([(0, OTRA)]))), encoding="utf-8")
     despues = _plano(cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True))
-    assert "hay al menos un edicto" not in despues and "no encontramos ese nombre" in despues
+    assert "encontramos al menos un edicto" not in despues and "no encontramos ese nombre" in despues
     assert sorted(p.name for p in tmp_path.iterdir()) == antes, "no se escribió ningún archivo"
 
 
@@ -196,7 +197,7 @@ def test_sin_resultado_con_la_ventana_completa_dice_que_no_aparece(montar, puert
     cliente, *_ = montar()
     plano = _plano(cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True))
     # B653 (el responsable, 10/11/2026 23:04): el resultado, en texto de cuerpo, con el nombre COMO LO ESCRIBIÓ la persona; la ayuda, aparte
-    assert "buscamos «ana inventado ejemplo» en los edictos de los últimos" in plano and "y no apareció." in plano
+    assert "buscamos «ana inventado ejemplo» en los edictos del último año" in plano and "y no apareció." in plano
     assert "puede figurar escrito de otra forma o con otro apellido, por ejemplo el de casada. podés buscar también con ese." in plano
     assert "incompleto" not in plano
     # y el aviso de «otra persona» NO sale: no se encontró a nadie que pueda ser otra persona
@@ -231,7 +232,7 @@ Edicto Nro. 14 - Aviso Nro. 24
 """)
     cliente, *_ = montar()
     plano = _plano(cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True))
-    assert "hay al menos un edicto" not in plano
+    assert "encontramos al menos un edicto" not in plano
 
 
 def test_el_campo_trampa_el_nombre_vacio_y_la_ruta_sin_correo_abierto(montar, puerta, archivo_con, monkeypatch):
@@ -259,8 +260,8 @@ def test_B501_el_paso_1_de_edictos_ofrece_telegram_como_el_de_expediente(montar,
     cuerpo = cliente.get("/edictos/alta").get_data(as_text=True)
     plano = _plano(cuerpo)
     assert "¿preferís telegram?" in plano
-    assert "el bot hace lo mismo, por telegram. si lo usás, podés buscar edictos con tu nombre desde ahí." in plano
-    assert "abrir el bot en telegram" in plano and "?start=edictos" in cuerpo
+    assert "expe hace lo mismo" not in plano   # B1100: el título y el botón lo dicen
+    assert "abrir expe en telegram" in plano and "?start=edictos" in cuerpo
     # con el selector de dos medios no se repite el bloque, y el enlace sigue llevando `start=edictos`
     monkeypatch.setattr(politicas, "BOT_PUBLICO", True)
     ambos = cliente.get("/edictos/alta").get_data(as_text=True)
@@ -281,7 +282,7 @@ def test_B503_el_aviso_de_homonimos_se_anuncia_como_una_nota(montar, puerta, arc
     cliente, *_ = montar()
     cuerpo = cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True).split("</head>", 1)[1]
     assert 'role="note"' in cuerpo
-    assert cuerpo.index('role="note"') < cuerpo.index("Hay al menos un edicto")
+    assert cuerpo.index('role="note"') < cuerpo.index("Encontramos al menos un edicto")
 
 
 def test_B509_la_busqueda_de_edictos_tampoco_cuenta_en_el_tope_del_alta(montar, puerta, archivo_con, monkeypatch):
@@ -375,7 +376,7 @@ def test_B577_sin_prueba_de_trabajo_no_se_busca_ni_se_gasta_ningun_cupo(montar, 
     assert "javascript" in plano and "guardamos tu dirección ip y lo que escribiste" in plano and "no se guardó nada" not in plano
     gastos = _gastos(repo)
     assert not [k for k in gastos if not k.startswith("pow:")], f"no debería gastar ningún tope: {gastos}"
-    assert "hay al menos un edicto" not in plano
+    assert "encontramos al menos un edicto" not in plano
 
 
 def test_B577_con_una_solucion_mala_tampoco_se_busca(montar, puerta, archivo_con, monkeypatch):
@@ -396,7 +397,7 @@ def test_B577_la_misma_prueba_no_sirve_dos_veces(montar, puerta, archivo_con, mo
     datos = _buscar()
     assert cliente.post("/edictos/alta/buscar", data=datos).status_code == 200
     r = cliente.post("/edictos/alta/buscar", data=datos)
-    assert r.status_code == 400 and "hay al menos un edicto" not in _plano(r.get_data(as_text=True))
+    assert r.status_code == 400 and "encontramos al menos un edicto" not in _plano(r.get_data(as_text=True))
 
 
 def test_B577_una_prueba_vencida_se_dice_y_el_formulario_trae_una_nueva(montar, puerta, archivo_con, monkeypatch):
@@ -452,7 +453,7 @@ def test_B577_con_dos_coincidencias_dice_hay_y_no_cuantas_ni_cuales(montar, puer
     cuerpo = cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True)
     # SOLO LO QUE VE LA PERSONA (`<main>`): la hoja de estilos de la base trae comentarios con estas mismas palabras.
     plano = _plano(re.search(r"<main.*?</main>", cuerpo, re.S).group(0))
-    assert "hay al menos un edicto con este nombre" in plano
+    assert "encontramos al menos un edicto con este nombre" in plano
     for no_sale in ("dos edictos", "2 edictos", "edicto 10", "edicto 11", "999-9999", "aviso 20", "aviso 21", "pdf", "juzgado",
                     fechas.corta(fecha), "hay más edictos"):
         assert no_sale not in plano, no_sale
@@ -472,7 +473,7 @@ def test_B577_el_paso_siguiente_lleva_al_bot_sin_el_nombre_en_ninguna_direccion(
         for dato in (APELLIDOS.split()[0].lower(), "ana", "999-99999"):
             assert dato not in e.lower(), f"{dato!r} en la dirección {e}"
     plano = _plano(cuerpo)
-    assert "con telegram, el bot te pide el nombre. con correo, escribís tu dirección acá." in plano   # B653 rehecha: una sola línea de ayuda; el porqué de no mandar el nombre en el enlace va en las preguntas frecuentes
+    assert "se abre telegram. tocá iniciar (abajo de todo, o start si tu telegram está en inglés) y seguimos ahí." in plano   # B653 rehecha: una sola línea de ayuda; el porqué de no mandar el nombre en el enlace va en las preguntas frecuentes
 
 
 def test_B577_sin_coincidencias_el_paso_siguiente_es_el_de_siempre(montar, puerta, archivo_con, monkeypatch):
@@ -481,8 +482,8 @@ def test_B577_sin_coincidencias_el_paso_siguiente_es_el_de_siempre(montar, puert
     cliente, repo, *_ = montar()
     _con_base_compartida(repo, monkeypatch)
     plano = _plano(cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True))
-    assert "y no apareció." in plano and "hay al menos un edicto" not in plano
-    assert "con telegram, el bot te pide el nombre. con correo, escribís tu dirección acá." in plano   # B653 rehecha: la ayuda del responsable
+    assert "y no apareció." in plano and "encontramos al menos un edicto" not in plano
+    assert "se abre telegram. tocá iniciar (abajo de todo, o start si tu telegram está en inglés) y seguimos ahí." in plano   # B653 rehecha: la ayuda del responsable
 
 
 def test_B577_el_script_se_recupera_al_volver_atras_y_distingue_el_navegador_sin_soporte(montar, puerta, monkeypatch):

@@ -9,14 +9,16 @@ CORRE EL PROCESO DE VERDAD, en otro intérprete, contra una base de prueba real
 a la que le falta exactamente lo que deja la 009: el caso del 19/09/2026.
 """
 
+import bases
 import os
+import pathlib
 import subprocess
 import sys
 
 import psycopg
 import pytest
 
-BASE = "expe_arranque_prueba"
+BASE = bases.propia_de_la_carpeta("arranque")
 DSN = f"postgresql:///{BASE}"
 
 
@@ -72,11 +74,27 @@ def test_con_el_esquema_al_dia_el_control_no_dice_nada():
     se saltea: lo que este test no puede es dar verde inventando una base.
     """
     import esquema
-    dsn = os.environ.get("DATABASE_URL_TEST", "postgresql:///expe_prueba")
+    dsn = bases.dsn_de_prueba(pathlib.Path(__file__).resolve().parents[1])
     try:
+        bases.migrar_pendientes(dsn)
         with psycopg.connect(dsn) as conn:
+            if not conn.execute("select to_regclass('public.expedientes')").fetchone()[0]:
+                pytest.skip(f"{dsn} sin esquema: todavía no la armó ningún test")
             faltan = esquema.faltan(conn)
     except psycopg.Error:
         pytest.skip(f"sin {dsn}")
     assert faltan == [], (
         f"la base de prueba del proyecto está atrasada: le faltan {faltan}")
+
+
+def test_la_base_de_pruebas_se_migra_sola_y_solo_si_termina_en_test():
+    """B1030: una migración nueva no frena el cierre por la base local atrasada; con otra base, no migra nada."""
+    propia = bases.dsn_de_prueba(pathlib.Path(__file__).resolve().parents[1])
+    # En el CI la base es `expe_integracion` (DATABASE_URL_TEST): no termina en _test y no se migra.
+    sufijo = next((x for x in bases.SUFIJOS_DE_PRUEBA if bases.nombre_de_base(propia).endswith(x)), None)
+    assert sufijo
+    if sufijo != "_test":
+        assert bases.migrar_pendientes(propia) == []
+    base = propia[: -len(sufijo)]
+    for dsn in (base + "_otra", base + "_testigo", base):
+        assert bases.migrar_pendientes(dsn) == []

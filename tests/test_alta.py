@@ -10,6 +10,7 @@ Lo que más importa, en este orden:
   recorrer números de expediente.
 """
 
+import re
 from datetime import datetime, timedelta
 
 import pytest
@@ -17,7 +18,7 @@ import pytest
 import dobles
 import politicas
 import textos
-from bot import sesion
+from worker import reglas
 from sender import transporte
 from web import alta as mod_alta
 from web import app as mod_app
@@ -83,8 +84,19 @@ class BotRepoFalso:
     def cuantos_nombres_vigilados(self, conn, usuario_id):
         return self._nombres
 
+    # B1123: el «sí» mira si la cuenta ya tiene ese nombre; con la firma del real.
+    def nombres_vigilados(self, conn, usuario_id):
+        return []
+
+    # B1130: el «listo» no dice «no apareció» sin las publicaciones enteras; con la firma del real.
+    def ventana_edictos_cubierta(self, conn, hoy):
+        return True
+
     def suscripciones(self, conn, usuario_id):
         return list(self._activas)
+
+    def por_alias(self, conn, usuario_id, alias):
+        return next((s for s in self._activas if (s.get("alias") or "").lower() == alias.lower()), None)
 
     # B515: el token de vista que la pantalla «Listo» ofrece; con la firma del real.
     def token_de_vista(self, conn, suscripcion_id, vence_at, minimo_dias=0):
@@ -92,12 +104,13 @@ class BotRepoFalso:
         return "vistaprueba%d" % suscripcion_id
 
     def alta(self, conn, usuario_id, iue, iue_original, sede, optin_texto,
-             ultimo_mov_at=None, movimientos=None):
+             ultimo_mov_at=None, movimientos=None, alias=None):
         if self._falla:
             raise self._falla
         # Lo que el alta consultó, para poder exigir que se guarde (B29).
         self.altas.append((usuario_id, iue, optin_texto, sede, movimientos))
-        nueva = {"id": 1, "alias": "expediente 1"}
+        self.alias_elegido = alias
+        nueva = {"id": 1, "alias": alias or "Expediente 1"}
         # El real la deja visible en `suscripciones` enseguida.
         self._activas.append(nueva)
         return nueva
@@ -123,6 +136,14 @@ def pendiente_edictos(**cambios):
     la forma que el `check` de la migración 023 admite."""
     return pendiente(iue=None, apellidos="Inventado Ejemplo",
                      nombres="Ana", **cambios)
+
+
+@pytest.fixture(autouse=True)
+def _formulario_por_correo(monkeypatch):
+    """Estos tests miran el formulario por correo: con el bot público prendido y el alta por web apagada, la página es la
+    de Telegram. Corre antes del cuerpo de cada test, así que el que fija otra combinación (o la importa con `montar`)
+    manda."""
+    monkeypatch.setattr(politicas, "BOT_PUBLICO", False)
 
 
 @pytest.fixture
@@ -236,15 +257,18 @@ def test_mail_mal_escrito(montar):
     cliente, repo, *_ = montar()
     r = cliente.post("/alta", data={"email": "sin-arroba", "iue": IUE})
     assert r.status_code == 400
-    assert dobles.en_html(textos.ALTA_EMAIL_INVALIDO, r.get_data(as_text=True))
+    assert dobles.en_html(textos.ALTA_EMAIL_SIN_ARROBA, r.get_data(as_text=True))
     assert repo.escrito == [] and repo.consultas == []
 
 
-def test_iue_mal_formada_reusa_el_texto_del_bot(montar):
-    """La regla de formato sale del núcleo, no se reimplementa acá."""
+def test_iue_mal_formada_usa_la_regla_del_bot_y_el_texto_de_la_web(montar):
+    """La regla de formato sale del núcleo, no se reimplementa acá; el texto es el de la web, que dice de qué partes se
+    arma el número (B935)."""
     cliente, *_ = montar()
     r = cliente.post("/alta", data={"email": "a@b.uy", "iue": "999-99999/99"})
-    assert dobles.en_html(textos.BOT_IUE_MAL_FORMADA, r.get_data(as_text=True))
+    html = re.sub(r"</?span[^>]*>", "", r.get_data(as_text=True))   # el ejemplo va en un span que no se corta
+    assert dobles.en_html(textos.ALTA_IUE_MAL_FORMADA, html)
+    assert not dobles.en_html(textos.BOT_IUE_MAL_FORMADA, html)
 
 
 def test_el_formulario_con_dos_iues_pide_una_sola(montar):
@@ -426,15 +450,18 @@ def test_cuando_el_mail_sale_sigue_diciendo_que_revise(montar):
 
 # --- el link: el GET no hace nada -------------------------------------------
 
-def test_el_get_de_verificar_no_suscribe_ni_consulta(montar):
-    """Un escáner de correo que sigue el link no puede suscribir a nadie, ni
-    hacernos consultar al PJ: el GET solo muestra el botón, y la búsqueda es
-    el POST de ese botón."""
+def test_el_enlace_del_correo_lleva_directo_a_la_pagina_del_expediente(montar):
+    """B700, de una prueba a mano: el enlace del correo muestra el expediente, sin la pantalla intermedia («Confirmá que
+    es tu expediente» con su botón). Consulta al PJ una vez, como la persona, y no suscribe a nadie: suscribirse es el
+    POST del «sí»."""
     cliente, repo, bot_repo, _ = montar(repo=RepoFalso(pendiente=pendiente()))
-    html = cliente.get("/alta/verificar/tok").get_data(as_text=True)
-    assert dobles.en_html(textos.VERIFICAR_BOTON, html)
-    assert 'action="/alta/verificar/tok/buscar"' in html
-    assert bot_repo.altas == [] and repo.escrito == [] and repo.consultas == []
+    r = cliente.get("/alta/verificar/tok")
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200
+    assert dobles.en_html(textos.ALTA_CONFIRMAR_BOTON, html) and 'action="/alta/verificar/tok"' in html
+    assert "/alta/verificar/tok/buscar" not in html and "Confirmá que es tu expediente" not in html
+    assert 'name="alias"' in html, "el nombre va en el mismo formulario del sí"
+    assert bot_repo.altas == []
 
 
 def test_el_numero_se_lee_en_todo_el_recorrido(montar):
@@ -478,31 +505,11 @@ def test_el_numero_que_no_aparece_dice_cual_buscamos(montar):
     assert IUE in html
 
 
-def test_la_pantalla_dice_por_que_hay_un_boton(montar):
-    """B67: EL MOTIVO VIVÍA SOLO EN UN COMENTARIO DEL CÓDIGO, que es el único
-    lugar que no va a leer quien quiera sacar esta pantalla por redundante.
-
-    Y el motivo que pesa no es el de la persona sino el del Poder Judicial: sin
-    el botón, cada apertura automática de un escáner de correo sería una
-    consulta nuestra. Por eso el test pide las dos mitades, no una frase.
-    """
-    cliente, *_ = montar(repo=RepoFalso(pendiente=pendiente()))
-    cuerpo = _plano(textos.VERIFICAR_CUERPO)
-    assert "servicios de correo" in cuerpo and "automáticamente" in cuerpo, \
-        "por qué no lo hacemos solos"
-    assert "poder judicial" in cuerpo, "a quién protege ese botón"
-    assert "confirmás que esta dirección es tuya" not in cuerpo, \
-        "abrir el enlace ya confirmó la dirección: pedirlo de nuevo es un paso vacío"
-    assert dobles.en_html(textos.VERIFICAR_CUERPO.split("\n\n")[1].split("\n")[0],
-                          cliente.get("/alta/verificar/tok").get_data(as_text=True)), \
-        "y se lee en la pantalla, no solo en el archivo de textos"
-
-
 # --- la búsqueda, con el mail verificado ------------------------------------
 
 def test_con_el_link_recien_se_busca_y_se_pregunta_si_lo_reconoce(montar):
     """PASO 1 de tres (sección 8), ahora detrás del link del mail."""
-    cliente, repo, bot_repo, _ = montar(repo=RepoFalso(pendiente=pendiente()))
+    cliente, repo, bot_repo, _ = montar(repo=RepoFalso(pendiente=pendiente()), caratula="INVENTADA, ANA C/ OTRO, LUIS")
     html = cliente.post("/alta/verificar/tok/buscar").get_data(as_text=True)
     assert repo.consultas == [IUE]
     assert "Juzgado Letrado de Ejemplo de 2º Turno" in html and "03/09/2026" in html
@@ -519,20 +526,17 @@ def test_con_el_link_recien_se_busca_y_se_pregunta_si_lo_reconoce(montar):
             < main.index("Juzgado Letrado de Ejemplo de 2º Turno")
             < main.index(textos.BOT_RECONOCES)
             < main.index(textos.ALTA_BOTON_NO_SEGURO))
-    # El fragmento y la fecha, cada uno en su línea, no corridos.
+    # La carátula y la fecha, cada una en su línea, no corridas (B79; la carátula entera desde B901).
     import re
-    # Cada dato en su línea, con la explicación del corte en el medio (B79).
-    assert re.search(r"Empieza así:[^<]*<br>\s*Mostramos solo el principio[^<]*"
-                     r"<br>\s*Último movimiento", html)
+    assert re.search(r"Nombre del juicio \(la carátula\):[^<]*<br>\s*Último movimiento", html)
     # EL NÚMERO SÍ SE LEE, desde B66: antes esta pantalla no lo mostraba y el
     # paso siguiente sí. Ahora el botón de acá da de alta, así que lo que se
     # acepta tiene que estar a la vista. Va detrás del token del correo, igual
     # que en la página del expediente (sección 7).
     assert f'<span class="iue">{IUE}</span>' in html
-    # El camino al Poder Judicial va ACÁ, donde la persona todavía duda, y
-    # abajo de los dos botones: es ayuda para contestar, no otra respuesta.
-    assert dobles.en_html(textos.ALTA_VER_CARATULA, html)
+    # El Poder Judicial va al pie, después de lo nuestro, y sin el párrafo que lo ofrecía antes (B700).
     assert html.index(textos.ALTA_BOTON_NO_SEGURO) < html.index(textos.PJ_BUSCADOR)
+    assert "Para salir de dudas" not in html
     assert bot_repo.altas == []
 
 
@@ -559,7 +563,7 @@ def test_con_el_tope_global_alcanzado_no_se_consulta_y_el_link_sigue_sirviendo(
 
 def test_expediente_con_reserva_no_se_ofrece_y_libera_la_direccion(montar):
     cliente, repo, *_ = montar(repo=RepoFalso(pendiente=pendiente()),
-                               estado=sesion.ESTADO_RESERVA)
+                               estado=reglas.ESTADO_RESERVA)
     html = cliente.post("/alta/verificar/tok/buscar").get_data(as_text=True)
     assert dobles.en_html(textos.BOT_RESERVA, html)
     assert dobles.en_html(textos.ALTA_BUSCAR_OTRO, html)
@@ -640,7 +644,7 @@ def test_el_numero_queda_en_el_formato_que_acepto_el_pj(montar, monkeypatch):
     monkeypatch.setattr(mod_alta, "_datos_del_expediente",
                         lambda s, iue: {"estado": OK, "iue": "02-88888/2088",
                                         "sede": "Jdo.Ldo. Ejemplo 2ºT",
-                                        "ultimo_mov_at": None, "fragmento": ""})
+                                        "ultimo_mov_at": None, "caratula": ""})
     cliente.post("/alta/verificar/tok/buscar")
     assert ("iue_pendiente", "02-88888/2088") in repo.escrito
 
@@ -694,19 +698,15 @@ def test_otro_numero_libera_la_direccion_y_vuelve_al_formulario(montar):
 CARATULA = "APELLIDOLARGO, NOMBRE C/ OTROAPELLIDO - LEY 99.999"
 
 
-def test_la_caratula_completa_no_se_escribe_en_ninguna_pantalla(montar):
-    """R1, CON SU ÚNICA EXCEPCIÓN (B582, 29/10/2026, decidida por el responsable): lo único que sale es el fragmento del paso 1, que son `LARGO_FRAGMENTO` (15)
-    caracteres y ni una letra más."""
+def test_B901_la_caratula_entera_sale_solo_en_el_reconocimiento_despues_de_probar_el_canal(montar):
+    """B901 (bandeja 24/11/2026 23:00, A): en «¿Es tu expediente?», detrás del token del correo (el canal probado), la
+    carátula entera; B582 mostraba 15 caracteres. En «No estoy seguro» no sale: ahí la persona ya dijo que no la
+    reconoce y va al Poder Judicial."""
     cliente, *_ = montar(repo=RepoFalso(pendiente=pendiente()), caratula=CARATULA)
-    for paso in ("buscar", "no-seguro"):
-        html = cliente.post(f"/alta/verificar/tok/{paso}").get_data(as_text=True)
-        assert CARATULA not in html, paso
-        # Ni la materia, que es lo que R1 protege de verdad: el número de ley
-        # revela de qué se trata el caso.
-        assert "LEY 99.999" not in html, paso
-        assert "OTROAPELLIDO" not in html, paso
     html = cliente.post("/alta/verificar/tok/buscar").get_data(as_text=True)
-    assert CARATULA[:textos.LARGO_FRAGMENTO] in html
+    assert CARATULA in html
+    html = cliente.post("/alta/verificar/tok/no-seguro").get_data(as_text=True)
+    assert CARATULA not in html and "LEY 99.999" not in html and "OTROAPELLIDO" not in html
 
 
 def test_ninguna_pantalla_del_alta_se_guarda_en_cache(montar):
@@ -801,9 +801,9 @@ def test_si_ya_seguia_ese_expediente_no_se_manda_la_bienvenida(montar):
     ya seguía es ruido."""
     class YaSeguia(BotRepoFalso):
         def alta(self, conn, usuario_id, iue, iue_original, sede, optin_texto,
-                 ultimo_mov_at=None, movimientos=None):
+                 ultimo_mov_at=None, movimientos=None, alias=None):
             super().alta(conn, usuario_id, iue, iue_original, sede, optin_texto,
-                         ultimo_mov_at, movimientos)
+                         ultimo_mov_at, movimientos, alias)
             return None
 
     cliente, repo, *_ = montar(repo=RepoFalso(pendiente=pendiente()),
@@ -846,7 +846,7 @@ def test_el_cuarto_expediente_NO_dice_que_quedo_dado_de_alta(montar):
         repo=RepoFalso(pendiente=pendiente()),
         bot_repo=BotRepoFalso(activas=[{"id": 1}, {"id": 2}, {"id": 3}]))
     html = cliente.post("/alta/verificar/tok").get_data(as_text=True)
-    assert textos.VERIFICADA not in html, "le prometió avisos que no van a llegar"
+    assert "Te avisaremos a" not in html, "le prometió avisos que no van a llegar"
     assert dobles.en_html(textos.ALTA_TOPE, html)
     assert bot_repo.altas == []
 
@@ -859,7 +859,7 @@ def test_el_tope_lo_vuelve_a_atajar_el_trigger_si_la_cuenta_quedo_vieja(montar):
         repo=RepoFalso(pendiente=pendiente()),
         bot_repo=BotRepoFalso(falla=psycopg.errors.CheckViolation("tope")))
     html = cliente.post("/alta/verificar/tok").get_data(as_text=True)
-    assert textos.VERIFICADA not in html
+    assert "Te avisaremos a" not in html
     assert dobles.en_html(textos.ALTA_TOPE, html)
     assert ("borrar_pendiente", "tok") in repo.escrito
 
@@ -872,7 +872,7 @@ def test_un_fallo_de_base_dice_que_no_se_pudo_y_NO_quema_el_link(montar):
         repo=RepoFalso(pendiente=pendiente()),
         bot_repo=BotRepoFalso(falla=psycopg.errors.OperationalError("caída")))
     html = cliente.post("/alta/verificar/tok").get_data(as_text=True)
-    assert textos.VERIFICADA not in html
+    assert "Te avisaremos a" not in html
     assert dobles.en_html(textos.ALTA_FALLO, html)
     assert ("borrar_pendiente", "tok") not in repo.escrito
 
@@ -1017,7 +1017,7 @@ def test_el_alta_ofrece_las_preguntas_frecuentes_EN_LA_BARRA_y_una_sola_vez(mont
     # B620 (01/11/2026, el responsable): el enlace está SOLO en la barra de arriba (la de la portada), una vez; el pie ya no lo lleva.
     assert html.count('href="/faqs"') == 1
     cuerpo = html[html.index("<body"):]
-    assert cuerpo.index('href="/faqs"') < cuerpo.index("<main>") and 'href="/contacto"' in cuerpo
+    assert cuerpo.index('href="/faqs"') < cuerpo.index("<main") and 'href="/contacto"' in cuerpo
     assert dobles.en_html(textos.ALTA_PREGUNTAS_FRECUENTES, html)
 
 
@@ -1038,16 +1038,11 @@ def test_el_formulario_pide_primero_el_numero_y_despues_el_mail(montar):
 
 
 def test_la_portada_no_suena_a_folleto_y_telegram_no_compite_con_ella():
-    """TELEGRAM DEJÓ DE VENDER CONTRA LA PROPIA PÁGINA (B74, 15/09/2026).
-
-    Decía que no necesita correo y que es más rápido, y va **abajo del
-    formulario**: quien acababa de completarlo leía que había elegido lo peor.
-    Los canales no son equivalentes y el orden ya lo dice; el texto ofrece la
-    otra puerta, no la compara.
+    """TELEGRAM DEJÓ DE VENDER CONTRA LA PROPIA PÁGINA (B74, 15/09/2026). Desde B1100 el bloque
+    es el título, el botón y la ayuda: ninguno compara los canales.
     """
-    plano = _plano(textos.ALTA_TELEGRAM)
+    plano = _plano(textos.ALTA_TELEGRAM_TITULO + " " + textos.ALTA_TELEGRAM_BOTON)
     assert "más rápido" not in plano and "no necesita" not in plano
-    assert "hace lo mismo" in plano, "sigue diciendo que sirve igual"
 
 
 def test_la_portada_dice_que_avisamos_solos_y_que_pasa_despues():
@@ -1306,11 +1301,13 @@ def test_el_formulario_pide_los_apellidos_primero_y_dice_que_es_un_edicto(
     """LOS APELLIDOS ANTES QUE LOS NOMBRES es decisión de R8: son los que mandan
     en la coincidencia. Y LA PÁGINA DICE DE QUÉ SE TRATA antes del formulario (B186); desde B490 (25/10/2026) lo dice la línea
     «Te avisamos si aparece un edicto con tu nombre. ¿Por dónde querés los avisos?» y el párrafo largo se fue por decisión del responsable.
+    Desde B906 (24/11/2026) vuelve a decir qué es un edicto, en una oración, y la línea dice buscar y avisar.
     """
     cliente, _, _, _ = montar()
     cuerpo = cliente.get("/edictos/alta").get_data(as_text=True)
     assert cuerpo.index('name="apellidos"') < cuerpo.index('name="nombres"')
-    assert _plano("Te avisamos si aparece un edicto con tu nombre. ¿Por dónde querés los avisos?") in _plano(cuerpo)
+    assert _plano(textos.EDICTO_QUE_ES_Y_POR_QUE) in _plano(cuerpo)
+    assert _plano("Buscamos en los edictos del último año y te avisamos si tu nombre aparece en uno nuevo.") in _plano(cuerpo)
     # Y EL ENLACE A LA PREGUNTA, que es donde vive la explicación entera.
     assert 'href="/faqs"' in cuerpo
 
@@ -1471,3 +1468,59 @@ def test_marcar_alta_usada_vacia_los_datos_personales_y_respeta_la_forma():
     assert "usado_at = now()" in sql and "email = ''" in sql and "usado_at is null" in sql
     assert "iue = case when iue is not null then '' end" in sql
     assert "apellidos = case when apellidos is not null then '' end" in sql and "nombres = case when nombres is not null then '' end" in sql
+
+
+# --- B700: la página del expediente desde el enlace, con su nombre ----------
+
+def test_el_enlace_muestra_lo_ultimo_que_paso_con_la_explicacion_de_la_oficina(montar):
+    """Lo que expe sabe hacer, a la vista antes del «sí»: los días del expediente armados como en su página, con el
+    recorrido del día en una línea (B975) y cada oficina que tiene explicación enlazada a ella en el glosario plegado,
+    como en la página del expediente. Sin el texto de los decretos: serían más consultas al PJ."""
+    import re
+    import dias
+    cliente, repo, *_ = montar(repo=RepoFalso(pendiente=pendiente()))
+    html = cliente.get("/alta/verificar/tok").get_data(as_text=True)
+    assert dobles.en_html(textos.ALTA_DIAS_TITULO, html)
+    lineas = re.findall(r'<p class="recorrido">(.*?)</p>', html, re.S)
+    assert lineas and any("Decreto" in linea for linea in lineas), lineas
+    enlaces = re.findall(r'<a href="#(oficina-[a-z0-9-]+)">', " ".join(lineas))
+    for ancla in enlaces:
+        assert f'<dt id="{ancla}">' in html, f"el enlace a {ancla} no tiene adónde ir"
+    if enlaces:
+        assert '<details class="glosario" id="glosario">' in html
+    assert enlaces == [dias.ancla_oficina(t) for t in re.findall(r'<a href="#oficina-[a-z0-9-]+">([^<]+)</a>',
+                                                                  " ".join(lineas))]
+    assert repo.consultas == [IUE], "una sola consulta: la del expediente, sin decretos"
+
+
+def test_con_nombre_elegido_el_alta_lo_usa(montar):
+    cliente, repo, bot_repo, _ = montar(repo=RepoFalso(pendiente=pendiente()))
+    r = cliente.post("/alta/verificar/tok", data={"alias": "  El de la casa  "})
+    assert r.status_code == 200
+    assert bot_repo.alias_elegido == "El de la casa"
+
+
+def test_con_el_campo_vacio_va_el_automatico(montar):
+    cliente, repo, bot_repo, _ = montar(repo=RepoFalso(pendiente=pendiente()))
+    assert cliente.post("/alta/verificar/tok", data={"alias": "   "}).status_code == 200
+    assert bot_repo.alias_elegido is None, "sin nombre decide el núcleo, con «Expediente N»"
+    assert textos.ALIAS_AUTOMATICO.format(n=1) == "Expediente 1"
+
+
+@pytest.mark.parametrize("alias, error", [
+    ("Casa", "EDICTOS_ALIAS_REPETIDO"),
+    ("2", "BOT_ALIAS_PARECE_NUMERO"),
+    (IUE, "BOT_ALIAS_PARECE_IUE"),
+])
+def test_un_nombre_invalido_vuelve_a_la_misma_pagina_sin_suscribir(montar, alias, error):
+    """El error en la misma página, con lo escrito y el «sí» para volver a tocar; no se da de alta nada y el pedido sigue
+    vivo."""
+    bot = BotRepoFalso(activas=[{"id": 4, "iue": "otro-expediente", "alias": "casa"}])
+    cliente, repo, bot_repo, _ = montar(repo=RepoFalso(pendiente=pendiente(), usuario=7), bot_repo=bot)
+    r = cliente.post("/alta/verificar/tok", data={"alias": alias})
+    html = r.get_data(as_text=True)
+    assert r.status_code == 409
+    assert dobles.en_html(getattr(textos, error), html)
+    assert dobles.en_html(textos.ALTA_CONFIRMAR_BOTON, html) and 'aria-invalid="true"' in html
+    assert [a for a in bot_repo.altas if a[0] != "token_de_vista"] == []
+    assert ("alta_usada", "tok") not in repo.escrito

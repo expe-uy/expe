@@ -12,10 +12,25 @@
 
      Es el mismo problema que resuelve `reflow` para Telegram. #}
   {{ cuerpo|parrafos }}
+  {# Lo que conviene anotarse antes de tocar el botón, cada cosa con su título: una lista de verdad, que el lector de
+     pantalla anuncia con cuántos elementos tiene. #}
+  {% for l in listas or [] %}
+  <h2>{{ l.titulo }}</h2>
+  {% if l.antes %}<p>{{ l.antes }}</p>{% endif %}
+  <ul>
+    {% for item in l.filas %}<li>{{ item }}</li>{% endfor %}
+  </ul>
+  {% if l.pie %}<p>{{ l.pie }}</p>{% endif %}
+  {% endfor %}
+  {# Borrar todo nombra los derechos en una línea que lleva a /privacidad, donde está el párrafo entero. #}
+  {% if derechos %}<p><a href="{{ derechos.href }}">{{ derechos.texto }}</a></p>{% endif %}
   {# El GET solo muestra esto; ejecuta el POST. En la baja y en apagar los
      edictos, ese POST es también el de `List-Unsubscribe-Post`. #}
-  <form method="post" action="{{ accion }}">
-    <button type="submit" class="boton-accion">{{ boton }}</button>
+  {# Al lado del botón, la salida que no hace nada: lleva a la portada, o a `no_href`. Donde la acción no tiene vuelta (`irreversible`),
+     la salida va llena y el botón solo con borde, para que lo que borra no se vea como cualquier otro paso. #}
+  <form method="post" action="{{ accion }}" class="confirmar__botones">
+    <button type="submit" class="boton-accion{% if irreversible %} secundario{% endif %}">{{ boton }}</button>
+    {% if no %}<a class="boton boton-accion{% if not irreversible %} secundario{% endif %}" href="{{ no_href or '/' }}">{{ no }}</a>{% endif %}
   </form>
   {# Una segunda salida, más grande y más lejos: en la página de la baja,
      borrar todo. Va debajo y con su título, para que no se toque creyendo que

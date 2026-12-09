@@ -2,6 +2,7 @@
 contesta mantenimiento, error o nada. Las respuestas son sintéticas (el texto de la página de
 mantenimiento es el que se vio el 23/10 en la consulta pública; sin datos de nadie)."""
 
+from worker import reglas
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -22,7 +23,7 @@ HTML = f"<!DOCTYPE html><html><body><p>{MANTENIMIENTO}</p><br></body></html>"
 XHTML = f"<html><body><p>{MANTENIMIENTO}</p></body></html>"
 HOY = date(2026, 10, 23)
 EXP = {"id": 7, "iue": "1-12345/2025", "iue_original": "1-12345/2025",
-       "estado": chequeo.ESTADO_OK, "fallos": 0, "estado_avisado_at": None,
+       "estado": reglas.ESTADO_OK, "fallos": 0, "estado_avisado_at": None,
        "ultimo_chequeo_at": datetime(2026, 10, 22, 8, 0),
        "historial_cargado_at": datetime(2026, 10, 22, 8, 0)}
 

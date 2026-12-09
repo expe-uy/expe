@@ -36,10 +36,6 @@ from worker import reglas
 
 log = logging.getLogger("bot")
 
-# El número vive en `politicas.py` porque lo comparten el texto que lo
-# anuncia y el trigger que lo aplica; acá se lo nombra como el resto de la sesión.
-TOPE_EXPEDIENTES = politicas.TOPE_EXPEDIENTES
-
 # El paso de la conversación en que estamos, guardado en `conversaciones`.
 # El SI del reconocimiento y el SI del alta son el mismo comando: sin esto,
 # contestar que sí a "¿lo reconocés?" daría de alta el expediente.
@@ -91,6 +87,16 @@ EXPEDIENTES_MENU = "EXPEDIENTES_MENU"
 # ya se eligió cuál, y es lo que hace que los botones no tengan que repetir el
 # alias. Es un menú y no una pregunta, así que cualquier otra cosa lo descarta.
 EXPEDIENTE_FICHA = "EXPEDIENTE_FICHA"
+# La ayuda: «¿Qué querés hacer?» con cuatro botones. Es un menú y no una pregunta, igual que la lista de
+# expedientes: existe como estado porque los botones salen del estado (`adaptador.botones_pendientes`), y cualquier
+# otra cosa lo descarta.
+AYUDA_MENU = "AYUDA_MENU"
+# Después del nombre del alta, «¿Querés ver cómo está ahora?» con el botón «Ver el expediente», que es el «sí»
+# (manda el enlace a la página). Lleva la suscripción en `eligiendo_id`. Es un ofrecimiento, como `EDICTOS_REENVIAR`:
+# sí lo acepta, no lo cierra, y cualquier otra cosa lo descarta. Solo sale después del nombre del ALTA: la pregunta
+# del nombre del alta lleva la suscripción también en `confirmacion_id` (sin `confirmacion`, así que no es una
+# confirmación), que es lo que la distingue de la de /alias, donde ver el expediente no viene a cuento.
+VER_AHORA = "VER_AHORA"
 
 # --- Compatibilidad con chats anteriores -----------------------------------------
 # Un botón es un mensaje congelado en el tiempo, y una conversación guardada
@@ -116,22 +122,19 @@ _EDICTOS = _EDICTOS_ESCRITOS | {EDICTOS_CONFIRMAR, EDICTOS_MENU, EDICTOS_APAGAR,
                                 EDICTOS_SOBRE_BUSQUEDA, EDICTOS_CUAL,
                                 EDICTOS_REENVIAR, NOMBRES_MENU, NOMBRE_FICHA}
 
-# Los estados del Poder Judicial tienen UNA definición, la del worker, que normaliza tildes, mayúsculas y espacios:
-# una segunda copia que compare exacto diría que no existe un número que sí existe («Datos del Expediente»).
-from worker import reglas as _reglas  # noqa: E402
-
-ESTADO_OK = _reglas.ESTADO_OK
-ESTADO_RESERVA = _reglas.ESTADO_RESERVA
+# Los estados del Poder Judicial tienen UNA definición, la del worker (`worker/reglas.py`), que normaliza tildes,
+# mayúsculas y espacios: una segunda copia que compare exacto diría que no existe un número que sí existe
+# («Datos del Expediente»).
 
 
 def estado_ok(estado):
     """¿El estado que devolvió el web service es «datos del expediente»? Normalizado, como en el worker."""
-    return bool(estado) and _reglas.clasificar_estado(estado) == _reglas.ESTADO_OK
+    return bool(estado) and reglas.clasificar_estado(estado) == reglas.ESTADO_OK
 
 
 def estado_reserva(estado):
     """¿Es «el expediente mantiene reserva»? Normalizado, como en el worker."""
-    return bool(estado) and _reglas.clasificar_estado(estado) == _reglas.ESTADO_RESERVA
+    return bool(estado) and reglas.clasificar_estado(estado) == reglas.ESTADO_RESERVA
 
 
 def _eleccion_escrita(conn, repo, usuario_id, estado, texto):
@@ -168,8 +171,8 @@ def _eleccion_escrita(conn, repo, usuario_id, estado, texto):
 
 # Las preguntas que se contestan sí o no: el reconocimiento y la confirmación
 # del alta, y las dos confirmaciones destructivas.
-_SI_O_NO = frozenset({RECONOCE, "alta", "baja", "borrar", EDICTOS_CONFIRMAR,
-                      EDICTOS_APAGAR})
+_SI_O_NO = frozenset({RECONOCE, "alta", "baja", "borrar", "menos", EDICTOS_CONFIRMAR,
+                      EDICTOS_APAGAR, VER_AHORA})
 
 # El bot pidió el número. Es el
 # único lugar donde un número mal escrito se lee como un intento de alta.
@@ -195,6 +198,7 @@ _PARA_VOLVER = {
     RECONOCE: ("seguir un expediente", "alta"),
     "alta": ("seguir un expediente", "alta"),
     "baja": ("dejar de seguir un expediente", "baja"),
+    "menos": ("recibir menos avisos de un expediente", "menos"),
     "borrar": ("borrar todo", "borrar_todo"),
     PIDIENDO_IUE: ("seguir un expediente", "alta"),
     EDICTOS_APELLIDOS: ("activar el seguimiento de edictos", "vigilar"),
@@ -227,19 +231,21 @@ def _que_pregunta(estado, pendiente):
     return estado.get("eligiendo") or "alta"
 
 
-def _pregunta_de_nuevo(conn, repo, usuario_id, estado, abierta, enlace_pj):
+def _pregunta_de_nuevo(conn, repo, usuario_id, estado, abierta, enlace_pj, enlace_privacidad=None):
     """El mismo texto de la pregunta, para repetirla después de un error."""
     if abierta == "borrar":
-        return _confirmar_borrado(conn, repo, usuario_id)
+        return _confirmar_borrado(conn, repo, usuario_id, enlace_privacidad)
     if abierta == "baja":
         return textos.BOT_BAJA_CONFIRMAR.format(
             alias=repo.alias_de(conn, estado["confirmacion_id"]))
+    if abierta == "menos":
+        return _menos_confirmar(repo.alias_de(conn, estado["confirmacion_id"]))
     return _repetir_pregunta(conn, repo, usuario_id, estado, enlace_pj)
 
 
 def _pregunta_cancelada(accion, comando):
     """El texto de «dejamos de preguntar». El alta suma el camino de quien no sabe dónde está el número."""
-    texto = textos.BOT_PREGUNTA_CANCELADA_ALTA if comando == "alta" else textos.BOT_PREGUNTA_CANCELADA
+    texto = textos.BOT_PREGUNTA_CANCELADA
     return texto.format(accion=accion, comando=comando)
 
 
@@ -270,7 +276,7 @@ def _respuesta_invalida(p, abierta):
     else:
         error = textos.BOT_ELEGI_DE_LA_LISTA
     pregunta = _pregunta_de_nuevo(p.conn, p.repo, p.usuario_id, p.estado,
-                                  abierta, p.enlace_pj)
+                                  abierta, p.enlace_pj, p.enlace_privacidad)
     # Con `marcado.unir` y no con un f-string: la pregunta viene con marcas (la
     # lista de BORRAR TODO lleva el alias en negrita) y una f-string la vuelve
     # texto común, que el canal escapa: la persona leería `<b>Cautelar
@@ -298,8 +304,8 @@ def _item_lista(n, s):
     fecha = fechas.corta(s["ultimo_mov_at"])
     alias = marcado.negrita(s["alias"])
     if fecha is None:
-        return marcado.armar(textos.BOT_LISTA_ITEM_SIN_FECHA, n=n, alias=alias)
-    return marcado.armar(textos.BOT_LISTA_ITEM, n=n, alias=alias, fecha=fecha)
+        return marcado.armar(textos.BOT_LISTA_ITEM_SIN_FECHA, n=n, alias=alias, iue=s["iue"])
+    return marcado.armar(textos.BOT_LISTA_ITEM, n=n, alias=alias, iue=s["iue"], fecha=fecha)
 
 
 def _hoy():
@@ -429,12 +435,12 @@ def direccion_de_sede(conn, sede):
     return sedes.direccion_con_localidad(d)
 
 
-def info_encontrado(datos, fecha, direccion=None):
+def info_encontrado(datos, fecha, direccion=None, parrafos=False):
     """Lo que se encontró, cada dato en su línea: el bloque del paso 1.
 
     Lo usan el bot y la web, así los dos canales muestran lo mismo en el mismo
     orden. La sede va en su línea, con su dirección abajo cuando
-    la tengamos; el fragmento y la fecha, cada uno en la suya.
+    la tengamos; la carátula y la fecha, cada una en la suya.
 
     `direccion` sale de `direccion_de_sede`, sobre la tabla de sedes. Sin
     dirección va solo el nombre: una sede que no mapea no es un error. Y sin
@@ -450,19 +456,22 @@ def info_encontrado(datos, fecha, direccion=None):
     # abreviatura a un nombre inventado.
     sede = "\n".join(l for l in (juzgados.nombre_legible(datos.get("sede")),
                                  direccion) if l)
-    # Por qué está cortada: los tres puntos suspensivos se leen como una
-    # falla nuestra. Va pegada al fragmento, que es lo que explica.
-    lineas = [textos.ENCONTRADO_FRAGMENTO.format(
-        fragmento=datos.get("fragmento") or ""),
-        textos.ENCONTRADO_POR_QUE_CORTADO]
+    # Sin carátula (el WS la mandó vacía) la línea no sale: un «»» vacío se
+    # leería como una falla nuestra.
+    caratula = datos.get("caratula")
+    lineas = [textos.ENCONTRADO_CARATULA.format(caratula=caratula)] if caratula else []
     if fecha:
         lineas.append(textos.ENCONTRADO_ULTIMO.format(fecha=fecha))
     elif datos.get("movimientos_ws") == 0:
         # Solo con el listado vacío. Si trae movimientos y ninguna fecha se
         # pudo leer, decir que no hay sería falso: la línea se omite.
         lineas.append(textos.ENCONTRADO_SIN_MOVIMIENTOS)
-    fragmento = "\n".join(lineas)
-    return f"{sede}\n\n{fragmento}" if sede else fragmento
+    # En el chat (`parrafos=True`), cada dato en su párrafo. Con un renglón de corte la carátula larga
+    # envuelve y «Último movimiento» queda pegado a ella. La web los deja en el mismo <p>, separados por <br>.
+    if parrafos:
+        return "\n\n".join(p for p in (sede, *lineas) if p)
+    bloque = "\n".join(lineas)
+    return "\n\n".join(p for p in (sede, bloque) if p)
 
 
 def _pj_con_texto(plantilla, url):
@@ -484,19 +493,16 @@ def _pj_con_texto(plantilla, url):
 
 
 def _reconoces(iue, enlace_pj):
-    """La pregunta del paso 1, con el camino al Poder Judicial antes.
+    """La pregunta del paso 1, sola: lo de expe primero. El camino al Poder Judicial llega con «No estoy seguro»
+    (`_atender_no`, `BOT_NO_RECONOCE`), que es cuando sirve para salir de dudas.
 
     Una sola función para las dos veces que sale —la primera y cuando se
     repite— porque dos redacciones de la misma pregunta serían dos preguntas,
-    y los botones solo pueden acompañar a una.
+    y los botones solo pueden acompañar a una. Recibe el número y el enlace para que las dos llamadas sigan iguales.
+
+    Antes de la pregunta, qué hace «No estoy seguro»; la pregunta queda al final, pegada a los botones.
     """
-    link = enlace_pj(iue) if (enlace_pj and iue) else None
-    ver = (_pj_con_texto(textos.BOT_RECONOCES_VER_PJ, link) if link
-           else textos.BOT_RECONOCES_VER_PJ_SIN_LINK)
-    # Con `marcado.unir` y no con una f-STRING: `ver` puede ser `Marcado` —lleva
-    # el enlace con texto al Poder Judicial— y una f-string lo aplanaría a texto
-    # común, dejando la etiqueta a la vista.
-    return marcado.unir("\n\n", [ver, textos.BOT_RECONOCES])
+    return f"{textos.BOT_RECONOCES_NO_SEGURO}\n\n{textos.BOT_RECONOCES}"
 
 
 def _repetir_pregunta(conn, repo, usuario_id, estado, enlace_pj=None):
@@ -514,6 +520,9 @@ def _repetir_pregunta(conn, repo, usuario_id, estado, enlace_pj=None):
 
     if eligiendo in _EDICTOS:
         return _edictos_pregunta(conn, repo, usuario_id, estado)
+
+    if eligiendo == VER_AHORA:
+        return textos.BOT_VER_AHORA_PREGUNTA
 
     if eligiendo == comandos.ALIAS and estado.get("eligiendo_id") is not None:
         alias = repo.alias_de(conn, estado["eligiendo_id"])
@@ -548,6 +557,30 @@ def _y(partes):
     return marcado.unir(" y ", [marcado.unir(", ", partes[:-1]), partes[-1]])
 
 
+def _expedientes_que_borra(alias):
+    """La línea de los expedientes, en una sola viñeta y sin repetir la palabra.
+
+    El alias automático ya empieza con «Expediente», y la persona puede elegir
+    uno que también: «El expediente Expediente 1» no. Con alguno así, ese va
+    solo y los demás llevan su «el expediente» cada uno.
+    """
+    repite = [bool(re.match(r"expedientes?\b", a, re.IGNORECASE)) for a in alias]
+    if not any(repite):
+        return marcado.armar(
+            textos.BOT_BORRAR_ITEM_EXPEDIENTE if len(alias) == 1
+            else textos.BOT_BORRAR_ITEM_EXPEDIENTES,
+            alias=_y([marcado.negrita(a) for a in alias]))
+    partes = []
+    for i, (a, r) in enumerate(zip(alias, repite)):
+        plantilla = "{alias}" if r else textos.BOT_BORRAR_ITEM_EXPEDIENTE
+        if i == 0 and r:
+            a = a[0].upper() + a[1:]
+        elif i:
+            plantilla = plantilla[0].lower() + plantilla[1:]
+        partes.append(marcado.armar(plantilla, alias=marcado.negrita(a)))
+    return _y(partes)
+
+
 def _que_borra(activas, nombres=(), con_correo=True):
     """Qué se va a borrar, LISTADO y no contado.
 
@@ -571,11 +604,7 @@ def _que_borra(activas, nombres=(), con_correo=True):
         # Una sola viñeta para los expedientes, en plural cuando son varios.
         # Se arma según cuántos haya, como las demás
         # líneas: nada de «El/Los». El tope es 3, así que la lista es corta.
-        alias = [marcado.negrita(s["alias"]) for s in activas]
-        filas.append(marcado.armar(
-            textos.BOT_BORRAR_ITEM_EXPEDIENTE if len(alias) == 1
-            else textos.BOT_BORRAR_ITEM_EXPEDIENTES,
-            alias=_y(alias)))
+        filas.append(_expedientes_que_borra([s["alias"] for s in activas]))
     # Un renglón por nombre: BORRAR TODO se lleva los dos, y mostrar
     # solo uno —o ninguno, que es lo que daría `seguimiento_edictos`
     # devolviendo None cuando hay varios— sería no decir qué se pierde en la
@@ -611,10 +640,11 @@ def _nombres_completos(conn, repo, usuario_id):
                         for v in repo.nombres_vigilados(conn, usuario_id)) if n]
 
 
-def _confirmar_borrado(conn, repo, usuario_id):
+def _confirmar_borrado(conn, repo, usuario_id, enlace_privacidad=None):
     """La confirmación de BORRAR TODO, una sola vez para los dos caminos que la
     muestran: el primer pedido y la pregunta repetida. Armada con
     `marcado.armar`, que es lo que deja pasar la negrita de la lista."""
+    import audiencias_db
     activas = repo.suscripciones(conn, usuario_id)
     nombres = (_nombres_completos(conn, repo, usuario_id)
                if politicas.EDICTOS_ACTIVO else [])
@@ -626,7 +656,11 @@ def _confirmar_borrado(conn, repo, usuario_id):
     return marcado.armar(
         textos.BOT_BORRAR_CONFIRMAR,
         cuantos=_que_borra(activas, nombres, repo.tiene_correo(conn, usuario_id)),
-        alternativa=" ".join(salidas))
+        # Las audiencias que vienen, para que se las anote antes de borrar; sin ninguna, sin el bloque.
+        audiencias=textos.borrar_audiencias(audiencias_db.del_usuario(conn, usuario_id, _hoy())),
+        # Las salidas y, al final, los derechos en una línea con el enlace a /privacidad, que va siempre.
+        cierre=marcado.unir("\n\n", [*([" ".join(salidas)] if salidas else []),
+                                       textos.borrar_tus_derechos(enlace_privacidad)]))
 
 
 def objetivo(conn, repo, usuario_id, explicito=None):
@@ -878,7 +912,7 @@ def linea_donde_esta(movs, visto_at):
 
 
 def bloque_donde_esta(conn, repo, expediente_id):
-    """Dónde está el expediente y la mención de /ultimos, para el alta.
+    """Dónde está el expediente, con la última revisión, para el alta.
 
     Los movimientos se leen de la BASE, igual que /ultimos, y no de la
     respuesta cruda del Poder Judicial: el alta acaba de guardarlos, y así la
@@ -889,9 +923,7 @@ def bloque_donde_esta(conn, repo, expediente_id):
     """
     movs = repo.dias_con_actividad(conn, expediente_id, politicas.DIAS_ULTIMOS)
     linea = linea_donde_esta(movs, repo.visto_at(conn, expediente_id))
-    if linea is None:
-        return ""
-    return marcado.unir("", [linea, "\n", textos.BOT_ALTA_ULTIMOS, "\n\n"])
+    return "" if linea is None else linea
 
 
 def nombre_del_juzgado(conn, sede):
@@ -910,7 +942,7 @@ def nombre_del_juzgado(conn, sede):
     return juzgados.nombre_completo(fila, sede)
 
 
-def bloque_ultimos_donde_esta(movs, visto_at, linea_caido=""):
+def bloque_ultimos_donde_esta(movs, visto_at, linea_caido="", desaparecido=(False, None)):
     """«Consultado hoy a las HH:MM.» y, pegado abajo, «Está en X desde el
     DD/MM/AAAA.». La hora de la consulta acompaña a la línea que
     afirma dónde está.
@@ -920,6 +952,10 @@ def bloque_ultimos_donde_esta(movs, visto_at, linea_caido=""):
     tenga una o varias. Si el día termina en un decreto, va el recorrido.
     """
     lineas = []
+    if desaparecido[0]:
+        # Dejó de aparecer: «Consultado hoy» y «está en» afirmarían una consulta que no lo trajo. Va lo que pasó y lo último registrado.
+        return marcado.unir("\n", [marcado.negrita(textos.desaparecido_desde(desaparecido[1])), textos.DESAPARECIDO_QUE_HACER,
+                                    textos.DESAPARECIDO_LO_ULTIMO])
     if visto_at is not None:
         lineas.append(marcado.cursiva(textos.visto(visto_at, ultimos=True)))
     # Con el Poder Judicial caído, la línea que lo dice va pegada a la marca de la consulta.
@@ -1017,7 +1053,7 @@ def listar_ultimos_dias(conn, repo, sus, enlace=None, refrescar_pj=None,
     partes += lineas_abogados(traido)
     visto_at = repo.visto_at(conn, sus["expediente_id"])
     bloque = bloque_ultimos_donde_esta(
-        movs, visto_at, fuentes_pj.linea(conn, fuentes_pj.EXPEDIENTES, visto_at))
+        movs, visto_at, fuentes_pj.linea(conn, fuentes_pj.EXPEDIENTES, visto_at), repo.desaparecido(conn, sus["expediente_id"]))
     if bloque:
         partes.append(bloque)
     # Una sola lista cronológica: movimientos, resoluciones y edictos
@@ -1056,15 +1092,14 @@ def pedir_consulta(conn, repo, suscripcion_id):
     return textos.BOT_CONSULTA_ANOTADA
 
 
-def _fragmento(caratula):
-    """Los primeros caracteres de la carátula, con el HTML sacado.
+def _caratula(caratula):
+    """La carátula entera, con el HTML sacado.
 
     El WS la devuelve con `<br>` crudos. Si viene vacía, devuelve
     vacío: no se inventa un "sin datos" que ocupe el lugar de lo que servía
-    para reconocer el expediente.
+    para reconocer el expediente, y la línea no sale.
     """
-    limpio = " ".join(re.sub(r"<[^>]+>", " ", caratula or "").split())
-    return limpio[:textos.LARGO_FRAGMENTO]
+    return " ".join(re.sub(r"<[^>]+>", " ", caratula or "").split())
 
 
 def datos_del_expediente(consultar_ws, iue):
@@ -1087,15 +1122,10 @@ def datos_del_expediente(consultar_ws, iue):
         # lo único que distingue un listado vacío de uno que no pudimos leer.
         "movimientos_ws": len(movs),
         "iue": datos.get("iue_consultada") or iue,
-        # El fragmento, no la carátula. El recorte se hace acá, en el borde:
-        # el núcleo nunca recibe los nombres completos ni la materia, solo los
-        # primeros `textos.LARGO_FRAGMENTO` caracteres, que son los que van a salir a la pantalla.
-        # Corte fijo y sin heurística. A veces no muestra un nombre
-        # (la del exhorto arranca con el nombre del juzgado)
-        # y está bien: quien no reconoce nada contesta que no está seguro y va
-        # al PJ a ver la carátula entera. El fragmento no tiene que acertar
-        # siempre porque ese paso existe.
-        "fragmento": _fragmento(datos.get("caratula")),
+        # La carátula entera: sale solo en la pantalla
+        # «¿Es tu expediente?», después de probar el canal, y no se guarda: vive
+        # en esta respuesta y en el mensaje que la muestra.
+        "caratula": _caratula(datos.get("caratula")),
         # Cuántos pedidos le hizo al PJ esta consulta, para contarlos.
         "pedidos": datos.get("pedidos", 1),
         # Las filas ya traducidas, no la respuesta cruda: el núcleo tampoco ve
@@ -1138,26 +1168,26 @@ class Pedido:
     # Si el texto vino con barra o desde un botón. El «sí» del alta lo necesita para guardar como
     # opt-in el texto del botón y no «SI».
     explicito: bool = False
+    # El enlace a la página de términos de uso, que arma el adaptador como el de privacidad.
+    enlace_terminos: object = None
 
 
 def _atender_audiencias(p):
-    """AUDIENCIAS: las audiencias que los decretos convocan, con alias, fecha, hora y el decreto que las citó. Sin IUE ni carátula."""
+    """AUDIENCIAS: las audiencias que los decretos convocan, con alias, número, fecha, hora y el decreto que las citó. Sin carátula."""
     import audiencias_db
     return textos.audiencias_lista(audiencias_db.del_usuario(p.conn, p.usuario_id, _hoy()))
 
 
 def _atender_ayuda(p):
-    """La lista de comandos."""
-    return ayuda_marcada()
+    """«¿Qué querés hacer?», la lista de comandos y los botones que arma el adaptador desde `AYUDA_MENU`."""
+    p.repo.guardar_estado(p.conn, p.usuario_id, eligiendo=AYUDA_MENU)
+    return ayuda()
 
 
-def ayuda_marcada():
-    """`textos.BOT_AYUDA` con los títulos de los bloques en negrita y
-    subrayados, y nada más. El texto es el mismo: el menú de Telegram sale de la
-    constante."""
-    ayuda = marcado.unir("\n", [marcado.negrita(marcado.subrayado(l)) if l in textos.AYUDA_TITULOS else l
-                                for l in textos.BOT_AYUDA.split("\n")])
-    return con_entorno(ayuda)
+def ayuda():
+    """El texto de la ayuda: qué es expe en una línea, la pregunta de los botones y la lista de comandos (la misma del
+    menú de Telegram: quien no encuentra el menú la ve acá, B1131), con la línea del banco de pruebas si este es el banco."""
+    return con_entorno(f"{textos.BOT_AYUDA_QUE_ES}\n\n{textos.BOT_AYUDA}\n\n{textos.BOT_COMANDOS}")
 
 
 def con_entorno(texto):
@@ -1186,6 +1216,14 @@ def _atender_alta(p):
     return textos.BOT_ALTA_SIN_NUMERO
 
 
+def bienvenida(conn, repo, usuario_id, texto):
+    """`/start`: a quien ya sigue expedientes, su lista con un saludo; a quien no, el pedido del número."""
+    if repo.suscripciones(conn, usuario_id):
+        lista = responder(conn, repo, usuario_id, "EXPEDIENTES", None, explicito=True)
+        return con_entorno(marcado.unir("\n\n", [textos.BOT_HOLA_DE_NUEVO, lista]))
+    return pedir_numero(conn, repo, usuario_id, texto)
+
+
 def pedir_numero(conn, repo, usuario_id, texto):
     """La bienvenida, anotando que el bot está pidiendo el número.
 
@@ -1208,7 +1246,7 @@ def _atender_iue(p):
 
     # Cada número es una consulta al PJ, y el tope de 3 frena altas, no
     # consultas: sin un tope propio, una sola cuenta podría recorrer números
-    # y ver sede, fecha y fragmento de cada uno, aun siguiendo ya tres.
+    # y ver sede, fecha y carátula de cada uno, aun siguiendo ya tres.
     if pj_cortado(consultar):
         return textos.BOT_PJ_SIN_RESPUESTA
     bloqueo = topes.permitir_consulta(conn, usuario_id)
@@ -1230,11 +1268,11 @@ def _atender_iue(p):
         return (_pj_con_texto(textos.BOT_NO_ENCONTRADO, link) if link
                 else textos.BOT_NO_ENCONTRADO_SIN_LINK)
 
-    # El fragmento y la pregunta de reconocimiento, «¿Es el que estás
+    # La carátula y la pregunta de reconocimiento, «¿Es el que estás
     # buscando?»: el «sí» a esa pregunta es el que da de alta (`_atender_si`).
     info = (f"{textos.BOT_ENCONTRADO_TITULO}\n\n"
             + info_encontrado(datos, fechas.corta(datos.get("ultimo_mov_at")),
-                              direccion_de_sede(conn, datos.get("sede"))))
+                              direccion_de_sede(conn, datos.get("sede")), parrafos=True))
 
     # Si ya lo sigue, se dice acá y no después de las dos preguntas del
     # reconocimiento. Como con el tope, la consulta se contesta igual y lo que no se
@@ -1252,8 +1290,11 @@ def _atender_iue(p):
 
     # La consulta puntual no consume cupo, así que se responde igual; lo
     # que no se ofrece es seguirlo.
-    if len(suscripciones) >= TOPE_EXPEDIENTES:
-        return f"{info}\n\n{textos.BOT_TOPE.format(tope=TOPE_EXPEDIENTES)}"
+    if len(suscripciones) >= politicas.TOPE_EXPEDIENTES:
+        # Con la elección de BAJA abierta: el adaptador pone un botón por expediente, y cada uno pide la
+        # confirmación de siempre.
+        repo.guardar_estado(conn, usuario_id, eligiendo=comandos.BAJA)
+        return f"{info}\n\n{textos.BOT_TOPE.format(tope=politicas.TOPE_EXPEDIENTES)}"
 
     # `eligiendo` marca en qué paso estamos. Sin esto, el SI del
     # reconocimiento y el SI del alta son el mismo comando y darían de
@@ -1276,6 +1317,8 @@ def _atender_si(p):
     consultar = p.consultar
     if eleccion_vigente(estado) == EDICTOS_CONFIRMAR:
         return _edictos_confirmado(p)
+    if eleccion_vigente(estado) == VER_AHORA:
+        return _ver_ahora(p)
     if eleccion_vigente(estado) == EDICTOS_APAGAR:
         return _edictos_apagado(p)
     if eleccion_vigente(estado) == EDICTOS_SOBRE_BUSQUEDA:
@@ -1292,6 +1335,8 @@ def _atender_si(p):
     if not _en_el_alta(estado):
         if pendiente == "baja":
             return _dar_de_baja(conn, repo, usuario_id, estado["confirmacion_id"])
+        if pendiente == "menos":
+            return _bajar_a_menos(conn, repo, usuario_id, estado["confirmacion_id"])
         return textos.BOT_NADA_QUE_CONFIRMAR
     iue = estado["iue_pendiente"]
     if not iue:
@@ -1325,8 +1370,8 @@ def _atender_si(p):
                           datos.get("movimientos") or [])
     except psycopg.errors.CheckViolation:
         # El tope de 3 lo impone el trigger, no este código.
-        repo.guardar_estado(conn, usuario_id)
-        return textos.BOT_TOPE.format(tope=TOPE_EXPEDIENTES)
+        repo.guardar_estado(conn, usuario_id, eligiendo=comandos.BAJA)
+        return textos.BOT_TOPE.format(tope=politicas.TOPE_EXPEDIENTES)
     repo.guardar_estado(conn, usuario_id)
     if nueva is None:
         # Ya la está siguiendo. El alias sale de la lista de activas, y
@@ -1346,20 +1391,51 @@ def _atender_si(p):
     # sigue ahora, no cuántos seguía antes de este.
     subs = repo.suscripciones(conn, usuario_id)
     expediente_id = next(s["expediente_id"] for s in subs if s["id"] == nueva["id"])
-    # Una sola promesa de aviso, la de {avisos}. El alta dice que miramos los
-    # edictos, que llegan por defecto; sin el seguimiento de edictos prendido, la
-    # promesa es solo de movimientos.
-    avisos = (textos.BOT_ALTA_EDICTOS if politicas.EDICTOS_ACTIVO
-              else textos.BOT_ALTA_AVISOS)
-    hecha = marcado.armar(textos.BOT_ALTA_HECHA, n=len(subs),
-                          tope=TOPE_EXPEDIENTES, avisos=avisos,
-                          donde=bloque_donde_esta(conn, repo, expediente_id))
+    # El cupo, solo cuando queda un lugar.
+    cupo = (textos.BOT_ALTA_QUEDA_UNO.format(tope=politicas.TOPE_EXPEDIENTES)
+            if politicas.TOPE_EXPEDIENTES - len(subs) == 1 else "")
+    promesa = (textos.BOT_ALTA_HECHA + " " + textos.BOT_ALTA_EDICTOS if politicas.EDICTOS_ACTIVO
+               else textos.BOT_ALTA_HECHA)
+    hecha = marcado.unir("\n\n", [p for p in (promesa,
+                                               bloque_donde_esta(conn, repo, expediente_id), cupo) if p])
     # El alta termina preguntando el nombre, con el estado ALIAS abierto sobre la suscripción nueva:
     # lo que escriba es el nombre (`responder` lo convierte en `ALIAS …`), un comando lo descarta y queda el
     # automático, y la pregunta vence a los diez minutos.
+    # `confirmacion_id` marca que es la pregunta del ALTA: con el nombre puesto, se ofrece ver el expediente.
     repo.guardar_estado(conn, usuario_id, eligiendo=comandos.ALIAS,
-                        eligiendo_id=nueva["id"])
+                        eligiendo_id=nueva["id"], confirmacion_id=nueva["id"])
     return marcado.unir("\n\n", [hecha, textos.BOT_ALTA_ALIAS_PREGUNTA.format(alias=nueva["alias"])])
+
+
+def _alias_del_alta(estado, suscripcion_id):
+    """Si la pregunta del nombre que estaba abierta es la del final del alta, para esa suscripción."""
+    return (eleccion_vigente(estado) == comandos.ALIAS
+            and not estado.get("confirmacion")
+            and estado.get("eligiendo_id") is not None
+            and estado.get("eligiendo_id") == estado.get("confirmacion_id") == suscripcion_id)
+
+
+def _y_ver_ahora(conn, repo, usuario_id, recibo, suscripcion_id):
+    """El recibo del nombre del alta y, detrás, «¿Querés ver cómo está ahora?», con la pregunta abierta."""
+    repo.guardar_estado(conn, usuario_id, eligiendo=VER_AHORA, eligiendo_id=suscripcion_id)
+    return f"{recibo}\n\n{textos.BOT_VER_AHORA_PREGUNTA}"
+
+
+def _ver_ahora(p):
+    """El «sí» a «¿Querés ver cómo está ahora?»: el enlace a la página del expediente, el mismo /v/<token> de los
+    avisos, con qué se ve ahí. La segunda oración, solo con el resumen en lenguaje llano prendido."""
+    conn, repo, usuario_id = p.conn, p.repo, p.usuario_id
+    sus_id = p.estado.get("eligiendo_id")
+    repo.guardar_estado(conn, usuario_id)
+    # La suscripción tiene que seguir activa y ser de esta persona: entre la pregunta y el botón pudo darla de baja.
+    if not any(s["id"] == sus_id for s in repo.suscripciones(conn, usuario_id)):
+        return textos.BOT_NADA_QUE_CONFIRMAR
+    if not p.enlace_vista:
+        return textos.BOT_VER_DESPUES
+    linea = textos.BOT_VER_AHORA_ENLACE
+    if politicas.LLANO_IA_ACTIVO:
+        linea += " " + textos.BOT_VER_AHORA_IA
+    return f"{p.enlace_vista(sus_id, '')}\n\n{linea}"
 
 
 def _en_el_alta(estado):
@@ -1383,8 +1459,20 @@ def _atender_no(p):
         # dice cómo queda, que es lo único que la persona quiere saber.
         alias = repo.alias_de(conn, estado["eligiendo_id"])
         repo.guardar_estado(conn, usuario_id)
-        return (textos.BOT_ALIAS_DEJADO.format(alias=alias) if alias
-                else textos.BOT_NADA_QUE_CONFIRMAR)
+        if not alias:
+            return textos.BOT_NADA_QUE_CONFIRMAR
+        recibo = _con_que_sigue(textos.BOT_ALIAS_DEJADO, alias)
+        if _alias_del_alta(estado, estado["eligiendo_id"]):
+            return _y_ver_ahora(conn, repo, usuario_id, recibo, estado["eligiendo_id"])
+        return recibo
+    if eleccion_vigente(estado) == VER_AHORA:
+        # «No» a ver el expediente: queda todo como está, y se dice cómo verlo después.
+        repo.guardar_estado(conn, usuario_id)
+        return textos.BOT_VER_DESPUES
+    # El «Cancelar» de la pregunta del número: el estado ya lo limpió el despacho, que suelta toda pregunta que no
+    # se contesta sí o no.
+    if eleccion_vigente(estado) == PIDIENDO_IUE:
+        return textos.BOT_ALTA_CANCELADA
     if eleccion_vigente(estado) in (EDICTOS_CONFIRMAR, EDICTOS_APAGAR,
                                     EDICTOS_SOBRE_BUSQUEDA, EDICTOS_APELLIDOS,
                                     EDICTOS_NOMBRES, EDICTOS_ALIAS):
@@ -1421,6 +1509,10 @@ def _atender_no(p):
     if pendiente == "baja":
         repo.guardar_estado(conn, usuario_id)
         return textos.BOT_BAJA_CANCELADA
+    if pendiente == "menos":
+        alias = repo.alias_de(conn, estado["confirmacion_id"])
+        repo.guardar_estado(conn, usuario_id)
+        return textos.BOT_MENOS_CANCELADO.format(alias=alias)
     # Sin nada pendiente, el «no» no tiene a qué contestar.
     return textos.BOT_NADA_QUE_CONFIRMAR
 
@@ -1436,6 +1528,11 @@ def _atender_que_es(p):
 def _atender_privacidad(p):
     """El enlace a la página de privacidad, no la lista (un solo lugar para lo que se guarda y sus plazos)."""
     return textos.privacidad(p.enlace_privacidad)
+
+
+def _atender_terminos(p):
+    """El enlace a la página de términos de uso, como `/privacidad`."""
+    return textos.terminos(p.enlace_terminos)
 
 
 def _atender_lista(p):
@@ -1476,15 +1573,54 @@ def _ficha_expediente(p, sus):
     conn, repo, usuario_id = p.conn, p.repo, p.usuario_id
     repo.guardar_estado(conn, usuario_id, eligiendo=EXPEDIENTE_FICHA,
                         eligiendo_id=sus["id"])
-    fecha = fechas.corta(sus["ultimo_mov_at"])
     lineas = [marcado.subrayado(marcado.negrita(sus["alias"])), ""]
-    if fecha is not None:
-        lineas.append(marcado.armar(textos.BOT_EXPEDIENTE_FICHA_MOVIMIENTO, fecha=fecha))
+    que_paso = _ficha_que_paso(conn, repo, sus["expediente_id"])
+    if que_paso:
+        lineas += que_paso
+    else:
+        # Sin movimientos en la base (un expediente que entró sin consulta, hasta la primera corrida) queda la
+        # fecha sola, como antes.
+        fecha = fechas.corta(sus["ultimo_mov_at"])
+        if fecha is not None:
+            lineas.append(marcado.armar(textos.BOT_EXPEDIENTE_FICHA_MOVIMIENTO, fecha=fecha))
     if politicas.EDICTOS_ACTIVO:
         # Qué hacemos con este expediente, y no en qué estado está un
         # interruptor: seguir un expediente es todo.
         lineas.append(textos.BOT_EXPEDIENTE_FICHA_AVISOS)
     return marcado.unir("\n", lineas)
+
+
+def _ficha_que_paso(conn, repo, expediente_id):
+    """Qué fue el último día y dónde está, para la ficha. Lista de renglones, vacía sin movimientos.
+
+    De la BASE, como el alta (`bloque_donde_esta`): abrir la ficha no le pide nada al Poder Judicial. La línea de
+    dónde está es la misma del alta; debajo, qué es cada oficina que nombra, con la misma selección del aviso
+    (`dias.explicaciones_del_aviso`: sin las que hablan de un plazo, que quedan en la página). Si el último día
+    trajo una resolución, va primero: es lo que la persona quiere saber de ese día.
+    """
+    movs = repo.dias_con_actividad(conn, expediente_id, politicas.DIAS_ULTIMOS)
+    if not movs:
+        return []
+    renglones = []
+    jornadas = dias.agrupar(movs, "MAS", actual=dias.donde_esta(movs))
+    ultimo = jornadas[0] if jornadas else None
+    if ultimo is not None and ultimo.decretos:
+        n = len(ultimo.decretos)
+        plantilla = (textos.BOT_EXPEDIENTE_FICHA_RESOLUCION if n == 1
+                     else textos.BOT_EXPEDIENTE_FICHA_RESOLUCIONES)
+        renglones.append(marcado.armar(plantilla, fecha=fechas.corta(ultimo.fecha), n=n,
+                                       boton=textos.BOTON_EXPEDIENTE_MOVIMIENTOS))
+    linea = linea_donde_esta(movs, repo.visto_at(conn, expediente_id))
+    if linea is not None:
+        renglones.append(linea)
+        # Las oficinas que nombra esa línea, elegidas como ella: dónde está, y si no hay un lugar, el recorrido.
+        donde = dias.donde_esta(movs)
+        paso = None if donde else dias.paso_por(movs)
+        nombrados = [donde[0]] if donde else (paso[0] if paso else [])
+        renglones += [marcado.armar(textos.OFICINA_EXPLICADA, oficina=marcado.negrita(nombre),
+                                    explicacion=dias.en_minuscula(explicacion))
+                      for nombre, explicacion in dias.explicaciones_del_aviso(nombrados)]
+    return renglones
 
 
 def _atender_ver_expediente(p):
@@ -1520,12 +1656,35 @@ def _atender_nivel(p):
         sus, error = objetivo_pedido(conn, repo, usuario_id, cmd)
     if error:
         return error
+    # El BOTÓN «Menos avisos» (el de la ficha y el del aviso, y el de «¿de cuál?») pregunta antes, diciendo qué
+    # sigue llegando; el «Sí» vuelve por acá con la misma suscripción, como el de la baja, y ahí cambia. Se compara
+    # contra `confirmacion_id`: una pregunta armada para otro expediente no se dispara con este botón. Si ya recibe
+    # menos, no hay nada que perder y no se pregunta. Escrito, `/menos` cambia de una: la persona eligió el comando.
+    if (cmd.nombre == comandos.MENOS and suscripcion_id is not None and sus.get("nivel") != comandos.MENOS
+            and not (confirmacion_vigente(conn, repo, p.estado) == "menos"
+                     and p.estado.get("confirmacion_id") == sus["id"])):
+        repo.guardar_estado(conn, usuario_id, confirmacion="menos", confirmacion_id=sus["id"])
+        return _menos_confirmar(sus["alias"])
+    if cmd.nombre == comandos.MENOS:
+        return _bajar_a_menos(conn, repo, usuario_id, sus["id"], sus["alias"])
     repo.guardar_estado(conn, usuario_id)
     repo.cambiar_nivel(conn, sus["id"], cmd.nombre)
-    if cmd.nombre == comandos.MAS:
-        return textos.BOT_NIVEL_MAS.format(alias=sus["alias"])
+    return textos.BOT_NIVEL_MAS.format(alias=sus["alias"])
+
+
+def _menos_confirmar(alias):
+    """La pregunta del botón «Menos avisos», con lo que MENOS sigue avisando armado desde la tabla de niveles."""
+    return textos.BOT_MENOS_CONFIRMAR.format(alias=alias, avisa=reglas.lo_que_avisa(reglas.MENOS))
+
+
+def _bajar_a_menos(conn, repo, usuario_id, suscripcion_id, alias=None):
+    """Baja el nivel a MENOS y devuelve el recibo, con la vuelta a la vista."""
+    repo.guardar_estado(conn, usuario_id)
+    repo.cambiar_nivel(conn, suscripcion_id, comandos.MENOS)
+    if alias is None:
+        alias = repo.alias_de(conn, suscripcion_id)
     # El recibo nombra lo que MENOS avisa de verdad, armado desde la tabla de niveles.
-    return textos.BOT_NIVEL_MENOS.format(alias=sus["alias"], avisa=reglas.lo_que_avisa(reglas.MENOS))
+    return textos.BOT_NIVEL_MENOS.format(alias=alias, avisa=reglas.lo_que_avisa(reglas.MENOS))
 
 
 def _atender_alias(p):
@@ -1590,7 +1749,15 @@ def _atender_alias(p):
         return textos.EDICTOS_ALIAS_REPETIDO
     repo.guardar_estado(conn, usuario_id)
     repo.poner_alias(conn, sus["id"], nuevo_alias)
-    return textos.BOT_ALIAS_PUESTO.format(alias=nuevo_alias)
+    recibo = _con_que_sigue(textos.BOT_ALIAS_PUESTO, nuevo_alias)
+    if _alias_del_alta(estado, sus["id"]):
+        return _y_ver_ahora(conn, repo, usuario_id, recibo, sus["id"])
+    return recibo
+
+
+def _con_que_sigue(plantilla, alias):
+    """El recibo del nombre y, detrás, qué sigue: «Te escribimos por acá cuando haya novedades.»."""
+    return f"{plantilla.format(alias=alias)} {textos.BOT_ALIAS_QUE_SIGUE}"
 
 
 def _atender_baja(p):
@@ -1745,7 +1912,7 @@ def _atender_borrar(p):
     repo.guardar_estado(conn, usuario_id,
                         iue_pendiente=estado["iue_pendiente"],
                         confirmacion="borrar")
-    return _confirmar_borrado(conn, repo, usuario_id)
+    return _confirmar_borrado(conn, repo, usuario_id, p.enlace_privacidad)
 
 
 def _sin_comando(p):
@@ -1767,6 +1934,7 @@ _ATENCION = {
     comandos.NO: _atender_no,
     comandos.QUE_ES: _atender_que_es,
     comandos.PRIVACIDAD: _atender_privacidad,
+    comandos.TERMINOS: _atender_terminos,
     comandos.LISTA: _atender_lista,
     comandos.VER_EXPEDIENTE: _atender_ver_expediente,
     comandos.MAS: _atender_nivel,
@@ -2037,6 +2205,16 @@ def _edictos_tope(conn, repo, usuario_id, ahora=None):
         fecha=fechas.corta(libre.astimezone(politicas.TZ)))
 
 
+def tope_de_cambios(conn, repo, usuario_id):
+    """El texto del tope de cambios para quien anotó un nombre y no se pudo.
+
+    `_edictos_tope` arma la fecha desde lo guardado; si no diera nada (otra
+    sesión liberó un cambio en el medio), queda la misma oración sin fecha.
+    """
+    return (_edictos_tope(conn, repo, usuario_id)
+            or textos.EDICTOS_TOPE_CAMBIOS.split(" Podrás")[0])
+
+
 def _atender_edictos_expediente(p):
     """Un botón o un comando del interruptor de edictos por expediente, de un
     chat anterior (compatibilidad con chats anteriores).
@@ -2072,6 +2250,29 @@ def _lista_nombres(p):
     filas = [marcado.armar("{n}. {alias}", n=i, alias=marcado.negrita(v["alias"]))
              for i, v in enumerate(vigilados, 1)]
     return marcado.unir("\n", [marcado.subrayado(textos.EDICTOS_LISTA), "", *filas])
+
+
+def alias_de_expediente(conn, repo, usuario_id, texto, excluir=None):
+    """(alias, error) del nombre que la persona le pone a un expediente al darlo de alta por correo; alias None si lo dejó
+    vacío, y entonces va el automático.
+
+    Las reglas son las del comando ALIAS del bot, con sus mismas piezas: no puede parecer un número de la lista
+    (`comandos.parece_posicion`), no puede llevar un número de expediente (`comandos.contiene_iue`: el alias viaja en
+    los avisos y la IUE nunca) y no puede repetir el de otro expediente de la cuenta (`repo.por_alias`, sin distinguir
+    mayúsculas). `usuario_id` None es una cuenta que todavía no existe: no tiene nada que repetir. `excluir` es el
+    expediente que se renombra: dejarle el mismo nombre no es repetir otro.
+    """
+    alias = "".join(c for c in (texto or "") if c.isprintable()).strip()[:politicas.MAX_ALIAS].strip()
+    if not alias:
+        return None, None
+    if comandos.parece_posicion(alias):
+        return alias, textos.BOT_ALIAS_PARECE_NUMERO
+    if comandos.contiene_iue(alias):
+        return alias, textos.BOT_ALIAS_PARECE_IUE
+    otro = repo.por_alias(conn, usuario_id, alias) if usuario_id is not None else None
+    if otro is not None and otro["id"] != excluir:
+        return alias, textos.EDICTOS_ALIAS_REPETIDO
+    return alias, None
 
 
 def alias_valido(conn, repo, usuario_id, texto, excluir=None):
@@ -2234,6 +2435,28 @@ def _atender_vigilar(p):
     return textos.EDICTOS_PREGUNTA_APELLIDOS
 
 
+def edictos_con_nombre(conn, repo, usuario_id, apellidos, nombres):
+    """El nombre que llegó por un código de la web: sigue la máquina de `/edictos`, sin pedir de nuevo lo ya escrito.
+
+    Pasa por los mismos frenos que el camino escrito (el interruptor, el tope de nombres y el nombre ya vigilado), y el «Sí» de la
+    confirmación es el de siempre, así que la búsqueda y el seguimiento cuentan en todos los topes de R8 (`activar_edictos`) igual
+    que si la persona hubiera escrito el nombre. Lo único que se salta es repetir las dos preguntas del nombre.
+    """
+    if not politicas.EDICTOS_ACTIVO:
+        return textos.BOT_NO_ENTENDI
+    tope = _tope_nombres(conn, repo, usuario_id)
+    if tope:
+        repo.guardar_estado(conn, usuario_id)
+        return tope
+    if repo.ya_vigila_el_nombre(conn, usuario_id, apellidos, nombres):
+        repo.guardar_estado(conn, usuario_id)
+        return textos.EDICTOS_YA_VIGILADO
+    datos = {"modo": "activar", "apellidos": apellidos, "nombres": nombres}
+    repo.guardar_estado(conn, usuario_id, eligiendo=EDICTOS_ALIAS,
+                        eligiendo_arg=json.dumps(datos, ensure_ascii=False))
+    return textos.EDICTOS_PREGUNTA_ALIAS
+
+
 def _seguimiento_en_curso(conn, repo, usuario_id, estado):
     """La fila de nombre de la que habla una conversación de edictos, o None.
 
@@ -2391,8 +2614,11 @@ def _edictos_confirmado(p):
             return tope
         if not quedan:
             return _sin_cupo(conn, repo, usuario_id, seg, libre)
-        repo.activar_edictos(conn, usuario_id, datos["apellidos"],
-                             datos["nombres"], True, solo_busqueda=True)
+        try:
+            repo.activar_edictos(conn, usuario_id, datos["apellidos"],
+                                 datos["nombres"], True, solo_busqueda=True)
+        except repositorio.TopeDeCambios:
+            return tope_de_cambios(conn, repo, usuario_id)
         _disparar_busqueda()
         # Lo mismo que en el alta del seguimiento: con el archivo a
         # medias la búsqueda no arranca, y decir «te escribimos cuando la
@@ -2440,9 +2666,11 @@ def _edictos_confirmado(p):
         # falta una pregunta: se vuelve a pedir el alias.
         _edictos_guardar(p, EDICTOS_ALIAS, datos)
         return textos.EDICTOS_ALIAS_REPETIDO
-    return _TEXTO_ACTIVADO[edictos_activar(conn, repo, usuario_id,
-                                           datos["apellidos"], datos["nombres"],
-                                           alias=alias)]
+    estado = edictos_activar(conn, repo, usuario_id, datos["apellidos"],
+                             datos["nombres"], alias=alias)
+    if estado == ACTIVADO_TOPE_CAMBIOS:
+        return tope_de_cambios(conn, repo, usuario_id)
+    return _TEXTO_ACTIVADO[estado]
 
 
 # Los cuatro estados de una activación. La activación
@@ -2455,6 +2683,8 @@ ACTIVADO_SIN_ARCHIVO, ACTIVADO_DEMORADO = "sin_archivo", "demorado"
 # decisión siga viviendo una sola vez: el bot y la página del enlace
 # dicen lo mismo sin repetir la lógica.
 ACTIVADO_YA_VIGILADO = "ya_vigilado"
+# Dejó de vigilar un nombre y ya usó los cambios de la ventana.
+ACTIVADO_TOPE_CAMBIOS = "tope_cambios"
 _TEXTO_ACTIVADO = {
     ACTIVADO: textos.EDICTOS_ACTIVADO,
     ACTIVADO_SOLO_NUEVAS: textos.EDICTOS_ACTIVADO_SOLO_NUEVAS,
@@ -2483,6 +2713,8 @@ def edictos_activar(conn, repo, usuario_id, apellidos, nombres, alias=None):
         # La red del unique, y lo que sube es una excepción SIN DATOS: la de
         # psycopg trae el nombre en su `DETAIL` y no puede llegar a un log (R8).
         return ACTIVADO_YA_VIGILADO
+    except repositorio.TopeDeCambios:
+        return ACTIVADO_TOPE_CAMBIOS
     if con_rastreo:
         _disparar_busqueda()
     if not con_rastreo:
@@ -2677,7 +2909,7 @@ _ATENCION[comandos.BORRAR_NOMBRE] = _atender_borrar_nombre
 def responder(conn, repo, usuario_id, texto, consultar, suscripcion_id=None,
               enlace_vista=None, enlace_pj=None, refrescar_pj=None,
               enlace_edicto=None,
-              explicito=False, enlace_preguntas=None, enlace_privacidad=None):
+              explicito=False, enlace_preguntas=None, enlace_privacidad=None, enlace_terminos=None):
     """Devuelve el texto de la respuesta. `consultar(iue)` pega al WS del PJ.
 
     `suscripcion_id` es para los botones de Telegram: el `callback_data` del
@@ -2701,7 +2933,8 @@ def responder(conn, repo, usuario_id, texto, consultar, suscripcion_id=None,
 
     p = Pedido(conn, repo, usuario_id, texto, cmd, estado, pendiente,
                consultar, suscripcion_id, enlace_vista, enlace_edicto,
-               enlace_pj, refrescar_pj, enlace_preguntas, enlace_privacidad, explicito)
+               enlace_pj, refrescar_pj, enlace_preguntas, enlace_privacidad, explicito,
+               enlace_terminos=enlace_terminos)
 
     # --- Una pregunta abierta: la misma regla para todas ---------
     # Con una pregunta abierta, la misma regla para todas:
@@ -2729,7 +2962,8 @@ def responder(conn, repo, usuario_id, texto, consultar, suscripcion_id=None,
                          enlace_vista=enlace_vista, enlace_pj=enlace_pj,
                          enlace_edicto=enlace_edicto,
                          refrescar_pj=refrescar_pj, explicito=True,
-                         enlace_preguntas=enlace_preguntas, enlace_privacidad=enlace_privacidad)
+                         enlace_preguntas=enlace_preguntas, enlace_privacidad=enlace_privacidad,
+                         enlace_terminos=enlace_terminos)
 
     # /Edictos esperando los apellidos o los nombres: igual que ALIAS, todo
     # texto escrito sin barra es la respuesta, aunque se lea como un comando
@@ -2748,7 +2982,7 @@ def responder(conn, repo, usuario_id, texto, consultar, suscripcion_id=None,
     # entran a `_PARA_VOLVER` (un menú no se repite), así que dejarlos abiertos
     # haría reventar el bot con un `KeyError` al segundo texto cualquiera.
     if abierta in (EXPEDIENTES_MENU, EDICTOS_EXPEDIENTE_MENU, EXPEDIENTE_FICHA,
-                   NOMBRES_MENU, NOMBRE_FICHA):
+                   NOMBRES_MENU, NOMBRE_FICHA, AYUDA_MENU):
         repo.guardar_estado(conn, usuario_id)
         abierta = None
 
@@ -2756,6 +2990,10 @@ def responder(conn, repo, usuario_id, texto, consultar, suscripcion_id=None,
     # es un botón al lado de una respuesta. Cualquier otra cosa lo
     # descarta, así no queda colgado del mensaje siguiente.
     if abierta == EDICTOS_REENVIAR and cmd.nombre != comandos.BUSCAR_EDICTOS:
+        repo.guardar_estado(conn, usuario_id)
+        abierta = None
+    # «¿Querés ver cómo está ahora?», lo mismo: sí o no la contestan, cualquier otra cosa la descarta.
+    if abierta == VER_AHORA and cmd.nombre not in (comandos.SI, comandos.NO):
         repo.guardar_estado(conn, usuario_id)
         abierta = None
 
@@ -2772,6 +3010,10 @@ def responder(conn, repo, usuario_id, texto, consultar, suscripcion_id=None,
                                                   comandos.IUE_AMBIGUA):
         return (textos.BOT_IUE_AMBIGUA if cmd.nombre == comandos.IUE_AMBIGUA
                 else textos.BOT_IUE_MAL_FORMADA)
+    # Lo que no es un número tampoco corta la pregunta: se dice qué esperamos y se sigue esperando, hasta el
+    # «Cancelar», un comando o el vencimiento. Ni siquiera se intenta leer como una elección de la lista.
+    if abierta == PIDIENDO_IUE and cmd.nombre == comandos.DESCONOCIDO:
+        return textos.BOT_ESPERAMOS_EL_NUMERO
 
     # "2", o el nombre, contestan "¿de cuál?": con la pregunta abierta, el número
     # de la lista o el nombre (sin importar mayúsculas ni tildes) es la elección,
@@ -2786,7 +3028,8 @@ def responder(conn, repo, usuario_id, texto, consultar, suscripcion_id=None,
                              enlace_vista=enlace_vista, enlace_pj=enlace_pj,
                              enlace_edicto=enlace_edicto,
                              refrescar_pj=refrescar_pj, explicito=True,
-                             enlace_preguntas=enlace_preguntas, enlace_privacidad=enlace_privacidad)
+                             enlace_preguntas=enlace_preguntas, enlace_privacidad=enlace_privacidad,
+                         enlace_terminos=enlace_terminos)
         return _respuesta_invalida(p, abierta)
 
     # SI y NO contestan las preguntas de sí o no; cualquier otro comando

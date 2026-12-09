@@ -16,6 +16,7 @@ guion.
 
 Se salta si no hay Postgres, igual que `test_integracion.py`.
 """
+from worker import reglas
 import re
 from datetime import datetime
 
@@ -24,7 +25,7 @@ import pytest
 import politicas
 from sender import envio as sender_envio
 from sender import transporte
-from tests.test_integracion import HOY, IUE, base  # noqa: F401  (la fixture y las constantes)
+from tests.test_integracion import IUE, base  # noqa: F401  (la fixture y las constantes)
 from tests.test_integracion import DSN
 from web import alta as mod_alta
 from web import app as mod_app
@@ -39,12 +40,19 @@ HISTORIAL = [
     {"fecha": "01/02/2026", "tipo": "Mesa De Giro", "decreto": "", "sede": "Jdo.Ldo. Ejemplo 2ºT"},
     {"fecha": "05/02/2026", "tipo": "Decreto", "decreto": "11/2026", "sede": "Jdo.Ldo. Ejemplo 2ºT"},
 ]
-NUEVO = {"fecha": f"{HOY:%d/%m/%Y}", "tipo": "Decreto", "decreto": "88/2026",
-         "sede": "Jdo.Ldo. Ejemplo 2ºT"}
+def _hoy():
+    """La fecha de cuando corre el paso, no de cuando se importó el módulo: una suite que cruza la medianoche dejaba el
+    movimiento «de hoy» con fecha de ayer para el worker, y no salía el aviso."""
+    from datetime import datetime
+    return datetime.now(politicas.TZ).date()
+
+
+def _nuevo(hoy):
+    return {"fecha": f"{hoy:%d/%m/%Y}", "tipo": "Decreto", "decreto": "88/2026", "sede": "Jdo.Ldo. Ejemplo 2ºT"}
 
 
 def _respuesta(movs):
-    return {"estado": chequeo.ESTADO_OK, "iue_consultada": IUE,
+    return {"estado": reglas.ESTADO_OK, "iue_consultada": IUE,
             "caratula": "PEREZ, XXXX C/ GOMEZ, YYYY - CAUTELAR", "movimientos": movs}
 
 
@@ -102,12 +110,13 @@ def conn_cuenta(conn, tabla):
 
 def _aviso_de_un_movimiento(conn, falso, monkeypatch):
     """Segunda corrida con un decreto nuevo y una pasada del sender."""
+    hoy = _hoy()
     monkeypatch.setattr(chequeo.pj, "consultar_iue",
-                        lambda s, u, iue, timeout=None: _respuesta(HISTORIAL + [NUEVO]))
+                        lambda s, u, iue, timeout=None: _respuesta(HISTORIAL + [_nuevo(hoy)]))
     # pasa el tiempo: el alta acaba de consultar y el worker espera su intervalo
     conn.execute("update expedientes set ultimo_chequeo_at = now() - interval '1 day'")
     exp = worker_repo.expedientes_a_chequear(conn)[0]
-    r = chequeo.procesar(conn, None, exp, HOY)
+    r = chequeo.procesar(conn, None, exp, hoy)
     assert r["encolados"] == 1, r
     sender_envio.correr(conn, {"email": falso}, BASE_URL, REMITENTE, 50)
 
@@ -129,9 +138,11 @@ def test_alta_solo_por_correo_de_punta_a_punta(recorrido, monkeypatch):
     aviso = [m for m in avisos if "/b/" in _cuerpo(m) and "88/2026" not in m["Subject"]]
     assert aviso, "salió un aviso de movimiento por correo"
     aviso = aviso[-1]
-    # R1: ni el asunto ni el cuerpo llevan la carátula ni la IUE
+    # R1: ni el asunto ni el cuerpo llevan la carátula; el número va en el cuerpo y nunca en el asunto ni la primera línea (B901)
     for lugar in (aviso["Subject"], _cuerpo(aviso)):
-        assert "PEREZ" not in lugar and "GOMEZ" not in lugar and IUE not in lugar
+        assert "PEREZ" not in lugar and "GOMEZ" not in lugar
+    assert IUE not in aviso["Subject"] and IUE not in _cuerpo(aviso).split("\n", 1)[0]
+    assert f"Número de expediente: {IUE}" in _cuerpo(aviso)
     # trae el enlace al expediente y las dos salidas, y la baja de un clic
     token = _enlace(aviso, "/v/").split("/")[-1]
     assert aviso["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"

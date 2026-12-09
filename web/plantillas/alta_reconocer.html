@@ -2,64 +2,63 @@
 {% block titulo %}{{ textos.TITULO_ALTA_RECONOCER }}{% endblock %}
 {% block contenido %}
 <div class="pantalla-paso">
-  {# Primero la información, después la decisión. El título afirma lo que pasó
-     y la pregunta va abajo, pegada a los botones que la contestan: con la
-     pregunta arriba de los datos, habría que leerla antes de tener con qué
-     contestarla. #}
+  {# La página del expediente a la que lleva el enlace del correo: arriba la pregunta, con lo que sirve para contestarla
+     (el juzgado, la carátula y la fecha) y el «sí»; abajo, lo último que pasó, armado como en la página
+     del expediente. La carátula entera sale acá porque abrir el enlace del correo prueba el canal (R1), y en
+     ningún otro lugar. Ver no es suscribirse: sin el «sí» no se guarda nada. #}
   <h1>{{ titulo_reconocer or textos.ALTA_RECONOCER_TITULO }}</h1>
 
-  {# La ficha, renglón por renglón. `info` sale de `sesion.info_encontrado`,
-     el mismo bloque que manda el bot: la sede (con su dirección cuando la
-     tengamos), y el fragmento y la fecha, cada uno en su línea. Acá los
-     cortes son de contenido y no del ancho del mail, así que NO pasa por
-     `parrafos`, que junta las líneas: corridos, los tres datos se leían
-     apretados. #}
+  {# La ficha, renglón por renglón. `info` sale de `sesion.info_encontrado`, el mismo bloque que manda el bot: la sede
+     (con su dirección cuando la tengamos), y la carátula y la fecha, cada una en su línea. Acá los cortes son de
+     contenido y no del ancho del mail, así que NO pasa por `parrafos`, que junta las líneas. #}
   <div class="ficha">
     {% for bloque in info.split("\n\n") %}
       <p>{% for linea in bloque.split("\n") %}{{ linea }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
     {% endfor %}
   </div>
 
-  {# El número y a quién avisamos, acá: el "Sí" da de alta, así que lo que se
-     está aceptando tiene que leerse ANTES de tocarlo.
-
-     El número es lo que se confirma, y va detrás del token del correo, igual
-     que en la página del expediente. #}
+  {# El número y a quién avisamos, antes del «sí»: lo que se acepta se lee antes de tocarlo. #}
   <p class="ficha ficha--compacta">
     {{ textos.ALTA_CONFIRMAR_EXPEDIENTE }}: <span class="iue">{{ iue }}</span></p>
   <p>{{ textos.ALTA_CONFIRMAR_DESTINO.format(email=email) }}</p>
 
-  {# Dos formularios y no dos links: los pasos siguientes actúan sobre el
-     pedido del link, y un escáner de correo que entra de casualidad no puede
-     dispararlos. El número y la dirección NO viajan en el formulario: salen
-     de la fila del pedido.
+  {# Formularios y no enlaces: actúan sobre el pedido del enlace, y un escáner de correo que entra de casualidad no
+     puede dispararlos. El número y la dirección NO viajan en el formulario: salen de la fila del pedido.
 
-     El texto del botón es el opt-in que queda guardado como prueba de
-     consentimiento (`destinos.optin_texto`, con la dirección y la fecha). No
-     es una etiqueta: es lo que queda escrito de que la persona aceptó, y por
-     eso dice qué acepta y no "Sí".
+     El nombre va en el mismo formulario del «sí», no en un paso más. El texto del botón es el opt-in que queda guardado
+     como prueba de consentimiento (`destinos.optin_texto`), y por eso dice qué acepta.
 
-     El token se llama `alta_token` y no `token`: `_volver.html` usa `token`
-     para el link al expediente, y este no es un token de vista. #}
-  {# Con «resultado primero» el título ya hace la pregunta y los botones la contestan. #}
+     El token se llama `alta_token` y no `token`: `_volver.html` usa `token` para el enlace al expediente. #}
   {% if not resultado_primero %}<p class="pregunta">{{ textos.BOT_RECONOCES }}</p>{% endif %}
-  <div class="acciones">
-    <form method="post" action="/alta/verificar/{{ alta_token }}">
-      <button type="submit" class="boton-accion">{{ textos.ALTA_CONFIRMAR_BOTON }}</button>
-    </form>
-    <form method="post" action="/alta/verificar/{{ alta_token }}/no-seguro">
-      <button type="submit" class="secundario boton-accion">{{ textos.ALTA_BOTON_NO_SEGURO }}</button>
-    </form>
-  </div>
-  {# El Poder Judicial, acá y no en el paso siguiente. Esta es la pantalla
-     donde la persona todavía no sabe si el expediente es el suyo; en la de
-     confirmar ya contestó "Sí" y ofrecerle la carátula sería preguntarle de
-     nuevo. Va abajo de los dos botones: es la ayuda para contestar, no una
-     tercera respuesta. En otra pestaña, para no perder el alta. #}
-  <section class="alta__secundario">
-    {{ textos.ALTA_VER_CARATULA|parrafos }}
-    {% set nueva_solapa = true %}{% include "_boton_pj.html" %}
-  </section>
+  <form method="post" action="/alta/verificar/{{ alta_token }}" class="ficha alta__form" novalidate>
+    {% if error_alias %}
+      <div class="destacado error-campo" id="error-alta" role="alert" tabindex="-1" data-foco>{{ error_alias|parrafos }}</div>
+    {% endif %}
+    <div class="campo">
+      <label for="alias">{{ textos.ALTA_ALIAS_ETIQUETA }}</label>
+      <p class="tenue" id="alias-ayuda">{{ textos.ALTA_ALIAS_AYUDA }}</p>
+      <input type="text" id="alias" name="alias" value="{{ alias or "" }}" maxlength="{{ max_alias }}" spellcheck="false"
+             aria-describedby="alias-ayuda{% if error_alias %} error-alta{% endif %}"{% if error_alias %} aria-invalid="true"{% endif %}>
+    </div>
+    <button type="submit" class="boton-accion">{{ textos.ALTA_CONFIRMAR_BOTON }}</button>
+  </form>
+  <form method="post" action="/alta/verificar/{{ alta_token }}/no-seguro" class="acciones">
+    <button type="submit" class="secundario boton-accion">{{ textos.ALTA_BOTON_NO_SEGURO }}</button>
+  </form>
 
+  {% if dias %}
+    <h2>{{ textos.ALTA_DIAS_TITULO }}</h2>
+    {% include "_dias.html" %}
+    {# Las oficinas del recorrido enlazan a su explicación en el glosario plegado, igual que en la página del
+       expediente. #}
+    {% set oficinas = oficinas_explicadas(dias | map(attribute="recorrido")) %}{% include "_glosario.html" %}
+  {% endif %}
+
+  {# El Poder Judicial al pie, como en la página del expediente: lo nuestro primero. En otra pestaña, para no perder el
+     alta. #}
+  <div class="salida-pj">
+    {% set nueva_solapa = true %}{% include "_boton_pj.html" %}
+  </div>
 </div>
+{% if error_alias %}<script src="{{ estatico('foco.js') }}" defer></script>{% endif %}
 {% endblock %}

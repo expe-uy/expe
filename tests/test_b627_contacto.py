@@ -7,6 +7,7 @@ import pytest
 
 import direcciones
 import dobles
+import metricas
 import politicas
 import prueba_de_trabajo
 import suma_firmada
@@ -68,7 +69,8 @@ def test_la_pagina_tiene_los_cuatro_campos_con_etiqueta_y_la_suma(montar):
     for etiqueta in (textos.CONTACTO_NOMBRE, textos.CONTACTO_CORREO, textos.CONTACTO_CELULAR, textos.CONTACTO_COMENTARIO):
         assert f">{etiqueta}</label>" in html
     assert "Para saber que sos una persona: ¿cuánto es" in html
-    # B638: dos párrafos, en este orden (invita con la clase `entrada`, y lo que no podemos hacer) y NINGUNA línea sobre los datos.
+    # B638: en este orden (invita con la clase `entrada`, y lo que no podemos hacer) y ninguna línea sobre qué se guarda.
+    # B1215 suma en el medio la de pedir cosas sobre los datos propios (`test_b1215_contacto_pide_lo_de_tus_datos.py`).
     i = html.index(f'<p class="entrada">{textos.CONTACTO_LINEA_INVITA}</p>')
     j = html.index(f"<p>{textos.CONTACTO_LINEA_SIN_ASESORAMIENTO}</p>")
     assert i < j and "no quedan guardados" not in html and "Tus datos" not in html
@@ -121,7 +123,7 @@ def test_el_celular_es_opcional(montar):
 
 @pytest.mark.parametrize("campo,error,codigo", [
     ("nombre", textos.CONTACTO_E_NOMBRE, "nombre"),
-    ("correo", textos.ALTA_EMAIL_INVALIDO, "correo"),
+    ("correo", textos.ALTA_EMAIL_VACIO, "correo"),
     ("comentario", textos.CONTACTO_E_COMENTARIO, "comentario"),
 ])
 def test_los_obligatorios_vacios_dan_error_en_su_campo_y_no_mandan_nada(montar, campo, error, codigo):
@@ -310,6 +312,101 @@ def test_un_envio_que_falla_no_se_anuncia_como_enviado(montar):
     r = _mandar(cliente)
     assert r.status_code == 502 and "Gracias por escribirnos" not in r.get_data(as_text=True)
     assert textos.CONTACTO_NO_SALIO in r.get_data(as_text=True)
+
+
+# ------------------------------------------------------------------ los contadores (B1107)
+
+def test_un_envio_bueno_suma_a_enviados_y_a_nada_mas(montar):
+    cliente, _, conn = montar()
+    assert _mandar(cliente).status_code == 200
+    assert dobles.contadas(conn) == [metricas.CONTACTO_ENVIADOS]
+
+
+@pytest.mark.parametrize("cambios, clave", [
+    ({"sitio": "x"}, metricas.CONTACTO_FRENADO_TRAMPA),
+    ({"desde": None}, metricas.CONTACTO_FRENADO_SIN_HORA),
+    ({"desde": "9999999999"}, metricas.CONTACTO_FRENADO_SIN_HORA),
+    ({"suma": ""}, metricas.contacto_frenado_suma(suma_firmada.FALTA)),
+    ({"suma": "99"}, metricas.contacto_frenado_suma(suma_firmada.INCORRECTA)),
+    ({"ficha_suma": "rota"}, metricas.contacto_frenado_suma(suma_firmada.INVALIDA)),
+    ({"solucion": ""}, metricas.CONTACTO_FRENADO_PRUEBA),
+])
+def test_cada_rechazo_suma_uno_a_su_clave(montar, cambios, clave):
+    cliente, transp, conn = montar()
+    assert _mandar(cliente, **cambios).status_code == 400 and transp.enviados == []
+    assert dobles.contadas(conn) == [clave]
+
+
+def test_el_rechazo_por_rapido_suma_a_su_clave(montar):
+    import time
+    cliente, _, conn = montar()
+    _mandar(cliente, desde=str(int(time.time())))
+    assert dobles.contadas(conn) == [metricas.CONTACTO_FRENADO_RAPIDO]
+
+
+def test_la_suma_vencida_y_la_repetida_suman_a_su_clave(montar):
+    cliente, _, conn = montar()
+    a, b, vieja = suma_firmada.nueva(datetime.now(politicas.TZ) - timedelta(seconds=politicas.SUMA_VENCE_SEGUNDOS + 5))
+    _mandar(cliente, suma=str(a + b), ficha_suma=vieja)
+    html = _pagina(cliente)
+    suma, ficha, _ = _leer(html)
+    cliente.post("/contacto", data=_datos(html))
+    cliente.post("/contacto", data=_datos(_pagina(cliente), suma=str(suma), ficha_suma=ficha))
+    assert dobles.contadas(conn) == [metricas.contacto_frenado_suma(suma_firmada.VENCIDA), metricas.CONTACTO_ENVIADOS,
+                                     metricas.contacto_frenado_suma(suma_firmada.USADA)]
+
+
+def test_el_tope_por_conexion_suma_a_su_clave(montar):
+    cliente, _, conn = montar()
+    for _ in range(politicas.MAX_CONTACTOS_IP_DIA + 1):
+        _mandar(cliente)
+    assert dobles.contadas(conn) == ([metricas.CONTACTO_ENVIADOS] * politicas.MAX_CONTACTOS_IP_DIA
+                                     + [metricas.CONTACTO_FRENADO_TOPE_IP])
+
+
+def test_el_tope_del_dia_suma_a_su_clave(montar, monkeypatch):
+    monkeypatch.setattr(politicas, "MAX_CONTACTOS_DIA", 0)
+    cliente, _, conn = montar()
+    assert _mandar(cliente).status_code == 429
+    assert dobles.contadas(conn) == [metricas.CONTACTO_FRENADO_TOPE_DIA]
+
+
+def test_un_envio_que_falla_no_suma_a_enviados(montar):
+    cliente, _, conn = montar(falla=transporte.Resultado(ok=False, error="MessageRejected: rechazado"))
+    assert _mandar(cliente).status_code == 502
+    assert dobles.contadas(conn) == []
+
+
+def test_si_el_contador_falla_el_mensaje_enviado_se_anuncia_igual(montar, monkeypatch, caplog):
+    def _rota(*a, **k):
+        raise RuntimeError("persona@ej.uy")
+    monkeypatch.setattr(metricas, "contar", _rota)
+    cliente, transp, _ = montar()
+    r = _mandar(cliente)
+    assert r.status_code == 200 and len(transp.enviados) == 1
+    assert "RuntimeError" in caplog.text and "persona@ej.uy" not in caplog.text
+
+
+def test_ningun_valor_del_formulario_llega_a_la_tabla_de_metricas(montar):
+    cliente, _, conn = montar()
+    _mandar(cliente)
+    _mandar(cliente, sitio="MARCA-TRAMPA-4410")
+    _mandar(cliente, suma="99")
+    filas = [params for sql, params in conn.ejecutado if "metricas_diarias" in sql]
+    assert len(filas) == 3
+    for fecha, clave, cuanto in filas:
+        assert fecha == datetime.now(politicas.TZ).date() and cuanto == 1 and clave.startswith("contacto_")
+        for valor in (MARCA, "persona@ej.uy", "099 123 456", "MARCA-COMENTARIO-7731", "MARCA-TRAMPA-4410", "127.0.0.1"):
+            assert valor not in clave
+
+
+def test_el_resumen_diario_dice_los_enviados_y_los_frenados():
+    from resumen import job
+    from test_resumen import datos
+    texto = job.cuerpo(datos(conteos={metricas.CONTACTO_ENVIADOS: 3,
+                                      metricas.contacto_frenado_suma(suma_firmada.INCORRECTA): 7}))
+    seccion = " ".join(texto.split("FORMULARIO DE CONTACTO")[1].split("\n\n")[0].split())
+    assert "enviados 3" in seccion and "frenados: suma mal 7" in seccion and "frenados: tope del día 0" in seccion
 
 
 # ------------------------------------------------------------------ privacidad

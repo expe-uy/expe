@@ -11,12 +11,13 @@ esta función la viste. Lo que la HTML AGREGA y el texto no tiene:
 - En un día de la lista, « · ahora está en …» cuando la ubicación es de ese día.
 Y lo que SACA del texto, porque pasa a otro lugar: la primera línea del aviso de novedad (sube al
 `<h1>`), la firma si el texto ya la trae, la frase corta que termina en «:» antes de un enlace (entra en
-el botón) y la línea «Ahora está en X, desde el D.» cuando se funde con el día D.
+el botón) y la línea «Desde el D está en X.» cuando se funde con el día D.
 
 Lo que agrega este diseño es todo de forma y nada de texto:
 - **Una tarjeta sobre el fondo del sitio** (los colores de `web/plantillas/base.html`, en claro y oscuro),
   armada con tablas `role="presentation"` para que Outlook de escritorio respete los 600 px;
 - **La marca arriba**, chica y sin línea debajo;
+- **Todo el cuerpo es la región principal** (`<div role="main">`, sin estilo): el lector de pantalla puede saltar ahí;
 - **El pie aparte**: desde «Ver todos tus expedientes» o desde el pie fijo (`textos.PIE`, la misma
   constante) hasta el final, en letra de 15 px y color de apoyo, separado por una línea;
 - **El enlace principal es el botón lleno del sitio** (uno por correo); si el renglón de arriba es corto y
@@ -49,9 +50,10 @@ PILA_DE_LETRA = "-apple-system,'Segoe UI',Roboto,system-ui,sans-serif"
 PILA_FIJA = "ui-monospace,Menlo,Consolas,'Liberation Mono',monospace"
 
 # El diseño de los correos: fondo `#f4f2ec`, caja blanca de 12 px, botón ámbar `#e8c46a` con texto
-# `#1a1606`, secundario con borde `#d6c9a4`, barra ámbar del movimiento. El gris del enlace de respaldo (`#6f6c63`) y el del aviso
-# legal (`#77746b`) son más oscuros que los del diseño porque el objetivo de accesibilidad del producto es AA (4,5:1 sobre blanco).
-CLARO = dict(fondo="#f4f2ec", superficie="#ffffff", texto="#1f1e1a", apoyo="#555555", resp="#6f6c63", legal="#77746b", linea="#ece8de",
+# `#1a1606`, secundario con borde `#d6c9a4`, barra ámbar del movimiento. El gris del enlace de respaldo y el del aviso
+# legal (`#6f6c63`) son más oscuros que los del diseño porque el objetivo de accesibilidad del producto es AA (4,5:1). El aviso
+# legal va fuera de la caja: se mide contra `fondo`, no contra el blanco.
+CLARO = dict(fondo="#f4f2ec", superficie="#ffffff", texto="#1f1e1a", apoyo="#555555", resp="#6f6c63", legal="#6f6c63", linea="#ece8de",
              borde_sec="#d6c9a4", boton="#e8c46a", sobre_boton="#1a1606", barra="#e8c46a", enlace="#1f1e1a")
 OSCURO = dict(fondo="#12120e", superficie="#1a1a15", texto="#f2f0ea", apoyo="#b3aea3", resp="#a39e93", legal="#a39e93", linea="#302f28",
               borde_sec="#6b5f3a", boton="#e8c46a", sobre_boton="#1a1606", barra="#e8c46a", enlace="#e8c46a")
@@ -61,6 +63,7 @@ _PREFIJO_DIA, _RESTO_DIA = textos.LINEA_DIA.split("{fecha}")
 _DIA = re.compile("^" + re.escape(_PREFIJO_DIA) + r"(\d{1,2}/\d{1,2}/\d{4})("
                   + re.escape(_RESTO_DIA.split("{titulo}")[0]) + ")")
 _CUENTA = textos.CUENTA_PIE.split("{")[0]
+_MENOS = textos.CORREO_MENOS_AVISOS.split("{")[0]
 
 
 def _normal(texto):
@@ -76,7 +79,7 @@ def _partir(url):
 
 
 def _es_secundario(url):
-    return any(t in url for t in _SECUNDARIOS)
+    return any(t in url for t in _SECUNDARIOS) or "/erroneo" in url  # «Edicto erróneo» (B1055)
 
 
 def _sin_marcas(texto):
@@ -88,11 +91,15 @@ def _sin_marcas(texto):
 def _texto_del_enlace(url):
     """El texto de un enlace SECUNDARIO (la cuenta, la baja, apagar), o None: la dirección entera se corta en medio de una palabra en el teléfono."""
     # `/b/<token>/borrar` es BORRAR TODO y no la baja de un expediente: se mira primero, porque también contiene `/b/`
-    for fragmento, etiqueta in (("/borrar", textos.CORREO_ENLACE_BORRAR), ("/m/", textos.CORREO_ENLACE_CUENTA), ("/b/", textos.CORREO_ENLACE_BAJA),
+    if "/apagar#nombre" in url:
+        return textos.CORREO_ENLACE_BORRAR_NOMBRE
+    for fragmento, etiqueta in (("/borrar", textos.CORREO_ENLACE_BORRAR), (textos.ANCLA_MENOS_AVISOS, textos.CUENTA_BOTON_MENOS),
+                                ("/m/", textos.CORREO_ENLACE_CUENTA), ("/b/", textos.CORREO_ENLACE_BAJA),
                                 ("/apagar", textos.CORREO_ENLACE_APAGAR)):
         if fragmento in url:
             return etiqueta
-    return None
+    # «Edicto erróneo»: aparte, para no mover la tabla de arriba.
+    return textos.CORREO_ENLACE_ERRONEO if "/erroneo" in url else None
 
 
 def _etiqueta_del_boton(frase):
@@ -148,10 +155,15 @@ def _boton(linea, frase=None):
     """El enlace principal: el botón del diseño (ámbar `#e8c46a`, texto `#1a1606`, 12 px por 20 px, 15 px en 600, esquinas de 8 px), centrado y del ancho de su texto, en una celda con
     `bgcolor` para Outlook. El botón dice la ACCIÓN; la dirección de respaldo («Si el botón no funciona…») va al final de la caja, después de la firma."""
     url, resto = _partir(linea.strip())
+    # El de «primero el detalle» trae una frase larga delante, que no entra como rótulo: lo dice la dirección.
+    rotulo = (textos.CORREO_BOTONES[0][1] if "/edictos/alta/verificar/" in url and url.endswith("/detalle")
+              # La frase del cambio de términos queda a la vista, así que el rótulo también sale de la dirección.
+              else textos.TERMINOS_CORREO_BOTON if url == textos.TERMINOS_CAMBIOS_URL
+              else _etiqueta_del_boton(frase))
     return (f'<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:24px auto;border-collapse:separate"><tr>'
             f'<td class="x-boton" bgcolor="{C["boton"]}" style="background:{C["boton"]};border-radius:8px">'
             f'<a class="x-boton-a" href="{html.escape(url, quote=True)}" style="display:block;padding:12px 20px;font-size:15px;font-weight:600;line-height:1;'
-            f'color:{C["sobre_boton"]};text-decoration:none;text-align:center;font-family:{PILA_DE_LETRA}">{html.escape(_etiqueta_del_boton(frase))}</a></td></tr></table>'
+            f'color:{C["sobre_boton"]};text-decoration:none;text-align:center;font-family:{PILA_DE_LETRA}">{html.escape(rotulo)}</a></td></tr></table>'
             + (f'<p class="x-texto" style="margin:0 0 16px;font-size:16px;line-height:1.55">{html.escape(resto)}</p>' if resto else ""))
 
 
@@ -266,11 +278,16 @@ def _bloques(texto):
     return bloques
 
 
+def _es_baja(bloque):
+    """El bloque de la baja de un expediente (`textos.BAJA`): su frase y la dirección `/b/`, que no es la de borrar todo."""
+    return bloque[0] == textos.BAJA.split("\n")[0] and len(bloque) == 2 and "/b/" in bloque[1] and "/borrar" not in bloque[1]
+
+
 def _inicio_del_pie(bloques):
-    """El pie empieza en la línea de la cuenta o en el pie fijo, lo que venga primero. Sin ninguno, no hay pie."""
+    """El pie empieza en «Menos avisos», en la línea de la cuenta, en la baja de un expediente o en el pie fijo, lo que venga primero. Sin ninguno, no hay pie."""
     pie = _normal(textos.PIE)
     for i, b in enumerate(bloques):
-        if b[0].startswith(_CUENTA) or _normal("\n".join(b)) == pie:
+        if b[0].startswith((_MENOS, _CUENTA)) or _normal("\n".join(b)) == pie or _es_baja(b):
             return i
     return len(bloques)
 
@@ -292,16 +309,19 @@ def _reglas(c, prefijo=""):
             f"{prefijo}.x-dia{{border-color:{c['barra']} !important}}")
 
 
-def _marca(texto):
+def _marca(texto, principal=None):
     """El logo de expe arriba de cada correo, como imagen PNG (Gmail no muestra SVG), de 28 px de alto, con `alt="expe"` y su versión de 2x. Como en el diseño
 SIN línea debajo y con la palabra «expe» de 18 px al lado.
 
-    La imagen sale del MISMO ORIGEN que los enlaces del correo (el del primer enlace del texto: `BASE_URL` no llega hasta acá y no se duplica), con una ruta fija y SIN
-    parámetros ni token: no es un enlace con rastreo. Un correo sin ningún enlace no lleva la imagen y queda con la palabra de siempre. La palabra «expe» va al lado, oculta
-    al lector de pantalla, que oye el `alt`."""
+    La imagen sale del MISMO ORIGEN que los enlaces de expe del correo (`BASE_URL` no llega hasta acá y no se duplica), con una ruta fija y SIN
+    parámetros ni token: no es un enlace con rastreo. El origen es el del botón principal (`principal`, siempre un enlace de expe) y, si el correo no tiene botón,
+    el del ÚLTIMO enlace del texto (la baja o la cuenta, del pie). Nunca el del primero: en el recordatorio de audiencia y en el edicto de un expediente seguido el
+    primer enlace es el mapa de la ficha del juzgado, y el logo se pediría a `www.google.com` y saldría roto. Un correo sin ningún enlace no lleva la imagen y
+    queda con la palabra de siempre. La palabra «expe» va al lado, oculta al lector de pantalla, que oye el `alt`."""
     estilo = f'margin:0 0 24px;font-size:18px;font-weight:700;letter-spacing:-.02em;line-height:1.2;color:{C["texto"]}'
-    primero = _URL.search(texto or "")
-    origen = re.match(r"https?://[^/\s]+", primero.group(0)) if primero else None
+    enlaces = _URL.findall(texto or "")
+    de_expe = principal or (enlaces[-1] if enlaces else None)
+    origen = re.match(r"https?://[^/\s]+", de_expe) if de_expe else None
     if not origen:
         return f'<p class="x-marca x-texto" aria-hidden="true" style="{estilo}">expe</p>'
     base = origen.group(0) + RUTA_DEL_LOGO
@@ -310,7 +330,9 @@ SIN línea debajo y con la palabra «expe» de 18 px al lado.
 
 
 _FIRMAS = ("Muchas gracias,\nexpe\nexpe.com.uy", "Muchas gracias,\nexpe · expe.com.uy")
-_UBICACION = re.compile(r"Ahora está en (.+?), desde el (\d{2}/\d{2}/\d{4})\.")
+# La forma de `textos.BOT_DONDE_ESTA` («Desde el D está en X.»). Si el texto cambia y esto no, la línea deja de
+# fundirse con su día y nada falla: lo sostiene test_b907_los_21 con el texto armado desde la constante.
+_UBICACION = re.compile(r"Desde el (?P<fecha>\d{2}/\d{2}/\d{4}) está en (?P<oficina>.+?)\.")
 
 
 def a_html(texto, asunto):
@@ -320,15 +342,17 @@ def a_html(texto, asunto):
     bloques = [b for b in bloques if "\n".join(l.strip() for l in b) not in _FIRMAS]
     # El título del aviso de novedad es «Novedad en «apodo»» (el diseño): la primera línea del cuerpo sube a ser el <h1> y deja de ser un párrafo. El asunto no lleva el apodo (R1).
     titulo_propio = None
-    if asunto == textos.ASUNTOS[textos.MOVIMIENTO] and bloques and len(bloques[0]) == 1 and bloques[0][0].startswith("Novedad en «"):
+    # El aviso de movimiento tiene dos asuntos: se mira la tupla, no uno solo.
+    es_movimiento = asunto in textos.ASUNTOS_DEL_MOVIMIENTO
+    if es_movimiento and bloques and len(bloques[0]) == 1 and bloques[0][0].startswith("Novedad en «"):
         titulo_propio = bloques[0][0].strip()
         bloques = bloques[1:]
-    # «Ahora está en X, desde el D.» se funde en el bloque del día D («D · ahora está en X»), como en el diseño; si ningún día es ese, queda como párrafo.
+    # «Desde el D está en X.» se funde en el bloque del día D («D · ahora está en X»), como en el diseño; si ningún día es ese, queda como párrafo.
     ubicacion = None
     for k, b in enumerate(bloques):
         mu = _UBICACION.fullmatch(" ".join(l.strip() for l in b)) if b else None
-        if mu and any(_DIA.match(l) and _DIA.match(l).group(1) == mu.group(2) for bb in bloques for l in bb):
-            ubicacion = (mu.group(1), mu.group(2))
+        if mu and any(_DIA.match(l) and _DIA.match(l).group(1) == mu.group("fecha") for bb in bloques for l in bb):
+            ubicacion = (mu.group("oficina"), mu.group("fecha"))
             del bloques[k]
             break
     corte = _inicio_del_pie(bloques)
@@ -343,31 +367,36 @@ def a_html(texto, asunto):
                 cuerpo += "\n" + _boton_secundario(url, textos.CORREO_BOTON_DEJAR_DE_SEGUIRLO, arriba="0")
                 del pie_bloques[i]
                 break
-    elif asunto == textos.ASUNTOS[textos.MOVIMIENTO]:
-        # En el aviso, «Ver movimientos» y «Dejar de seguir» son dos botones secundarios, uno debajo del otro y del mismo ancho
+    elif es_movimiento:
+        # En el aviso, «Ver movimientos» es el botón secundario; «Dejar de seguir» va al pie como enlace (abajo)
         vista = next((m.group(0) for m in _URL.finditer(texto) if "/v/" in m.group(0) and "/actual" not in m.group(0)), None)
-        for i, b in enumerate(pie_bloques):
-            url = next((l.strip() for l in b if _URL.fullmatch(l.strip()) and "/b/" in l and "/borrar" not in l), None)
-            if url and vista:
-                cuerpo += "\n" + _boton_secundario(vista.rstrip(".,") + "/actual", textos.CORREO_BOTON_VER_MOVIMIENTOS, (url, textos.CORREO_BOTON_DEJAR_DE_SEGUIR))
-                del pie_bloques[i]
-                break
-    # La baja de los demás correos (recordatorios, desaparición…): un enlace con texto, centrado y de 14 px (`.links` del diseño), antes de la firma; el pie queda con el aviso legal solo.
-    resto_pie = []
+        if vista:
+            cuerpo += "\n" + _boton_secundario(vista.rstrip(".,") + "/actual", textos.CORREO_BOTON_VER_MOVIMIENTOS)
+    # La baja de un expediente es un enlace del pie, fuera de la caja y junto a «Menos avisos» y «Tus expedientes», antes del aviso legal: en la caja,
+    # como botón o como lo único que se toca, invitaba a irse justo cuando la persona está desorientada. Los demás secundarios (apagar…) siguen en la caja.
+    resto_pie, bajas = [], []
     for b in pie_bloques:
         url = next((l.strip() for l in b if _URL.fullmatch(l.strip()) and _es_secundario(l) and _texto_del_enlace(l.strip())), None)
-        if url:
+        if url and "/b/" in url and "/borrar" not in url:
+            bajas.append(url)
+        elif url:
             enlaces_baja.append(url)
         else:
             resto_pie.append(b)
-    pie = "\n".join(_parrafo(b, "x-legal", "0", "12px") for b in resto_pie)
+    pie_fijo = _normal(textos.PIE)
+    donde = next((i for i, b in enumerate(resto_pie) if _normal("\n".join(b)) == pie_fijo), len(resto_pie))
+    etiqueta_baja = textos.CORREO_BOTON_DEJAR_DE_SEGUIR if es_movimiento else textos.CORREO_ENLACE_BAJA
+    parrafos = [_parrafo(b, "x-legal", "0", "12px") for b in resto_pie]
+    parrafos[donde:donde] = [f'<p class="x-legal" style="margin:0;font-size:12px;line-height:1.55"><a class="x-enlace" href="{html.escape(u, quote=True)}" '
+                             f'style="color:{C["enlace"]};text-decoration:underline">{html.escape(etiqueta_baja)}</a></p>' for u in bajas]
+    pie = "\n".join(parrafos)
     # En los correos de edictos «Dejar de recibir estos avisos» es un botón secundario, centrado debajo de «Ver el edicto»
     if 'class="x-boton-a"' in cuerpo:
         cuerpo = re.sub(r'<p class="x-texto" style="[^"]*"><a class="x-enlace" href="([^"]*/apagar[^"]*)"[^>]*>[^<]*</a></p>',
-                        lambda m: _boton_secundario(html.unescape(m.group(1)), textos.CORREO_ENLACE_APAGAR, arriba="0"), cuerpo)
+                        lambda m: _boton_secundario(html.unescape(m.group(1)), _texto_del_enlace(m.group(1)), arriba="0"), cuerpo)
         apagar = [u for u in enlaces_baja if "/apagar" in u]
         if apagar:
-            cuerpo += "\n" + _boton_secundario(apagar[0], textos.CORREO_ENLACE_APAGAR, arriba="0")
+            cuerpo += "\n" + _boton_secundario(apagar[0], _texto_del_enlace(apagar[0]), arriba="0")
             enlaces_baja = [u for u in enlaces_baja if u not in apagar]
     if enlaces_baja:
         cuerpo += "\n" + "".join(
@@ -375,8 +404,8 @@ def a_html(texto, asunto):
             f'<a class="x-enlace" href="{html.escape(u, quote=True)}" style="color:{C["enlace"]};text-decoration:underline">{html.escape(_texto_del_enlace(u))}</a></p>' for u in enlaces_baja)
     titulo = html.escape(asunto or "")
     encabezado = html.escape(titulo_propio) if titulo_propio else titulo
-    marca = _marca(texto)
     principal = re.search(r'class="x-boton-a" href="([^"]+)"', cuerpo)
+    marca = _marca(texto, html.unescape(principal.group(1)) if principal else None)
     respaldo = (f'<p class="x-resp" style="margin:24px 0 0;padding-top:16px;border-top:1px solid {C["linea"]};font-size:13px;line-height:1.5;color:{C["resp"]};word-break:break-all;overflow-wrap:anywhere">'
                 f'{html.escape(textos.CORREO_SI_EL_BOTON_NO_FUNCIONA)}<br><a href="{principal.group(1)}" style="color:{C["resp"]}">{principal.group(1)}</a></p>'
                 if principal else "")
@@ -406,6 +435,7 @@ a:focus-visible {{ outline:3px solid currentColor; outline-offset:2px }}
 </style>
 </head>
 <body class="x-fondo" style="margin:0;padding:0;background:{C['fondo']}">
+<div role="main">
 <table role="presentation" class="x-fondo" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{C['fondo']}">
 <tr><td align="center" style="padding:24px 12px 28px">
 <!--[if mso]><table role="presentation" width="{ANCHO_MAXIMO}" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
@@ -422,6 +452,7 @@ a:focus-visible {{ outline:3px solid currentColor; outline-offset:2px }}
 <!--[if mso]></td></tr></table><![endif]-->
 </td></tr>
 </table>
+</div>
 </body>
 </html>
 """

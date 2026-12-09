@@ -3,17 +3,14 @@
 **Toca privacidad (R2, R8).** Este módulo es PURO en el sentido que importa: `contar` no tiene estado y no escribe nada; lo único que escribe, `registrar`, suma en dos tablas que NO tienen ninguna
 columna de persona, suscripción, token, IUE, número de edicto ni hash de unidad.
 
-Tres barreras, en este orden, para que un nombre no llegue a una tabla:
+Dos barreras, en este orden, para que un nombre no llegue a una tabla:
 (a) las PALABRAS se cuentan solo si están en el vocabulario cerrado (`datos/lenguaje/vocabulario.txt`): una lista blanca no deja pasar un apellido que nadie previó;
 (b) las FÓRMULAS se arman solo con oraciones cuyos tokens son TODOS palabras del vocabulario o marcadores: una oración con un solo token desconocido se descarta entera (no se marca);
-(c) el UMBRAL: por debajo de `politicas.FUENTES_PARA_GUARDAR_FORMULA` fuentes distintas se guarda huella y conteo, nunca texto.
 
-Una palabra que además es nombre propio (Rosa, Paz) se cuenta igual, sin contexto: está en la lista porque es palabra; y si una oración con ella pasa la barrera (b), la (c) exige que aparezca igual en 5 publicaciones
-o expedientes distintos, que es lo que una fórmula es y un nombre no.
+Una palabra que además es nombre propio (Rosa, Paz) se cuenta igual, sin contexto: está en la lista porque es palabra; y si una oración con ella pasa la barrera (b), de la oración se guarda solo la huella y el conteo: el texto no se escribe nunca.
 
-**Límite:** la (c) no frena a un nombre que se repite: una persona citada en cinco edictos distintos dejaría su nombre como fórmula si TODAS sus palabras están en el vocabulario.
-Por eso `datos/lenguaje/excluidas.txt` saca de la lista blanca los nombres de pila y apellidos corrientes (y un test lo exige). Esa lista no es completa: un nombre que sea una palabra del vocabulario y no esté en ella sigue pasando.
-De los edictos no se guarda nunca el texto (`politicas.FUENTES_SIN_TEXTO`), solo huella y conteo, porque ahí viven los nombres; movimientos y decretos siguen con el umbral.
+**El texto de una fórmula no se guarda en ninguna fuente:** solo huella, conteo y fuentes distintas. Así un nombre que sea palabra del vocabulario
+y no esté en `datos/lenguaje/excluidas.txt` no deja ningún rastro legible. La columna `texto` quedó nula y la migración 040 borró lo que había.
 """
 import hashlib
 import logging
@@ -130,7 +127,7 @@ def registrar(conn, lunes, fuente, conteo, unidad_nueva):
     """Suma `conteo` (lo que devolvió `contar`) en las dos tablas de la semana `lunes` (`semana`).
 
     `unidad_nueva`: True si es una publicación o un expediente que todavía no se contó; es lo que suma `fuentes_distintas`. Los decretos pasan siempre False: una persona puede abrir el mismo
-    decreto veinte veces y no hay forma de saberlo sin guardar la asociación. El `texto` de una fórmula se guarda solo al llegar a `politicas.FUENTES_PARA_GUARDAR_FORMULA` y nunca se borra. Una fórmula
+    decreto veinte veces y no hay forma de saberlo sin guardar la asociación. El texto de la fórmula NO se escribe. Una fórmula
     se cuenta una vez por unidad, no una vez por aparición."""
     if fuente not in FUENTES:
         raise ValueError("fuente desconocida")
@@ -141,18 +138,14 @@ def registrar(conn, lunes, fuente, conteo, unidad_nueva):
             " on conflict (semana, fuente, palabra) do update set veces = lenguaje_palabras.veces + excluded.veces",
             (lunes, fuente, palabra, veces))
     suma = 1 if unidad_nueva else 0
-    for h, texto in formulas.items():
-        if fuente in politicas.FUENTES_SIN_TEXTO:  # Huella y conteo, nunca el texto
-            texto = None
+    for h in formulas:  # Solo la huella: el texto de la fórmula no se escribe (B1012)
         conn.execute(
-            "insert into lenguaje_formulas (semana, fuente, huella, veces, fuentes_distintas, texto)"
-            " values (%(s)s, %(f)s, %(h)s, 1, %(n)s, case when %(n)s >= %(u)s then %(t)s end)"
+            "insert into lenguaje_formulas (semana, fuente, huella, veces, fuentes_distintas)"
+            " values (%(s)s, %(f)s, %(h)s, 1, %(n)s)"
             " on conflict (semana, fuente, huella) do update set"
             "   veces = lenguaje_formulas.veces + 1,"
-            "   fuentes_distintas = lenguaje_formulas.fuentes_distintas + %(n)s,"
-            "   texto = case when lenguaje_formulas.texto is not null then lenguaje_formulas.texto"
-            "                when lenguaje_formulas.fuentes_distintas + %(n)s >= %(u)s then %(t)s end",
-            {"s": lunes, "f": fuente, "h": h, "n": suma, "u": politicas.FUENTES_PARA_GUARDAR_FORMULA, "t": texto})
+            "   fuentes_distintas = lenguaje_formulas.fuentes_distintas + %(n)s",
+            {"s": lunes, "f": fuente, "h": h, "n": suma})
     # La línea del resumen diario: cuántas palabras y fórmulas entraron hoy. Solo sumas.
     if palabras:
         metricas.contar(conn, fechas.hoy(), metricas.LENGUAJE_PALABRAS, sum(palabras.values()))

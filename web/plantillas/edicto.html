@@ -18,13 +18,14 @@
 {# Sin javascript, la página completa: lee todo antes de
    dibujar, y tarda lo que tarda la lectura (`?completo=1`). #}
 <noscript><meta http-equiv="refresh" content="0; url=/e/{{ token }}?completo=1"></noscript>
-<script src="/static/edicto.js" defer></script>
+<script src="{{ estatico('glosario.js') }}" defer></script>
+<script src="{{ estatico('edicto.js') }}" defer></script>
 {% endif %}{% endblock %}
 {% block contenido %}
 {% import "_edicto_pj.html" as pj with context %}
 {% import "_edicto_fechas.html" as f with context %}
   {# El título sin tarjeta (una tarjeta con solo un título parecería una caja vacía). #}
-  <h1>{{ textos.EDICTOS_PAGINA_TITULO }}</h1>
+  <h1>{{ textos.EDICTOS_PAGINA_TITULO_IUE if por_iue else textos.EDICTOS_PAGINA_TITULO }}</h1>
   {# La salvedad, según por dónde llegó este edicto. Por
      nombre dice que puede ser de otra persona que se llama igual, porque un
      nombre no identifica (R8). Por IUE no, y no es un recorte: el número de
@@ -36,7 +37,10 @@
   {# La frase que más importa, en `.limite` (el amarillo, que el CSS reserva para «lo que no se puede pasar por alto»): es el ÚLTIMO
      párrafo de las dos salvedades («Si es tuyo, consultá cuanto antes…»). El resto queda en texto común. #}
   {% set salvedad = (textos.EDICTOS_PAGINA_SALVEDAD_IUE if por_iue else textos.EDICTOS_PAGINA_SALVEDAD).split("\n\n") %}
-  {{ salvedad[:-1] | join("\n\n") | parrafos }}
+  {{ salvedad[0] | parrafos }}
+  {# Cuál de los nombres vigilados es: el alias va en el cuerpo, nunca en un título (R1). #}
+  {% if alias_nombre %}<p>{{ textos.EDICTOS_NOMBRE_ALIAS.format(alias=alias_nombre) }}</p>{% endif %}
+  {% if salvedad[1:-1] %}{{ salvedad[1:-1] | join("\n\n") | parrafos }}{% endif %}
   <div class="limite">{{ salvedad[-1] | parrafos }}</div>
 {% if buscando %}
   {# La página se arma enseguida y lo que hay que leer de las
@@ -56,6 +60,21 @@
        data-sondeo="{{ sondeo_pj }}" hidden></div>
 {% else %}{% include "_edicto_cuerpo.html" %}{% endif %}
 
+  {# «Primero el detalle»: quien solo buscó decide acá, con el edicto a la vista, si quiere avisos. Sin tocarlo no se vigila nada. #}
+  {% if ofrecer_avisos %}
+  <h2>{{ textos.EDICTOS_OTRO_PREGUNTA }}</h2>
+  <form method="post" action="/e/{{ token }}/vigilar" class="ofrecer-avisos">
+    <button type="submit" class="boton-accion">{{ textos.EDICTOS_OTRO_BOTON }}</button>
+  </form>
+  {% endif %}
+
+  {# Qué es un edicto, a quién llama, qué llevar. Fuera del cuerpo,
+     así sale igual con la lectura en segundo plano y sin ella, y una sola vez aunque haya varios edictos. Con su
+     `<h2>`, para que quien navega por encabezados lo encuentre. #}
+  <h2>{{ textos.EDICTOS_QUE_ES_TITULO }}</h2>
+  {{ textos.EDICTOS_QUE_ES | parrafos }}
+  {{ textos.EDICTOS_QUE_LLEVAR | parrafos }}
+
   {# El pie de ayuda, la misma constante que las otras tres páginas. No es por la norma: 3.2.6 pide consistencia donde
      la ayuda está, no que esté en todas. Es por el momento del producto — esta
      es la pantalla donde alguien acaba de enterarse de que lo emplazaron, y no
@@ -65,12 +84,13 @@
      saldría tres veces, y un pie repetido deja de leerse.
 
      Y no se le agrega nada sobre plazos. La urgencia ya está dicha arriba, en
-     la salvedad —"si es tuyo, consultá cuanto antes"— y, cuando consta cuál es
-     la última publicación, que el plazo se cuenta desde ahí y que lo dice el
-     juzgado. Repetirlo acá sería decir dos veces lo mismo, y agregar un número
+     la salvedad —"si es tuyo, consultá cuanto antes"—. Desde cuál fecha corre el
+     plazo no se dice (está preguntado al abogado), y agregar un número
      sin respaldo de un abogado no se hace. #}
   <div class="nota-abogado">
     {{ textos.PIE_PAGINA|parrafos }}
+    {{ textos.PIE_AYUDA_GRATUITA|parrafos }}
   </div>
+  <script src="{{ estatico('copiar.js') }}" defer></script>
 {% endblock %}
 {% block pie_generada %}{% include "_generada.html" %}{% endblock %}

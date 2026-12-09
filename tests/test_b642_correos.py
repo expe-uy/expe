@@ -28,15 +28,17 @@ def test_B642_el_correo_de_reserva_dice_que_el_expediente_paso_a_ser_reservado()
 
 
 def test_B642_el_pie_fijo_es_el_corto_de_responsable():
-    assert textos.PIE == ("Este aviso es automático y no reemplaza las notificaciones del juzgado.\n"
-                          "expe no es el Poder Judicial: lee la información de su sistema público.")
+    assert textos.PIE == "Este aviso es automático y no reemplaza las notificaciones del juzgado."
+    # B1055 («quitar los dos»): el pie del correo ya no dice que expe no es el Poder Judicial.
+    assert "Poder Judicial" not in textos.PIE
 
 
 def test_B642_revisa_tu_correo_es_un_solo_parrafo_con_los_dos_plazos():
     for t in (textos.ALTA_PEDIDA_RP, textos.ALTA_PEDIDA_EDICTOS_RP):
         parrafos = [p for p in t.split("\n\n") if p.strip()]
-        assert len(parrafos) == 2, "el pedido y un solo párrafo con los plazos"
-        assert "El enlace sirve por" in parrafos[1] and "horas borramos lo que buscaste y tu correo" in parrafos[1]
+        # B700 (2): dos frases, a qué dirección y que hay que tocar el enlace; los plazos salen de la pantalla.
+        assert len(parrafos) == 2, "a qué dirección, y tocar el enlace"
+        assert "Tocá el enlace del correo" in parrafos[1] and "horas" not in t
         assert "Hasta que entres al enlace" not in t
 
 

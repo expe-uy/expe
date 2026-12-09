@@ -2,8 +2,11 @@
 {# Preguntas frecuentes en la cabecera, igual que en la portada: al pie sería
    lo último que se lee. #}
 {% block faqs_href %}/v/{{ sus.token }}/faqs{% endblock %}
-{% block titulo %}{{ textos.TITULO_DETALLE }}{% endblock %}
+{% block titulo %}{{ textos.TITULO_TODO_EL_EXPEDIENTE if todo else textos.TITULO_DETALLE }}{% endblock %}
 {% block contenido %}
+  {# Los enlaces de días van con la ruta entera: la página también es la respuesta del botón de explicar, que
+     queda en /v/<token>/explicacion, y un «?desde=» relativo caería en esa ruta, que solo acepta POST. #}
+  {% set pagina_base = "/v/" ~ sus.token ~ ("/actual" if todo else "") %}
   {# «volver al aviso» solo en la página del estado actual.
      En la del aviso, un enlace arriba a «Ver estado actual del expediente»
      diría lo mismo que la tarjeta de estado de abajo. La salida nuestra va al
@@ -19,119 +22,44 @@
 
      La ficha no trae la ubicación ni la sede: la ubicación la dice «Qué pasó
      después», abajo y con su fecha, y la sede tiene su tarjeta. #}
+  {# Un expediente que dejó de aparecer: lo dice antes que nada, y debajo va lo último que registramos. #}
+  {% if desaparecido %}
+    <div class="limite desaparecido">
+      <h2 class="audiencia__titulo">{{ textos.DESAPARECIDO_TITULO }}</h2>
+      <p>{{ desaparecido }}</p>
+      <p>{{ textos.DESAPARECIDO_QUE_HACER }}</p>
+      {% if juzgado %}<p>{{ textos.DESAPARECIDO_JUZGADO }}</p>{% include "_juzgado_a_la_vista.html" %}{% endif %}
+      <p>{{ textos.DESAPARECIDO_LO_ULTIMO }}</p>
+    </div>
+  {% endif %}
+  {# Qué página es, arriba de la ficha: la vista de todo el expediente empieza igual que la del aviso, y sin
+     esta línea quien tocó «Ver el expediente completo» cree que no cambió nada. No es el `h1`, que sigue siendo el
+     nombre que la persona le puso. #}
+  {# Grande y en el color del texto: como línea gris chica, quien tocó el botón pensaba que se había
+     equivocado. #}
+  {% if todo %}<p class="rotulo-pagina">{{ textos.TITULO_TODO_EL_EXPEDIENTE }}</p>{% endif %}
   {% set sin_estado = desde > 0 %}{% include "_ficha.html" %}
 
-  {# Orden fijo: 1. Texto del decreto, 2. Glosario, 3. Pie. Y una línea
-     por DÍA, no por movimiento: `tipo` dice
-     por dónde pasó el expediente, no qué pasó. #}
-  {# Qué es cada oficina se ve al tocarla en el recorrido del día. Lo propio
-     de cada día ("pasó por 5 oficinas") sí va en cada día. #}
-  {% for dia in dias %}
-    <div class="dia">
-      {# La fecha no va en versalitas arriba: la frase del título la trae
-         adentro, así que saldría dos veces en la misma tarjeta, tres con la
-         del aviso. #}
-      <h2>{{ titulo_pagina(dia) }}</h2>
-      {% set principal = dia.lineas[0] %}
-      {% if principal.detalle and not principal.explica %}
-        <p class="tenue">{{ principal.detalle }}</p>
-      {% endif %}
-
-      {# El día de un edicto. Su línea ES el contenido —en cuántas
-         publicaciones salió y hasta cuándo—, no la explicación de una oficina,
-         así que va a la vista y no plegada. Y el enlace lleva al edicto, que es
-         lo único que identifica de qué se trata: la IUE y el nombre viven
-         detrás del token (R1).
-
-         Y sin token vigente se pide uno nuevo: el día de un edicto propio se abre SIEMPRE, acá no hay
-         tope, y el enlace sale por el canal verificado como cualquier aviso:
-         sin esto, «el edicto está en la historia» sería cierto solo los
-         primeros 30 días. #}
-      {% if dia.edicto %}
-        <p>{{ dia.lineas[0].titulo }}</p>
-        {% if dia.edicto.token %}
-          <p class="accion-pie"><a class="accion" href="/e/{{ dia.edicto.token }}{% if dia.edicto.ancla %}#e-{{ dia.edicto.ancla }}{% endif %}">{{ textos.DIA_EDICTO_VER }}</a></p>
-        {% elif dia.edicto.aviso %}
-          {# Post y no un enlace: manda un mensaje, así que un escáner de
-             correo que hace GET no puede dispararlo (RFC 8058). #}
-          <form method="post" action="/v/{{ sus.token }}/edicto/{{ dia.edicto.aviso }}/nuevo" class="consulta--boton">
-            <button class="boton-accion" type="submit">{{ textos.EDICTOS_ENLACE_VENCIDO_BOTON }}</button>
-          </form>
-        {% endif %}
-      {% endif %}
-
-      {# Lo que no puede quedar tapado por la resolución del día se marca en el
-         recorrido, que está a la vista, y no en una línea propia. El correo sí
-         la lleva, porque ahí no hay recorrido. #}
-
-      {% for r in dia.resoluciones %}
-        {% if r.res.estado == decreto.OK %}
-          <div class="resolucion">{{ r.html|safe }}</div>
-          {% set a = r.audiencia %}{% include "_audiencia.html" %}
-        {% elif r.res.estado == decreto.RESERVADO %}
-          <p class="aviso">{{ textos.DECRETO_RESERVADO }}</p>
-        {% elif r.res.estado == decreto.CAIDO %}
-          <p class="aviso">{{ textos.PJ_CAIDO_SIN_DATO }}</p>
-        {% else %}
-          <p class="aviso">{{ textos.RESOLUCION_NO_DISPONIBLE }}</p>
-        {% endif %}
-      {% endfor %}
-
-      {# El recorrido del día, en orden. Los nombres van como
-         los escribe el PJ, y cada oficina se toca para ver qué es.
-
-         Es una lista ordenada, `ol`, porque el orden ES dato —la posición de
-         cada movimiento sale de la respuesta del web service—, y el `ol` lo
-         afirma para el lector de pantalla y al copiarla.
-
-         De izquierda a derecha, con una flecha entre cada una, y apilado con la
-         flecha hacia abajo cuando no entra a lo ancho: lo decide el ancho del
-         contenedor contra el largo estimado (`cabe-N`), sin achicar la letra ni
-         cortar nombres. Las flechas son texto oculto para el lector de pantalla,
-         que recibe la frase de arriba. La última se remarca, y «acá quedó» va solo
-         para el lector de pantalla: a la vista la marca son el borde y el lugar, la
-         última de la fila, así que no depende solo del color. #}
-      {# El chip va siempre, y lo que se saca con una sola oficina es el rótulo.
-         El motivo es que el chip no es decoración: es lo único que abre la
-         explicación de esa oficina, así que sacarlo le quitaría a la persona la
-         forma de saber qué es —y eso pesa más que leer el nombre dos veces—.
-         Lo que sí sobra con una sola es «Recorrido de ese día:», porque no hay
-         recorrido que anunciar. #}
-      {% if dia.recorrido %}
-        <div class="recorrido">
-          {% if dia.recorrido | length > 1 %}<p class="recorrido__rotulo">{{ textos.RECORRIDO_ROTULO }}</p>{% endif %}
-          <p class="solo-lector">{{ frase_lector(dia.recorrido) }}</p>
-          <ol class="recorrido__pasos {{ clase_ancho(dia.recorrido) }}">
-            {% for tipo in dia.recorrido %}
-              {% set ultima = loop.last and dia.termina_en_oficina %}
-              <li class="paso{% if oficina_alta(tipo) %} oficina--alta{% endif %}{% if ultima %} paso--ultimo{% endif %}"><details class="oficina">
-                <summary>{{ tipo }}</summary>
-                <p class="explicacion">{{ explicar_oficina(tipo) or textos.OFICINA_SIN_EXPLICACION }}</p>
-              </details>{% if ultima %}<span class="solo-lector">{{ textos.RECORRIDO_ULTIMA }}</span>{% endif %}</li>
-              {%- if not loop.last %}<li class="flecha" aria-hidden="true"><span class="flecha--h">→</span><span class="flecha--v">↓</span></li>{% endif %}
-            {% endfor %}
-          </ol>
-        </div>
-      {% endif %}
+  {# De la segunda página en adelante, qué tramo de la historia es y el salto a lo más reciente. En el
+     teléfono esta página empieza igual que la primera, y «posteriores», al final, vuelve de a diez días. #}
+  {% if desde > 0 and dias %}
+    <div class="tramo-historia">
+      <p class="tenue">{{ textos.tramo_historia(dias[-1].fecha | fecha_corta, dias[0].fecha | fecha_corta) }}</p>
+      <p><a href="{{ pagina_base }}?desde=0">{{ textos.VER_LO_MAS_RECIENTE }}</a></p>
     </div>
-  {% endfor %}
+  {% endif %}
 
-  {# Qué pasó después del aviso. **No es opcional**: es lo
-     que dice que el aviso quedó viejo, y cuando no se movió lo dice también.
-     Tarjeta normal y no bloque dorado: la barra sigue siendo de las
-     advertencias, y acá el trabajo lo hacen la posición y el título. #}
-  {# «desde este aviso». La primera línea SIEMPRE nombra la oficina
-     y dice cuándo miramos; debajo, un renglón por hecho posterior con su
-     enlace. La marca no va suelta abajo: como apunte no sostiene la afirmación de arriba, y eso es lo que tiene
-     que hacer. #}
-  {% if despues and despues[0] %}
+  {# Orden fijo: las tarjetas de resoluciones y edictos, lo que pasó después del aviso, el recorrido, el glosario y
+     el pie. #}
+  {% include "_resolucion.html" %}
+
+  {# Qué pasó después del aviso: las resoluciones y los edictos posteriores, cada uno en su renglón con su enlace.
+     Tarjeta normal y no bloque dorado: la barra sigue siendo de las advertencias. Por dónde pasó no se repite acá:
+     va en el recorrido, con su fecha. #}
+  {% if despues and despues[1] %}
     <div class="dia">
       <h2>{{ textos.MOV_DESPUES_TITULO.format(fecha=fecha_aviso | fecha_corta) }}</h2>
-      {# Como lista, un hecho por renglón: cada uno con
-         su punto, y el enlace SEPARADO y sin flecha, en el mismo lugar que en
-         las tarjetas de la historia. #}
       <ul class="hechos">
-        <li>{{ despues[0] }}</li>
         {% for h in despues[1] %}
           <li>{{ h.texto }}.{% if h.token %}
             <a class="accion" href="/e/{{ h.token }}{% if h.ancla %}#e-{{ h.ancla }}{% endif %}">{{ h.etiqueta }}</a>{% endif %}</li>
@@ -139,6 +67,8 @@
       </ul>
     </div>
   {% endif %}
+
+  {% include "_recorrido.html" %}
 
   {# La paginación, un hecho por línea y el enlace en la suya, y no pegado al final de la oración. #}
   {# La navegación de la historia. La primera página solo ofrece ir hacia atrás; la última,
@@ -153,54 +83,47 @@
       {% endif %}
       <p class="acciones">
         {% if quedan > 0 %}
-          <a class="boton boton-accion" href="?desde={{ desde + por_pagina }}">{{ textos.VER_MAS_DIAS }}</a>
+          <a class="boton boton-accion" href="{{ pagina_base }}?desde={{ desde + por_pagina }}">{{ textos.VER_MAS_DIAS }}</a>
         {% endif %}
         {% if desde > 0 %}
-          <a class="boton boton-accion" href="?desde={{ [desde - por_pagina, 0] | max }}">{{ textos.VER_DIAS_POSTERIORES }}</a>
+          <a class="boton boton-accion" href="{{ pagina_base }}?desde={{ [desde - por_pagina, 0] | max }}">{{ textos.VER_DIAS_POSTERIORES }}</a>
         {% endif %}
       </p>
     </div>
   {% endif %}
 
-  {% if terminos %}
-    <h2 class="glosario">{{ textos.GLOSARIO_TITULO }}</h2>
-    <dl>
-      {% for ancla, t in terminos %}
-        <dt id="{{ ancla }}">{{ t.frase }}</dt>
-        <dd>{{ t.definicion }}</dd>
-      {% endfor %}
-    </dl>
-  {% endif %}
-
-  {# Las dos salidas, dos formas. Un solo botón lleno por página, el
-     nuestro; el del Poder Judicial es un enlace de texto, SIN línea de
-     aclaración abajo (el texto del enlace ya dice a dónde va). Y sigue siendo un `form`:
-     el buscador del Poder Judicial es POST, así que con un enlace se llega a la
-     portada y hay que tipear el número de nuevo. #}
-  {# Los tres caminos del final van en un solo bloque, alineados a la izquierda y uno debajo del otro, sin alternar centrados y a la izquierda. #}
-  <div class="caminos">
+  {# Abajo, en este orden y nada más: «Ver el expediente completo» como único botón, pegado a lo último que
+     se leyó; el glosario plegado; y la nota del abogado, sin caja, con el Poder Judicial como un enlace más al final.
+     Antes eran cinco bloques seguidos con el mismo peso. El texto de la nota no cambia. #}
   {% if ver_completo %}
-    <p class="acciones"><a class="boton boton-accion" href="{{ ver_completo }}">{{ textos.VER_EXPEDIENTE_COMPLETO }}</a></p>
-  {% endif %}
-  {# Vigilar un nombre: solo con las dos puertas abiertas, que es lo
-     que decide el lanzamiento. #}
-  {% if puerta_nombre %}
-    <p class="accion-pie"><a class="accion" href="/v/{{ sus.token }}/vigilar">{{ textos.VIGILAR_NOMBRE_ENLACE }}</a></p>
+    <p class="acciones ver-completo"><a class="boton boton-accion" href="{{ ver_completo }}">{{ textos.VER_EXPEDIENTE_COMPLETO }}</a></p>
   {% endif %}
 
-  <div class="salida-pj">
-    {% set iue = sus.iue %}{% include "_boton_pj.html" %}
-  </div>
-  </div>
+  {# Las oficinas del glosario: la de «Está en» y las del recorrido. Lo que se enlaza es lo que se explica. #}
+  {% set donde = [[ubicacion[0]]] if lo_nuevo and ubicacion else [] %}
+  {% set oficinas = oficinas_explicadas(donde + (recorridos | map(attribute="recorrido") | list)) %}
+  {% include "_glosario.html" %}
 
   <div class="nota-abogado">
-    {# A quién consultar, al pie y después del botón del Poder Judicial. El
-       decreto ya se lee como cita del juzgado, así que no hace falta decir que
-       es el texto del expediente; las preguntas frecuentes están en la cabecera. #}
-    {{ textos.PIE_PAGINA|parrafos }}
-    {% if contactos %}<p>{{ contactos }}</p>{% endif %}
+    {# A quién consultar, y después el Poder Judicial. El decreto ya se lee como cita del juzgado, así que no hace
+       falta decir que es el texto del expediente; las preguntas frecuentes están en la cabecera.
 
+       El del Poder Judicial sigue siendo un `form` que se ve como enlace: el buscador del Poder Judicial es POST, y con
+       un enlace se llega a la portada y hay que tipear el número de nuevo. #}
+    {{ textos.PIE_PAGINA|parrafos }}
+    {{ textos.PIE_AYUDA_GRATUITA|parrafos }}
+    {% if contactos %}<p>{{ contactos }}</p>{% endif %}
+    <div class="salida-pj">
+      {% if consultado %}<p class="meta consultado">{{ consultado }}</p>{% endif %}
+      {% set iue = sus.iue %}{% include "_boton_pj.html" %}
+    </div>
   </div>
 
+  <script src="{{ estatico('plegar.js') }}" defer></script>
+  <script src="{{ estatico('copiar.js') }}" defer></script>
+  {# La espera de «Explicar esta resolución» en cada resolución. #}
+  {% if llano_activo %}<script src="{{ estatico('llano.js') }}" defer></script>
+  {# Con la respuesta, el foco va a la caja que la trae (`data-foco`). #}
+  <script src="{{ estatico('foco.js') }}" defer></script>{% endif %}
 {% endblock %}
 {% block pie_generada %}{% include "_generada.html" %}{% endblock %}

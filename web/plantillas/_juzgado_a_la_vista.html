@@ -1,0 +1,6 @@
+{# El juzgado a la vista, sin «+ Info»: el nombre y, si la tabla de sedes lo tiene, la dirección con el mapa, el teléfono,
+   el correo y el horario, desde la misma plantilla que la ficha (`_juzgado.html`). Va donde la persona tiene que ir o
+   llamar: la caja de la audiencia y la de un expediente que dejó de aparecer. Sin datos, el nombre y nada más. #}
+{% if juzgado %}
+  <p class="juzgado-a-la-vista"><span class="juzgado-linea"><strong>{{ juzgado.nombre_completo or (juzgado.nombre | sede_legible) }}</strong></span>{% if juzgado.tiene_datos %}{% include "_juzgado.html" %}{% endif %}</p>
+{% endif %}

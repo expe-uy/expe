@@ -4,7 +4,7 @@ Lo que hace. `GET /contacto` muestra el formulario; `POST /contacto` lo valida y
 persona, asunto fijo y los campos y la fecha en el cuerpo. El celular es opcional; los demás campos son obligatorios.
 
 Privacidad. El mensaje no se guarda en la base y ningún log lleva su contenido: el log dice «contacto enviado» o la clase del error, nunca un campo. El comentario puede traer un número de expediente, un nombre o el relato de un caso: se
-trata como R2 (el texto de lo que escribe una persona no se persiste) y como R8 (nada de nombres en un log). Lo único que toca la base son contadores (cuántos mensajes), nunca qué decían.
+trata como R2 (el texto de lo que escribe una persona no se persiste) y como R8 (nada de nombres en un log). Lo único que toca la base son contadores (cuántos mensajes y cuántos rechazos de cada filtro), nunca qué decían.
 
 Contra el abuso, en este orden y lo barato primero: el límite por conexión por hora (propio, `CONTACTOS_POR_IP_HORA`: no comparte cupo con el alta), los campos (sin gastar nada), el campo trampa y el tiempo mínimo (`web.alta._parece_programa`), la SUMA firmada (`suma_firmada.py`), la prueba
 de trabajo (`prueba_de_trabajo.py`) y, recién antes de mandar, el tope por conexión por día y el global por día (`topes.py`). Sin CAPTCHA de terceros. Los dos filtros que gastan una ficha (la suma y la prueba) corren antes de los topes:
@@ -21,13 +21,14 @@ from flask import Blueprint, render_template, request
 
 import direcciones
 import fechas
+import metricas
 import politicas
 import prueba_de_trabajo
 import suma_firmada
 import textos
 import topes
 from sender import transporte as mod_transporte
-from web.alta import RE_EMAIL, _clase_del_error, _parece_programa
+from web.alta import RE_EMAIL, _clase_del_error, _parece_programa, error_del_correo
 
 log = logging.getLogger("web.contacto")
 
@@ -39,6 +40,12 @@ _FICHA_SUMA = {
     suma_firmada.FALTA: textos.CONTACTO_E_SUMA_FALTA,
     suma_firmada.INCORRECTA: textos.CONTACTO_E_SUMA_MAL,
     suma_firmada.VENCIDA: textos.CONTACTO_E_SUMA_VENCIDA,
+}
+# `_parece_programa` es el del alta y devuelve las claves del alta: acá se traducen a las del contacto.
+_METRICA_PROGRAMA = {
+    metricas.ALTAS_FRENADAS_TRAMPA: metricas.CONTACTO_FRENADO_TRAMPA,
+    metricas.ALTAS_FRENADAS_SIN_HORA: metricas.CONTACTO_FRENADO_SIN_HORA,
+    metricas.ALTAS_FRENADAS_RAPIDO: metricas.CONTACTO_FRENADO_RAPIDO,
 }
 _PRUEBA = {
     prueba_de_trabajo.FALTA: textos.CONTACTO_PT_SIN_JS,
@@ -56,6 +63,14 @@ def _limpio(texto, una_linea):
 
 def crear_blueprint(conectar, transporte, remitente, limitar_ip, mensaje):
     bp = Blueprint("contacto", __name__)
+
+    def _contar(clave):
+        """Un contador con su propia conexión. Si la base falla no cambia lo que ve la persona: un mensaje que ya salió se anuncia como enviado."""
+        try:
+            with conectar() as conn:
+                metricas.contar(conn, datetime.now(politicas.TZ).date(), clave)
+        except Exception as e:
+            log.warning("contacto sin contar: %s", type(e).__name__)
 
     def _formulario(campos, error=None, campo_error=None, codigo=200):
         a, b, ficha = suma_firmada.nueva()
@@ -88,7 +103,7 @@ def crear_blueprint(conectar, transporte, remitente, limitar_ip, mensaje):
         if len(campos["correo"]) > politicas.CONTACTO_LARGO_CORREO:
             return _volver(textos.CONTACTO_E_CORREO_LARGO, "correo")
         if not RE_EMAIL.match(campos["correo"]):
-            return _volver(textos.ALTA_EMAIL_INVALIDO, "correo")
+            return _volver(error_del_correo(campos["correo"]), "correo")
         if campos["celular"] and (len(campos["celular"]) > politicas.CONTACTO_LARGO_CELULAR
                                   or not RE_CELULAR.match(campos["celular"])):
             return _volver(textos.CONTACTO_E_CELULAR, "celular")
@@ -98,22 +113,28 @@ def crear_blueprint(conectar, transporte, remitente, limitar_ip, mensaje):
             return _volver(textos.CONTACTO_E_COMENTARIO_LARGO, "comentario")
 
         # Campo trampa y tiempo mínimo: no se descarta en silencio, la persona se entera de que no salió.
-        if _parece_programa(request.form):
+        frenada = _parece_programa(request.form)
+        if frenada:
+            _contar(_METRICA_PROGRAMA[frenada])
             return _volver(textos.CONTACTO_FRENADA)
 
         ahora = datetime.now(politicas.TZ)
         with conectar() as conn:
             motivo_suma = suma_firmada.verificar(conn, request.form.get("ficha_suma"), request.form.get("suma"), ahora)
             if motivo_suma:
+                metricas.contar(conn, ahora.date(), metricas.contacto_frenado_suma(motivo_suma))
                 return _volver(_FICHA_SUMA.get(motivo_suma, textos.CONTACTO_E_SUMA_INVALIDA), "suma")
             motivo = prueba_de_trabajo.verificar(conn, request.form.get("desafio"), request.form.get("solucion"), ahora)
             if motivo:
+                metricas.contar(conn, ahora.date(), metricas.CONTACTO_FRENADO_PRUEBA)
                 return _volver(_PRUEBA.get(motivo, textos.CONTACTO_PT_INVALIDA))
             # Los topes, recién ahora: lo que no pasó los filtros de arriba no gasta el cupo de nadie.
             huella = topes.huella_ip(request.remote_addr or "?", ahora)
             if not topes.permitir_contacto_ip_dia(conn, huella, ahora):
+                metricas.contar(conn, ahora.date(), metricas.CONTACTO_FRENADO_TOPE_IP)
                 return mensaje(textos.CONTACTO_TOPE_TITULO, textos.CONTACTO_TOPE_IP, 429)
             if not topes.permitir_contacto_dia(conn, ahora):
+                metricas.contar(conn, ahora.date(), metricas.CONTACTO_FRENADO_TOPE_DIA)
                 return mensaje(textos.CONTACTO_TOPE_TITULO, textos.CONTACTO_TOPE_DIA, 429)
 
         cuerpo = textos.CONTACTO_CUERPO.format(
@@ -128,6 +149,7 @@ def crear_blueprint(conectar, transporte, remitente, limitar_ip, mensaje):
             log.warning("contacto no enviado: %s", _clase_del_error(r.error))
             return mensaje(textos.CONTACTO_NO_SALIO_TITULO, textos.CONTACTO_NO_SALIO, 502)
         log.info("contacto enviado")
+        _contar(metricas.CONTACTO_ENVIADOS)
         return mensaje(textos.CONTACTO_GRACIAS_TITULO, textos.CONTACTO_GRACIAS)
 
     return bp

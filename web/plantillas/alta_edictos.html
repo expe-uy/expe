@@ -19,8 +19,9 @@
 <div class="pantalla-paso">
   <h1>{{ textos.EDICTOS_WEB_TITULO }}</h1>
 
-  {# UNA LÍNEA, y las dos opciones dicen qué pasa si se eligen. Qué es un
-     edicto lo explica la pregunta frecuente. #}
+  {# Qué es un edicto y por qué importa, y después qué hacemos: el título pregunta, la definición va antes de
+     todo, y la línea dice buscar y avisar en ese orden. #}
+  <p class="entrada">{{ textos.EDICTO_QUE_ES_Y_POR_QUE }}</p>
   <p class="entrada">{{ textos.EDICTOS_ALTA_LINEA_RP if (resultado_primero and medios is defined and medios.modo != "ambos") else textos.EDICTOS_ALTA_LINEA }}</p>
 
   {# El error dentro de la tarjeta, arriba del campo que falló (ver `alta.html`); el que no es de un campo sale arriba del primero. #}
@@ -53,17 +54,20 @@
       <input type="text" id="sitio" name="sitio" value="" tabindex="-1"
              autocomplete="off">
     </div>
+    {# Con los dos medios, a este formulario se llega tocando «Por correo»: el resultado no vuelve a preguntar. #}
+    {% if medios is defined and medios.modo == "ambos" %}<input type="hidden" name="medio" value="correo">{% endif %}
     <input type="hidden" name="desafio" value="{{ desafio_pow() }}">
     <input type="hidden" name="solucion" value="">
     <noscript><p class="tenue">{{ textos.EDICTOS_PT_SIN_JS_PREVIO|parrafos }}</p></noscript>
     <p class="tenue" id="estado-busqueda" role="status" data-espera="{{ textos.EDICTOS_PT_ESPERA }}" data-error="{{ textos.EDICTOS_PT_ERROR }}" data-sin-soporte="{{ textos.EDICTOS_PT_SIN_SOPORTE }}"></p>
     <button type="submit" class="boton-accion">{{ textos.ALTA_RP_BOTON_BUSCAR }}</button>
   </form>
-  <script src="/static/prueba_de_trabajo.js" defer></script>
+  <script src="{{ estatico('prueba_de_trabajo.js') }}" defer></script>
   {% endset %}
   {% else %}
   {% set formulario %}
   <form method="post" action="/edictos/alta" class="ficha alta__form" novalidate>
+    {% if hay %}<input type="hidden" name="hay" value="1">{% endif %}
     {{ error_del("apellidos") }}
     <div class="campo">
       <label for="apellidos">{{ textos.EDICTOS_WEB_APELLIDOS }}</label>
@@ -88,22 +92,22 @@
       <input type="text" id="sitio" name="sitio" value="" tabindex="-1"
              autocomplete="off">
     </div>
-    <button type="submit" class="boton-accion">{{ textos.EDICTOS_WEB_BOTON }}</button>
+    <button type="submit" class="boton-accion">{{ boton or textos.EDICTOS_WEB_BOTON }}</button>
   </form>
   {% endset %}
   {% endif %}
-  {% with formulario=formulario, ayuda_medios=textos.EDICTOS_ALTA_AYUDA_MEDIOS, ayuda_telegram=textos.EDICTOS_ALTA_AYUDA_TELEGRAM %}{% include "_medios.html" %}{% endwith %}
+  {% with formulario=formulario, elegir_primero=true, ayuda_medios=textos.EDICTOS_ALTA_AYUDA_MEDIOS, ayuda_telegram=textos.EDICTOS_ALTA_AYUDA_TELEGRAM, boton_telegram=textos.EDICTOS_ALTA_BOTON_TELEGRAM %}{% include "_medios.html" %}{% endwith %}
   {# Con «resultado primero», la misma «otra puerta» que el paso 1 de `/alta`, con las MISMAS condiciones de aparición
      (solo cuando la página no pregunta por el medio, o sea `modo == "correo"`; con los dos medios el selector ya ofrece
      Telegram) y el enlace con `start=edictos`. #}
   {% if resultado_primero and (medios is not defined or medios.modo == "correo") %}
   <section class="otra-puerta">
     <h2>{{ textos.ALTA_TELEGRAM_TITULO }}</h2>
-    {{ textos.EDICTOS_ALTA_TELEGRAM|parrafos }}
     <p><a class="boton secundario boton-accion" href="{{ textos.bot_telegram_url('edictos') }}"
           rel="noreferrer noopener">{{ textos.ALTA_TELEGRAM_BOTON }}</a></p>
+    <p class="ayuda">{{ textos.EDICTOS_ALTA_AYUDA_TELEGRAM }}</p>
   </section>
   {% endif %}
-  <script src="/static/foco.js" defer></script>
+  <script src="{{ estatico('foco.js') }}" defer></script>
 </div>
 {% endblock %}

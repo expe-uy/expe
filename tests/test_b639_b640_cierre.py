@@ -53,19 +53,21 @@ PAGINAS = ["el expediente", "lista de resoluciones", "un decreto", "edicto que n
 
 
 @pytest.mark.parametrize("escenario", PAGINAS)
-def test_B640_la_linea_del_abogado_es_una_nota_con_fondo_y_sin_raya_y_hay_un_solo_pie_con_su_raya(escenario):
+def test_B640_la_linea_del_abogado_es_una_nota_sin_caja_con_su_raya_y_hay_un_solo_pie(escenario):
+    """B640 (02/11/2026) la hizo una nota con fondo y sin raya. LA REGLA CAMBIÓ el 29/11/2026 (B975: B973, E5, con el
+    «todo con tus sugerencias»): abajo había cinco bloques del mismo peso, y la nota pasa a ser texto sin caja
+    —sin fondo ni radio— con una raya arriba que la separa de lo de arriba. Sigue habiendo un solo pie, con su raya."""
     pag, cerrar = _abrir(escenario)
     try:
         nota = pag.locator(".nota-abogado")
         assert nota.count() == 1
         estilo = nota.evaluate("e => { const c = getComputedStyle(e); return [c.backgroundColor, c.borderTopWidth, c.borderTopLeftRadius]; }")
-        assert estilo[0] not in ("rgba(0, 0, 0, 0)", "transparent"), "la nota lleva fondo de tarjeta"
-        assert estilo[1] == "0px", "la nota no lleva raya arriba"
-        assert float(estilo[2].replace("px", "")) >= 8, "radio grande"
+        assert estilo[0] in ("rgba(0, 0, 0, 0)", "transparent"), "la nota no lleva fondo"
+        assert estilo[1] == "1px", "la nota lleva una raya arriba"
+        assert estilo[2] == "0px", "sin radio: no es una caja"
         assert " ".join(textos.PIE_PAGINA.split()) in " ".join(nota.inner_text().split())
-        # UNA SOLA RAYA entre el contenido y el pie: el único elemento de cierre con borde de arriba es el pie del sitio
         rayas = pag.evaluate("() => [...document.querySelectorAll('.nota-abogado, .pie-sitio, .pie')].filter(e => parseFloat(getComputedStyle(e).borderTopWidth) > 0).map(e => e.className)")
-        assert rayas == ["pie-sitio"], rayas
+        assert rayas == ["nota-abogado", "pie-sitio"], rayas
         assert pag.evaluate("() => !document.querySelector('.pie')"), "ya no hay un `.pie` aparte"
     finally:
         cerrar()
@@ -79,7 +81,7 @@ def test_B640_el_pie_dice_expe_y_debajo_la_hora_pegada_alineados_a_la_izquierda(
         assert texto["y"] < hora["y"], "primero el texto de expe y debajo la hora"
         assert abs(texto["x"] - hora["x"]) <= 1, "los dos alineados a la izquierda"
         assert hora["y"] - (texto["y"] + texto["height"]) <= 12, "pegada debajo"
-        assert pag.locator(".pie-sitio .generada").inner_text().startswith("Página actualizada el ")
+        assert pag.locator(".pie-sitio .generada").inner_text().startswith("Abriste esta página el ")
         assert pag.locator(".pie-sitio").evaluate("e => getComputedStyle(e).textAlign") in ("left", "start")
     finally:
         cerrar()

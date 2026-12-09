@@ -8,7 +8,8 @@
    Va al final del contenido y en secundario: es la salida, no la acción. #}
 <p class="volver">
   {% if token %}
-    <a class="boton secundario boton-accion" href="/v/{{ token }}">{{ textos.VOLVER_AL_EXPEDIENTE }}</a>
+    {# `volver_texto` lo pasa quien sabe que el enlace no es el expediente entero (el recordatorio). #}
+    <a class="boton secundario boton-accion" href="/v/{{ token }}">{{ volver_texto or textos.VOLVER_AL_EXPEDIENTE }}</a>
   {% else %}
     <a class="boton secundario boton-accion" href="/">{{ textos.VOLVER_A_LA_PORTADA }}</a>
   {% endif %}

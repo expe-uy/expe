@@ -2,9 +2,10 @@
 """
 Job de inactividad.
 
-Avisa cuando un expediente lleva quieto `politicas.MESES_INACTIVIDAD`, y da de
-baja la suscripción `politicas.DIAS_HASTA_BAJA` después si nadie contestó que lo
-quiere seguir. Por qué el plazo es largo está junto a la constante, en
+Avisa cuando un expediente lleva quieto `politicas.MESES_INACTIVIDAD`; si nadie
+contesta que lo quiere seguir, manda un segundo aviso `politicas.DIAS_HASTA_BAJA`
+después, y solo sin respuesta a los dos da de baja la suscripción, otros
+`DIAS_HASTA_BAJA` más tarde. Por qué el plazo es largo está junto a la constante, en
 `politicas.py`: dar de baja una causa viva es el peor error posible acá.
 
 Proceso aparte, con cadencia diaria. No es un paso del worker: la cadencia es
@@ -50,10 +51,10 @@ def correr(conn, hoy=None, limite=500):
     corte_seguir = datetime.combine(corte_movimiento, time.min,
                                     tzinfo=politicas.TZ)
 
-    # Las bajas van primero. Una suscripción avisada hace más de 30 días es a
-    # la vez candidata a baja y candidata a un aviso nuevo, porque el aviso
-    # viejo ya no la excluye. Si avisara primero, la misma corrida le mandaría
-    # un aviso y la daría de baja el mismo día.
+    # Las bajas van primero. Los dos SQL ya se excluyen por el conteo de avisos
+    # mandados (menos de dos para avisar, dos para la baja); el orden es la
+    # segunda red: una suscripción dada de baja deja de estar activa y no
+    # recibe un aviso en la misma corrida.
     bajas = 0
     for fila in repo.candidatos_baja(conn, corte_movimiento, corte_plazo, limite):
         repo.dar_de_baja(conn, fila["suscripcion_id"])

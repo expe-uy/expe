@@ -37,3 +37,42 @@ def test_ningun_correo_de_la_galeria_lleva_la_advertencia_de_la_citacion():
         cuerpo = " ".join((m.get_body(preferencelist=("plain",)).get_content() if m.get_body(preferencelist=("plain",)) is not None else "").split())
         html = " ".join((galeria._html_de(m) or "").split())
         assert "te cita a una audiencia" not in cuerpo and "te cita a una audiencia" not in html, (nombre, estado)
+
+
+def _armados():
+    return [(nombre, estado, m) for nombre, estado, m, _ in galeria.correos() if m is not None]
+
+
+def test_la_galeria_arma_los_correos_con_el_dominio_de_produccion_y_el_logo_existe():
+    """B941: con el `https://ej.uy` de los dobles, la galería mostraba enlaces a `ej.uy` bajo una firma `expe.com.uy` y el logo roto.
+    En producción el logo y los enlaces salen del mismo `BASE_URL`; la galería tiene que mostrar eso."""
+    import re
+    from pathlib import Path
+
+    armados = _armados()
+    assert len(armados) >= 15, len(armados)
+    for nombre, estado, m in armados:
+        html = galeria._html_de(m) or ""
+        assert "ej.uy" not in html, (nombre, estado)
+        logos = re.findall(r'<img src="([^"]+)"', html)
+        assert logos, (nombre, estado)
+        for src in logos:
+            assert src.startswith(galeria.BASE_PRODUCCION + "/static/"), (nombre, estado, src)
+            assert (Path(galeria.ESTATICOS) / src.rsplit("/static/", 1)[1]).is_file(), src
+
+
+def test_los_dos_avisos_de_inactividad_de_la_galeria_dicen_la_misma_fecha():
+    """B941: la galería armaba el segundo aviso en el lote del primero y mostraba una fecha de baja anterior (08/10 contra 07/11);
+    el cálculo real (`fecha_de_baja`, test_envio) da la misma. Cada par primero/segundo de la galería anuncia una sola fecha."""
+    import re
+    import textos
+
+    armados = _armados()
+    for asunto in {textos.ASUNTOS[textos.INACTIVIDAD], textos.ASUNTOS[textos.INACTIVIDAD_ARCHIVO]}:
+        fechas = {}
+        for nombre, estado, m in armados:
+            if nombre == f"Aviso: {asunto}":
+                plano = m.get_body(preferencelist=("plain",)).get_content()
+                fechas.setdefault(estado, []).extend(re.findall(r"el (\d{2}/\d{2}/\d{4}) dejamos de seguirlo", plano))
+        assert {"primer aviso", "segundo aviso"} <= set(fechas), fechas
+        assert fechas["primer aviso"] and set(fechas["primer aviso"]) == set(fechas["segundo aviso"]), fechas

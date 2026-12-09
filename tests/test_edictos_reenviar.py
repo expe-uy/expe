@@ -161,6 +161,9 @@ class RepoWeb:
     def rastreo_edictos_hecho(self, conn, seg_id):
         return self._hecho
 
+    def busqueda_sin_vigilar(self, conn, aviso_id):
+        return None
+
     def apagar_edictos(self, conn, usuario_id, seg_id):
         self.apagados.append((usuario_id, seg_id))
 
@@ -258,9 +261,9 @@ def test_la_confirmacion_de_borrar_el_nombre_en_la_web_dice_las_DOS_perdidas(web
     """En el bot lo dice desde B224. Faltaba de este lado, que es el lado donde
     la persona no tiene un bot para preguntar."""
     con = web(RepoWeb(VENCIDO, hecho=True)).get("/e/tok/apagar").get_data(as_text=True)
-    assert textos.BORRAR_NOMBRE_NO_DEVUELVE in con
+    assert textos.EDICTOS_APAGAR_WEB_BUSCAR_DE_NUEVO in con
     sin = web(RepoWeb(VENCIDO, hecho=False)).get("/e/tok/apagar").get_data(as_text=True)
-    assert textos.BORRAR_NOMBRE_NO_DEVUELVE not in sin, \
+    assert textos.EDICTOS_APAGAR_WEB_BUSCAR_DE_NUEVO not in sin, \
         "sin búsqueda hecha sería falso"
 
 

@@ -70,7 +70,7 @@ def test_ningun_texto_depende_del_formato_ni_es_una_direccion_cruda():
         if n.isupper() and isinstance(v, str):
             if FORMATO.search(v):
                 sueltos.append((n, "formato"))
-            if DIRECCION_CRUDA.match(v) and n not in {"BOT_TELEGRAM_URL", "PJ_BUSCADOR", "PJ_DECRETO"}:
+            if DIRECCION_CRUDA.match(v) and n not in {"BOT_TELEGRAM_URL", "PJ_BUSCADOR", "PJ_DECRETO", "AYUDA_GRATUITA_URL", "EXPE_MAS_URL", "TESIS_URL", "TERMINOS_CAMBIOS_URL"}:
                 sueltos.append((n, "dirección cruda como único texto"))
     assert not sueltos, sueltos
 

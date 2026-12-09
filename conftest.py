@@ -5,8 +5,10 @@
    silencio es un test que no existe, con la apariencia de que existe.
 """
 
+import os
 import pathlib
 import shutil
+import socket
 import sys
 
 # ---------------------------------------------------------------------------
@@ -37,6 +39,47 @@ def _barrer_bytecode():
 
 
 _barrer_bytecode()
+
+
+# ---------------------------------------------------------------------------
+# La suite no sale a la red
+# ---------------------------------------------------------------------------
+# Una prueba que se olvida de poner el doble no puede mandar un aviso real, ni
+# llamar a SES, a GitHub o al Poder Judicial. Dos cortes: el `connect` de este
+# proceso, y para los subprocesos un proxy que no existe y ninguna credencial.
+# La única que sale es la del contrato con el PJ, que se pide con
+# `EXPE_CONTRATO_PJ=si`. `ssh` no pasa por ninguno de los dos.
+
+class RedCortada(OSError):
+    pass
+
+
+def _es_local(direccion):
+    if not isinstance(direccion, tuple):  # Un socket de archivo
+        return True
+    host = str(direccion[0])
+    return host in ("localhost", "::1", "0.0.0.0", "::", "") or host.startswith("127.")
+
+
+def _cortar_la_red():
+    for nombre in ("connect", "connect_ex"):
+        def cortado(self, direccion, _real=getattr(socket.socket, nombre)):
+            if not _es_local(direccion):
+                raise RedCortada(f"la suite no sale a la red: {direccion[0]}")
+            return _real(self, direccion)
+        setattr(socket.socket, nombre, cortado)
+    for variable in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+        os.environ[variable] = os.environ[variable.lower()] = "http://127.0.0.1:9"
+    os.environ["NO_PROXY"] = os.environ["no_proxy"] = "localhost,127.0.0.1,::1"
+    for variable in ("TELEGRAM_TOKEN", "TELEGRAM_CHAT_ID", "ALERTAS_TELEGRAM_TOKEN", "ALERTAS_CHAT_ID", "EXPE_ALERTAS_REAL",
+                     "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_PROFILE"):
+        os.environ.pop(variable, None)
+    os.environ["AWS_SHARED_CREDENTIALS_FILE"] = os.environ["AWS_CONFIG_FILE"] = os.devnull
+    os.environ["AWS_EC2_METADATA_DISABLED"] = "true"
+
+
+if os.environ.get("EXPE_CONTRATO_PJ") != "si":
+    _cortar_la_red()
 
 
 # ---------------------------------------------------------------------------
@@ -84,6 +127,8 @@ def pytest_terminal_summary(terminalreporter):
                   "sostenidas hoy.")
 
 
+import itertools
+
 import pytest as _pytest
 
 
@@ -98,13 +143,23 @@ def _sin_canal_de_alertas(monkeypatch):
     monkeypatch.delenv("EXPE_ALERTAS_REAL", raising=False)  # El envío real exige esta variable y ningún test la hereda
 
 
+@_pytest.fixture(scope="session")
+def _aislados(tmp_path_factory):
+    """La carpeta madre de las de `_latido_aislado`. Una por corrida y no `tmp_path` por test: pytest numera cada `tmp_path`
+    recorriendo todas las anteriores, y con 14.000 casos de claridad eso eran 100 de sus 130 segundos."""
+    return tmp_path_factory.mktemp("aislados"), itertools.count()
+
+
 @_pytest.fixture(autouse=True)
-def _latido_aislado(monkeypatch, tmp_path):
+def _latido_aislado(monkeypatch, _aislados):
     """Ningún test escribe el latido real de la cola (`local/cola/estado.json`).
     Los scripts de la cola heredan COLA_DIR, así que esto cubre también a los subprocesos."""
-    monkeypatch.setenv("COLA_DIR", str(tmp_path / "cola_aislada"))
+    base, numeros = _aislados
+    propia = base / str(next(numeros))
+    propia.mkdir()
+    monkeypatch.setenv("COLA_DIR", str(propia / "cola_aislada"))
     # El cerrojo de la lectura de edictos es un archivo; que no se comparta entre tests.
-    monkeypatch.setenv("EXPE_LOCK_LECTURA", str(tmp_path / "lectura-aviso.lock"))
+    monkeypatch.setenv("EXPE_LOCK_LECTURA", str(propia / "lectura-aviso.lock"))
     # En Linux la extracción de PDF corre en un proceso hijo con techo de memoria; los tests extraen cientos de PDF de juguete y no
     # tienen por qué lanzar un proceso por cada uno. Los tests del hijo (`tests/test_pdf_hostil.py`) borran esta variable.
     monkeypatch.setenv("EXPE_PDF_SIN_HIJO", "1")

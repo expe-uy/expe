@@ -1,0 +1,28 @@
+{# El único recorrido de oficinas de la página del expediente: un renglón por día, con su fecha, del más
+   nuevo al más viejo. Cada oficina con explicación enlaza a ella en el glosario plegado; la de señal alta va en
+   negrita. Las flechas son solo para la vista: el lector de pantalla oye una coma. «acá quedó», solo para él, va en
+   un único renglón: el del día de «Está en» (`ubicacion`, que mira todos los movimientos). Repetido en otros
+   días, quien escucha no sabe dónde está el expediente. #}
+{% if recorridos %}
+  <div class="dia recorridos">
+    <h2>{{ textos.RECORRIDO_TITULO }}</h2>
+    <ul class="lista-sola" id="recorrido-lista">
+      {% for dia in recorridos %}
+        {% set nombres = oficinas_de(dia.recorrido) %}
+        {% set esta_aca = ubicacion and dia.termina_en_oficina and (dia.hasta or dia.fecha) == ubicacion[1]
+             and nombres[-1] == ubicacion[0] %}
+        <li class="recorrido">{{ dia.fecha | fecha_corta }}{% if dia.hasta %} – {{ dia.hasta | fecha_corta }}{% endif %}:
+          {% for tipo in nombres -%}
+            {%- if not loop.first %}<span aria-hidden="true"> → </span><span class="solo-lector">, </span>{% endif -%}
+            {%- if oficina_alta(tipo) %}<strong>{% endif -%}
+            {%- if explicar_oficina(tipo) %}<a href="#{{ ancla_oficina(tipo) }}">{{ tipo }}</a>{% else %}{{ tipo }}{% endif -%}
+            {%- if oficina_alta(tipo) %}</strong>{% endif -%}
+            {%- if loop.last and esta_aca %}<span class="solo-lector"> ({{ textos.RECORRIDO_ULTIMA }})</span>{% endif -%}
+          {%- endfor %}
+        </li>
+      {% endfor %}
+    </ul>
+    {% import "_copiar.html" as copia with context %}
+    {{ copia.boton("recorrido-lista", textos.COPIAR_TITULO_RECORRIDO, textos.COPIAR_NOMBRE_RECORRIDO, lineas="li") }}
+  </div>
+{% endif %}

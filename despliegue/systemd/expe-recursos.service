@@ -8,6 +8,10 @@ Wants=network-online.target
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=yes
+# Todo el sistema de archivos queda de solo lectura para el servicio, salvo `/var/lib/expe` y su `/tmp` propio. La lista sale de lo que `expe` puede escribir
+# en producción (`docs/13/escrituras-de-las-units-medidas-con-un-gancho-de-auditoria.md`). Un servicio que necesite escribir en otro lado se mide antes de sumarle la ruta.
+ProtectSystem=strict
+ReadWritePaths=/var/lib/expe
 Type=oneshot
 User=expe
 WorkingDirectory=/opt/expe

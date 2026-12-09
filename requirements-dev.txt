@@ -3,6 +3,7 @@
 # Instalar con:  pip install -r requirements.txt -r requirements-dev.txt
 
 pytest==9.1.1             # la suite
+pytest-xdist==3.8.0       # B1037: la suite en paralelo en el CI (cada worker con su propia base)
 pglast==8.4               # parser de PostgreSQL: valida el SQL sin servidor
 
 # Chequeos de accesibilidad con un navegador real (el navegador se instala aparte: python -m playwright install chromium)

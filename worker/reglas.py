@@ -43,6 +43,11 @@ _ESTADOS = {normalizar(e): e for e in
             (ESTADO_OK, ESTADO_RESERVA, ESTADO_NO_ESTA)}
 
 
+def dejo_de_aparecer(estado):
+    """¿El estado guardado del expediente es «NO SE ENCUENTRA»? Normalizado, como todo estado."""
+    return bool(estado) and clasificar_estado(estado) == ESTADO_NO_ESTA
+
+
 def clasificar_estado(texto):
     """El estado canónico, o None si el WS devolvió algo que no conocemos.
 

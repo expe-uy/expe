@@ -34,20 +34,13 @@ def reporte(conn, lunes):
             " order by veces desc, palabra limit %s", (lunes, fuente, top)).fetchall()
         salida.append("palabras:" + ("" if palabras else " ninguna"))
         salida += [f"  {veces:>7}  {palabra}" for palabra, veces in palabras]
-        con_texto = conn.execute(
-            "select veces, fuentes_distintas, texto from lenguaje_formulas"
-            " where semana = %s and fuente = %s and texto is not null order by veces desc, huella limit %s",
-            (lunes, fuente, top)).fetchall()
-        salida.append("fórmulas:" + ("" if con_texto else " ninguna con texto todavía"))
-        salida += [f"  {veces:>7}  ({fuentes} fuentes)  {texto}" for veces, fuentes, texto in con_texto]
-        sin_texto = conn.execute(
-            "select count(*), coalesce(sum(veces), 0) from lenguaje_formulas"
-            " where semana = %s and fuente = %s and texto is null", (lunes, fuente)).fetchone()
-        if sin_texto[0]:
-            salida.append(f"  {sin_texto[0]} fórmulas más sin texto todavía, con {sin_texto[1]} apariciones")
+        formulas = conn.execute(
+            "select count(*), coalesce(sum(veces), 0) from lenguaje_formulas where semana = %s and fuente = %s",
+            (lunes, fuente)).fetchone()
+        salida.append(f"fórmulas: {formulas[0]} distintas, con {formulas[1]} apariciones (solo huella y conteo, sin texto)")
     distintas = conn.execute("select count(distinct palabra) from lenguaje_palabras where semana = %s", (lunes,)).fetchone()[0]
-    formulas = conn.execute("select count(*) from lenguaje_formulas where semana = %s", (lunes,)).fetchone()[0]
-    salida.append(f"\n{distintas} palabras distintas y {formulas} fórmulas contadas en la semana")
+    total = conn.execute("select count(*) from lenguaje_formulas where semana = %s", (lunes,)).fetchone()[0]
+    salida.append(f"\n{distintas} palabras distintas y {total} fórmulas contadas en la semana")
     return salida
 
 

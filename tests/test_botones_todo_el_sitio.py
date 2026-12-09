@@ -40,8 +40,8 @@ MEDIR = """() => [...document.querySelectorAll('main button, main a.boton, main 
 })"""
 
 
-def test_todo_boton_del_sitio_es_el_boton_unico_de_40_px():
-    """B653 REHECHA (el responsable, 11/11/2026, maqueta aprobada): UN SOLO botón en toda la web, principal y secundario: 40 px de alto, esquinas de 8 px, letra de 16 px en seminegrita; y NINGUNO ocupa todo el
+def test_todo_boton_del_sitio_es_el_boton_unico_de_42_px():
+    """B653 REHECHA (el responsable, 11/11/2026, maqueta aprobada): UN SOLO botón en toda la web, principal y secundario: 42 px de alto (B765), esquinas de 8 px, letra de 16 px en seminegrita; y NINGUNO ocupa todo el
     ancho de su contenedor, tampoco en el teléfono (390 px). Recorre las 31 pantallas de `scripts/axe_paginas.py`, la portada incluida."""
     from _pytest.monkeypatch import MonkeyPatch
     from playwright.sync_api import sync_playwright
@@ -66,6 +66,7 @@ def test_todo_boton_del_sitio_es_el_boton_unico_de_40_px():
                 pag = ctx.new_page()
                 if isinstance(ruta, tuple):
                     _, r_, datos = ruta
+                    pag.goto(f"http://127.0.0.1:{srv.server_port}/")  # sin esto la hoja de estilos, relativa, no carga (B1117)
                     pag.set_content(ctx.request.post(f"http://127.0.0.1:{srv.server_port}{r_}", form=datos).text())
                 else:
                     pag.goto(f"http://127.0.0.1:{srv.server_port}{ruta}")
@@ -73,8 +74,8 @@ def test_todo_boton_del_sitio_es_el_boton_unico_de_40_px():
                     if not (b["visible"] and b["parece_boton"]) or b["apagado"]:
                         continue
                     medidos += 1
-                    # un botón de una sola línea mide 40 px; uno cuya etiqueta parte en dos renglones (390 px, textos largos) crece, y eso no es un botón gigante: se pide el MÍNIMO de 40
-                    if (b["size"], b["peso"], b["radio"]) != ("16px", "600", "8px") or b["alto"] < 39.5:
+                    # un botón de una sola línea mide 42 px; uno cuya etiqueta parte en dos renglones (390 px, textos largos) crece, y eso no es un botón gigante: se pide el MÍNIMO de 42
+                    if (b["size"], b["peso"], b["radio"]) != ("16px", "600", "8px") or b["alto"] < 41.5:
                         fuera.append((nombre, b["texto"], b["clases"], b["size"], b["peso"], b["radio"], round(b["alto"], 1)))
                     if b["relleno_v"] not in ("0px/0px", "8px/8px"):   # la portada lo hace con 8 px y alto fijo; un relleno mayor engorda
                         fuera.append((nombre, b["texto"], "relleno vertical", b["relleno_v"]))
@@ -86,4 +87,4 @@ def test_todo_boton_del_sitio_es_el_boton_unico_de_40_px():
                 mp.undo()
         nav.close()
     assert medidos >= 25, f"el test tiene que MEDIR botones (midió {medidos}): si no, no prueba nada"
-    assert not fuera, f"botones fuera del botón único (16 px, 600, 8 px de radio, 40 px de alto, nunca de lado a lado): {fuera}"
+    assert not fuera, f"botones fuera del botón único (16 px, 600, 8 px de radio, 42 px de alto, nunca de lado a lado): {fuera}"

@@ -113,7 +113,7 @@ LINEA = "ExecStopPost=-/opt/expe/.venv/bin/python -m latido %n"
 
 def test_las_diez_units_con_timer_terminan_con_el_latido_y_ninguna_otra():
     con_timer = sorted(t.stem for t in UNITS.glob("expe-*.timer"))
-    assert len(con_timer) == 12  # B561 sumó expe-recursos; B558 sumó expe-dump (el nombre del test conserva «diez»: lo ancla el catálogo)
+    assert len(con_timer) == 13  # B561 sumó expe-recursos; B558 sumó expe-dump; el parte de la noche, expe-actividad (el nombre del test conserva «diez»: lo ancla el catálogo)
     for nombre in con_timer:
         assert LINEA in (UNITS / f"{nombre}.service").read_text().splitlines(), nombre
     for otra in ("expe-web", "expe-telegram"):

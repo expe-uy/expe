@@ -62,6 +62,10 @@ TEXTO_PJ_RECORDATORIO = ("Expe: el Poder Judicial sigue caído desde hace más d
 TEXTO_PJ_VUELTA = ("Expe: el Poder Judicial volvió: {fuente} funciona de nuevo a las {hora} "
                    "(estuvo caído {duracion}).")
 TEXTO_UNIT = "Expe: {unit} terminó con error a las {hora}. Mirá el journal."
+# El bot vivo y mudo: el proceso puede estar activo, sin errores, y no estar recibiendo.
+TEXTO_BOT_MUDO = ("Expe: el bot no recibe de Telegram desde las {hora} (más de {minutos} minutos). "
+                  "Mirá systemctl status expe-telegram y su journal.")
+TEXTO_BOT_VUELTA = "Expe: el bot volvió a recibir de Telegram ({hora})."
 
 
 def consultar(url, sesion=requests):
@@ -236,11 +240,57 @@ def main(argv=None, api=None, sesion=requests, ahora=None):
     escribir_estado(ruta, nuevo)
     if args.caido:
         return 0
-    return _pj_de_la_base(api, ahora)
+    return _pj_de_la_base(api, ahora, ruta)
 
 
-def _pj_de_la_base(api, ahora):
-    """La pasada del Poder Judicial. Sin `DATABASE_URL` se dice y se sigue; si la base no
+def pasada_cuadre(conn, api, ahora, ruta):
+    """El cuadre de avisos (`cuadre_avisos`): detectados contra encolados y enviados. Devuelve 1 si el aviso no salió, y
+    en ese caso no guarda el estado, así se reintenta en la corrida siguiente."""
+    import cuadre_avisos
+    estado = leer_estado(ruta)
+    nuevo, texto = cuadre_avisos.paso(estado, cuadre_avisos.cuadre(conn, ahora))
+    if texto and not alertas.avisar(texto, api=api):
+        return 1
+    if nuevo != estado:
+        escribir_estado(ruta, {**leer_estado(ruta), "cuadre_avisadas": nuevo["cuadre_avisadas"]})
+    return 0
+
+
+def paso_bot(estado, ultimo, ahora):
+    """El estado siguiente y el mensaje, o None. `ultimo` es la hora (segundos) del último `getUpdates` contestado, 0 si
+    nunca hubo: ahí se cuenta desde la primera vez que el vigía no encontró la marca. Una vez por episodio, y la vuelta."""
+    estado = dict(estado)
+    if ultimo:
+        estado.pop("bot_sin_marca_desde", None)
+        desde = ultimo
+    else:
+        desde = estado.setdefault("bot_sin_marca_desde", int(ahora.timestamp()))
+    mudo = ahora.timestamp() - desde >= politicas.MINUTOS_SIN_GETUPDATES * 60
+    avisado = estado.get("bot_avisado", False)
+    if mudo and not avisado:
+        estado["bot_avisado"] = True
+        hora = f"{datetime.fromtimestamp(desde, politicas.TZ):%H:%M}"
+        return estado, TEXTO_BOT_MUDO.format(hora=hora, minutos=politicas.MINUTOS_SIN_GETUPDATES)
+    if avisado and ultimo and not mudo:
+        estado["bot_avisado"] = False
+        return estado, TEXTO_BOT_VUELTA.format(hora=f"{ahora:%H:%M}")
+    return estado, None
+
+
+def pasada_bot(conn, api, ahora, ruta):
+    """El bot que dejó de recibir. Devuelve 1 si el aviso no salió, y en ese caso no guarda el estado, así se reintenta."""
+    import metricas
+    estado = leer_estado(ruta)
+    nuevo, texto = paso_bot(estado, metricas.ultimo(conn, metricas.BOT_ULTIMO_GETUPDATES), ahora)
+    if texto and not alertas.avisar(texto, api=api):
+        return 1
+    if nuevo != estado:
+        escribir_estado(ruta, nuevo)
+    return 0
+
+
+def _pj_de_la_base(api, ahora, ruta=None):
+    """La pasada del Poder Judicial, el cuadre de avisos y el bot mudo. Sin `DATABASE_URL` se dice y se sigue; si la base no
     contesta, sale con 1 para que `OnFailure=` avise: un vigía que no puede mirar no calla."""
     dsn = os.environ.get("DATABASE_URL")
     if not dsn:
@@ -249,9 +299,12 @@ def _pj_de_la_base(api, ahora):
     try:
         import psycopg
         with psycopg.connect(dsn, autocommit=True, connect_timeout=5) as conn:
-            return 1 if pasada_pj(conn, api, ahora) else 0
+            fallo_pj = pasada_pj(conn, api, ahora)
+            fallo_cuadre = pasada_cuadre(conn, api, ahora, ruta) if ruta else 0
+            fallo_bot = pasada_bot(conn, api, ahora, ruta) if ruta else 0
+            return 1 if fallo_pj or fallo_cuadre or fallo_bot else 0
     except Exception as e:                    # noqa: BLE001
-        log.error("vigía: no se pudo leer el estado del Poder Judicial: %s", type(e).__name__)
+        log.error("vigía: no se pudo leer la base (Poder Judicial, cuadre de avisos o bot): %s", type(e).__name__)
         return 1
 
 

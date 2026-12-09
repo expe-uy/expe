@@ -63,7 +63,7 @@ def test_con_las_dos_puertas_apagadas_el_post_de_edictos_da_200_con_resultado(mo
     _con_base_compartida(repo, monkeypatch)
     r = cliente.post("/edictos/alta/buscar", data=_buscar())
     assert r.status_code == 200
-    assert "hay al menos un edicto" in _plano(r.get_data(as_text=True))
+    assert "encontramos al menos un edicto" in _plano(r.get_data(as_text=True))
 
 
 def test_con_las_dos_puertas_apagadas_la_pagina_que_ofrece_el_formulario_sigue_redirigiendo(montar, monkeypatch):
@@ -97,7 +97,7 @@ def test_expediente_con_el_bot_y_el_correo_ofrece_los_dos_y_el_enlace_al_bot_no_
     assert bot and all("start=expediente" in e for e in bot), enlaces
     assert not [e for e in enlaces if IUE in e or IUE.replace("/", "%2F") in e], "el número no va en ninguna dirección"
     plano = _plano(cuerpo)
-    assert "con telegram, el bot te pide el número. con correo, escribís tu dirección acá." in plano   # B653 rehecha: una sola línea de ayuda
+    assert "se abre telegram. tocá iniciar (abajo de todo, o start si tu telegram está en inglés) y seguimos ahí." in plano   # B653 rehecha: una sola línea de ayuda
     assert 'action="/alta"' in cuerpo
 
 

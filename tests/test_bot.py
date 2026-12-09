@@ -216,6 +216,10 @@ class RepoFalso:
         # tocar las aserciones que ya existen sobre este registro.
         self.hecho.append(("estado", iue_pendiente, confirmacion))
 
+    def desaparecido(self, conn, expediente_id):
+        """Si dejó de aparecer (B743). El real lee `estado` de `expedientes`; los dobles, nunca."""
+        return (False, None)
+
     def visto_at(self, conn, expediente_id):
         """Cuándo miramos el expediente. El real lo lee de `expedientes`.
 
@@ -240,7 +244,7 @@ class RepoFalso:
         return self._ultima
 
     def alta(self, conn, usuario_id, iue, iue_original, sede, optin_texto,
-             ultimo_mov_at=None, movimientos=()):
+             ultimo_mov_at=None, movimientos=(), alias=None):
         if self._falla_alta:
             raise self._falla_alta
         self.hecho.append(("alta", iue, optin_texto, sede, ultimo_mov_at,
@@ -321,7 +325,7 @@ def test_lo_que_no_es_comando_contesta_la_ayuda():
 
 
 def test_ayuda():
-    assert responder(RepoFalso(), "ayuda") == sesion.ayuda_marcada()
+    assert responder(RepoFalso(), "ayuda") == sesion.ayuda()
 
 
 def test_iue_encontrada_propone_y_guarda_el_pendiente():
@@ -380,7 +384,10 @@ def test_el_cuarto_expediente_no_se_ofrece_pero_la_consulta_se_contesta():
     assert "Juzgado Letrado de Ejemplo de 2º Turno" in r
     assert "máximo" in r
     assert textos.BOT_RECONOCES not in r
-    assert repo.hecho == []
+    # B907 (20): lo único que se guarda es la elección de cuál dejar de seguir, con un botón por expediente.
+    assert all(h[0] == "estado" for h in repo.hecho), repo.hecho
+    assert repo.estado(None, 1)["eligiendo"] == comandos.BAJA
+    assert not any(h[0] == "alta" for h in repo.hecho)
 
 
 def test_un_expediente_que_ya_se_sigue_se_dice_en_la_primera_pantalla():
@@ -411,9 +418,9 @@ def test_si_da_de_alta_y_guarda_el_optin_literal():
     # Lo que se agrega cuando sí hay lo miran los dos tests de abajo.
     # B527: el «sí» es al reconocimiento, que es la única pregunta; el alta termina con la del nombre.
     repo = RepoFalso(iue_pendiente="999-99999/2099", eligiendo=sesion.RECONOCE)
-    assert responder(repo, "sí") == textos.BOT_ALTA_HECHA.format(
-        n=1, tope=sesion.TOPE_EXPEDIENTES, donde="", avisos=textos.BOT_ALTA_AVISOS) + "\n\n" + \
-        textos.BOT_ALTA_ALIAS_PREGUNTA.format(alias="expediente 1")
+    # B909: la confirmación es una oración, y con el seguimiento de edictos prendido, la de los edictos.
+    promesa = textos.BOT_ALTA_HECHA + (" " + textos.BOT_ALTA_EDICTOS if politicas.EDICTOS_ACTIVO else "")
+    assert responder(repo, "sí") == promesa + "\n\n" + textos.BOT_ALTA_ALIAS_PREGUNTA.format(alias="expediente 1")
     alta = next(h for h in repo.hecho if h[0] == "alta")
     assert alta[1] == "999-99999/2099"
     # El opt-in guarda la pregunta que se hizo y la respuesta, tal cual.
@@ -771,21 +778,27 @@ def test_un_boton_actua_sobre_su_expediente_y_no_sobre_el_ultimo():
     a otro expediente sin que la persona se entere."""
     repo = RepoFalso(activas=[sus(7, "viejo"), sus(9, "nuevo")],
                      ultima=sus(9, "nuevo"))
+    # B931: el botón pregunta antes, y el «Sí» (el mismo botón con la pregunta armada) cambia el de la suscripción.
+    r = sesion.responder(dobles.ConexionFalsa(), repo, 1, "MENOS", ws(),
+                         suscripcion_id=7)
+    assert '«viejo»' in r and '«nuevo»' not in r
     sesion.responder(dobles.ConexionFalsa(), repo, 1, "MENOS", ws(),
                      suscripcion_id=7)
     assert ("nivel", 7, "MENOS") in repo.hecho
 
 
-def test_el_boton_del_aviso_sigue_siendo_un_solo_toque():
+def test_el_boton_del_aviso_no_pregunta_de_cual():
     """El caso para el que se diseñó la inferencia sigue cubierto sin
     adivinar: el aviso trae los botones con la suscripción en el
-    `callback_data`."""
+    `callback_data`. Desde B931 pregunta si quiere menos avisos (de ESE expediente), y no de cuál."""
     repo = RepoFalso(activas=[sus(7, "viejo"), sus(9, "nuevo")],
                      ultima=sus(9, "nuevo"))
     r = sesion.responder(dobles.ConexionFalsa(), repo, 1, "MENOS", ws(),
                          suscripcion_id=9)
+    assert "¿De cuál" not in r and '«nuevo»' in r
+    sesion.responder(dobles.ConexionFalsa(), repo, 1, "MENOS", ws(),
+                     suscripcion_id=9)
     assert ("nivel", 9, "MENOS") in repo.hecho
-    assert "¿De cuál" not in r
 
 
 def test_la_baja_por_boton_nombra_el_expediente_correcto():
@@ -1098,7 +1111,7 @@ def test_la_interrogacion_es_ayuda():
     igual que aceptar "SÍ" y "si". No es deducir que alguien parece perdido."""
     for texto in ["?", "¿?", "¿"]:
         assert comandos.parsear(texto).nombre == comandos.AYUDA
-        assert responder(RepoFalso(), texto) == sesion.ayuda_marcada()
+        assert responder(RepoFalso(), texto) == sesion.ayuda()
 
 
 def test_expedientes_y_mis_expedientes_son_el_mismo_comando():
@@ -1115,7 +1128,7 @@ def test_la_ayuda_nombra_los_comandos_que_existen():
     from telegram.adaptador import normalizar_comando
 
     vistos = 0
-    for linea in textos.BOT_AYUDA.splitlines():
+    for linea in textos.BOT_COMANDOS.splitlines():
         # FORMATO COMPACTO (14/09/2026): `/comando - descripción`. Una línea
         # puede enseñar dos formas (`/ayuda o ?`), y los ejemplos (`Ej: /alta
         # 999-99999/2099`) se prueban también, con su argumento.
@@ -1207,12 +1220,12 @@ def test_borrar_nombra_los_edictos_solo_si_hay_seguimiento(monkeypatch):
 
 @pytest.mark.parametrize("nombres, esperado", [
     (["Mesa De Giro", "Notificaciones"],
-     "El 03/09/2026 pasó de Mesa De Giro a Notificaciones"),
+     "El 03/09/2026 pasó de Mesa de giro a Notificaciones"),
     (["Mesa De Giro", "Notificaciones", "Oficina Actuaria"],
-     "El 03/09/2026 pasó de Mesa De Giro a Notificaciones y por último a Oficina Actuaria"),
+     "El 03/09/2026 pasó de Mesa de giro a Notificaciones y por último a Oficina actuaria"),
     (["Mesa De Giro", "Notificaciones", "Oficina Actuaria", "Despacho Del Juez"],
-     "El 03/09/2026 pasó de Mesa De Giro a Notificaciones, a Oficina Actuaria y por "
-     "último a Despacho Del Juez"),
+     "El 03/09/2026 pasó de Mesa de giro a Notificaciones, a Oficina actuaria y por "
+     "último a Despacho del juez"),
 ])
 def test_la_linea_del_alta_dice_el_recorrido_con_la_misma_frase_con_dos_tres_y_cuatro_oficinas(
         nombres, esperado):
@@ -1225,8 +1238,9 @@ def test_la_linea_del_alta_dice_el_recorrido_con_la_misma_frase_con_dos_tres_y_c
     dia = d(2026, 9, 3)
     movs = [{"fecha": dia, "tipo": n, "decreto": None} for n in nombres]
     movs.append({"fecha": dia, "tipo": "Decreto", "decreto": "5/2026"})
-    r = marcado.sin_marcas(sesion.linea_donde_esta(movs, dt(2026, 9, 4, 10, 0)))
-    assert r.startswith(esperado + ". Consultado el "), r
+    # con zona: sin ella cada máquina la lee en su hora local, y el runner de CI corre en UTC (25/11/2026)
+    r = marcado.sin_marcas(sesion.linea_donde_esta(movs, dt(2026, 9, 4, 10, 0, tzinfo=politicas.TZ)))
+    assert r.startswith(esperado + ". La última revisión en el Poder Judicial fue el 04/09/2026 a las 10:00."), r
 
 
 def test_borrar_todo_nombra_CADA_nombre_que_vigila(monkeypatch):
@@ -1249,10 +1263,11 @@ def test_borrar_aclara_que_no_toca_el_expediente_judicial():
     misma confusión que "archivo", y acá el miedo paraliza o la esperanza
     engaña."""
     r = responder(RepoFalso(activas=[sus(1, "cautelar")]), "borrar todo")
-    # La redacción es la del responsable (20/09/2026): una sola frase, sin el
-    # rótulo «Aclaración importante», porque dos alertas en un mensaje se leen
-    # como ninguna. Lo que no se afloja es que la frase esté.
-    assert "Poder\nJudicial no se toca" in r or "Poder Judicial no se toca" in r
+    # Una sola frase, sin el rótulo «Aclaración importante», porque dos alertas
+    # en un mensaje se leen como ninguna. Desde B933 (26/11/2026) es,
+    # «Tu juicio sigue igual: solo dejás de recibir avisos». Lo que no se afloja
+    # es que la frase esté.
+    assert "Tu juicio sigue igual: solo dejás de recibir avisos." in " ".join(str(r).split())
 
 
 def test_borrar_ofrece_la_salida_mas_chica():
@@ -1292,7 +1307,11 @@ def test_B597_borrar_todo_a_quien_solo_tiene_telegram_no_le_habla_de_un_correo()
     repo.con_correo = False
     r = responder(repo, "borrar todo")
     assert textos.BOT_BORRAR_ITEM_CONTACTO_TELEGRAM in r
-    assert "correo" not in r.lower() and textos.BOT_BORRAR_ITEM_ENLACES not in r
+    # Lo que se borra no nombra un correo. La única mención es la línea que dice que el correo es otra cuenta
+    # y dónde se borra (B703), que vale para todos.
+    lista = marcado.sin_marcas(r).replace(" ".join(textos.BOT_BORRAR_ESTA_CUENTA.split()), "")
+    lista = lista.replace(textos.BOT_BORRAR_ESTA_CUENTA, "")
+    assert "correo" not in lista.lower() and textos.BOT_BORRAR_ITEM_ENLACES not in r
     con = responder(RepoFalso(activas=[]), "borrar todo")
     assert textos.BOT_BORRAR_ITEM_CONTACTO in con and textos.BOT_BORRAR_ITEM_ENLACES in con
 
@@ -1342,8 +1361,8 @@ def test_la_ayuda_describe_lo_que_pasa_al_mandar_un_numero():
     # LA AYUDA CAMBIÓ el 14/09/2026 (formato compacto): /alta pide el número
     # y no promete registrar nada. Y el 24/09/2026 (B265) el renglón pasó a
     # nombrar el expediente, para entenderse sin leer el título del grupo.
-    assert "/alta - empezar a seguir un expediente" in textos.BOT_AYUDA
-    assert "Registro el alta" not in textos.BOT_AYUDA
+    assert "/alta - empezar a seguir un expediente" in textos.BOT_COMANDOS
+    assert "Registro el alta" not in textos.BOT_COMANDOS
 
 
 def test_el_no_entendi_ofrece_el_camino_principal_y_la_ayuda():
@@ -1419,13 +1438,13 @@ def test_ultimos_resume_y_nombra_donde_esta():
     # B228, 21/09/2026: la dirección del orden está confirmada (decisión del
     # responsable), así que dice dónde está aunque el día tenga varias oficinas.
     # El caso es el mismo y la expectativa es la nueva (14.3).
-    assert "Está en Despacho Del Juez desde el 08/09/2026." in visible
+    assert "Está en Despacho del juez desde el 08/09/2026." in visible
     assert "pasó de" not in visible
     # **B333 (08/10/2026): LA LISTA DE `/ultimos` UNE LAS OFICINAS DEL DÍA CON UNA
     # FLECHA** —es la única excepción a «de A a B»—. Antes acá se exigía que no
     # hubiera ninguna flecha, que era la forma de entonces. El caso es el mismo y la
     # expectativa es la nueva (14.3).
-    assert "08/09: de Mesa De Giro a Despacho Del Juez" in visible, visible
+    assert "08/09: de Mesa de giro a Despacho del juez" in visible, visible
 
 
 def test_con_un_solo_movimiento_no_repite_el_recorrido():
@@ -1515,7 +1534,7 @@ def test_ultimos_dice_donde_esta_ahora():
     # B228, 21/09/2026: la dirección del orden está confirmada (decisión del
     # responsable), así que dice dónde está aunque el día tenga varias oficinas.
     # El caso es el mismo y la expectativa es la nueva (14.3).
-    assert "Está en <b>Oficina Actuaria</b> desde el 09/09/2026." in r
+    assert "Está en <b>Oficina actuaria</b> desde el 09/09/2026." in r
     assert "pasó de" not in r
     assert "09/09/2026" in r
 
@@ -1526,7 +1545,7 @@ def test_ultimos_con_una_sola_oficina_dice_donde_esta_ahora():
                      movs=[{"fecha": d(2026, 9, 8), "tipo": "Mesa De Giro", "decreto": ""},
                            {"fecha": d(2026, 9, 9), "tipo": "Oficina Actuaria", "decreto": ""}])
     r = responder(repo, "ultimos")
-    assert "Está en <b>Oficina Actuaria</b> desde el 09/09/2026." in r
+    assert "Está en <b>Oficina actuaria</b> desde el 09/09/2026." in r
     assert "pasó por" not in r
 
 
@@ -1540,7 +1559,7 @@ def test_si_lo_ultimo_es_un_decreto_no_dice_ubicacion():
                            {"fecha": d(2026, 9, 9), "tipo": "Decreto",
                             "decreto": "5/2026"}])
     r = responder(repo, "ultimos")
-    assert "Ahora está en" not in r
+    assert not re.search(r"Desde el \S+ está en", r)
 
 
 def test_si_lo_ultimo_es_un_decreto_igual_dice_cuando_consultamos():
@@ -1620,7 +1639,7 @@ def test_la_lista_no_cuenta_lo_que_muestra():
     expedientes", arriba de esos mismos N. Mismo caso, expectativa nueva. El
     tope lo sigue diciendo el mensaje del alta."""
     repo = RepoFalso(activas=[
-        {"id": 1, "alias": "divorcio", "ultimo_mov_at": date(2026, 9, 8)}])
+        {"id": 1, "alias": "divorcio", "iue": "1-12345/2025", "ultimo_mov_at": date(2026, 9, 8)}])
     r = responder(repo, "EXPEDIENTES")
     assert "Seguís" not in r
     assert "divorcio" in r
@@ -1937,7 +1956,7 @@ def test_dos_lecturas_seguidas_no_pegan_dos_veces_al_pj():
     r = responder(repo, "ultimos",
                   refrescar_pj=lambda conn, exp: llamadas.append(exp["id"]))
     assert not llamadas, "consultó al PJ dos veces seguidas"
-    assert "Mesa De Giro" in r, "y encima dejó de contestar"
+    assert "Mesa de giro" in r, "y encima dejó de contestar"
 
 
 def test_el_piso_usa_el_plazo_de_politicas():
@@ -1960,11 +1979,11 @@ def test_si_el_pj_no_contesta_la_lectura_igual_responde():
         raise RuntimeError("el PJ no contesta")
 
     r = responder(repo, "ultimos", refrescar_pj=se_cae)
-    assert "Mesa De Giro" in r
+    assert "Mesa de giro" in r
     assert "error" not in r.lower()
 
 
-def test_el_alta_dice_donde_esta_hoy_y_como_ver_los_ultimos_dias():
+def test_el_alta_dice_donde_esta_hoy_y_cuando_lo_revisamos(monkeypatch):
     """B133 (decisión del responsable, 18/09/2026). Al confirmar el alta, el
     paso 1 ya había dicho la sede y la fecha del último movimiento; lo que
     faltaba es la OFICINA, que es el dato de dónde está parado hoy.
@@ -1973,6 +1992,7 @@ def test_el_alta_dice_donde_esta_hoy_y_como_ver_los_ultimos_dias():
     consultamos pegada (B166): sin la marca, la línea afirma que eso es lo último
     que pasó (14.5).
     """
+    monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", False)
     repo = RepoFalso(iue_pendiente="999-99999/2099", eligiendo=sesion.RECONOCE,
                      movs=[{"fecha": date(2026, 9, 8),
                             "tipo": "Mesa De Giro", "decreto": None}])
@@ -1982,20 +2002,22 @@ def test_el_alta_dice_donde_esta_hoy_y_como_ver_los_ultimos_dias():
     # puede fallar. Un hecho por renglón, líneas en blanco entre grupos, la promesa
     # de aviso UNA vez y «seguir» como verbo.
     hora = f"{repo._visto_at.astimezone(politicas.TZ):%H:%M}"
+    # B909 (bandeja 24/11/2026 19:00, punto 3, y el documento de los 21 textos, n.º 3 y 9): la confirmación dice que ya
+    # lo seguimos y que le vamos a escribir, dónde está y cuándo lo revisamos; /ultimos, /menos y el cupo salen.
     assert marcado.sin_marcas(r) == (
-        "Listo, ya lo seguimos.\n\n"
-        f"Está en Mesa De Giro desde el 08/09/2026. Consultado hoy {hora}.\n"
-        "Con /ultimos ves los últimos movimientos.\n\n"
-        f"Seguís 1 de {sesion.TOPE_EXPEDIENTES} expedientes.\n\n"
-        "Te avisamos cuando se mueve.\n"
-        "Si es mucho, con /menos recibís solo las resoluciones del juez y los cambios de juzgado.\n\n"
+        "Listo, ya estás siguiendo este expediente. Te escribiremos por acá cada vez que el juzgado registre algo "
+        "nuevo.\n\n"
+        f"Está en Mesa de giro desde el 08/09/2026. La última revisión en el Poder Judicial fue hoy a las {hora}.\n\n"
         # B527: la última línea dejó de ser un comando opcional y pasó a ser la pregunta del nombre.
-        f'¿Cómo querés llamarlo? {textos.EDICTOS_ALIAS_CONSEJO} Si no, lo llamamos «expediente 1».')
+        # B932: la pregunta del nombre sin «celular bloqueado».
+        "¿Con qué nombre querés verlo en los avisos? Elegí uno que no diga de qué es el juicio: así, si alguien ve "
+        "tus notificaciones, no se entera de qué se trata.\n\nEscribí el nombre acá abajo. Si preferís no elegir, "
+        "aparecerá como «expediente 1».")
     # Las marcas: la oficina en negrita y la consulta en cursiva, y sin aplanar
     # lo que `armar` escapó (B166, B187).
     linea = [l for l in r.splitlines() if l.startswith("Está en")][0]
-    assert "<b>Mesa De Giro</b>" in linea and "&lt;" not in linea, linea
-    assert f"<i>Consultado hoy {hora}.</i>" in linea, linea
+    assert "<b>Mesa de giro</b>" in linea and "&lt;" not in linea, linea
+    assert f"<i>La última revisión en el Poder Judicial fue hoy a las {hora}.</i>" in linea, linea
 
 
 def test_la_promesa_de_aviso_del_alta_sale_una_sola_vez_con_y_sin_edictos(monkeypatch):
@@ -2006,10 +2028,11 @@ def test_la_promesa_de_aviso_del_alta_sale_una_sola_vez_con_y_sin_edictos(monkey
     repo = RepoFalso(iue_pendiente="999-99999/2099")
     monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", False)
     sin = marcado.sin_marcas(responder(repo, "sí"))
-    assert sin.count("avisamos") == 1 and "edicto" not in sin
+    assert sin.count("escribiremos") == 1 and "edicto" not in sin
     monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
     con = marcado.sin_marcas(responder(RepoFalso(iue_pendiente="999-99999/2099"), "sí"))
-    assert con.count("avisamos") == 1 and "si aparece en un edicto" in con
+    # La de los edictos es la segunda oración de la misma promesa (B909): «también».
+    assert con.count("Te escribiremos") == 1 and "También te escribiremos si aparece en un edicto." in con
 
 
 def test_el_mensaje_del_alta_no_se_pega_con_el_nombre_de_una_oficina_larga():
@@ -2035,8 +2058,7 @@ def test_el_alta_sin_movimientos_no_dice_nada_en_lugar_de_la_ubicacion():
     ausencia (14.5), y /ultimos no tendría qué mostrar."""
     repo = RepoFalso(iue_pendiente="999-99999/2099", movs=[])
     r = responder(repo, "sí")
-    assert "Está en" not in r
-    assert textos.BOT_ALTA_ULTIMOS not in r
+    assert "Está en" not in r and "última revisión" not in r
     assert "\n\n\n" not in r, "el hueco vacío no deja un renglón de más"
 
 
@@ -2068,7 +2090,7 @@ def test_ultimos_dice_cuando_lo_miramos():
     renglones = visible.splitlines()
     i = next(k for k, l in enumerate(renglones) if l.startswith("Consultado el "))
     assert " a las " in renglones[i] and "hs" not in renglones[i]
-    assert renglones[i + 1] == "Está en Mesa De Giro desde el 08/09/2026.", renglones
+    assert renglones[i + 1] == "Está en Mesa de giro desde el 08/09/2026.", renglones
     # Y la forma suelta sigue existiendo para cuando no hay línea que afirmar.
     assert textos.BOT_VISTO_HOY.startswith("Última consulta")
 
@@ -2094,23 +2116,29 @@ def test_ningun_texto_le_atribuye_al_pj_lo_que_vimos_nosotros():
 
 # --- el tope se dice antes de que rebote ------------------------------------
 
-def test_el_alta_dice_cuantos_sigue_y_cual_es_el_tope():
-    """ACÁ EL DATO LE SIRVE: ya dio de alta uno y está pensando en el suyo.
+def test_el_alta_dice_el_tope_cuando_queda_un_lugar():
+    """ACÁ EL DATO LE SIRVE: está pensando en sumar otro.
 
     Antes el tope solo aparecía cuando alguien intentaba el cuarto, o sea que
-    la primera noticia del límite llegaba en forma de rechazo, después de
-    haber buscado el número y haberlo tipeado.
+    la primera noticia del límite llegaba en forma de rechazo. Desde B909 (el
+    documento de los 21 textos, n.º 3: «el cupo solo cuando queda uno») sale
+    cuando queda un lugar, y no en cada alta. Las dos direcciones.
     """
-    repo = RepoFalso(iue_pendiente="999-99999/2099")
-    r = responder(repo, "sí")
-    assert f"Seguís 1 de {politicas.TOPE_EXPEDIENTES} expedientes" in r
+    linea = textos.BOT_ALTA_QUEDA_UNO.format(tope=politicas.TOPE_EXPEDIENTES)
+    uno = RepoFalso(iue_pendiente="999-99999/2099")
+    assert linea not in responder(uno, "sí")
+    activas = [sus(i, f"exp {i}") for i in range(1, politicas.TOPE_EXPEDIENTES - 1)]
+    penultimo = RepoFalso(iue_pendiente="999-99999/2099", activas=activas)
+    r = responder(penultimo, "sí")
+    assert len(penultimo.suscripciones(None, 1)) == politicas.TOPE_EXPEDIENTES - 1, "el control: queda un lugar"
+    assert linea in r
 
 
 def test_el_numero_del_tope_sale_de_politicas_y_no_a_mano():
     """Un número dentro de una frase es un valor compartido (sección 14)."""
     assert f"{politicas.TOPE_EXPEDIENTES}" in " ".join(
         p + r for p, r in textos.FAQ)
-    assert "{tope}" in textos.BOT_ALTA_HECHA
+    assert "{tope}" in textos.BOT_ALTA_QUEDA_UNO and "{tope}" in textos.BOT_TOPE
 
 
 def test_el_start_no_carga_con_el_tope():
@@ -2215,15 +2243,22 @@ def test_preguntas_lleva_a_la_pagina_y_no_muestra_las_preguntas():
     assert responder(RepoFalso(), "que es") == textos.BOT_PREGUNTAS_SIN_ENLACE
 
 
-def test_el_camino_al_poder_judicial_va_en_el_paso_de_reconocer():
-    """MISMO CRITERIO QUE LA WEB (sección 15). El link a la carátula completa
-    va donde la persona todavía no sabe si el expediente es el suyo, y antes
-    de la pregunta: en un chat los botones quedan debajo del texto, así que la
-    pregunta tiene que ser lo último que se lee antes de ellos."""
-    r = responder(RepoFalso(), "999-99999/2099")
-    assert "carátula completa" in r
-    assert r.index("carátula completa") < r.index(textos.BOT_RECONOCES), (
-        "la pregunta tiene que quedar pegada a los botones que la contestan")
+def test_el_poder_judicial_no_aparece_antes_de_la_pregunta():
+    """B700 (bandeja 17/11 09:55): lo de expe primero. Después del juzgado, el principio de la carátula y la fecha viene
+    directo «¿Es el que estás buscando?», pegada a sus botones, sin el sitio del Poder Judicial antes."""
+    r = sesion.responder(dobles.ConexionFalsa(), RepoFalso(), 1, "999-99999/2099", ws(),
+                         enlace_pj=lambda iue: "https://pj.ej/buscar")
+    assert "https://pj.ej/buscar" not in r and "carátula completa" not in r
+    assert r.rstrip().endswith(textos.BOT_RECONOCES)
+
+
+def test_el_poder_judicial_aparece_al_tocar_no_estoy_seguro():
+    """El botón «No estoy seguro» manda `NO`: ahí llega el enlace, que es cuando sirve para salir de dudas."""
+    repo = RepoFalso()
+    sesion.responder(dobles.ConexionFalsa(), repo, 1, "999-99999/2099", ws(), enlace_pj=lambda iue: "https://pj.ej/buscar")
+    r = sesion.responder(dobles.ConexionFalsa(), repo, 1, "NO", ws(), enlace_pj=lambda iue: "https://pj.ej/buscar")
+    assert "https://pj.ej/buscar" in r and "carátula completa" in r
+    assert not [h for h in repo.hecho if h[0] == "alta"]
 
 
 # --- el número de expediente tiene tope (sección 8) -------------------------
@@ -2296,12 +2331,13 @@ def test_una_lectura_con_el_tope_global_alcanzado_contesta_con_lo_guardado(monke
 def test_el_hallazgo_pone_cada_dato_en_su_linea_y_la_pregunta_al_final():
     """Corrían todos en una oración y se leía apretado. Y la IUE no va: la
     persona la acaba de escribir."""
-    r = responder(RepoFalso(), IUE_PRUEBA, enlace_pj=comandos.enlace_pj)
+    consultar = lambda iue: dict(ws()(iue), caratula="INVENTADA, ANA C/ OTRO, LUIS")
+    r = responder(RepoFalso(), IUE_PRUEBA, consultar=consultar, enlace_pj=comandos.enlace_pj)
     lineas = r.split("\n")
     assert lineas[0] == textos.BOT_ENCONTRADO_TITULO
     assert "Juzgado Letrado de Ejemplo de 2º Turno" in lineas, "la sede no va en su propia línea"
-    fragmento = next(l for l in lineas if l.startswith("Empieza así"))
-    assert "Último movimiento" not in fragmento
+    caratula = next(l for l in lineas if l.startswith("Nombre del juicio (la carátula):"))
+    assert "Último movimiento" not in caratula
     assert r.rstrip().endswith(textos.BOT_RECONOCES)
     assert IUE_PRUEBA not in r
 
@@ -2313,29 +2349,32 @@ def test_la_sede_va_con_el_nombre_entero_y_no_con_la_abreviatura():
     `nombre_legible` devuelve el original cuando la forma no se reconoce:
     preferimos la abreviatura del Poder Judicial a un nombre inventado.
     """
-    datos = {"sede": "Jdo.Ldo. Ejemplo 2ºT", "fragmento": "APELLIDO, N"}
+    datos = {"sede": "Jdo.Ldo. Ejemplo 2ºT", "caratula": "APELLIDO, N"}
     bloque = sesion.info_encontrado(datos, "03/09/2026")
     assert bloque.startswith("Juzgado Letrado de Ejemplo de 2º Turno")
     raro = sesion.info_encontrado({"sede": "Sede Rara Inventada",
-                                   "fragmento": "APELLIDO, N"}, "03/09/2026")
+                                   "caratula": "APELLIDO, N"}, "03/09/2026")
     assert raro.startswith("Sede Rara Inventada"), "sin forma reconocida, tal cual"
 
 
 def test_la_sede_lleva_su_direccion_si_la_tenemos_y_si_no_solo_el_nombre():
-    datos = {"sede": "Jdo.Ldo. Ejemplo 2ºT", "fragmento": "APELLIDO, N",
+    datos = {"sede": "Jdo.Ldo. Ejemplo 2ºT", "caratula": "APELLIDO, N",
              "ultimo_mov_at": None}
     con = sesion.info_encontrado(datos, "03/09/2026",
                                  direccion="Calle Inventada 123, Ejemplo")
     assert con.startswith("Juzgado Letrado de Ejemplo de 2º Turno\nCalle Inventada 123, Ejemplo\n\n")
     assert sesion.info_encontrado(datos, "03/09/2026").startswith(
-        "Juzgado Letrado de Ejemplo de 2º Turno\n\nEmpieza así")
+        "Juzgado Letrado de Ejemplo de 2º Turno\n\nNombre del juicio")
     assert sesion.info_encontrado({**datos, "sede": None}, "03/09/2026"
-                                  ).startswith("Empieza así")
+                                  ).startswith("Nombre del juicio")
 
 
 def test_el_bot_y_la_web_preguntan_lo_mismo():
     assert textos.BOT_RECONOCES == "¿Es el que estás buscando?"
-    assert textos.ALTA_RECONOCER_TITULO == textos.ENCONTRADO_TITULO
+    # La pregunta de abajo es la misma en los dos. El título del bot fue «¿Es este tu expediente?» (B907) y volvió a
+    # afirmar en B932: con dos preguntas en el mismo mensaje no se sabía cuál contestaban los botones.
+    assert textos.BOT_ENCONTRADO_TITULO == "Encontramos este expediente:"
+    assert textos.ALTA_RECONOCER_TITULO == "Encontramos un expediente"
 
 
 # --- el PJ sin respuesta y el corte automático (sección 8) -------------------
@@ -2426,7 +2465,7 @@ def test_alta_sin_numero_pide_el_numero_y_con_otra_cosa_muestra_el_formato():
 
 def test_alta_va_primero_en_la_ayuda_y_en_el_menu():
     from telegram.adaptador import comandos_del_menu
-    primera = next(l for l in textos.BOT_AYUDA.splitlines() if l.startswith("/"))
+    primera = next(l for l in textos.BOT_COMANDOS.splitlines() if l.startswith("/"))
     assert primera.startswith("/alta")
     assert comandos_del_menu()[0]["command"] == "alta"
 
@@ -2478,9 +2517,11 @@ def test_con_movimientos_de_fecha_ilegible_no_se_afirma_que_no_haya():
 
 
 def test_la_lista_sin_fecha_no_dice_sin_registrar():
-    assert sesion._item_lista(1, {"alias": "divorcio", "ultimo_mov_at": None}) == "1. <b>divorcio</b>"
-    assert marcado.sin_marcas(sesion._item_lista(2, {"alias": "b", "ultimo_mov_at": date(2026, 9, 3)})) == \
-        "2. b, último movimiento 03/09/2026"
+    # B901: con el número, que es con lo que la persona pregunta en el juzgado.
+    assert sesion._item_lista(1, {"alias": "divorcio", "iue": "1-12345/2025", "ultimo_mov_at": None}) == \
+        "1. <b>divorcio</b> (1-12345/2025)"
+    assert marcado.sin_marcas(sesion._item_lista(2, {"alias": "b", "iue": "1-12345/2025", "ultimo_mov_at": date(2026, 9, 3)})) == \
+        "2. b (1-12345/2025), último movimiento 03/09/2026"
 
 
 def test_una_consulta_con_fechas_ilegibles_se_cuenta():
@@ -2581,7 +2622,7 @@ def test_la_primera_respuesta_invalida_deja_de_preguntar(estado, error, comando)
     y la persona quedaba enganchada. Mismo caso, expectativa nueva (14.3)."""
     repo = RepoFalso(**estado)
     primera = responder(repo, "hola")
-    assert primera.startswith("No entendimos eso") and f"{comando} de nuevo" in primera and "/ayuda" in primera
+    assert primera.startswith("No entendimos eso") and f"{comando} de nuevo" in primera and "/ayuda" not in primera
     assert _nada_pendiente(repo)
     assert responder(repo, "tampoco") == textos.BOT_NO_ENTENDI
 
@@ -2590,9 +2631,13 @@ def test_la_primera_respuesta_invalida_deja_de_preguntar(estado, error, comando)
 def test_un_comando_valido_se_atiende_y_descarta_la_pregunta(estado, error, comando):
     """Quien escribe ayuda con una pregunta abierta quiere ayuda, no elegir."""
     repo = RepoFalso(**estado)
-    assert responder(repo, "ayuda") == sesion.ayuda_marcada()
-    assert _nada_pendiente(repo)
+    assert responder(repo, "ayuda") == sesion.ayuda()
+    # La pregunta se descarta y queda el menú de la ayuda (B909, n.º 17), que no es una pregunta: lo que se escriba
+    # después lo descarta también.
+    e = repo.estado(None, 1)
+    assert e.get("eligiendo") == sesion.AYUDA_MENU and not (e.get("confirmacion") or e.get("iue_pendiente"))
     assert responder(repo, "hola") == textos.BOT_NO_ENTENDI
+    assert _nada_pendiente(repo)
 
 
 def test_despues_de_soltar_la_pregunta_un_numero_suelto_no_actua():
@@ -2614,11 +2659,15 @@ def test_despues_de_soltar_el_alta_un_si_no_la_confirma():
 def test_B624_M3_los_textos_del_alias_no_dan_la_materia_del_juicio_de_ejemplo():
     """El alias va en todos los avisos y se ve con el celular bloqueado: un ejemplo
     como «divorcio» le enseña a poner justo eso. Los cuatro textos que pedían el
-    nombre usan el consejo de la pantalla bloqueada (B528), la misma constante."""
+    nombre usaban el consejo (B528); desde B1100 solo la pregunta. La del alta tiene desde B907 el
+    texto del documento de los 21, que da el mismo consejo con sus palabras."""
     for texto in (textos.BOT_ALTA_ALIAS_PREGUNTA, textos.BOT_NOMBRE_SIN_ARGUMENTO,
                   textos.BOT_ALIAS_PARECE_NUMERO, textos.BOT_ALIAS_PARECE_IUE):
-        assert "divorcio" not in texto.lower() and "ej:" not in texto.lower()
-        assert textos.EDICTOS_ALIAS_CONSEJO in texto
+        assert "divorcio" not in texto.lower() and "ej:" not in texto.lower() and "por ejemplo" not in texto.lower()
+    assert textos.EDICTOS_ALIAS_CONSEJO in textos.BOT_NOMBRE_SIN_ARGUMENTO
+    # B932: la del alta dice para qué sirve el nombre sin asustar («celular bloqueado» asustó a la usuaria externa).
+    assert "no diga de qué es el juicio" in textos.BOT_ALTA_ALIAS_PREGUNTA
+    assert "bloqueado" not in textos.BOT_ALTA_ALIAS_PREGUNTA
 
 
 def test_con_nombre_esperando_la_palabra_lo_que_no_es_un_comando_es_el_nombre():
@@ -2658,10 +2707,10 @@ def test_B624_M2_con_nombre_esperando_un_comando_sin_barra_no_es_el_nombre():
         repo = RepoFalso(activas=[sus(7, "a")], eligiendo=comandos.ALIAS, eligiendo_id=7)
         r = responder(repo, texto)
         assert not any(h[0] == "alias" for h in repo.hecho), texto
-        assert 'ahora se llama' not in r, texto
+        assert 'aparecerá como' not in r, texto
 
     repo = RepoFalso(activas=[sus(7, "a")], eligiendo=comandos.ALIAS, eligiendo_id=7)
-    assert responder(repo, "ayuda", explicito=True) == sesion.ayuda_marcada()
+    assert responder(repo, "ayuda", explicito=True) == sesion.ayuda()
     assert not any(h[0] == "alias" for h in repo.hecho)
 
 
@@ -2671,7 +2720,7 @@ def test_B624_M2_el_boton_dejarlo_como_cierra_la_pregunta_sin_cambiar_el_alias()
     for explicito in (True, False):
         repo = RepoFalso(activas=[sus(7, "expediente 1")], eligiendo=comandos.ALIAS, eligiendo_id=7)
         r = responder(repo, "NO" if explicito else "no", explicito=explicito)
-        assert r == textos.BOT_ALIAS_DEJADO.format(alias="expediente 1")
+        assert r == "Listo, lo dejamos como «expediente 1». Te escribimos por acá cuando haya novedades."
         assert not any(h[0] == "alias" for h in repo.hecho)
         assert repo.hecho[-1][0] == "estado", "la pregunta quedó cerrada"
 
@@ -2680,8 +2729,7 @@ def test_los_textos_de_cancelacion_usan_los_nombres_acordados():
     """Se arman en sesion.py y no en textos.py, así que el test de frases
     confusas de test_textos no las veía: "dar de baja" pasó por eso."""
     for accion, _ in sesion._PARA_VOLVER.values():
-        texto = (textos.BOT_PREGUNTA_CANCELADA.format(accion=accion, comando="x")
-                 + textos.BOT_PREGUNTA_CANCELADA_ALTA.format(accion=accion, comando="x")).lower()
+        texto = textos.BOT_PREGUNTA_CANCELADA.format(accion=accion, comando="x").lower()
         for frase in ("dejar de avisarme", "dejamos de avisarte", "dar de baja"):
             assert frase not in texto, texto
 
@@ -2695,11 +2743,10 @@ def test_los_nombres_viejos_de_las_preguntas_frecuentes_siguen_funcionando():
         assert comandos.parsear(normalizar_comando(escrito)).nombre == comandos.QUE_ES, escrito
 
 
-def test_la_bienvenida_y_la_ayuda_se_presentan_igual():
-    assert textos.PRESENTACION in textos.BOT_AYUDA
+def test_la_bienvenida_se_presenta():
+    """Desde B909 (n.º 17) la ayuda es «¿Qué querés hacer?» con botones, y la presentación queda en la bienvenida."""
     assert textos.PRESENTACION in textos.pedir_iue()
-    # El saludo del responsable (19/09/2026), igual en los dos.
-    assert textos.BOT_AYUDA.startswith(f"{textos.SALUDO} {textos.PRESENTACION}")
+    # El saludo del responsable (19/09/2026).
     assert textos.pedir_iue().startswith(f"{textos.SALUDO} {textos.PRESENTACION}")
     # No promete explicar la resolución: ese es el resumen de R3, que no existe.
     assert "explico" not in textos.PRESENTACION
@@ -2707,16 +2754,13 @@ def test_la_bienvenida_y_la_ayuda_se_presentan_igual():
 
 # --- las marcas (14/09/2026) ------------------------------------------------
 
-def test_la_ayuda_marca_solo_los_titulos_de_los_bloques():
-    """Nada más en negrita: los comandos ya se destacan solos. Y el texto es la
-    constante tal cual, porque el menú de Telegram sale de ahí."""
-    ayuda = sesion.ayuda_marcada()
-    assert marcado.sin_marcas(ayuda) == textos.BOT_AYUDA
-    for titulo in textos.AYUDA_TITULOS:
-        assert titulo in textos.BOT_AYUDA.split("\n"), titulo
-        assert f"<b><u>{titulo}</u></b>" in ayuda
-    assert ayuda.count("<b>") == ayuda.count("<u>") == len(textos.AYUDA_TITULOS)
-    assert "<i>" not in ayuda
+def test_la_ayuda_es_la_pregunta_del_documento_y_debajo_los_comandos():
+    """«¿Qué querés hacer?» (B909) y debajo la lista de `BOT_COMANDOS`, la misma del menú de Telegram (B1131, decisión
+    del chat del 04/12/2026)."""
+    assert textos.BOT_AYUDA == "¿Qué querés hacer?"
+    # B932: antes, una línea de qué es expe.
+    assert marcado.sin_marcas(sesion.ayuda()) == f"{textos.BOT_AYUDA_QUE_ES}\n\n{textos.BOT_AYUDA}\n\n{textos.BOT_COMANDOS}"
+    assert "/" not in textos.BOT_AYUDA
 
 
 def test_ultimos_escapa_el_alias_y_marca_titulo_oficina_y_consulta():
@@ -2726,7 +2770,7 @@ def test_ultimos_escapa_el_alias_y_marca_titulo_oficina_y_consulta():
                      movs=[{"fecha": date(2026, 9, 8), "tipo": "Mesa De Giro", "decreto": None}])
     r = responder(repo, "ultimos")
     assert r.startswith("<u><b>a&lt;b&amp;c</b></u>")
-    assert "<b>Mesa De Giro</b>" in r
+    assert "<b>Mesa de giro</b>" in r
     # PEGADA A LA LÍNEA, desde el 20/09/2026 (B166).
     assert "<i>Consultado hoy a las" in r
     assert "hábil" not in r
@@ -2740,7 +2784,7 @@ def test_ultimos_sin_hora_de_consulta_no_inventa_una_marca():
                      movs=[{"fecha": date(2026, 9, 8), "tipo": "Mesa De Giro", "decreto": None}])
     repo._visto_at = None
     visible = marcado.sin_marcas(responder(repo, "ultimos"))
-    assert "Está en Mesa De Giro desde el 08/09/2026." in visible
+    assert "Está en Mesa de giro desde el 08/09/2026." in visible
     assert "vimos" not in visible and "Consultado" not in visible
 
 
@@ -2951,6 +2995,28 @@ def test_la_lista_de_borrar_va_con_vinetas_y_el_plural_los_junta():
     assert "- El expediente cautelar" in marcado.sin_marcas(responder(uno, "borrar todo"))
 
 
+@pytest.mark.parametrize("alias, linea", [
+    ([textos.ALIAS_AUTOMATICO.format(n=1)], "- Expediente 1"),
+    # Un alias en minúscula, como el de la fila.
+    (["expediente 1"], "- Expediente 1"),
+    (["cautelar"], "- El expediente cautelar"),
+    (["expediente de mamá"], "- Expediente de mamá"),
+    # Otra palabra que empieza igual no es la palabra repetida.
+    (["expedienteo"], "- El expediente expedienteo"),
+    (["Expediente 1", "Expediente 2"], "- Expediente 1 y Expediente 2"),
+    (["Expediente 1", "cautelar", "divorcio"], "- Expediente 1, el expediente cautelar y el expediente divorcio"),
+    (["cautelar", "Expediente 2"], "- El expediente cautelar y Expediente 2"),
+])
+def test_la_lista_de_borrar_no_repite_la_palabra_expediente(alias, linea):
+    """B1256: el alias automático ya dice «Expediente», y salía «El expediente expediente 1»."""
+    repo = RepoFalso(activas=[sus(i, a) for i, a in enumerate(alias, 1)])
+    r = responder(repo, "borrar todo")
+    visible = marcado.sin_marcas(r)
+    assert linea in visible.splitlines()
+    assert not re.search(r"expedientes? expedientes?\b", visible, re.IGNORECASE)
+    assert "&lt;b&gt;" not in marcado.a_html(r)
+
+
 def test_la_lista_de_borrar_no_pierde_las_marcas_al_juntar_los_alias():
     """Juntar «a, b y c» con `+` vuelve el `Marcado` texto común y el canal lo
     escapa: la persona leería `<b>cautelar</b>`. Es el bug de B175, y volvió
@@ -2980,8 +3046,8 @@ def test_ultimos_va_en_el_orden_del_texto_aprobado(monkeypatch):
     repo._visto_at = datetime.now(politicas.TZ)
     visible = marcado.sin_marcas(responder(repo, "ultimos"))
     orden = ["cautelar, Juzgado Letrado de Ejemplo de 2º Turno",
-             "Consultado hoy a las ", "Está en Mesa De Giro desde el 08/09/2026.",
-             "Últimos movimientos del expediente:", "08/09: Mesa De Giro",
+             "Consultado hoy a las ", "Está en Mesa de giro desde el 08/09/2026.",
+             "Últimos movimientos del expediente:", "08/09: Mesa de giro",
              "03/09: Resolución"]
     posiciones = [visible.index(t) for t in orden]
     assert posiciones == sorted(posiciones), visible
@@ -3053,13 +3119,13 @@ def test_ultimos_tiene_la_forma_que_pidio_el_responsable(monkeypatch):
         .split("\n\n")[0].splitlines()
     assert lista == [
         f'30/09: Edicto, <a href="{_B}/e/tok">ver el edicto</a>',
-        "23/09: de Casillero De Audiencias a Mesa De Giro",
+        "23/09: de Casillero de audiencias a Mesa de giro",
         "17/09: Oficios",
-        "14/09: Casillero Término",
-        "11/09: de Mesa De Giro a Oficina Actuaria y por último a Notificaciones",
+        "14/09: Casillero término",
+        "11/09: de Mesa de giro a Oficina actuaria y por último a Notificaciones",
         f'10/09: Resolución, <a href="{_B}/v/tok/decreto/5/2026">ver la resolución</a>',
-        "08/09: de Despacho Del Juez a Mesa De Giro",
-        "01/09: Casillero De Audiencias"], lista
+        "08/09: de Despacho del juez a Mesa de giro",
+        "01/09: Casillero de audiencias"], lista
     # EL CIERRE: un solo enlace que dice a dónde va (B624 M6), no «aquí».
     assert html.endswith(
         f'\n\n<a href="{_B}/v/tok">Ver el expediente completo, con más detalle</a>'), html[-200:]
@@ -3280,20 +3346,20 @@ def test_B624_M19_el_alias_de_un_expediente_no_puede_repetir_el_de_otro():
     assert r == textos.EDICTOS_ALIAS_REPETIDO
     assert not any(h[0] == "alias" for h in repo.hecho)
     repo = RepoFalso(activas=[sus(1, "mamá"), sus(2, "expediente 2")])
-    assert "ahora se llama" in responder(repo, "alias papá", suscripcion_id=2)
+    assert "aparecerá como «papá»" in responder(repo, "alias papá", suscripcion_id=2)
     assert ("alias", 2, "papá") in repo.hecho
     repo = RepoFalso(activas=[sus(1, "mamá")])
-    assert "ahora se llama" in responder(repo, "alias mamá", suscripcion_id=1), "el mismo alias que ya tiene no es repetir otro"
+    assert "aparecerá como" in responder(repo, "alias mamá", suscripcion_id=1), "el mismo alias que ya tiene no es repetir otro"
 
 
 def test_B624_M10_el_enlace_al_poder_judicial_dice_que_escribir_ahi():
     """El enlace es la portada del buscador, un formulario vacío: «directamente» prometía otra cosa. Dice qué escribir (las variantes sin enlace ya lo decían)."""
-    for texto in (textos.BOT_RECONOCES_VER_PJ, textos.BOT_NO_RECONOCE):
+    for texto in (textos.BOT_NO_RECONOCE,):
         plano = " ".join(texto.split())
         assert "escribí ahí el mismo número" in plano and "directamente" not in plano
         assert "{link}" in texto
 
 
 def test_B624_M11_caratula_y_edicto_se_explican_donde_aparecen_primero():
-    assert "(el nombre del juicio)" in textos.ENCONTRADO_POR_QUE_CORTADO
-    assert textos.EDICTOS_CUAL.startswith(textos.EDICTO_QUE_ES)
+    assert textos.ENCONTRADO_CARATULA.startswith("Nombre del juicio (la carátula):")
+    assert textos.EDICTOS_CUAL.startswith(textos.EDICTO_QUE_ES_Y_POR_QUE)

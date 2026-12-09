@@ -1,0 +1,63 @@
+# Lo que NO es riesgo bajo. Un despliegue con `--riesgo-bajo` se niega si el diff entre lo que corre y lo que
+# sube toca una de estas rutas o cambia una línea de código o de plantilla que encaja con uno de estos patrones.
+# Lo leen `desplegar.sh` (de la versión que está corriendo) y `scripts/riesgo_bajo.py`; no hay otra copia.
+#
+# `ruta <ERE>`: sobre el nombre del archivo, desde la raíz del repositorio.
+# `linea <ERE>`: sobre cada línea agregada o sacada de un `.py` o un `.html`, en minúscula.
+# `sin_lineas <ERE>`: los archivos a los que no se les miran las líneas: no corren en el servidor, o citan el
+# código de producción sin ser parte de él.
+# La lista es cerrada y conservadora: lo que encaja de más se despliega por el camino de siempre, con el catálogo.
+
+# La base, el despliegue, las dependencias y el CI.
+ruta ^db/
+ruta ^despliegue/
+ruta ^systemd/
+ruta ^nginx/
+ruta ^requirements[^/]*\.txt$
+ruta ^\.github/
+ruta ^scripts/hooks/
+# Las llaves, los topes y los interruptores.
+ruta ^politicas\.py$
+ruta ^topes\.py$
+# Firmas, fichas y filtros contra programas automáticos.
+ruta ^firmas\.py$
+ruta ^sobre_sellado\.py$
+ruta ^suma_firmada\.py$
+ruta ^prueba_de_trabajo\.py$
+ruta ^ataques\.py$
+ruta ^registro_busquedas\.py$
+# Lo que lee o escribe la base.
+ruta (^|/)repositorio\.py$
+ruta ^esquema\.py$
+ruta ^bases\.py$
+ruta ^audiencias_db\.py$
+# Los nombres que se buscan en los edictos (R8).
+ruta ^(archivo_|consulta_|partes_|precalculo_|resultado_|tanda_)?edictos[^/]*\.py$
+ruta ^sender/edictos\.py$
+# El alta, el correo que entra y el formulario de contacto: verificación de direcciones y datos de personas.
+ruta ^web/alta\.py$
+ruta ^web/ses\.py$
+ruta ^web/contacto\.py$
+
+# Las pruebas y el catálogo de mutaciones: lo que encaja ahí ya encaja en el archivo que prueban o mutan.
+sin_lineas ^tests/
+sin_lineas ^scripts/mutaciones\.py$
+
+# Credenciales, sesiones y cabeceras de seguridad.
+# Un token como dato (`<token>` en una ruta, `token_`, `firmar_token(`, `"token"`), no la palabra en una frase.
+linea <token|[a-z_"']token|token[a-z_(.\["']
+linea \bfirmas?\b
+linea firmas\.
+linea expe_clave
+linea \bclaves? (privada|secreta)
+linea secret
+linea password
+linea contraseñ
+linea csrf
+linea cookie
+linea session
+linea content-security-policy
+linea before_request
+# Los datos de personas que no salen del backend (R1 y R2).
+linea car[aá]tula
+linea decreto

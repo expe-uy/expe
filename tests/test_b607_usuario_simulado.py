@@ -39,10 +39,10 @@ def test_3_el_texto_de_dejar_de_preguntar_no_acusa_y_nombra_los_caminos():
     from bot import sesion
     t = sesion._pregunta_cancelada("seguir un expediente", "alta")
     assert "no son correctos" not in t.lower() and t.startswith("No entendimos eso")
-    assert "/alta de nuevo" in t and "/ayuda" in t and "/preguntas" in t, "el número, dónde se encuentra y /ayuda"
+    # B1100: solo cómo volver; sin /ayuda ni /preguntas.
+    assert t.endswith("escribí /alta de nuevo.") and "/preguntas" not in t
     otra = sesion._pregunta_cancelada("dejar de seguir un expediente", "baja")
-    assert "/baja de nuevo" in otra and "/ayuda" in otra and "/preguntas" not in otra
-    assert textos.BOT_PREGUNTA_CANCELADA_ALTA.startswith(textos.BOT_PREGUNTA_CANCELADA)
+    assert otra.endswith("escribí /baja de nuevo.")
 
 
 # --- (2) el enlace ya usado no dice que el alta no salió ---------------------------------------------------------

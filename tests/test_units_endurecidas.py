@@ -2,7 +2,7 @@
 
 `NoNewPrivileges=yes` (el servicio y sus hijos no ganan privilegios), `PrivateTmp=yes` (un `/tmp` propio) y `ProtectHome=yes` (sin ver
 `/home`, `/root` ni `/run/user`). Se mide que NINGUNA unit del código dependa de lo que cierran: sin `sudo`/`su` en el `ExecStart`, sin
-`$HOME` y sin compartir `/tmp` entre units. `ProtectSystem=strict` con `ReadWritePaths` solo lo llevan las units cuya escritura se MIDIÓ (B531, `MEDIDAS` más abajo). NO SE PROBÓ CONTRA UN systemd REAL: se escribió en una Mac, y las units siguen arrancando en el
+`$HOME` y sin compartir `/tmp` entre units. `ProtectSystem=strict` con `ReadWritePaths` solo lo llevan las units cuya escritura se MIDIÓ (`MEDIDAS` más abajo). NO SE PROBÓ CONTRA UN systemd REAL: se escribió en una Mac, y las units siguen arrancando en el
 banco de pruebas solo en el sentido de que launchd es otra cosa. Lo confirma el primer despliegue con `--con-units` (B520).
 """
 from tests.taller_marca import solo_en_el_taller
@@ -41,14 +41,20 @@ def test_ninguna_unit_usa_lo_que_esas_directivas_cierran(unit):
     assert "/tmp/" not in activo, "PrivateTmp=yes le da a cada unit su /tmp: no se comparte nada ahí"
 
 
-# B531 (03/11/2026): LAS UNITS CON `ProtectSystem=strict` SON LAS QUE TIENEN SU ESCRITURA MEDIDA, y cada una con su lista exacta de `ReadWritePaths`. Las demás no la llevan hasta medirlas
-# (`docs/13/escrituras-de-las-units-medidas-con-un-gancho-de-auditoria.md`): este diccionario es la única forma de sumar una, y obliga a escribir su lista.
-MEDIDAS = {"expe-vigia.service": ("/var/lib/expe",)}
+# LAS UNITS CON `ProtectSystem=strict` SON LAS QUE TIENEN SU ESCRITURA MEDIDA, cada una con su lista exacta de `ReadWritePaths`. La medición en producción es por usuario
+# (todas corren como `expe`), así que la lista es la misma para todas y una unit nueva tiene que entrar acá con la suya.
+MEDIDAS = {f"expe-{n}.service": ("/var/lib/expe",) for n in (
+    "actividad", "caido@", "dump", "edictos", "edictos-noche", "edictos-pedidas", "inactividad", "mantenimiento",
+    "recursos", "reintento-pj", "resumen", "sender", "telegram", "vigia", "web", "worker")}
 DOC_ESCRITURAS = RAIZ / "docs" / "13" / "escrituras-de-las-units-medidas-con-un-gancho-de-auditoria.md"
 
 
 def _activo(unit):
     return "\n".join(l for l in unit.read_text(encoding="utf-8").splitlines() if not l.strip().startswith("#"))
+
+
+def test_toda_unit_medida_existe_y_no_sobra_ninguna():
+    assert set(MEDIDAS) == {u.name for u in UNITS}
 
 
 def test_solo_las_units_medidas_llevan_proteccion_de_escritura_y_con_su_lista_exacta():

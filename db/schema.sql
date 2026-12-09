@@ -23,7 +23,10 @@ create table usuarios (
   -- con BORRAR TODO. `usuarios` es la única tabla que ya tiene esa vida sin que
   -- nadie se acuerde de sostenerla.
   edictos_demora_avisada_at timestamptz,
-  creado_at     timestamptz not null default now()
+  creado_at     timestamptz not null default now(),
+  -- El último día en que la cuenta hizo algo por su cuenta (migración 039): solo la fecha, se pisa, y muere con la fila.
+  -- Lo cuenta el parte de la noche (`actividad.py`).
+  ultima_actividad_dia date
 );
 
 create table destinos (
@@ -154,7 +157,10 @@ create table envios (
   intentos       int not null default 0,
   proximo_intento_at timestamptz,          -- cuándo vuelve a la cola
   proveedor_id   text,                     -- wa message id o id del proveedor
-  error          text
+  error          text,
+  -- Cuándo se encoló y cuándo lo aceptó el proveedor (migración 043). `enviado_at` queda nulo en lo que no llegó a `enviado`.
+  creado_at      timestamptz not null default now(),
+  enviado_at     timestamptz
   -- El tope de un mensaje por día por canal NO es un unique de tabla sino un
   -- índice parcial, más abajo: `renovacion` tiene que quedar exento porque es
   -- un reemplazo de link que la persona pidió, no un aviso que mandamos.
@@ -310,6 +316,25 @@ create table edictos_cambios_nombre (
   id          bigserial primary key,
   usuario_id  bigint not null references usuarios(id) on delete cascade,
   cambiado_at timestamptz not null default now()
+);
+
+-- LOS NOMBRES QUE LA CUENTA DEJÓ DE VIGILAR, SIN EL NOMBRE (R8, medida 3). Dejar de
+-- vigilar uno y anotar otro es cambiar el nombre por otro camino: la fila espera
+-- hasta que la cuenta anote un nombre, y ahí se consume y cuenta como un cambio
+-- en `edictos_cambios_nombre`. Una fila es una baja pendiente de cobrar.
+create table edictos_bajas_nombre (
+  usuario_id  bigint not null references usuarios(id) on delete cascade,
+  borrado_at  timestamptz not null default now()
+);
+
+-- LOS CÓDIGOS DE UN SOLO USO DEL «INICIAR» DE TELEGRAM (migración 041, B1027). La web valida el pedido y deja un código; el bot lo canjea una vez.
+-- `dato` es la IUE o el nombre ya validado y nada más. Vence a los 15 minutos; se borra al canjearla y la limpieza horaria borra la de más de 15: ninguna vive más de 75 minutos
+-- (R8: no se acumula una lista de nombres).
+create table codigos_inicio (
+  codigo     text primary key,
+  tipo       text not null check (tipo in ('expediente', 'edictos')),
+  dato       text not null,
+  creado_at  timestamptz not null default now()
 );
 
 -- EL RASTREO HACIA ATRÁS YA USADO, SIN EL NOMBRE (R8, medida 1). Sobrevive a
@@ -592,6 +617,21 @@ create table edictos_tokens (
   vence_at   timestamptz not null,
   usado_at   timestamptz,               -- métrica de primera apertura, no candado
   creado_at  timestamptz not null default now()
+);
+
+-- «EDICTO ERRÓNEO» (migración 042, B1055). Solo hashes (R2, R8): la huella de cada edicto de un aviso por NOMBRE, y las que la persona
+-- marcó como erróneas para ese nombre vigilado. Ni nombre, ni IUE, ni texto. Las dos se van por cascada con el aviso y con el nombre.
+create table edictos_avisos_huellas (
+  aviso_id bigint not null references edictos_avisos(id) on delete cascade,
+  huella   text   not null,
+  primary key (aviso_id, huella)
+);
+
+create table edictos_descartados (
+  seguimiento_id bigint not null references edictos_seguimientos(id) on delete cascade,
+  huella         text   not null,
+  creado_at      timestamptz not null default now(),
+  primary key (seguimiento_id, huella)
 );
 
 create table webhooks_vistos (
@@ -934,7 +974,7 @@ create table registro_alertas (
 );
 
 -- B402 (migración 037): el conteo del lenguaje judicial. SIN ninguna columna de persona, suscripción, token, IUE, número de edicto ni hash de unidad.
--- `texto` de una fórmula de EDICTOS es NULO siempre (B645, `politicas.FUENTES_SIN_TEXTO`); en las demás fuentes, NULO hasta `politicas.FUENTES_PARA_GUARDAR_FORMULA` fuentes distintas, y nunca se borra. Los decretos no suman fuentes distintas.
+-- `texto` quedó SIEMPRE nulo (B1012, migración 040): de una fórmula se guarda huella y conteo, nunca el texto. La columna queda por compatibilidad con el código anterior.
 create table lenguaje_palabras (
   semana  date not null,
   fuente  text not null check (fuente in ('edictos', 'movimientos', 'decretos')),

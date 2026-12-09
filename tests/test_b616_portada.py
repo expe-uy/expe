@@ -1,4 +1,5 @@
 """B616 (01/11/2026, el responsable, textos literales y sin consulta): las mejoras de la portada. Los textos se escriben ACÁ, literales (14.3), y no se leen de `textos`."""
+import _base_css
 import pathlib
 import re
 
@@ -8,8 +9,8 @@ import politicas
 import textos
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
-BASE = (RAIZ / "web" / "plantillas" / "base.html").read_text(encoding="utf-8")
-PORTADA = (RAIZ / "web" / "plantillas" / "portada.html").read_text(encoding="utf-8")
+BASE = _base_css.leer((RAIZ / "web" / "plantillas" / "base.html"))
+PORTADA = (RAIZ / "web" / "plantillas" / "portada.html").read_text(encoding="utf-8") + (RAIZ / "web" / "static" / "portada.css").read_text(encoding="utf-8")
 
 
 def _plano(montar, monkeypatch, web, bot):
@@ -36,14 +37,17 @@ def test_el_paso_elegi_por_donde_con_el_correo(montar, monkeypatch):
     assert "Telegram, correo electrónico, vía web o instalalo en tu celular." in plano
 
 
-def test_la_tarjeta_multicanal_dice_lo_de_responsable_sin_y_con_el_correo(montar, monkeypatch):
+def test_la_frase_de_accesibilidad_va_en_el_paso_de_los_canales_y_no_hay_tarjeta_multicanal(montar, monkeypatch):
+    """B977 (respuesta 3 = A de B973): salió la tarjeta «Multicanal y accesible», que repetía el paso 2, y su frase
+    de accesibilidad pasó a ese paso. Lo de B616 que sigue: la web no es «ágil» y no se afirma que cumple las pautas."""
     sin = _plano(montar, monkeypatch, web=False, bot=True)
     con = _plano(montar, monkeypatch, web=True, bot=True)
-    assert ("Vía web que se instala como app y bot de Telegram. La web se construye siguiendo pautas de accesibilidad "
+    assert ("Telegram, vía web o instalalo en tu celular. La web se construye siguiendo pautas de accesibilidad "
             "(WCAG 2.2 nivel AA).") in sin
-    assert ("Vía web que se instala como app, correo electrónico y bot de Telegram. La web se construye siguiendo pautas de "
+    assert ("Telegram, correo electrónico, vía web o instalalo en tu celular. La web se construye siguiendo pautas de "
             "accesibilidad (WCAG 2.2 nivel AA).") in con
-    assert "Vía web ágil" not in sin + con and "cumple" not in re.findall(r"La web [a-z]+", sin + con)
+    assert "Multicanal y accesible" not in sin + con and "Vía web que se instala como" not in sin + con
+    assert "ágil" not in (sin + con).lower() and "cumple" not in re.findall(r"La web [a-z]+", sin + con)
 
 
 def test_el_logo_de_la_barra_sube_un_veinticinco_por_ciento_en_las_dos_barras():

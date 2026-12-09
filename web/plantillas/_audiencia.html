@@ -1,19 +1,62 @@
-{# La audiencia que el decreto convoca. Solo con día y mes; la hora se dice o se avisa que no se pudo leer. Con opt-in: ni calendario ni recordatorio sin hora. #}
+{# La audiencia que el decreto convoca. La fecha con el día de la semana y el año; la hora se dice o se avisa que no se pudo leer. Con opt-in: ni calendario ni recordatorio sin hora.
+
+   A la vista: la fecha y la hora, el juzgado con mapa y teléfono, y agendar. Qué llevar y cómo confirmar, plegado. #}
 {% if a %}
-  <div class="limite audiencia">
+  {# La página de la resolución pasa `token`; la del expediente (`_resolucion.html`) trae solo `sus.token`. #}
+  {% set token_vista = token or sus.token %}
+  <div class="limite audiencia" id="audiencia-{{ a.uid }}">
     {# Su propio encabezado, así quien salta por encabezados la encuentra. #}
     <h3 class="audiencia__titulo">{{ textos.AUDIENCIA_ENCABEZADO }}</h3>
+    {# La fecha y la hora solas y grandes; la frase entera, debajo en el tamaño del cuerpo. #}
+    <p class="audiencia__cuando" id="audiencia-{{ a.uid }}-cuando">{{ a.cuando }}</p>
     <p>{{ a.frase }}</p>
+    {# Solo cuando la resolución se lo pide a las partes sin salvedades (`audiencia_decreto.pide_ir_en_persona`); con duda, nada. #}
+    {% if a.en_persona %}<p><strong>{{ textos.AUDIENCIA_EN_PERSONA }}</strong></p>{% endif %}
+    {# Junto a la fecha, no debajo de los datos del juzgado, donde parecería que copia eso. Lo copiado nombra el
+       juzgado con el mismo rótulo que se ve: no afirma que la audiencia sea ahí. #}
+    {% import "_copiar.html" as copia with context %}
+    {% set copiado = textos.COPIAR_TITULO_AUDIENCIA.format(cuando=a.cuando) %}
+    {% if juzgado %}{% set copiado = copiado ~ "\n" ~ textos.AUDIENCIA_JUZGADO_ROTULO ~ " " ~ (juzgado.nombre_completo or (juzgado.nombre | sede_legible)) %}{% endif %}
+    {{ copia.boton("audiencia-" ~ a.uid ~ "-cuando", copiado, textos.COPIAR_NOMBRE_AUDIENCIA, solo_titulo=true) }}
+    {# A dónde llamar, a la vista: el juzgado donde está el expediente ahora. El rótulo no dice que la audiencia sea ahí. #}
+    {% if juzgado %}<p>{{ textos.AUDIENCIA_JUZGADO_ROTULO }}</p>{% include "_juzgado_a_la_vista.html" %}{% endif %}
     {% if a.con_hora %}
-      <p><a class="boton boton-accion" href="/v/{{ token }}/audiencia/{{ a.uid }}.ics">{{ textos.AUDIENCIA_CALENDARIO }}</a></p>
-      <form method="post" action="/v/{{ token }}/audiencia/{{ a.uid }}/recordar">
-        <fieldset><legend>{{ textos.AUDIENCIA_RECORDARMELA }}</legend>
+      {# El `.ics` solo se descarga y Google Calendar web no lo toma. Google y Outlook por su enlace de «crear evento»,
+         con el número y el enlace a esta resolución, sin alias ni carátula (`audiencias_db.enlaces_externos`);
+         `noreferrer` para que la dirección de esta página no viaje como Referer. El `.ics` sigue para Apple y los demás. #}
+      {% set ext = enlaces_calendario(a, juzgado, sus.iue, token_vista) %}
+      {# Tres botones iguales en una fila que se parte sola; a la vista solo el servicio, y el
+         «Agregar a…» y la pestaña nueva solo para el lector de pantalla. Sin `div` adentro: la caja termina en su `</div>`. #}
+      <h4 class="audiencia__calendario">{{ textos.AUDIENCIA_CALENDARIO }}</h4>
+      <ul class="audiencia__calendarios">
+        {% if ext %}
+          <li><a class="boton secundario boton-accion" href="{{ ext.google }}" target="_blank" rel="noreferrer noopener"><span class="solo-lector">{{ textos.AUDIENCIA_CALENDARIO_AGREGAR_A }}</span>{{ textos.AUDIENCIA_CALENDARIO_GOOGLE }} <span class="solo-lector">{{ textos.AUDIENCIA_PESTANA_NUEVA }}</span></a></li>
+          <li><a class="boton secundario boton-accion" href="{{ ext.outlook }}" target="_blank" rel="noreferrer noopener"><span class="solo-lector">{{ textos.AUDIENCIA_CALENDARIO_AGREGAR_A }}</span>{{ textos.AUDIENCIA_CALENDARIO_OUTLOOK }} <span class="solo-lector">{{ textos.AUDIENCIA_PESTANA_NUEVA }}</span></a></li>
+        {% endif %}
+        <li><a class="boton secundario boton-accion" href="/v/{{ token_vista }}/audiencia/{{ a.uid }}.ics"><span class="solo-lector">{{ textos.AUDIENCIA_CALENDARIO_AGREGAR_A }}</span>{{ textos.AUDIENCIA_CALENDARIO_ICS }}<span class="solo-lector">{{ textos.AUDIENCIA_CALENDARIO_ICS_LECTOR }}</span></a></li>
+      </ul>
+      <p class="audiencia__nota" aria-hidden="true">{{ textos.AUDIENCIA_CALENDARIO_ICS_NOTA }}</p>
+      <h4 class="audiencia__calendario">{{ textos.AUDIENCIA_AVISOS_TITULO }}</h4>
+      {% if a.avisos %}
+        {# Con avisos guardados la caja dice cuáles, en vez de volver a mostrar el formulario vacío. #}
+        <p>{{ a.avisos }}</p>
+      {% else %}
+      <form method="post" action="/v/{{ token_vista }}/audiencia/{{ a.uid }}/recordar">
+        <fieldset><legend>{{ textos.AUDIENCIA_AVISOS_EXPLICA.format(canal=a.canal or textos.canal_de_aviso(None)) }}</legend>
           {% for k, rotulo in textos.AUDIENCIA_ANTES.items() %}
             <label><input type="checkbox" name="antes" value="{{ k }}"> {{ rotulo }}</label>
           {% endfor %}
         </fieldset>
-        <button type="submit" class="boton-accion secundario">{{ textos.AUDIENCIA_RECORDARMELA }}</button>
+        <button type="submit" class="boton-accion secundario">{{ textos.AUDIENCIA_AVISOS_GUARDAR }}</button>
       </form>
+      {% endif %}
     {% endif %}
+    {# Con `en_persona`, sin «sede o videoconferencia» ni «si es en la sede»: la caja no se contradice. La frase de
+       dónde confirmar termina en punto: el juzgado ya está arriba. #}
+    <details class="audiencia__mas">
+      <summary>{{ textos.AUDIENCIA_MAS }}</summary>
+      <p>{{ textos.AUDIENCIA_QUE_LLEVAR_EN_PERSONA if a.en_persona else textos.AUDIENCIA_QUE_LLEVAR }} {{ textos.AUDIENCIA_PAPELES }}</p>
+      {% if juzgado %}<p>{{ (textos.AUDIENCIA_DONDE_EN_PERSONA if a.en_persona else textos.AUDIENCIA_DONDE).rstrip(":") }}.</p>{% endif %}
+    </details>
   </div>
 {% endif %}

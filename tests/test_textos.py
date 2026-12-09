@@ -23,15 +23,16 @@ DATOS = {
                             cta=textos.CTA_SIN_DECRETO, limite="",
                             ubicacion="",
                             link="https://ej.uy/v/t"),
-    textos.DESAPARICION: dict(alias="divorcio", link="https://ej.uy/v/t"),
-    textos.RESERVA: dict(alias="divorcio"),
-    textos.INACTIVIDAD: dict(alias="divorcio", meses=6, fecha_baja="15/03/2027",
-                             link_seguir="https://ej.uy/s/t"),
+    # B752: la fecha del lote y el párrafo de las audiencias, que el sender pasa siempre (vacío si no hay ninguna).
+    textos.DESAPARICION: dict(alias="divorcio", link="https://ej.uy/v/t", fecha="08/09/2026", audiencias=""),
+    textos.RESERVA: dict(alias="divorcio", audiencias=""),
+    textos.INACTIVIDAD: dict(alias="divorcio", meses=6, fecha_baja="15/03/2027", segundo="",
+                             fecha_ultimo="03/09/2026", link_seguir="https://ej.uy/s/t"),
     # El mismo aviso con el expediente en Archivo: mismos datos, otro cuerpo
     # (BACKLOG B91). Entró solo a los tests de abajo, que es para lo que existe
     # que esta lista se cruce contra `CUERPOS`.
     textos.INACTIVIDAD_ARCHIVO: dict(alias="divorcio", meses=6,
-                                     fecha_baja="15/03/2027",
+                                     fecha_baja="15/03/2027", segundo="", fecha_ultimo="03/09/2026",
                                      link_seguir="https://ej.uy/s/t"),
     textos.RENOVACION: dict(alias="divorcio", link="https://ej.uy/v/t"),
     textos.BIENVENIDA: dict(alias="divorcio", link="https://ej.uy/v/t"),
@@ -169,7 +170,7 @@ def test_motivo_desconocido_es_error():
 
 
 def test_alias_automatico():
-    assert textos.ALIAS_AUTOMATICO.format(n=2) == "expediente 2"
+    assert textos.ALIAS_AUTOMATICO.format(n=2) == "Expediente 2"
 
 
 @solo_en_el_taller
@@ -309,19 +310,30 @@ def test_ningun_texto_del_bot_dice_notificar():
         assert hallado is None, f"{nombre}: dice «{hallado.group(0)}»"
 
 
-def test_el_alta_dice_como_bajar_el_volumen():
-    """Arranca en MAS. Sin esta línea, quien recibe más de lo que quiere no
+def test_el_aviso_dice_como_bajar_el_volumen():
+    """Arranca en MAS. Sin una salida a mano, quien recibe más de lo que quiere no
     tiene forma de saber que se puede regular, y lo único que le queda es
-    silenciar el chat o bloquear el bot."""
+    silenciar el chat o bloquear el bot.
+
+    La salida estaba en la confirmación del alta, y el recorrido como usuario nuevo (B909, punto 3) y el documento de
+    los 21 textos (bandeja 25/11/2026 03:50, n.º 3) la sacan de ahí: el alta junta demasiadas cosas. Queda donde la
+    persona la necesita, en cada aviso de movimiento: el botón «Menos avisos» de Telegram, con la suscripción."""
     import politicas
+    from sender import envio
 
     assert politicas.NIVEL_INICIAL == "MAS"
-    assert "/menos" in textos.BOT_ALTA_HECHA
+    assert "/menos" not in textos.BOT_ALTA_HECHA
+
+    class Armado:
+        link_vista, hay_decreto, boton_url, con_acciones = "https://ej.uy/x", False, None, True
+
+    filas = envio.botones_de_aviso(Armado(), 7)
+    assert [{"text": textos.BOTON_MENOS, "callback_data": "MENOS:7"}] in filas
 
 
 def test_la_ayuda_no_dice_que_NOMBRE_use_el_ultimo_avisado():
     """Dejó de ser cierto cuando NOMBRE pasó a preguntar cuál."""
-    assert "último expediente del que te avisé" not in textos.BOT_AYUDA
+    assert "último expediente del que te avisé" not in textos.BOT_COMANDOS
 
 
 # --- pedir algo que el sistema va a rechazar --------------------------------
@@ -402,9 +414,12 @@ def test_la_publicacion_del_poder_judicial_se_llama_publicacion_diaria():
     pares = list(textos_de_usuario()) + [
         (f"FAQ {p}", r) for faq in (textos.FAQ_SIN_EDICTOS, textos.FAQ_CON_EDICTOS)
         for p, r in faq]
+    # «guardar el expediente en el archivo» explica la fórmula «archívese» (`FORMULAS_LLANO`, texto literal aprobado,
+    # B927): es el lugar donde se guardan los expedientes, no las publicaciones. Se exceptúa esa entrada sola.
+    exceptuados = {"FORMULAS_LLANO['Archívese']"}
     for nombre, texto in pares:
         plano = " ".join(texto.split())
-        assert not re.search(r"\barchivos?\b", plano), nombre
+        assert nombre in exceptuados or not re.search(r"\barchivos?\b", plano), nombre
         assert "edictos diarios" not in plano.lower(), nombre
     # B397: las preguntas frecuentes revisadas (18/10/2026) dicen «publicaciones»
     # y no «publicación diaria»; lo que el término fijo prohíbe sigue prohibido
@@ -501,7 +516,7 @@ def test_todo_numero_con_unidad_sale_de_una_constante():
     import ast
     import re
 
-    permitidos = {"BOT_PEDIR_IUE", "BOT_IUE_INVALIDA", "BOT_AYUDA",
+    permitidos = {"BOT_PEDIR_IUE", "BOT_IUE_INVALIDA", "BOT_COMANDOS",
                   "ALTA_AYUDA_IUE", "BOT_QUE_ES"}
     unidad = (r"(minutos?|horas?|d[ií]as?|semanas?|meses|a[ñn]os?|"
               r"caracteres?|palabras?|veces|expedientes?|decretos?)")
@@ -543,7 +558,7 @@ def test_ningun_texto_de_baja_habla_de_silenciar():
 
 def test_la_ayuda_y_el_boton_nombran_la_baja_igual():
     """El comando no cambia —/baja es corto y se tipea bien—, el nombre sí."""
-    assert "dejar de seguir" in textos.BOT_AYUDA.lower()
+    assert "dejar de seguir" in textos.BOT_COMANDOS.lower()
     assert textos.BOTON_BAJA == "Dejar de seguir"
 
 
@@ -629,16 +644,17 @@ def test_la_faq_conserva_lo_que_decia_la_prosa():
         "si el texto menciona una audiencia, una intimación, una fecha o un plazo",
         "el texto de la resolución tal como lo escribió el juzgado",
         "no dice a quién le corre",
-        "no significa que hayas quedado notificado ante la justicia",
+        # B1228: salió «no significa que hayas quedado notificado»; queda el «no» de arriba.
+        "no tienen valor legal",
         "puede haber actuaciones que todavía no se cargaron en la consulta pública",
     ):
         opciones = frase if isinstance(frase, tuple) else (frase,)
         assert any(o in todo for o in opciones), f"se cayó en la conversión: {frase!r}"
     # B397: la derivación de la FAQ es la del CSV revisado (Defensoría Pública y
-    # consultorios jurídicos, «preguntá antes si cumplís los requisitos»), y ya
+    # consultorios jurídicos; B1100 sacó «preguntá antes si cumplís»), y ya
     # no la constante compartida `DERIVACION`, que sigue en el pie de la página
     # de detalle. Lo que se exige es que no falte.
-    assert "defensoría pública" in todo and "preguntá antes si cumplís los requisitos" in todo
+    assert "defensoría pública" in todo and "según tus ingresos" in todo
 
 
 def test_la_pregunta_de_no_entiendo_va_arriba_y_no_asesora():
@@ -784,7 +800,7 @@ def test_la_respuesta_sobre_otra_persona_dice_que_se_puede():
     # hacia atrás al cambiar el nombre; «¿Cuántos nombres puedo dejar en
     # vigilancia?» dice cuántos y cuántas veces se cambia, nada más.
     como = _plano(faq["¿Cuántos nombres puedo dejar en vigilancia?"])
-    assert "se puede cambiar desde /vigilar" in como
+    assert "se puede cambiar en telegram, escribiendo /vigilar o por correo, desde la" in como  # B936: el comando dice que es de Telegram
 
 
 # LOS BOTONES QUE HABLA LA PERSONA, no el sistema: "No estoy seguro" es su
@@ -870,7 +886,7 @@ def test_ningun_texto_dice_vimos_ni_vemos():
     for nombre, valor in textos_de_usuario():
         if nombre.isupper():
             for t in textos_de(valor):
-                assert not patron.search(t), f"{nombre}: {t[:80]!r}"
+                assert not patron.search(_sin_frases_de_los_terminos(t)), f"{nombre}: {t[:80]!r}"
 
 
 def test_un_edicto_encontrado_no_se_afirma_de_la_persona_ni_trae_plazo():
@@ -942,10 +958,10 @@ def test_edictos_entra_a_la_ayuda_y_al_menu_solo_con_el_seguimiento_prendido():
     import subprocess
     import sys
     for comando in ("/buscar_edictos", "/vigilar"):
-        assert comando not in textos.BOT_AYUDA, "apagado no se ofrece"
+        assert comando not in textos.BOT_COMANDOS, "apagado no se ofrece"
 
     codigo = ("import textos; from telegram import adaptador; "
-              "print(all(c in textos.BOT_AYUDA "
+              "print(all(c in textos.BOT_COMANDOS "
               "for c in ('/buscar_edictos', '/vigilar'))); "
               "print({'buscar_edictos', 'vigilar'} <= "
               "{c['command'] for c in adaptador.comandos_del_menu()}); "
@@ -984,8 +1000,8 @@ def test_los_nombres_viejos_de_los_comandos_no_vuelven():
         plano = leido(texto)
         for patron in viejos:
             assert not re.search(patron, plano), f"{nombre} nombra {patron}"
-    assert "/nombre" not in textos.BOT_AYUDA and "/seguir_edictos" not in textos.BOT_AYUDA
-    assert "/avisarme_edictos" not in textos.BOT_AYUDA
+    assert "/nombre" not in textos.BOT_COMANDOS and "/seguir_edictos" not in textos.BOT_COMANDOS
+    assert "/avisarme_edictos" not in textos.BOT_COMANDOS
 
     # Y QUE EL PARSER NO LOS RECONOZCA. Se prueba la forma que llega al núcleo,
     # que es SIN barra: la saca el adaptador, y preguntar con barra es preguntar
@@ -1121,7 +1137,7 @@ def test_sin_registrar_no_vuelve():
 
 
 def test_los_textos_no_prometen_ni_niegan_lo_que_depende_del_expediente():
-    assert "día hábil" not in textos.VERIFICADA
+    assert "día hábil" not in textos.VERIFICADA_AVISO
     faq = dict(textos.FAQ)["¿Me van a avisar de cada movimiento que tenga el expediente?"]
     assert "nada para vos" not in faq
 
@@ -1138,7 +1154,9 @@ def test_el_enlace_invalido_de_la_pagina_sirve_para_sus_causas():
     que las enumere vuelve a ser el que se sacó.
     """
     assert "de nuevo" in textos.LINK_INVALIDO, "tiene que decir qué hacer"
-    assert "baja" in textos.LINK_INVALIDO, "y por qué pudo dejar de andar"
+    # B934 (26/11/2026): la causa ya no es «la baja», que era falsa (dar de baja deja el token vivo: `dar_de_baja`
+    # solo pone `activa = false`); un token se va solo con `borrar_todo`.
+    assert "borrado tus datos" in textos.LINK_INVALIDO, "y por qué pudo dejar de andar"
     assert "•" not in textos.LINK_INVALIDO, "sin lista de causas"
     assert "motivos" not in textos.LINK_INVALIDO, "sin anunciar los motivos"
     assert "ya no está en tu lista" not in textos.ALTA_LINK_INVALIDO
@@ -1256,6 +1274,20 @@ def test_ningun_texto_promete_explicar_la_resolucion():
 # «activar» cuidan. Es la frase de «¿Qué pasa si algún día expe deja de
 # funcionar?», aprobada por delegación; se saca de la lectura solo ella.
 APAGAR_EL_SERVICIO = "tenemos que apagar el servicio"
+# Y LAS FRASES DEL TEXTO LITERAL DE /terminos, que se aprobó tal cual.
+# Cada una se saca de la lectura solo ella, con lo que dice en su contexto:
+# - «si expe se apaga» es cerrar el proyecto, lo mismo que `APAGAR_EL_SERVICIO`;
+# - «solo vemos lo que el listado público muestra» dice justamente que hay algo que no vemos, que es lo que la regla
+#   de «vemos» quiere que no se sugiera sin decirlo; y «si vemos un uso así» es detectar un abuso, no leer un expediente;
+# - «es para tu nombre o para el de alguien que te pidió» admite buscar a otra persona, que es lo que B215 cuida.
+FRASES_DE_LOS_TERMINOS = ("si expe se apaga", "solo vemos lo que el listado público muestra", "si vemos un uso así",
+                          "la búsqueda de edictos es para tu nombre", "es para tu nombre o el de quien te lo pidió")
+
+
+def _sin_frases_de_los_terminos(texto):
+    for frase in FRASES_DE_LOS_TERMINOS:
+        texto = re.sub(re.escape(frase), "", texto, flags=re.I)
+    return texto
 
 
 def test_ningun_texto_dice_apagar():
@@ -1265,7 +1297,7 @@ def test_ningun_texto_dice_apagar():
     internos —la ruta, las constantes, el comando— no los ve nadie y siguen."""
     import re
     malos = [n for n, v in textos_de_usuario()
-             if re.search(r"\bapag", v.replace(APAGAR_EL_SERVICIO, ""), re.I)]
+             if re.search(r"\bapag", _sin_frases_de_los_terminos(v.replace(APAGAR_EL_SERVICIO, "")), re.I)]
     assert malos == [], f"dicen apagar: {malos}"
 
 
@@ -1287,13 +1319,14 @@ def test_el_nombre_es_expe_en_minuscula_y_no_vuelve_el_dominio():
        nombrarlo en mayúscula al empezar una oración no le llega a nadie.
 
     Lo que NO se toca, y por eso el patrón es con límite de palabra: el usuario
-    del bot (`ExpeUYbot`), el dominio y la sigla del expediente.
+    del bot (`ExpeUYbot`), el dominio y la sigla del expediente. Tampoco
+    «Expe+», que es otro servicio y la pregunta de B720 lo nombra como se llama.
     """
     import re as _re
     raiz = Path(__file__).resolve().parent.parent
     archivos = [raiz / "textos.py", raiz / "resumen" / "calendario_vencido.py"]
     archivos += sorted((raiz / "web" / "plantillas").glob("*.html"))
-    mayuscula = _re.compile(r"\bExpe\b")
+    mayuscula = _re.compile(r"\bExpe\b(?!\+)")
     for archivo in archivos:
         texto = archivo.read_text()
         # SIN LAS ETIQUETAS: la marca decía `Expe<b>.UY</b>`, o sea el nombre
@@ -1435,7 +1468,7 @@ def test_ningun_texto_dice_que_la_busqueda_es_para_el_nombre_propio():
     dejar hueco: ninguno de los tres queda con un renglón en blanco de más.
     La búsqueda sigue siendo una por CUENTA, y eso se dice donde ya se gastó."""
     for nombre, valor in textos_de_usuario():
-        plano = leido(valor).lower()
+        plano = _sin_frases_de_los_terminos(leido(valor).lower())
         for frase in ("es para tu nombre", "el tuyo no lo buscamos",
                       "tu propio nombre", "una sola por persona"):
             assert frase not in plano, f"{nombre}: «{frase}»"
@@ -1463,6 +1496,14 @@ def test_ningun_texto_dice_que_la_busqueda_es_para_el_nombre_propio():
 VOZ_DE_LA_FAQ_B397 = "¿Me van a avisar de cada movimiento"
 
 
+# B1122 (chat de decisiones, 04/12/2026 03:10): el recorrido web y correo va en «te vamos a avisar». Es posterior a B168 y
+# vale solo para estas constantes.
+RIOPLATENSE_B1122 = {"EDICTOS_WEB_CONFIRMAR_RESTO", "EDICTOS_WEB_CONFIRMAR_CUENTA_RESTO", "EDICTOS_WEB_CONFIRMAR",
+                    "ALTA_CONFIRMAR_DESTINO", "VERIFICADA_AVISO", "CUERPO_BIENVENIDA", "CUERPOS['bienvenida']", "EDICTOS_WEB_LISTO", "EDICTOS_WEB_LISTO_RP",
+                    "AUDIENCIA_RECORDATORIOS_LISTOS"}
+
+
+@solo_en_el_taller
 def test_el_futuro_va_en_sintetico():
     """B168 (21/09/2026, decisión del responsable): «te avisaremos» y no «te
     vamos a avisar». Ningún texto de usuario tiene «ir» conjugado + «a» + un
@@ -1470,8 +1511,18 @@ def test_el_futuro_va_en_sintetico():
     ancho del correo no se escape (B203). «Vas a la sede» no entra: detrás de la
     «a» no va un infinitivo."""
     perifrastico = re.compile(r"\b(voy|vas|va|vamos|van)\s+a\s+\w+(ar|er|ir)\b", re.I)
+    # La excepción: los textos del documento de los 21 aprobados literales el 24/11/2026 (B907, bandeja
+    # 25/11/2026 03:50), que son posteriores a B168. Solo con el valor exacto aprobado: reescrito, vuelve a la regla.
+    from scripts import aprobaciones_textos
+    aprobados_b907 = {n: a["valor"] for n, a in aprobaciones_textos.cargar().items() if a["fila"] == "B907"}
     for nombre, valor in textos_de_usuario():
-        hallado = perifrastico.search(leido(valor).replace(VOZ_DE_LA_FAQ_B397, ""))
+        # Los del cambio de términos son literales de la bandeja: 03/12/2026 19:33 (B769) y 07/12/2026 21:50 (B1198).
+        if aprobados_b907.get(nombre) == valor or nombre in RIOPLATENSE_B1122 | {
+                "TERMINOS_AVISO_CAMBIO", "TERMINOS_CORREO_CAMBIO", "TERMINOS_CORREO_NO_PEDIMOS"}:
+            continue
+        # B1216: palabras textuales del responsable (bandeja 08/12/2026 07:32); se exime la oración y no la constante.
+        hallado = perifrastico.search(leido(valor).replace(VOZ_DE_LA_FAQ_B397, "")
+                                      .replace("Desde ahora no vas a recibir avisos de expe.", ""))
         assert hallado is None, f"{nombre}: «{hallado.group(0)}»"
 
 
@@ -1479,7 +1530,9 @@ def test_como_borro_todo_nombra_el_comando_y_el_comando_existe():
     """B149, y desde el 21/09/2026 (B235, decisión del responsable) SOLO EL
     COMANDO: la única persona dada de alta por correo en producción es él, y la
     respuesta dejó de nombrar ese camino. El camino sigue existiendo (B148), y
-    eso se exige también: sacarlo de la respuesta no es sacarlo del sistema."""
+    eso se exige también: sacarlo de la respuesta no es sacarlo del sistema.
+    B936 (26/11/2026): con el alta por correo prendida (`ALTA_WEB_ACTIVA`, apagada en producción) la respuesta vuelve
+    a dar ese camino, porque ya no es de una sola persona; apagada sigue diciendo solo el comando."""
     from bot import comandos
     respuesta = dict(textos.FAQ)["¿Cómo me doy de baja y borro todos mis datos?"]
     assert "/borrar_todo" in respuesta
@@ -1627,14 +1680,27 @@ def test_ningun_texto_de_usuario_activa_ni_desactiva():
 def test_ningun_boton_usa_avisar_como_verbo():
     """B313 (3): *avisos* es sustantivo, lo que mandamos. Un botón nombra una
     acción de la persona, y «avisarme» convierte el aviso en algo que se
-    enciende. El sustantivo sí va: «Menos avisos» es correcto."""
+    enciende. El sustantivo sí va: «Menos avisos» es correcto.
+
+    UNA SOLA EXCEPCIÓN (B906, bandeja 25/11/2026 03:50, opción C): el segundo
+    botón de `/edictos`, «Avisarme si aparece». Se pidió el 24/11/2026 a las
+    19:00 (B909, punto 6), después de B313, y la reemplaza para ese botón. Se
+    exime el NOMBRE y el VALOR exacto: si el texto del botón cambia, vuelve a
+    revisarse, y ningún otro botón entra (14.3: ampliar una lista de permitidos
+    desactiva el test sin que se note)."""
     import re
     verbo = re.compile(r"\b(avisar\w*|avisá\w*|avisame|avisanos|avisándo\w*)", re.I)
+    permitidos = {"BOTON_EDICTOS_CUAL_SEGUIR": "Avisarme si aparece"}
+    eximidos = []
     for nombre, valor in _pares_de_usuario():
         if not nombre.startswith("BOTON"):
             continue
+        if permitidos.get(nombre) == valor:
+            eximidos.append(nombre)
+            continue
         m = verbo.search(valor)
         assert not m, f"{nombre}: «{m.group(0)}»"
+    assert eximidos == ["BOTON_EDICTOS_CUAL_SEGUIR"]
 
 
 def test_seguir_no_lleva_un_nombre_como_objeto():

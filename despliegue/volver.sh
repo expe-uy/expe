@@ -128,7 +128,9 @@ sleep 4
 # Con `set -e`, un `is-active` suelto cortaría el guion sin decir nada: el
 # servicio caído tiene que llegar a la línea «sano: NO» y a cómo seguir.
 activos=sí
-systemctl is-active --quiet expe-web expe-telegram || activos=NO
+# De a uno (B1131): `is-active` con dos units sale con 0 si CUALQUIERA está activa.
+systemctl is-active --quiet expe-web || activos=NO
+systemctl is-active --quiet expe-telegram || activos=NO
 # La misma puerta que `desplegar.sh`: más de un worker con el commit al que se
 # volvió. Un commit anterior a la puerta no la tiene en el disco, y ahí queda el
 # 200 de `/salud`. En los dos casos la línea dice «sí» o «NO», y con «NO» sale 1.

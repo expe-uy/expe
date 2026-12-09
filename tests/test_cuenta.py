@@ -3,6 +3,7 @@
 Contra Postgres real: lo que decide es el aislamiento entre cuentas y la caducidad, y un doble afirma lo que se le
 programó. La página no muestra IUE ni carátula (R1): solo el alias y el enlace propio de cada expediente."""
 
+from worker import reglas
 import re
 from datetime import datetime, timedelta
 
@@ -58,8 +59,8 @@ def test_la_pagina_lista_los_alias_con_el_enlace_propio_de_cada_expediente(clien
     enlace = re.search(r'<a href="(/v/[A-Za-z0-9_\-]+)">mamá</a>', html)
     assert enlace, html[:600]
     assert http.get(enlace.group(1)).status_code == 200, "el enlace de cada expediente abre"
-    # R1: ni la IUE ni la carátula
-    assert IUE not in html and "PEREZ" not in html
+    # R1 acotada (B901): el número sí, detrás del token; la carátula no, porque no se guarda
+    assert f"Número de expediente: {IUE}" in html and "PEREZ" not in html
     assert r.headers["X-Robots-Tag"] == "noindex, nofollow"
     assert "no-store" in r.headers["Cache-Control"]
 
@@ -150,7 +151,7 @@ def _correo_de_aviso(cliente_conn, monkeypatch):
     nuevo = {"fecha": f"{HOY:%d/%m/%Y}", "tipo": "Decreto", "decreto": "88/2026", "sede": "Jdo.Ldo. Ejemplo 2ºT"}
 
     def respuesta(movs):
-        return {"estado": chequeo.ESTADO_OK, "iue_consultada": IUE, "caratula": "", "movimientos": movs}
+        return {"estado": reglas.ESTADO_OK, "iue_consultada": IUE, "caratula": "", "movimientos": movs}
     monkeypatch.setattr(chequeo.pj, "consultar_iue", lambda s, u, i, timeout=None: respuesta(historial))
     exp = next(e for e in worker_repo.expedientes_a_chequear(conn) if e["iue"] == IUE)
     chequeo.procesar(conn, None, exp, HOY)                      # la primera corrida no avisa
@@ -164,14 +165,19 @@ def _correo_de_aviso(cliente_conn, monkeypatch):
     return falso.enviados[0], uid
 
 
-def test_ningun_correo_de_aviso_lleva_el_enlace_a_la_cuenta(cliente, monkeypatch):
-    """B651 (chat de decisiones, 11/11/2026 21:10): «Ver todos tus expedientes» SALE de todos los avisos (B27 lo ponía en el pie)."""
+def test_el_correo_de_aviso_lleva_tus_expedientes_con_un_token_de_esa_cuenta_que_abre_la_pagina(cliente, monkeypatch):
+    """B702 (chat de decisiones, 17/11/2026 11:25): todo correo de expe lleva al pie «Tus expedientes», la entrada a la página
+    de la cuenta, que es el índice de quien entra por correo. Deja sin efecto lo de B651 (11/11), que lo había sacado de
+    los avisos. El token es de ESA cuenta, vence, y abre la página. Desde B901 el número va en el cuerpo, nunca en el asunto."""
     http, conn = cliente
     correo, uid = _correo_de_aviso((http, conn), monkeypatch)
-    cuerpo = correo.get_content()
-    assert "Ver todos tus expedientes" not in cuerpo and "/m/" not in cuerpo
-    assert IUE not in cuerpo, "el correo sigue sin llevar la IUE"
-    assert conn.execute("select count(*) from tokens_cuenta where usuario_id = %s", (uid,)).fetchone()[0] == 0, "y el aviso ya no emite un token de cuenta"
+    cuerpo = correo.get_body(preferencelist=("plain",)).get_content()
+    assert "Tus expedientes" in cuerpo and "/m/" in cuerpo
+    assert IUE not in correo["Subject"] and IUE not in cuerpo.split("\n", 1)[0], "B901: ni en el asunto ni en la primera línea"
+    tokens = conn.execute("select token, vence_at from tokens_cuenta where usuario_id = %s", (uid,)).fetchall()
+    assert len(tokens) == 1 and tokens[0][1] is not None, "un token de esta cuenta, que vence"
+    assert f"/m/{tokens[0][0]}" in cuerpo
+    assert http.get(f"/m/{tokens[0][0]}").status_code == 200
 
 
 def test_en_telegram_el_aviso_no_lleva_la_linea_de_la_cuenta():
@@ -193,21 +199,37 @@ def test_la_pagina_de_la_cuenta_no_enlaza_a_una_vista_que_esta_por_vencer(client
     assert "/v/" in html
 
 
-def test_B517_la_cuenta_muestra_la_sede_y_el_ultimo_movimiento_de_cada_expediente_sin_iue(cliente):
-    """B517, hallazgo 15: «Expediente 1 · Juzgado … · Último movimiento: …» para distinguir un expediente de otro (la persona que sigue el propio y el de su madre).
-    Sin IUE ni carátula (R1)."""
+def test_B763_la_cuenta_muestra_el_numero_la_sede_y_el_ultimo_movimiento_de_cada_expediente(cliente):
+    """B517, hallazgo 15, y B763 (tablero de B903, n.º 7): «mamá · Número de expediente: … · Juzgado … · Último movimiento: …»
+    para distinguir un expediente de otro (la persona que sigue el propio y el de su madre) y no cambiar o dar de baja el
+    equivocado. El número va detrás del token de la cuenta (R1 acotada en B901); la carátula no, porque no se guarda."""
     http, conn = cliente
     uid, sid = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
     conn.execute("update expedientes set sede = 'Jdo.Ldo. Ejemplo 2ºT', ultimo_mov_at = '2026-09-03' where iue = %s", (IUE,))
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
     html = " ".join(http.get(f"/m/{token}").get_data(as_text=True).split())
-    assert re.search(r'<a href="/v/[^"]+">mamá</a> · Juzgado Letrado de Ejemplo de 2º Turno · Último movimiento: 03/09/2026</li>', html), html[-900:]
-    assert IUE not in html and "PEREZ" not in html
+    assert re.search(r'<a href="/v/[^"]+">mamá</a> · Número de expediente: ' + re.escape(IUE)
+                     + r' · Juzgado Letrado de Ejemplo de 2º Turno · Último movimiento: 03/09/2026 <p class="tenue">', html), html[-900:]
+    assert "PEREZ" not in html
 
 
-def test_B517_un_expediente_sin_sede_ni_fecha_sale_solo_con_su_alias(cliente):
+def test_B763_con_dos_expedientes_cada_numero_va_con_su_alias(cliente):
+    """El control fuerte de B763: con dos, cada número está pegado a SU alias y no al del otro."""
+    http, conn = cliente
+    uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    otro = "2-345/2099"
+    sus = bot_repo.alta(conn, uid, otro, otro, None, "si")
+    conn.execute("update suscripciones set alias = 'el mío' where id = %s", (sus["id"],))
+    token = bot_repo.token_de_cuenta(conn, uid, _vence())
+    html = " ".join(http.get(f"/m/{token}").get_data(as_text=True).split())
+    assert re.search(r'>mamá</a> · Número de expediente: ' + re.escape(IUE) + ' ', html), html[-1500:]
+    assert re.search(r'>el mío</a> · Número de expediente: ' + re.escape(otro) + ' ', html), html[-1500:]
+
+
+def test_B517_un_expediente_sin_sede_ni_fecha_sale_con_su_alias_y_su_numero_sin_huecos(cliente):
     http, conn = cliente
     uid, sid = _cuenta(conn, IUE, "el de la casa", "a@ejemplo.uy")
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
     html = " ".join(http.get(f"/m/{token}").get_data(as_text=True).split())
-    assert re.search(r'<a href="/v/[^"]+">el de la casa</a></li>', html), html[-600:]
+    assert re.search(r'<a href="/v/[^"]+">el de la casa</a> · Número de expediente: ' + re.escape(IUE)
+                     + r' <p class="tenue">', html), html[-600:]

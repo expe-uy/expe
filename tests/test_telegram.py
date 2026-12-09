@@ -91,6 +91,10 @@ class BotRepoFalso:
     def sumar_intento(self, conn, usuario_id):
         return 1
 
+    def desaparecido(self, conn, expediente_id):
+        """Si dejó de aparecer (B743). El real lee `estado` de `expedientes`; los dobles, nunca."""
+        return (False, None)
+
     def visto_at(self, conn, expediente_id):
         """Cuándo miramos el expediente. El real lo lee de `expedientes`.
 
@@ -214,7 +218,8 @@ def test_start_repetido_no_duplica_el_usuario(montar):
     api, repo, _ = montar(usuarios={5: 77})
     adaptador.procesar(dobles.ConexionFalsa(), api, mensaje("/start"), ws())
     assert repo.creados == []
-    assert textos.pedir_iue(adaptador.BASE_URL) in api.enviados[0][1]
+    # Ya existía y sigue un expediente: se lo saluda de nuevo con su lista, no se le pide el número.
+    assert textos.BOT_HOLA_DE_NUEVO in api.enviados[0][1]
 
 
 def test_el_primer_mensaje_es_el_optin_aunque_no_sea_start(montar):
@@ -277,7 +282,7 @@ def test_el_que_ya_esta_y_escribe_cualquier_cosa_recibe_la_ayuda(montar):
 def test_los_comandos_con_barra_llegan_al_nucleo(montar):
     api, _, _ = montar(usuarios={5: 77})
     adaptador.procesar(dobles.ConexionFalsa(), api, mensaje("/ayuda"), ws())
-    assert api.enviados[0][1] == sesion.ayuda_marcada()
+    assert api.enviados[0][1] == sesion.ayuda()
 
 
 def test_lo_que_no_es_comando_sigue_contestando_la_ayuda(montar):
@@ -301,9 +306,10 @@ def test_un_boton_con_suscripcion_ajena_no_hace_nada(montar):
 
 
 def test_un_boton_propio_actua_sobre_su_expediente(montar):
+    # Con «Más avisos», que actúa de un toque: «Menos avisos» pregunta antes desde B931 (test_b931_ficha_y_menos.py).
     api, _, bot_repo = montar(usuarios={5: 77}, mias=(1,))
-    adaptador.procesar(dobles.ConexionFalsa(), api, toque("MENOS:1"), ws())
-    assert ("nivel", 1, "MENOS") in bot_repo.hecho
+    adaptador.procesar(dobles.ConexionFalsa(), api, toque("MAS:1"), ws())
+    assert ("nivel", 1, "MAS") in bot_repo.hecho
     assert api.callbacks == ["cb1"]
 
 
@@ -371,14 +377,14 @@ def test_las_previews_van_desactivadas_siempre():
                     return {"ok": True, "result": {"message_id": 1}}
             return R()
 
-    api = mod_api.API(token="x", sesion=SesionFalsa())
+    api = mod_api.API(token="x", sesion=SesionFalsa(), dormir=lambda _: None)
     api.enviar(5, "hola sin token")
     assert enviado["link_preview_options"] == {"is_disabled": True}
 
 
 def test_un_token_vacio_muere_al_construir():
     with pytest.raises(ValueError):
-        mod_api.API(token="")
+        mod_api.API(token="", dormir=lambda _: None)
 
 
 # --- el bloqueo es el rebote duro de este canal -----------------------------
@@ -393,7 +399,7 @@ def _api_que_falla(status, descripcion):
                 def json(self):
                     return {"ok": False, "description": descripcion}
             return R()
-    return mod_api.API(token="x", sesion=SesionFalsa())
+    return mod_api.API(token="x", sesion=SesionFalsa(), dormir=lambda _: None)
 
 
 def test_bot_bloqueado_es_permanente():
@@ -446,7 +452,7 @@ class SesionQueRevienta:
 
 
 def test_una_falla_de_red_no_arrastra_el_token():
-    api = mod_api.API(token=TOKEN_INVENTADO, sesion=SesionQueRevienta())
+    api = mod_api.API(token=TOKEN_INVENTADO, sesion=SesionQueRevienta(), dormir=lambda _: None)
     with pytest.raises(mod_api.TelegramError) as e:
         api.verificar()
     assert TOKEN_INVENTADO not in str(e.value)
@@ -461,7 +467,7 @@ def test_la_url_de_la_api_no_vuelve_a_ninguna_excepcion(excepcion):
     hoy el token de la prueba no coincida. Es lo que alguien "simplifica"."""
     import traceback
 
-    api = mod_api.API(token=TOKEN_INVENTADO, sesion=SesionQueRevienta(excepcion))
+    api = mod_api.API(token=TOKEN_INVENTADO, sesion=SesionQueRevienta(excepcion), dormir=lambda _: None)
     try:
         api.enviar(5, "hola")
     except mod_api.TelegramError as e:
@@ -476,7 +482,7 @@ def test_el_traceback_de_una_falla_de_red_no_trae_el_token():
     original, que sí trae la URL."""
     import traceback
 
-    api = mod_api.API(token=TOKEN_INVENTADO, sesion=SesionQueRevienta())
+    api = mod_api.API(token=TOKEN_INVENTADO, sesion=SesionQueRevienta(), dormir=lambda _: None)
     try:
         api.verificar()
     except mod_api.TelegramError:
@@ -489,7 +495,7 @@ def test_el_transporte_no_guarda_el_token_en_la_columna_error():
     la credencial en la base."""
     from sender.transporte import TransporteTelegram
 
-    api = mod_api.API(token=TOKEN_INVENTADO, sesion=SesionQueRevienta())
+    api = mod_api.API(token=TOKEN_INVENTADO, sesion=SesionQueRevienta(), dormir=lambda _: None)
     r = TransporteTelegram(api=api).enviar((5, "hola", None))
     assert r.ok is False
     assert TOKEN_INVENTADO not in (r.error or "")
@@ -579,8 +585,33 @@ def test_un_mensaje_normal_no_lleva_botones(monkeypatch):
     monkeypatch.setattr(adaptador, "repo", repo)
     monkeypatch.setattr(adaptador, "bot_repo", BotRepoConPendiente())
     api = APIFalsa()
-    adaptador.procesar(dobles.ConexionFalsa(), api, mensaje("/ayuda"), ws())
+    # Era «/ayuda», que desde B909 (n.º 17) lleva sus cuatro botones: el mensaje normal es otro.
+    adaptador.procesar(dobles.ConexionFalsa(), api, mensaje("/privacidad"), ws())
     assert api.enviados[0][2] is None
+
+
+@pytest.mark.parametrize("edictos", [True, False])
+def test_B909_la_ayuda_lleva_los_botones_del_documento_y_cada_uno_es_un_comando_que_existe(monkeypatch, edictos):
+    """N.º 17 (bandeja 25/11/2026 08:40): «¿Qué querés hacer?» con «Seguir un expediente», «Mis expedientes»,
+    «Edictos con mi nombre» (solo con el seguimiento prendido), uno por fila. Cada botón manda un comando que el parser
+    reconoce, el mismo que escribirlo. «Borrar todo» salió de los botones en B932 (auditoría de Telegram, bandeja
+    26/11/2026 14:00): queda en /borrar_todo, y la ayuda abre con una línea de qué es expe."""
+    monkeypatch.setattr(adaptador.politicas, "EDICTOS_ACTIVO", edictos)
+    repo = RepoTelegramFalso({5: 77})
+    monkeypatch.setattr(adaptador, "repo", repo)
+    monkeypatch.setattr(adaptador, "bot_repo", BotRepoConPendiente())
+    api = APIFalsa()
+    adaptador.procesar(dobles.ConexionFalsa(), api, mensaje("/ayuda"), ws())
+    import marcado
+    _, texto, botones = api.enviados[0]
+    assert marcado.sin_marcas(texto).startswith(f"{textos.BOT_AYUDA_QUE_ES}\n\n{textos.BOT_AYUDA}")
+    rotulos = [f[0]["text"] for f in botones]
+    esperados = ["Seguir un expediente", "Mis expedientes"] + (["Edictos con mi nombre"] if edictos else [])
+    assert rotulos == esperados and all(len(f) == 1 for f in botones)
+    nombres = [comandos.parsear(f[0]["callback_data"]).nombre for f in botones]
+    assert nombres == [comandos.ALTA, comandos.LISTA] + ([comandos.EDICTOS] if edictos else [])
+    assert comandos.BORRAR not in nombres
+    assert not any("@" in f[0]["callback_data"] for f in botones), "no contestan una pregunta"
 
 
 # --- el gancho de consulta devuelve lo que el núcleo lee --------------------
@@ -631,8 +662,8 @@ def test_el_gancho_del_adaptador_normaliza_la_respuesta():
 
 
 def test_el_gancho_no_deja_pasar_la_caratula():
-    """R1: la forma normalizada es también un filtro. Lo que el núcleo recibe
-    no tiene dónde traer la carátula ni los nombres de las partes."""
+    """La forma normalizada es también un filtro. Lo que el núcleo recibe trae la carátula en UNA clave, la de
+    «¿Es tu expediente?» (B901), y en ninguna otra los nombres de las partes."""
     from bot import sesion as mod_sesion
 
     datos = mod_sesion.datos_del_expediente(lambda i: RESPUESTA_CRUDA, "x")
@@ -646,21 +677,18 @@ def test_el_gancho_no_deja_pasar_la_caratula():
     # 14.3). Una clave nueva entra solo con su motivo acá, y con su tipo
     # exigido abajo: un número no tiene dónde traer un nombre.
     assert set(datos) == {"estado", "sede", "ultimo_mov_at", "iue",
-                          "movimientos", "fragmento", "pedidos", "movimientos_ws"}
+                          "movimientos", "caratula", "pedidos", "movimientos_ws"}
     assert type(datos["movimientos_ws"]) is int
     assert type(datos["pedidos"]) is int
-    # EL FRAGMENTO, no la carátula: `LARGO_FRAGMENTO` (15) caracteres, recortados en el borde.
-    # El núcleo nunca ve los nombres completos ni la materia (sección 8).
-    assert datos["fragmento"] == "PEREZ, JUAN C/ "
+    # LA CARÁTULA ENTERA, para «¿Es tu expediente?» (B901, bandeja 24/11/2026 23:00, A; B582 recortaba a 15).
     # Los movimientos van ya traducidos a filas, no como los devuelve el WS:
     # el núcleo tampoco ve los campos crudos.
     #
-    # EL FRAGMENTO ES LA ÚNICA PUERTA (B582, 29/10/2026, decisión del responsable: 15 caracteres): la carátula no viaja por ningún otro lado. Con 10 caracteres «JUAN»
-    # no estaba ni en el fragmento; con 15 sí, así que lo que se afirma es que NO ESTÁ EN NINGUNA OTRA CLAVE, y que lo que el fragmento no alcanza a mostrar
-    # tampoco aparece en ningún lado.
-    sin_fragmento = {k: v for k, v in datos.items() if k != "fragmento"}
-    assert "RODRIGUEZ" not in repr(datos)
-    assert "JUAN" not in repr(sin_fragmento) and "PEREZ" not in repr(sin_fragmento)
+    # LA CLAVE `caratula` ES LA ÚNICA PUERTA: los nombres de las partes no viajan en ninguna otra clave.
+    assert datos["caratula"] == "PEREZ, JUAN C/ RODRIGUEZ"
+    sin_caratula = {k: v for k, v in datos.items() if k != "caratula"}
+    for nombre in ("JUAN", "PEREZ", "RODRIGUEZ"):
+        assert nombre not in repr(sin_caratula), nombre
 
 
 def test_los_dos_adaptadores_normalizan_igual():
@@ -728,7 +756,7 @@ def test_la_ayuda_conserva_su_estructura():
     bloque ilegible justo donde la persona busca qué escribir."""
     from telegram.api import reflow
 
-    lineas = reflow(textos.BOT_AYUDA).splitlines()
+    lineas = reflow(textos.BOT_COMANDOS).splitlines()
     # Con barra y en su propia línea: es lo que Telegram convierte en enlace.
     # Pegado a la descripción dejaría de ser tocable y de leerse.
     # FORMATO COMPACTO (14/09/2026): un comando por renglón, y dos renglones
@@ -775,7 +803,7 @@ def test_todo_mensaje_pasa_por_el_reflow():
                     return {"ok": True, "result": {"message_id": 1}}
             return R()
 
-    api = mod_api.API(token="x", sesion=SesionFalsa())
+    api = mod_api.API(token="x", sesion=SesionFalsa(), dormir=lambda _: None)
     api.enviar(5, textos.BOT_NO_ENCONTRADO_SIN_LINK)
     assert "Poder Judicial, en https://" in enviado["text"]
 
@@ -887,6 +915,9 @@ def test_ultimos_lleva_a_la_pagina_con_todo(montar):
 
         def visto_at(self, conn, expediente_id):
             return datetime.now(politicas.TZ)
+
+        def desaparecido(self, conn, expediente_id):
+            return (False, None)
 
         def expediente_para_refrescar(self, conn, expediente_id, desde):
             return None
@@ -1083,7 +1114,7 @@ def test_un_mensaje_largo_se_parte_y_no_se_pierde():
                     return {"ok": True, "result": {"message_id": len(enviados)}}
             return R()
 
-    api = mod_api.API(token="x", sesion=SesionFalsa())
+    api = mod_api.API(token="x", sesion=SesionFalsa(), dormir=lambda _: None)
     parrafos = [f"Párrafo {i}. " + "palabra " * 60 for i in range(40)]
     botones = [[{"text": "Sí", "callback_data": "SI"}]]
     resultado = api.enviar(5, "\n\n".join(parrafos), botones)
@@ -1300,7 +1331,7 @@ def test_un_corte_de_red_no_tira_el_bucle(montar):
                      dormir=dormido.append)
     assert api.vueltas == 3
     assert len(api.enviados) == 1, "después del corte tiene que atender igual"
-    assert dormido == [adaptador.SEGUNDOS_TRAS_CORTE_DE_RED]
+    assert dormido == [politicas.SEGUNDOS_TRAS_CORTE_DE_RED]
 
 
 def test_un_502_no_tira_el_bucle(montar):
@@ -1357,7 +1388,7 @@ def test_el_error_de_red_se_marca_y_el_de_telegram_no():
 
     for sesion, de_red in ((SesionSinRed(), True), (SesionConflicto(), False)):
         with pytest.raises(mod_api.TelegramError) as e:
-            mod_api.API("123456:tok", sesion=sesion).actualizaciones()
+            mod_api.API("123456:tok", sesion=sesion, dormir=lambda _: None).actualizaciones()
         assert e.value.de_red is de_red
 
 
@@ -1374,7 +1405,7 @@ def test_el_400_no_bloquea_y_el_403_si():
         class Sesion:
             def post(self, url, json=None, timeout=None):
                 return Respuesta()
-        return mod_api.API("123456:tok", sesion=Sesion())
+        return mod_api.API("123456:tok", sesion=Sesion(), dormir=lambda _: None)
 
     for codigo, bloquea in ((400, False), (403, True)):
         t = transporte.TransporteTelegram(api=con(codigo))
@@ -1846,3 +1877,25 @@ def test_reflow_no_junta_dos_renglones_largos_de_ultimos():
     b = textos.BOT_ULTIMOS_LINEA.format(fecha="04/09 al 09/09", hecho=hecho)
     assert len(a) >= LARGO_ENVUELTA, "el control: el renglón largo es el caso que se pega"
     assert reflow(f"{a}\n{b}").splitlines() == [a, b]
+
+
+def test_toda_api_de_telegram_en_tests_pasa_dormir():
+    """B1047: sin `dormir`, `_pedir` duerme de verdad en los reintentos (15 s por test)."""
+    import ast
+    from pathlib import Path
+    sin = []
+    for p in sorted(Path(__file__).parent.glob("*.py")):
+        arbol = ast.parse(p.read_text(encoding="utf-8"))
+        propia = any(isinstance(n, ast.ClassDef) and n.name == "API" for n in ast.walk(arbol))
+        importa = any(isinstance(n, ast.ImportFrom) and n.module == "telegram.api"
+                      and any(a.name == "API" for a in n.names) for n in ast.walk(arbol))
+        for n in ast.walk(arbol):
+            if not isinstance(n, ast.Call):
+                continue
+            f = n.func
+            es_api = (isinstance(f, ast.Attribute) and f.attr == "API"
+                      and isinstance(f.value, ast.Name) and f.value.id == "mod_api") \
+                or (isinstance(f, ast.Name) and f.id == "API" and importa and not propia)
+            if es_api and "dormir" not in {k.arg for k in n.keywords}:
+                sin.append(f"{p.name}:{n.lineno}")
+    assert not sin, f"API(...) sin dormir=: {sin}"

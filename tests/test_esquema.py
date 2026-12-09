@@ -47,8 +47,8 @@ def test_la_001_dice_por_que_no_se_puede_verificar():
 
 # --- contra Postgres ------------------------------------------------------
 
-DSN = "postgresql:///expe_esquema_prueba"
-BASE = "expe_esquema_prueba"
+BASE = bases.propia_de_la_carpeta("esquema")
+DSN = f"postgresql:///{BASE}"
 
 
 @pytest.fixture
@@ -204,6 +204,11 @@ def test_cada_consulta_mira_lo_que_su_migracion_deja(base):
         "034_registro_de_busquedas": esquema._modulo("034_registro_de_busquedas").REVERTIR,
         "035_alta_usada": esquema._modulo("035_alta_usada").REVERTIR,
         "037_lenguaje": esquema._modulo("037_lenguaje").REVERTIR,
+        "038_bajas_de_nombre": esquema._modulo("038_bajas_de_nombre").REVERTIR,
+        "039_actividad_del_dia": esquema._modulo("039_actividad_del_dia").REVERTIR,
+        "041_codigos_inicio": esquema._modulo("041_codigos_inicio").REVERTIR,
+        "042_edictos_erroneos": esquema._modulo("042_edictos_erroneos").REVERTIR,
+        "043_hora_de_los_envios": esquema._modulo("043_hora_de_los_envios").REVERTIR,
         "026_descartar_edictos_rastreos_usados":
             esquema._modulo("026_descartar_edictos_rastreos_usados").REVERTIR,
     }
@@ -456,6 +461,8 @@ def test_la_027_trae_una_base_sin_clave_al_esquema_de_hoy_y_se_puede_repetir(bas
             "select count(*) from pg_constraint where contype = 'p' "
             "and conrelid = 'edictos_seguimientos'::regclass").fetchone()[0]
 
+    # Las dos de la 042 (B1055) cuelgan de esta clave y no existían en la base de antes de la 027.
+    base.execute("drop table edictos_descartados")
     base.execute("alter table edictos_avisos drop column seguimiento_id")
     base.execute("alter table edictos_seguimientos drop column alias")
     base.execute("alter table edictos_seguimientos "

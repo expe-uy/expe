@@ -11,7 +11,6 @@ import sys
 
 import politicas
 import textos
-from scripts import inventario_textos as inv
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 FUENTE = (RAIZ / "textos.py").read_text(encoding="utf-8")
@@ -36,7 +35,7 @@ EDICTOS_PREGUNTA_ALIAS_NUEVO EDICTOS_ALIAS_CAMBIADO BOTON_EXPEDIENTE_BAJA DIA_ED
 DIA_EDICTO_PAGINA BOT_ULTIMOS_LISTA_TITULO PRESENTACION JUZGADO_SE_ATIENDE_EN
 JUZGADO_HORARIO_DE_LA_OFICINA BOT_ALTA_HECHA BOT_ALTA_EDICTOS BOT_ALTA_AVISOS BOT_ALTA_ULTIMOS
 BOT_DECRETOS_TOPE BOT_ULTIMOS_CTA BOT_PREGUNTA_VENCIDA PORTADA_PUERTA_EXPEDIENTES
-ASUNTO_VERIFICACION_EDICTOS EDICTOS_WEB_CONFIRMAR_TITULO EDICTOS_WEB_TOPE_TITULO BOT_ALGO_FALLO VIGILAR_NOMBRE_ENLACE
+ASUNTO_VERIFICACION_EDICTOS EDICTOS_WEB_CONFIRMAR_TITULO EDICTOS_WEB_TOPE_TITULO BOT_ALGO_FALLO
 EDICTOS_WEB_LISTA_TITULO EDICTOS_WEB_ALIAS ASUNTO_VERIFICACION""".split()
 
 
@@ -58,8 +57,13 @@ def test_la_lista_de_pendientes_del_repo_da_cero():
 
 
 def test_los_dieciseis_cambios_son_los_literales_de_la_tabla():
-    assert textos.LINK_INVALIDO == ("Abrilo de nuevo desde el mensaje que te llegó. Si diste de baja ese expediente,\n"
-                                    "sus enlaces dejaron de funcionar.")
+    # B934 (bandeja 26/11/2026 14:50) reemplaza el literal de la tabla: «abrilo de nuevo desde el mensaje» asustaba a
+    # quien lo acababa de abrir de ahí, y «si diste de baja» era falso (la baja deja el token vivo).
+    assert textos.LINK_INVALIDO == (
+        "Puede ser que la dirección haya quedado cortada, o que hayas borrado tus datos:\n"
+        "al borrarlos, sus enlaces dejan de funcionar. Lo que seguís hoy está en el\n"
+        "último aviso que te mandamos; en Telegram, también con /expedientes. Si la\n"
+        "dirección quedó cortada, probá de nuevo copiándola entera.")
     # B644 (chat de decisiones, 03/11/2026, criterio del responsable): el orden de la frase de la tabla pasa a «cada vez que se mueva, por el mismo medio que este aviso».
     assert textos.EDICTO_SEGUIR_EXPLICA == ("Si lo seguís, te avisamos cada vez que se mueva, "
                                             "por el mismo medio que este aviso.")
@@ -72,8 +76,6 @@ def test_los_dieciseis_cambios_son_los_literales_de_la_tabla():
     assert textos.EDICTOS_AVISO_REENVIO == "Acá va de nuevo el enlace con lo que encontramos."
     assert textos.EDICTOS_PAGINA_LIMITE.startswith("Por hoy ya le preguntamos varias veces al Poder Judicial por este edicto. A\n"
                                                    "partir de las {hora} podés volver a preguntar.")
-    assert textos.BUSCAR_EDICTOS_PEDIDA_SIN_ARCHIVO == ("Listo, anotamos tu búsqueda.\n\n"
-                                                        "Todavía no tenemos esas publicaciones. Te avisamos cuando las tengamos.")
     assert textos.BUSCAR_EDICTOS_PEDIDA_DEMORADA == ("Listo, anotamos tu búsqueda. Hay otras esperando antes, así que puede demorar.\n\n"
                                                      "Te escribimos por acá cuando termine, encontremos algo o no.")
     assert textos.EDICTOS_LISTA == "Los nombres que vigilás"
@@ -105,14 +107,20 @@ def test_el_reenvio_no_promete_un_minuto_porque_lo_despacha_el_sender():
 
 
 def test_los_cuatro_textos_de_responsable_son_literales():
+    # B752 (B902, situación 7) le suma la fecha, «ni que el juicio haya terminado», la reserva como causa, las
+    # audiencias que conocíamos y cuándo preguntar. B901 le suma el renglón del número y el juzgado
+    # debajo del alias. Las oraciones del responsable quedan todas, en el mismo orden.
     assert textos.CUERPO_DESAPARICION == (
-        "Un expediente que seguís dejó de aparecer en la consulta pública del Poder\nJudicial.\n\n"
-        "Lo seguís como «{alias}».\n\n"
-        "No quiere decir que le haya pasado algo. Lo más común es que haya pasado a\n"
-        "otro sistema del Poder Judicial que todavía no podemos consultar, o bien es\nuna falla técnica.\n\n"
+        "Un expediente que seguís dejó de aparecer en la consulta pública del Poder\nJudicial el {fecha}.\n\n"
+        "Lo seguís como «{alias}».\n{expediente}\n\n"
+        "No quiere decir que el juicio haya terminado. Lo más común es que haya pasado\n"
+        "a otro sistema del Poder Judicial que todavía no podemos consultar, o bien es\n"
+        "una falla técnica. También puede haber pasado a ser reservado.\n\n"
         "No lo damos de baja: lo seguimos consultando, y si vuelve a aparecer y se\n"
         "mueve te avisamos como siempre. Si querés saber qué pasó, en el juzgado o a\n"
         "través de un abogado te lo pueden decir.\n\n"
+        "{audiencias}\n\n"
+        "Mientras no lo podamos ver, no podemos avisarte de una audiencia ni de una resolución.\n\n"
         "Lo último que registramos:\n{link}")
     assert textos.EDICTOS_PAGINA_SALVEDAD_IUE == (
         "Apareció un edicto de un expediente que seguís.\n\n"

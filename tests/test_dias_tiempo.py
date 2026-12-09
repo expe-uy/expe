@@ -42,15 +42,14 @@ def test_con_dos_oficinas_la_pagina_nombra_la_ultima():
     """
     movs = [m(HOY, "Alguacil"), m(HOY, "Mesa De Giro")]
     j = dias.agrupar(movs, "MAS", actual=dias.donde_esta(movs))
-    assert dias.titulo_pagina(j[0]) == "El 11/09/2026 pasó de Alguacil a Mesa De Giro"
+    assert dias.titulo_pagina(j[0]) == "El 11/09/2026 pasó de Alguacil a Mesa de giro"
 
 
 def test_con_una_sola_oficina_la_pagina_la_nombra():
     movs = [m(HOY, "Alguacil")]
     j = dias.agrupar(movs, "MAS", actual=dias.donde_esta(movs))
-    # B228: la misma forma con una oficina que con varias, y desde B300 es la
-    # frase decidida, con su fecha.
-    assert dias.titulo_pagina(j[0]) == "El 11/09/2026 pasó por Alguacil"
+    # B927 (auditoría del 26/11): con una sola, la fecha y el nombre; «pasó por Escrito» hacía leer un lugar.
+    assert dias.titulo_pagina(j[0]) == "El 11/09/2026: Alguacil"
     # …y el correo y el bot siguen con el genérico: ahí no hay recorrido que
     # tape, y el título de la oficina ya va en su propia línea.
     assert j[0].lineas[0].titulo == textos.DIA_TRAMITE
@@ -99,19 +98,19 @@ def test_con_varias_oficinas_el_ultimo_dia_esta_en_la_ultima():
     # B228, 21/09/2026: la dirección del orden está confirmada (decisión del
     # responsable), así que dice dónde está aunque el día tenga varias oficinas.
     # El caso es el mismo y la expectativa es la nueva (14.3).
-    assert dias.donde_esta(movs) == ("Mesa De Giro", HOY)
-    assert dias.paso_por(movs) == (["Notificaciones", "Mesa De Giro"], HOY)
+    assert dias.donde_esta(movs) == ("Mesa de giro", HOY)
+    assert dias.paso_por(movs) == (["Notificaciones", "Mesa de giro"], HOY)
 
 
 def test_con_una_oficina_y_un_decreto_tampoco_se_afirma():
     movs = [m(HOY, "Despacho Del Juez"), m(HOY, "Decreto", "5/2026")]
     assert dias.donde_esta(movs) is None
-    assert dias.paso_por(movs) == (["Despacho Del Juez"], HOY)
+    assert dias.paso_por(movs) == (["Despacho del juez"], HOY)
 
 
 def test_la_misma_oficina_escrita_distinto_es_una_sola():
     movs = [m(HOY, "Mesa de Giro"), m(HOY, "Mesa De Giro")]
-    assert dias.donde_esta(movs) == ("Mesa de Giro", HOY)
+    assert dias.donde_esta(movs) == ("Mesa de giro", HOY)
     assert dias.paso_por(movs) is None
 
 
@@ -189,11 +188,11 @@ def test_paso_por_va_en_orden_y_no_saca_la_vuelta_repetida():
     # los escribe el Poder Judicial. **«en ese orden» también se fue**: el «de … a
     # …» ya dice el orden, y lo que se verifica acá es que la vuelta repetida a
     # Mesa De Giro sigue en la frase y no se junta con la primera.
-    assert nombres == ["Mesa De Giro", "Notificaciones", "Oficina Actuaria",
-                       "Mesa De Giro", "Casillero Término"]
+    assert nombres == ["Mesa de giro", "Notificaciones", "Oficina actuaria",
+                       "Mesa de giro", "Casillero término"]
     assert dias.frase_paso(nombres) == (
-        "de Mesa De Giro a Notificaciones, a Oficina Actuaria, a Mesa De Giro "
-        "y por último a Casillero Término")
+        "de Mesa de giro a Notificaciones, a Oficina actuaria, a Mesa de giro "
+        "y por último a Casillero término")
     assert dias.frase_paso(["A", "B"]) == "de A a B"
     assert dias.secuencia([m(HOY, "A"), m(HOY, "A"), m(HOY, "B")]) == ["A", "B"]
 
@@ -217,9 +216,11 @@ def test_el_titulo_del_dia_en_la_pagina_dice_el_numero_del_decreto():
 def test_el_titulo_de_la_pagina_va_sin_punto_final():
     """B247 (22/09/2026, pedido del responsable): en la página son títulos y no
     oraciones. En el correo y en el bot el mismo texto conserva su punto."""
-    movs = [m(HOY, "Mesa De Giro")]
+    # Con dos oficinas, que es el camino que usa la constante del bot (B927: con una sola, la página dice
+    # «El {fecha}: {oficina}», que no lleva punto).
+    movs = [m(HOY, "Alguacil"), m(HOY, "Mesa De Giro")]
     dia = dias.agrupar(movs, "MAS", actual=dias.donde_esta(movs))[0]
-    assert dias.titulo_pagina(dia) == "El 11/09/2026 pasó por Mesa De Giro"
+    assert dias.titulo_pagina(dia) == "El 11/09/2026 pasó de Alguacil a Mesa de giro"
     # El texto no cambió: el punto se saca en la página, no en la constante,
     # porque en el correo y en el bot la oración termina de verdad. Y desde
     # B300 la página usa LA MISMA constante que el bot, así que esto lo ejerce
@@ -248,11 +249,12 @@ def test_ningun_nombre_de_oficina_lleva_articulo_ni_la_palabra_oficina_antepuest
     assert not hasattr(dias, "nombre_oficina"), "la decoración de B294 está derogada"
     for crudo in ("Oficios", "Notificaciones", "Oficina Actuaria", "Mesa De Giro",
                   "Despacho Del Juez", "Casillero Término", "Archivo"):
-        assert dias.oficinas_de([crudo]) == [crudo]
+        # B1134 (g): las mismas palabras, sin nada antepuesto; solo cambian las mayúsculas.
+        assert [n.lower() for n in dias.oficinas_de([crudo])] == [crudo.lower()]
     for clave in MOVIMIENTOS:
         tipo = clave.title()
-        assert dias.frase_paso(dias.oficinas_de([tipo, "Zzz Final"])) == (
-            f"de {tipo} a Zzz Final"), tipo
+        assert dias.frase_paso(dias.oficinas_de([tipo, "Zzz Final"])).lower() == (
+            f"de {tipo} a Zzz Final").lower(), tipo
     # Y con el recorrido entero: ningún nombre trae «la» ni «la oficina» pegado.
     todos = [c.title() for c in MOVIMIENTOS if c.title() != "Decreto"]
     frase = dias.frase_paso(dias.oficinas_de(todos[:6]))
@@ -280,14 +282,14 @@ def test_el_recorrido_del_dia_se_dice_igual_con_dos_tres_y_cuatro_oficinas():
     """
     casos = [
         (["Mesa De Giro", "Notificaciones"],
-         "de Mesa De Giro a Notificaciones"),
+         "de Mesa de giro a Notificaciones"),
         (["Mesa De Giro", "Notificaciones", "Oficina Actuaria"],
-         "de Mesa De Giro a Notificaciones y por último a Oficina Actuaria"),
+         "de Mesa de giro a Notificaciones y por último a Oficina actuaria"),
         (["Mesa De Giro", "Notificaciones", "Oficina Actuaria", "Despacho Del Juez"],
-         "de Mesa De Giro a Notificaciones, a Oficina Actuaria y por último a Despacho Del Juez"),
+         "de Mesa de giro a Notificaciones, a Oficina actuaria y por último a Despacho del juez"),
     ]
     for nombres, esperado in casos:
-        assert dias.frase_paso(nombres) == esperado
+        assert dias.frase_paso(dias.oficinas_de(nombres)) == esperado
         movs = [m(HOY, n) for n in nombres]
         dia = dias.agrupar(movs, "MAS")[0]
         fecha = fechas.corta(HOY)
@@ -305,7 +307,7 @@ def test_el_recorrido_del_dia_se_dice_igual_con_dos_tres_y_cuatro_oficinas():
     for nombres, esperado in casos:
         assert dias.frase_lector(nombres) == f"Ese día pasó {esperado}."
     # Con una oficina no hay recorrido que contar, y no cambia.
-    assert dias.frase_paso(["Mesa De Giro"]) == "por Mesa De Giro"
+    assert dias.frase_paso(["Mesa de giro"]) == "por Mesa de giro"
 
 
 @pytest.mark.parametrize("tipo", ["", "   ", None])
@@ -334,7 +336,7 @@ def test_un_dia_con_el_tipo_en_blanco_no_rompe_ningun_canal(tipo):
     assert mixto.recorrido == ["Mesa De Giro"]
     # B333 (08/10/2026): la lista de `/ultimos` dice solo el nombre. Mismo caso,
     # expectativa nueva (14.3).
-    assert dias.hecho_de(mixto) == "Mesa De Giro"
+    assert dias.hecho_de(mixto) == "Mesa de giro"
 
 
 def test_la_frase_del_recorrido_no_lanza_sin_nombres():
@@ -359,26 +361,26 @@ def test_la_frase_con_marcas_es_la_misma_con_una_tres_y_cuatro_oficinas():
 def test_el_lector_dice_la_misma_frase_y_con_una_oficina_dice_donde_estuvo():
     """B330 (b): `frase_lector` con una oficina tomaba la rama de
     `RECORRIDO_LECTOR_UNA` y nadie la ejercía."""
-    assert dias.frase_lector(["Mesa De Giro"]) == "Ese día estuvo en Mesa De Giro."
+    assert dias.frase_lector(["Mesa de giro"]) == "Ese día estuvo en Mesa de giro."
     # B328 (3): las pasadas seguidas por la misma oficina se juntan, como en el
     # título. Los valores esperados van escritos acá, no leídos del código.
-    assert dias.frase_lector(["Mesa De Giro", "Mesa De Giro", "Notificaciones"]) == (
-        "Ese día pasó de Mesa De Giro a Notificaciones.")
-    assert dias.frase_lector(["Mesa De Giro", "Mesa de Giro"]) == (
-        "Ese día estuvo en Mesa De Giro.")
+    assert dias.frase_lector(["Mesa de giro", "Mesa de giro", "Notificaciones"]) == (
+        "Ese día pasó de Mesa de giro a Notificaciones.")
+    assert dias.frase_lector(["Mesa de giro", "Mesa de giro"]) == (
+        "Ese día estuvo en Mesa de giro.")
     # Y una oficina que vuelve DESPUÉS de otra no se junta: es otro paso.
-    assert dias.frase_lector(["Mesa De Giro", "Notificaciones", "Mesa De Giro"]) == (
-        "Ese día pasó de Mesa De Giro a Notificaciones y por último a Mesa De Giro.")
-    assert dias.frase_lector(["Mesa De Giro", "Notificaciones"]) == (
-        "Ese día pasó de Mesa De Giro a Notificaciones.")
+    assert dias.frase_lector(["Mesa de giro", "Notificaciones", "Mesa de giro"]) == (
+        "Ese día pasó de Mesa de giro a Notificaciones y por último a Mesa de giro.")
+    assert dias.frase_lector(["Mesa de giro", "Notificaciones"]) == (
+        "Ese día pasó de Mesa de giro a Notificaciones.")
 
 
 @pytest.mark.parametrize("nombres, esperado", [
-    (["Mesa De Giro", "Notificaciones"], "de Mesa De Giro a Notificaciones"),
+    (["Mesa De Giro", "Notificaciones"], "de Mesa de giro a Notificaciones"),
     (["Mesa De Giro", "Notificaciones", "Oficina Actuaria"],
-     "de Mesa De Giro a Notificaciones y por último a Oficina Actuaria"),
+     "de Mesa de giro a Notificaciones y por último a Oficina actuaria"),
     (["Mesa De Giro", "Notificaciones", "Oficina Actuaria", "Despacho Del Juez"],
-     "de Mesa De Giro a Notificaciones, a Oficina Actuaria y por último a Despacho Del Juez"),
+     "de Mesa de giro a Notificaciones, a Oficina actuaria y por último a Despacho del juez"),
 ])
 def test_ultimos_une_las_oficinas_con_la_frase_en_el_orden_del_recorrido(
         nombres, esperado):
@@ -400,7 +402,7 @@ def test_ultimos_junta_la_oficina_repetida_seguida_igual_que_el_titulo():
     pasado dos veces, que es lo que el título de la página ya evita (B328 (3))."""
     nombres = ["Mesa De Giro", "Mesa De Giro", "Notificaciones"]
     dia = dias.agrupar([m(HOY, n) for n in nombres], "MAS")[0]
-    assert dias.hecho_de(dia) == "de Mesa De Giro a Notificaciones"
+    assert dias.hecho_de(dia) == "de Mesa de giro a Notificaciones"
 
 
 def test_ultimos_dice_el_hecho_de_la_resolucion_y_del_edicto_y_el_plural():
@@ -443,7 +445,7 @@ def test_el_dia_sin_decreto_dice_por_donde_paso_y_no_el_generico():
     movs = [m(HOY, "Oficios"), m(HOY, "Oficina Actuaria")]
     dia = dias.agrupar(movs, "MAS")[0]
     titulo, _ = dias._renglones_aviso(dia)
-    assert titulo == "Pasó de Oficios a Oficina Actuaria."
+    assert titulo == "Pasó de Oficios a Oficina actuaria."
     assert textos.DIA_TRAMITE not in dias.render_mail(dia)
     assert textos.DIA_TRAMITE not in dias.render_bot(dia)
 
@@ -557,13 +559,13 @@ def test_en_que_paso_despues_un_edicto_posterior_al_aviso_cuenta():
                "publicaciones": 10, "token": "tok", "huella": "abc"}]
     # 1. SIN EDICTO: la principal nombra la oficina y no hay ningún hecho.
     principal, hechos = dias.frase_despues(movs, date(2026, 9, 8), visto=" — hoy")
-    assert "Mesa De Giro" in principal and "hoy" in principal
+    assert "Mesa de giro" in principal and "hoy" in principal
     assert hechos == []
 
     # 2. CON UN EDICTO POSTERIOR: su propio renglón, con su enlace.
     principal, hechos = dias.frase_despues(movs, date(2026, 9, 8), edictos=edicto,
                                            visto=" — hoy")
-    assert "Mesa De Giro" in principal, "la principal no cambia por un edicto"
+    assert "Mesa de giro" in principal, "la principal no cambia por un edicto"
     assert len(hechos) == 1, hechos
     assert "30/09/2026" in hechos[0]["texto"] and "edicto" in hechos[0]["texto"]
     assert hechos[0]["token"] == "tok" and hechos[0]["ancla"] == "abc"
@@ -603,7 +605,7 @@ def test_un_edicto_que_ya_tiene_su_dia_arriba_no_se_repite_en_que_paso_despues()
                                            visto=" — hoy",
                                            mostrados={date(2026, 9, 30)})
     assert hechos == [], "el edicto ya está arriba como día: no se repite"
-    assert "Mesa De Giro" in principal, "la principal no depende de esto"
+    assert "Mesa de giro" in principal, "la principal no depende de esto"
 
     # 2. CON LA LISTA CORTADA POR LA PAGINACIÓN: su renglón es lo único que lo
     #    nombra, así que sale.

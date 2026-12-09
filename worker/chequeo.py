@@ -33,6 +33,8 @@ import metricas
 import politicas
 
 import abogados
+import audiencia_decreto
+import audiencias_db
 import lenguaje
 from scripts import consulta_expedientes as pj
 from scripts.movimientos import clasificar
@@ -40,13 +42,6 @@ from worker import reglas
 from worker import repositorio as repo
 
 log = logging.getLogger("worker.chequeo")
-
-# Los tres estados y su clasificación viven en `worker/reglas.py`, que es
-# donde vive la normalización. Se reexportan acá porque los tests y el resto
-# del worker los nombran por este módulo.
-ESTADO_OK = reglas.ESTADO_OK
-ESTADO_RESERVA = reglas.ESTADO_RESERVA
-ESTADO_NO_ESTA = reglas.ESTADO_NO_ESTA
 
 # Un tipo desconocido avisa en los tres niveles, MENOS incluido.
 # Eso sostiene el nivel solo si el vocabulario nuevo se clasifica rápido: si un
@@ -74,6 +69,14 @@ def identificar_user_agent():
     identificamos en todas las consultas.
     """
     pj.HEADERS_BASE["User-Agent"] = USER_AGENT
+    # Con el Poder Judicial inventado pedido (`pj_inventado.py`), un proceso fuera del banco no arranca, y lo dice. Sin la variable,
+    # `pj_inventado` no se importa.
+    if os.environ.get("EXPE_PJ_INVENTADO") == "1":
+        import pj_inventado
+        motivo = pj_inventado.motivo_de_negarse()
+        if motivo:
+            raise SystemExit(motivo)
+        log.warning("Poder Judicial INVENTADO: ninguna consulta sale a la red")
 
 
 def encolar(conn, expediente_id, tipos_nuevos, fecha_lote):
@@ -98,8 +101,8 @@ def encolar(conn, expediente_id, tipos_nuevos, fecha_lote):
 # texto: uno dice que dejó de aparecer, el otro que dejó de poder consultarse.
 # Usar el mismo para los dos sería afirmar algo falso en la mitad de los casos.
 MOTIVO_POR_ESTADO = {
-    ESTADO_NO_ESTA: repo.MOTIVO_DESAPARICION,
-    ESTADO_RESERVA: repo.MOTIVO_RESERVA,
+    reglas.ESTADO_NO_ESTA: repo.MOTIVO_DESAPARICION,
+    reglas.ESTADO_RESERVA: repo.MOTIVO_RESERVA,
 }
 
 
@@ -195,6 +198,48 @@ def incorporar(conn, expediente_id, iue, filas, fecha_lote, primera):
     return nuevos, encolados
 
 
+def leer_audiencias(conn, session, exp, nuevos, fecha_lote, pausa=pj.PAUSA, dormir=time.sleep):
+    """La audiencia que cita cada resolución nueva, guardada (solo fecha y hora) para que el aviso la diga.
+
+    Corre DESPUÉS de encolar, en su propia transacción por resolución: **la audiencia nunca frena ni demora el aviso**. Si
+    leer el texto falla, tarda más que `SEGUNDOS_DECRETO_DEL_AVISO` o no dice una fecha clara, no se guarda nada y el aviso
+    sale sin la línea, como antes. El texto vive en memoria y no se guarda ni se loguea (R2). Nunca lanza. Devuelve cuántas
+    audiencias quedaron guardadas."""
+    # Import acá y no arriba: `web.decreto` es de la página, y el worker lo usa solo en este camino.
+    from web import decreto as mod_decreto
+    iue = exp["iue_original"] or exp["iue"]
+    con_decreto = [m for m in nuevos if reglas.tiene_texto_detras(m)]
+    guardadas = 0
+    for i, m in enumerate(con_decreto[:politicas.MAX_DECRETOS_DEL_AVISO]):
+        if i:
+            dormir(pausa)  # La misma pausa entre pedidos al Poder Judicial que entre expedientes.
+        try:
+            res = mod_decreto.traer(session, iue, m["decreto"].strip(), timeout=politicas.SEGUNDOS_DECRETO_DEL_AVISO)
+            with conn.transaction():
+                metricas.contar(conn, fecha_lote, metricas.PEDIDOS_PJ)
+            if res.estado != mod_decreto.OK:
+                continue
+            aud = audiencia_decreto.extraer(res.texto, m["fecha"])
+            if aud is None:
+                continue
+            with conn.transaction():
+                g = audiencias_db.guardar(conn, exp["id"], aud, None, m["fecha"], fecha_lote)
+                if g is None:
+                    continue
+                guardadas += 1
+                if aud.hora is None and g["nueva"]:
+                    metricas.contar(conn, fecha_lote, metricas.AUDIENCIA_SIN_HORA)
+        except Exception as e:
+            # Solo la clase: el mensaje puede traer el texto (R2) o valores de la base.
+            log.warning("%s: la audiencia de la resolución %s no se leyó: %s", exp["iue"], m["decreto"], type(e).__name__)
+    if len(con_decreto) > politicas.MAX_DECRETOS_DEL_AVISO:
+        log.info("%s: %d resoluciones nuevas; se leyeron %d para la audiencia del aviso",
+                 exp["iue"], len(con_decreto), politicas.MAX_DECRETOS_DEL_AVISO)
+    if guardadas:
+        log.info("%s: %d audiencias leídas para el aviso", exp["iue"], guardadas)
+    return guardadas
+
+
 def procesar(conn, session, exp, fecha_lote, penalizar=True, timeout=None):
     """Un expediente, en su propia transacción.
 
@@ -207,6 +252,13 @@ def procesar(conn, session, exp, fecha_lote, penalizar=True, timeout=None):
     `timeout` lo pasa quien tiene a alguien esperando del otro lado.
     """
     iue = exp["iue_original"] or exp["iue"]
+    if os.environ.get("EXPE_PJ_INVENTADO") == "1":
+        # El Poder Judicial inventado del banco solo conoce sus escenarios. Un expediente real que el banco ya seguía no es
+        # «no se encuentra»: tratarlo así lo marca desaparecido y le encola el aviso. Se saltea sin tocar su estado.
+        import pj_inventado
+        if not pj_inventado.conoce(iue):
+            log.info("%s: no es de los escenarios del Poder Judicial inventado; no se chequea", exp["iue"])
+            return {"fuera_del_inventado": 1}
     # PRIMERA CORRIDA del expediente. Se calcula antes de escribir nada porque
     # marca los movimientos que entran.
     # Con su campo propio y no con `ultimo_chequeo_at` nulo: el alta con lo
@@ -248,7 +300,7 @@ def procesar(conn, session, exp, fecha_lote, penalizar=True, timeout=None):
     crudo = (datos or {}).get("estado") or ""
     estado = reglas.clasificar_estado(crudo)
 
-    if estado != ESTADO_OK:
+    if estado != reglas.ESTADO_OK:
         if crudo != exp["estado"]:
             log.info("%s: estado %s -> %s", exp["iue"], exp["estado"], crudo)
         with conn.transaction():
@@ -342,6 +394,9 @@ def procesar(conn, session, exp, fecha_lote, penalizar=True, timeout=None):
     if nuevos and not primera:
         log.info("%s: %d movimientos nuevos, %d envíos encolados",
                  exp["iue"], len(nuevos), encolados)
+        # Con el aviso ya encolado. Solo el worker: una lectura del bot tiene a alguien esperando.
+        if penalizar:
+            leer_audiencias(conn, session, exp, nuevos, fecha_lote)
 
     # Los abogados vuelven en memoria y no se guardan. Vienen en la misma
     # respuesta que la carátula, así que no cuestan un pedido; lo que no pueden
@@ -351,7 +406,9 @@ def procesar(conn, session, exp, fecha_lote, penalizar=True, timeout=None):
     return {"ok": 1, "movimientos_nuevos": len(nuevos), "encolados": encolados,
             "repetidos": repetidos, "sin_fecha": sin_fecha,
             "con_vencimiento": con_vencimiento,
-            "abogados": abogados.de(datos)}
+            "abogados": abogados.de(datos),
+            # La carátula, por el mismo camino: la página del expediente con token la muestra y la descarta.
+            "caratula": (datos or {}).get("caratula") or ""}
 
 
 def correr(conn, session, limite, pausa):
@@ -393,6 +450,7 @@ def correr(conn, session, limite, pausa):
         # una persona pueda mostrarlos, y `total` va entero a `log.info`, así que sumarlos pondría nombres
         # de terceros en el log (y una tupla no se suma con un entero).
         resultado.pop("abogados", None)
+        resultado.pop("caratula", None)
         for k, v in resultado.items():
             total[k] = total.get(k, 0) + v
     # Por corrida, no sumado en el día: se guarda el máximo del día

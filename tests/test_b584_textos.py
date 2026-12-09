@@ -54,14 +54,16 @@ def test_la_pregunta_de_frecuencia_dice_de_lunes_a_viernes():
 # --- (2), (3) y (4): los puntos de la portada ---------------------------------------------------------
 
 def test_el_primer_punto_dice_monitoreo_automatico_y_no_constante():
+    # B928: en llano («Miramos por vos»), sin «monitoreo»; y sigue sin prometer «constante».
     for puntos in (textos.PORTADA_PUNTOS, textos.PORTADA_PUNTOS_CON_CORREO):
-        assert puntos[0][1].startswith("Monitoreo automático del estado")
-        assert "constante" not in puntos[0][1]
+        assert puntos[0][1].startswith("Miramos por vos si se mueve tu expediente")
+        assert "constante" not in puntos[0][1] and "onitoreo" not in puntos[0][1]
 
 
 def test_la_portada_no_atribuye_la_accesibilidad_a_agesic_y_no_afirma_que_se_cumple():
-    for puntos in (textos.PORTADA_PUNTOS, textos.PORTADA_PUNTOS_CON_CORREO):
-        frase = puntos[3][1]
+    # B977: la frase pasó del punto «Multicanal y accesible» al paso 2 de «Cómo funciona».
+    for con_correo in (False, True):
+        frase = dict(textos.portada_pasos(con_correo))["Elegí por dónde"]
         assert "AGESIC" not in frase and "pide al Estado" not in frase
         assert "se construye siguiendo pautas de accesibilidad (WCAG 2.2 nivel AA)." in frase
         assert not re.search(r"cumple|cumplimos|certific", frase, re.I)
@@ -80,13 +82,13 @@ def _portada(montar, monkeypatch, web, bot):
 def test_con_el_bot_y_sin_el_correo_la_portada_no_nombra_el_correo_como_canal(montar, monkeypatch):
     plano = _portada(montar, monkeypatch, web=False, bot=True)
     assert "El aviso por correo está en preparación" in plano
-    assert "app y bot de Telegram" in plano
+    assert "Telegram, vía web o instalalo en tu celular" in plano   # B977: el paso 2, sin el punto que lo repetía
     assert "correo electrónico" not in plano, "dice las dos cosas a la vez: que el correo está en preparación y que es un canal"
 
 
 def test_con_las_dos_llaves_la_portada_dice_los_dos_canales(montar, monkeypatch):
     plano = _portada(montar, monkeypatch, web=True, bot=True)
-    assert "app, correo electrónico y bot de Telegram" in plano
+    assert "Telegram, correo electrónico, vía web o instalalo en tu celular" in plano
     assert "El aviso por correo está en preparación" not in plano
 
 

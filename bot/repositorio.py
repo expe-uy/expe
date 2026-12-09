@@ -7,6 +7,7 @@ que dos avisos separados en el tiempo no se llamen igual.
 """
 
 import logging
+import re
 import secrets
 from datetime import datetime, timedelta
 
@@ -223,8 +224,10 @@ def _incorporar_lo_nuevo(conn, expediente_id, iue, filas, hoy):
 
 
 def alta(conn, usuario_id, iue, iue_original, sede, optin_texto,
-         ultimo_mov_at=None, movimientos=None):
-    """Crea el expediente si no existe, y la suscripción con alias automático.
+         ultimo_mov_at=None, movimientos=None, alias=None):
+    """Crea el expediente si no existe, y la suscripción con el alias elegido o, sin él, el automático.
+
+    `alias` ya validado (`sesion.alias_de_expediente`): el alta por correo lo pide en el mismo formulario del «sí».
 
     El tope de 3 lo impone un trigger, no esta función.
 
@@ -291,7 +294,14 @@ def alta(conn, usuario_id, iue, iue_original, sede, optin_texto,
                 " returning alias_seq",
                 (usuario_id,),
             )
-            alias = textos.ALIAS_AUTOMATICO.format(n=cur.fetchone()["alias_seq"])
+            numero = cur.fetchone()["alias_seq"]
+            # El automático salta los números que la persona ya eligió como nombre («Expediente 3» escrito a mano):
+            # el `unique` por cuenta lo rechazaría, y eso es un error donde no pasó nada.
+            while alias is None and por_alias(conn, usuario_id, textos.ALIAS_AUTOMATICO.format(n=numero)):
+                cur.execute("update usuarios set alias_seq = alias_seq + 1 where id = %s returning alias_seq",
+                            (usuario_id,))
+                numero = cur.fetchone()["alias_seq"]
+            alias = alias or textos.ALIAS_AUTOMATICO.format(n=numero)
 
             # Una baja no es definitiva. `baja` deja la fila con `activa = false`,
             # así que un insert pelado choca con el unique y la persona no puede
@@ -436,8 +446,7 @@ def token_de_cuenta(conn, usuario_id, vence_at, minimo_dias=0):
 
     `minimo_dias`: solo se reusa uno al que le queden MÁS de esos días; si no, se emite uno nuevo.
 
-    Hoy no la llama nada de producción (solo sus tests): ningún correo lleva el enlace
-    a la página de la cuenta, así que esa página queda sin entrada."""
+    La llama el sender para el pie «Tus expedientes» de cada correo (`sender/repositorio.token_de_cuenta`)."""
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             "select token from tokens_cuenta where usuario_id = %s"
@@ -567,6 +576,15 @@ def expediente_para_refrescar(conn, expediente_id, desde):
         return cur.fetchone()
 
 
+def desaparecido(conn, expediente_id):
+    """(True, desde cuándo) si el expediente dejó de aparecer en el Poder Judicial; (False, None) si no."""
+    from worker import reglas
+    fila = conn.execute("select estado, estado_avisado_at from expedientes where id = %s", (expediente_id,)).fetchone()
+    if fila and reglas.dejo_de_aparecer(fila[0]):
+        return True, fila[1]
+    return False, None
+
+
 def visto_at(conn, expediente_id):
     """Cuándo miramos este expediente por última vez.
 
@@ -669,6 +687,14 @@ def reenviar_resultado_edictos(conn, usuario_id, tope):
 # cuenta puede vigilar más de uno.
 _COLUMNAS_SEGUIMIENTO = ("id, alias, apellidos, nombres, rastreo_pedido_at,"
                          " rastreo_hecho_at, nombre_desde, solo_busqueda")
+
+
+class TopeDeCambios(Exception):
+    """La cuenta dejó de vigilar un nombre y ya usó los cambios de la ventana.
+
+    Sin datos, como `YaVigilado`: quien la atrapa arma el texto del tope con
+    `sesion.tope_de_cambios`, que lee las fechas de la base.
+    """
 
 
 class YaVigilado(Exception):
@@ -865,12 +891,47 @@ def activar_edictos(conn, usuario_id, apellidos, nombres, con_rastreo,
     # otro error, que es el que se vería.
     try:
         with conn.transaction():
+            _cobrar_baja_pendiente(conn, usuario_id)
             return _insertar_seguimiento(conn, usuario_id, apellidos, nombres,
                                          con_rastreo, solo_busqueda, alias)
     except psycopg.errors.UniqueViolation as e:
         if getattr(e.diag, "constraint_name", "") != "edictos_seguimientos_nombre_unico":
             raise
         raise YaVigilado from None  # `from None`: la original no sube
+
+
+def _cobrar_baja_pendiente(conn, usuario_id):
+    """Anotar un nombre después de dejar de vigilar otro es un cambio de nombre.
+
+    Si la cuenta tiene una baja de la ventana sin cobrar, se consume y suma un
+    cambio; con los cambios de la ventana ya usados, `TopeDeCambios` y no se
+    anota nada (el `savepoint` de quien llama deshace la baja consumida). Sin
+    una baja pendiente es un nombre más, y lo acota el tope de nombres a la vez.
+    """
+    dias = politicas.DIAS_VENTANA_CAMBIOS_NOMBRE
+    baja = conn.execute(
+        "select ctid from edictos_bajas_nombre"
+        " where usuario_id = %s and borrado_at >= now() - make_interval(days => %s)"
+        " order by borrado_at limit 1 for update",
+        (usuario_id, dias)).fetchone()
+    if baja is None:
+        return
+    if politicas.LIMITES_EDICTOS:
+        usados = conn.execute(
+            "select count(*) from edictos_cambios_nombre"
+            " where usuario_id = %s and cambiado_at >= now() - make_interval(days => %s)",
+            (usuario_id, dias)).fetchone()[0]
+        if usados >= politicas.MAX_CAMBIOS_NOMBRE_EDICTOS:
+            raise TopeDeCambios
+    conn.execute("delete from edictos_bajas_nombre where ctid = %s::tid", (baja[0],))
+    conn.execute("insert into edictos_cambios_nombre (usuario_id) values (%s)",
+                 (usuario_id,))
+
+
+def es_alias_automatico(alias):
+    """Si el alias es el que pone `_insertar_seguimiento` cuando la persona no eligió ninguno (`nombre N`): sirve para
+    distinguirlo en las listas del bot, y en un correo se lee como un marcador de plantilla sin llenar."""
+    return bool(re.fullmatch(r"nombre \d+", alias or ""))
 
 
 def _insertar_seguimiento(conn, usuario_id, apellidos, nombres, con_rastreo,
@@ -1014,7 +1075,14 @@ def apagar_edictos(conn, usuario_id, seg_id):
     # enlace que abre una página sin nada que mostrar (R8). Si todavía vigila
     # otro nombre no se toca ninguno: con dos, un aviso sin dueño podría ser de
     # cualquiera de los dos.
-    conn.execute("delete from edictos_seguimientos where id = %s", (seg_id,))
+    # La baja queda pendiente, sin el nombre: si la cuenta anota otro dentro de
+    # la ventana, cuenta como un cambio (`_cobrar_baja_pendiente`). Una sola
+    # sentencia: solo se anota si de verdad se borró una fila de esta cuenta.
+    conn.execute(
+        "with borrada as (delete from edictos_seguimientos where id = %s and usuario_id = %s"
+        " returning usuario_id)"
+        " insert into edictos_bajas_nombre (usuario_id) select usuario_id from borrada",
+        (seg_id, usuario_id))
     conn.execute(
         """
         delete from edictos_avisos a
@@ -1046,6 +1114,31 @@ select a.id, a.publicaciones, a.fechas, a.huellas,
    and cardinality(a.publicaciones) >= 1
  order by a.creado_at
 """
+
+
+def sin_edictos_tras_buscar(conn, suscripcion_id):
+    """Si la ficha puede decir «No encontramos edictos publicados de este expediente».
+
+    Las tres cosas a la vez: la suscripción tiene los edictos prendidos, la búsqueda hacia atrás se hizo (el aviso
+    `rastreo` es la marca, como en `tanda_edictos._rastreo_iue_hecho`; el sin coincidencias queda cerrado sin
+    mandarse, y sigue siendo la marca), y **ningún aviso trae publicaciones**. Lo último no se toma de
+    `edictos_del_expediente`: ese deja afuera los avisos sin huellas, y con uno de esos la línea diría que no hay
+    un edicto que sí encontramos. Sin la búsqueda hecha no afirma nada.
+    """
+    fila = conn.execute(
+        """
+        select s.edictos_avisar
+               and exists (select 1 from edictos_avisos a
+                            where a.suscripcion_id = s.id and a.motivo = 'rastreo')
+               and not exists (select 1 from edictos_avisos a
+                                where a.suscripcion_id = s.id
+                                  and cardinality(a.publicaciones) >= 1)
+          from suscripciones s
+         where s.id = %s
+        """, (suscripcion_id,)).fetchone()
+    if not fila:
+        return False
+    return bool(fila[0] if not isinstance(fila, dict) else next(iter(fila.values())))
 
 
 def edictos_del_expediente(conn, suscripcion_id):

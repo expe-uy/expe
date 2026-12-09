@@ -1,4 +1,5 @@
 """B373 (a): los datos sintéticos del banco. Todo inventado entero (R5), solo en una base de prueba (R6)."""
+import bases
 import pathlib
 import sys
 
@@ -12,7 +13,7 @@ import bases  # noqa: E402
 import sembrar_banco  # noqa: E402
 import verificar  # noqa: E402
 
-BASE = "expe_sembrar_prueba"
+BASE = bases.propia_de_la_carpeta("sembrar")
 DSN = f"postgresql:///{BASE}"
 
 

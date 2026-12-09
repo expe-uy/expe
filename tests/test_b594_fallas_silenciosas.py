@@ -126,7 +126,8 @@ def test_el_comando_audiencias_se_reconoce_y_responde_con_el_alias_la_fecha_y_la
     adb.guardar(base, exp, ad.Audiencia(date(2099, 11, 3), time(10, 30), False), "12", date(2099, 10, 1), date(2099, 10, 15))
     monkeypatch.setattr(sesion, "_hoy", lambda: date(2099, 10, 15))
     texto = sesion._atender_audiencias(SimpleNamespace(conn=base, usuario_id=uid))
-    assert "mi juicio" in texto and "3 de noviembre" in texto and "10:30" in texto and IUE not in texto
+    assert "mi juicio" in texto and "3 de noviembre" in texto and "10:30" in texto
+    assert f"mi juicio ({IUE}): " in texto, "B901: el número, para preguntar en el juzgado"
 
 
 # --- H14: una suscripción dada de baja no lista sus audiencias ------------------------------------------------------------

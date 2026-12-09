@@ -1,0 +1,82 @@
+{# Los días del expediente en la página del alta, antes de suscribirse. La página del expediente tiene sus propias
+   tarjetas (`_resolucion.html` y `_recorrido.html`). Necesita `dias`. #}
+{% for dia in dias %}
+  <div class="dia">
+    {# La fecha no va en versalitas arriba: la frase del título la trae
+       adentro, así que saldría dos veces en la misma tarjeta, tres con la
+       del aviso. #}
+    <h2>{{ titulo_pagina(dia) }}</h2>
+    {% set principal = dia.lineas[0] %}
+    {% if principal.detalle and not principal.explica %}
+      <p class="tenue">{{ principal.detalle }}</p>
+    {% endif %}
+
+    {# El día de un edicto. Su línea ES el contenido —en cuántas
+       publicaciones salió y hasta cuándo—, no la explicación de una oficina,
+       así que va a la vista y no plegada. Y el enlace lleva al edicto, que es
+       lo único que identifica de qué se trata: la IUE y el nombre viven
+       detrás del token (R1).
+
+       Y sin token vigente se pide uno nuevo: el día de un edicto propio se abre SIEMPRE, acá no hay
+       tope, y el enlace sale por el canal verificado como cualquier aviso:
+       sin esto, «el edicto está en la historia» sería cierto solo los
+       primeros 30 días. #}
+    {% if dia.edicto %}
+      <p>{{ dia.lineas[0].titulo }}</p>
+      {% if dia.edicto.token %}
+        <p class="accion-pie"><a class="accion" href="/e/{{ dia.edicto.token }}{% if dia.edicto.ancla %}#e-{{ dia.edicto.ancla }}{% endif %}">{{ textos.DIA_EDICTO_VER }}</a></p>
+      {% elif dia.edicto.aviso %}
+        {# Post y no un enlace: manda un mensaje, así que un escáner de
+           correo que hace GET no puede dispararlo (RFC 8058). #}
+        <form method="post" action="/v/{{ sus.token }}/edicto/{{ dia.edicto.aviso }}/nuevo" class="consulta--boton">
+          <button class="boton-accion" type="submit">{{ textos.EDICTOS_ENLACE_VENCIDO_BOTON }}</button>
+        </form>
+      {% endif %}
+    {% endif %}
+
+    {# Lo que no puede quedar tapado por la resolución del día se marca en el
+       recorrido, que está a la vista, y no en una línea propia. El correo sí
+       la lleva, porque ahí no hay recorrido. #}
+
+    {% for r in dia.resoluciones %}
+      {% if r.res.estado == decreto.OK %}
+        <div class="resolucion">{{ r.html|safe }}</div>
+        {# Con la llave prendida, una sola caja: «En lenguaje llano» con su botón; la respuesta vuelve a esta
+           misma página con el resumen en esta caja. Solo donde hay token: en el alta todavía no hay vista que lo reciba, y ahí queda
+           la caja de frases. #}
+        {% set con_caja_ia = llano_activo and sus is defined and sus.token %}
+        {% if con_caja_ia %}{% set caja_id = "en-llano-" ~ (r.numero | replace("/", "-")) %}{% set tok = sus.token %}{% set numero = r.numero %}{% set en_llano = r.en_llano %}{% set volver_a = {"pagina": "actual" if todo else "aviso", "desde": desde or 0} %}{% include "_en_llano.html" %}{% endif %}
+        {% set a = r.audiencia %}{% include "_audiencia.html" %}
+        {% if not con_caja_ia %}{% set llano = r.llano %}{% include "_formulas_llano.html" %}{% endif %}
+      {% elif r.res.estado == decreto.RESERVADO %}
+        <p class="aviso">{{ textos.DECRETO_RESERVADO }}</p>
+      {% elif r.res.estado == decreto.CAIDO %}
+        <p class="aviso">{{ textos.PJ_CAIDO_SIN_DATO }}</p>
+      {% else %}
+        <p class="aviso">{{ textos.RESOLUCION_NO_DISPONIBLE }}</p>
+      {% endif %}
+    {% endfor %}
+
+    {# El recorrido del día, en una línea de texto: «Ese día el
+       expediente pasó por: Notificaciones → Despacho.» Antes eran cajitas con ▸ que se abrían al tocarlas, y no se
+       veía que se tocaban. Cada oficina que tiene explicación es un enlace a ella en el glosario plegado de abajo
+       (`_glosario.html`, que arma la lista con `oficinas_explicadas` sobre estos mismos días); la que no tiene, va sin
+       enlace.
+
+       Los nombres van como los escribe el Poder Judicial, sin repetir dos seguidos (`oficinas_de`, la misma regla que
+       la frase del aviso). El orden ES dato. Las flechas son solo para la vista: el lector de pantalla oye una coma.
+       La oficina de señal alta va en negrita, para que la resolución del día no la tape, y la última, si el día
+       termina ahí, lleva «acá quedó» para el lector de pantalla. #}
+    {% if dia.recorrido %}
+      {% set nombres = oficinas_de(dia.recorrido) %}
+      <p class="recorrido">{{ textos.RECORRIDO_LINEA }}
+        {% for tipo in nombres -%}
+          {%- if not loop.first %}<span aria-hidden="true"> → </span><span class="solo-lector">, </span>{% endif -%}
+          {%- if oficina_alta(tipo) %}<strong>{% endif -%}
+          {%- if explicar_oficina(tipo) %}<a href="#{{ ancla_oficina(tipo) }}">{{ tipo }}</a>{% else %}{{ tipo }}{% endif -%}
+          {%- if oficina_alta(tipo) %}</strong>{% endif -%}
+          {%- if loop.last and dia.termina_en_oficina %}<span class="solo-lector"> ({{ textos.RECORRIDO_ULTIMA }})</span>{% endif -%}
+        {%- endfor %}.</p>
+    {% endif %}
+  </div>
+{% endfor %}

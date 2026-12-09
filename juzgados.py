@@ -487,6 +487,59 @@ def ya_dice_tel(texto):
     return "tel:" in (texto or "").lower()
 
 
+def _lineas_telefono(juzgado, textos):
+    """Una línea por teléfono, «Tel: …», igual en el bot y en los avisos."""
+    lineas = []
+    for t in juzgado["telefonos"]:
+        if not t["tel"]:
+            lineas.append(t["texto"] if ya_dice_tel(t["texto"])
+                          else textos.JUZGADO_TEL.format(numero=t["texto"]))
+        elif t["interno"]:
+            lineas.append(textos.JUZGADO_TEL_INTERNO.format(
+                central=t["central"], interno=t["interno"]))
+        else:
+            lineas.append(textos.JUZGADO_TEL.format(numero=t["central"]))
+    return lineas
+
+
+def bloque_aviso(juzgado, textos, canal):
+    """El juzgado en el cuerpo de un aviso donde la persona tiene que ir o llamar (el recordatorio de una audiencia y la
+    reserva): el nombre, la dirección con el mapa y el teléfono. Sin correo ni horario, que alargan el aviso y están en la
+    ficha. En Telegram es `Marcado`, con el mapa como enlace; en el correo es texto, con el mapa escrito.
+
+    Sin datos en la tabla de sedes, "" y el aviso sale como siempre: un dato de contacto que no tenemos no se muestra ni
+    se anuncia que falta, y el nombre solo no dice a dónde ir."""
+    if not juzgado or not juzgado["tiene_datos"] or not (juzgado["direccion"] or juzgado["telefonos"]):
+        return ""
+    telegram = canal == "telegram"
+    nombre = nombre_legible(juzgado["nombre"])
+    lineas = [marcado.negrita(nombre) if telegram else nombre]
+    if juzgado.get("suprimida"):
+        lineas.append(textos.JUZGADO_SUPRIMIDA)
+    if juzgado.get("atendido_en"):
+        lineas += [textos.JUZGADO_SE_ATIENDE_EN, juzgado["atendido_en"]]
+    if juzgado["direccion"]:
+        lineas.append(juzgado["direccion"])
+        url = enlace_mapa(juzgado["direccion"])
+        lineas.append(marcado.enlace(textos.JUZGADO_MAPA, url) if telegram
+                      else textos.JUZGADO_MAPA_CORREO.format(enlace=url))
+    lineas += _lineas_telefono(juzgado, textos)
+    return marcado.unir("\n", lineas) if telegram else "\n".join(lineas)
+
+
+def datos_aviso(juzgado, textos, sede=None):
+    """El juzgado del aviso de una audiencia, en texto llano: `linea` («nombre · dirección»), `telefonos`
+    («1907, int. 8761 y 8762») y `mapa` (el enlace, o None). Sin datos de la sede, el nombre de la sede si la hay; sin nada, None."""
+    if juzgado and juzgado["tiene_datos"] and (juzgado["direccion"] or juzgado["telefonos"]):
+        nombre = nombre_legible(juzgado["nombre"])
+        direccion = juzgado["direccion"]
+        return {"linea": f"{nombre} · {direccion}" if direccion else nombre,
+                "telefonos": textos._telefonos_del_aviso(juzgado["telefonos"]), "mapa": enlace_mapa(direccion)}
+    if sede:
+        return {"linea": nombre_legible(sede), "telefonos": "", "mapa": None}
+    return None
+
+
 def texto_bot(alias, juzgado, textos):
     """El mensaje de /juzgado, con marcas. Telegram detecta solo los teléfonos
     y correos. El nombre de la sede va entero (`nombre_legible`)."""
@@ -503,15 +556,7 @@ def texto_bot(alias, juzgado, textos):
         if juzgado["direccion"]:
             lineas.append(juzgado["direccion"])
             lineas.append(marcado.enlace(textos.JUZGADO_MAPA, enlace_mapa(juzgado["direccion"])))
-        for t in juzgado["telefonos"]:
-            if not t["tel"]:
-                lineas.append(t["texto"] if ya_dice_tel(t["texto"])
-                              else textos.JUZGADO_TEL.format(numero=t["texto"]))
-            elif t["interno"]:
-                lineas.append(textos.JUZGADO_TEL_INTERNO.format(
-                    central=t["central"], interno=t["interno"]))
-            else:
-                lineas.append(textos.JUZGADO_TEL.format(numero=t["central"]))
+        lineas += _lineas_telefono(juzgado, textos)
         if juzgado["mail"]:
             lineas.append(textos.JUZGADO_CORREO.format(correo=juzgado["mail"]))
         if juzgado["horario"]:

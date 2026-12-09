@@ -5,7 +5,7 @@
    plantillas (el NOTICE nombra al titular del código, que es otra cosa). #}
 {% block titulo %}{{ textos.PAGINA_PRIVACIDAD_TITULO }}{% endblock %}
 {% block contenido %}
-  <div class="privacidad">
+  <div class="privacidad documento">
   <h1>{{ textos.PAGINA_PRIVACIDAD_TITULO }}</h1>
   <p class="respuesta">{{ textos.PAGINA_PRIVACIDAD_RESPUESTA }}</p>
   <p class="revision">{{ textos.PRIVACIDAD_ACTUALIZADA }}</p>
@@ -16,6 +16,7 @@
       {% else %}<ul>{% for item in bloque %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
     {% endfor %}
   {% endfor %}
+  {{ textos.PRIVACIDAD_VER_TERMINOS|parrafos }}
   <h2 class="fuentes-oficiales">{{ textos.PAGINA_FUENTES_TITULO }}</h2>
   <ul class="enlaces-publicos enlaces-publicos--fuentes">
     {% for nombre, url in textos.PAGINA_PRIVACIDAD_FUENTES %}

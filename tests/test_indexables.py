@@ -129,11 +129,14 @@ def test_json_ld_de_la_portada_coincide_con_el_texto_visible(montar):
     assert org["name"] == textos.NOMBRE
     assert org["url"] == BASE + "/"
     assert org["logo"] == BASE + "/static/icono-512.png"
-    # B491 (25/10/2026): la descripción para buscadores es otra que la frase visible (que no cambia), y el WebSite lleva el título.
+    # La descripción para buscadores es otra que la frase visible (que no cambia); el WebSite se llama como el sitio.
     assert org["description"] == textos.PORTADA_DESCRIPCION
     assert textos.PORTADA_BAJADA in html, "la frase visible bajo el isologo sigue en la página"
-    assert tipos["WebSite"]["name"] == textos.TITULO_PORTADA and tipos["WebSite"]["description"] == textos.PORTADA_DESCRIPCION
-    assert "sameAs" not in bloques[0]
+    assert tipos["WebSite"]["name"] == textos.NOMBRE and tipos["WebSite"]["description"] == textos.PORTADA_DESCRIPCION
+    import politicas
+    esperado = ([politicas.CODIGO_URL] if politicas.CODIGO_URL else []) + (
+        [textos.BOT_TELEGRAM_URL] if politicas.BOT_PUBLICO else [])
+    assert org.get("sameAs", []) == esperado, "sameAs sale de las mismas constantes que los botones"
     assert cliente.get("/static/icono-512.png").status_code == 200
 
 

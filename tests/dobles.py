@@ -116,5 +116,5 @@ def visible(html):
     "500". Lo que se promete es sobre el CONTENIDO, no sobre el archivo.
     """
     import re
-    m = re.search(r"<main>(.*)</main>", html, re.S)
+    m = re.search(r"<main[^>]*>(.*)</main>", html, re.S)
     return m.group(1) if m else html

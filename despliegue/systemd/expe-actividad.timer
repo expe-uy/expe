@@ -1,0 +1,11 @@
+[Unit]
+Description=Parte de la noche: usuarios nuevos y activos
+
+[Timer]
+# La zona va pegada al OnCalendar, que es donde systemd la acepta (igual que el resumen).
+OnCalendar=*-*-* 23:50:00 America/Montevideo
+# Recupera la corrida perdida si el servidor estuvo caído: antes del mediodía el parte cuenta el día anterior.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

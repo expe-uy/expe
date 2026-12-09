@@ -83,8 +83,11 @@ def test_la_puerta_de_prueba_del_alta_web_exige_una_base_de_prueba():
 
     LO QUE NO CUBRE: que la portada efectivamente muestre las dos puertas con
     esto prendido. Eso lo cubre `tests/test_portada.py`, que las mira.
+
+    Desde B698 (03/12/2026) la llave está prendida sin la variable
+    (`tests/test_llaves_de_lanzamiento.py`); la puerta de prueba sigue igual.
     """
-    assert politicas._alta_web_prendida({}) is False
+    assert politicas._alta_web_prendida({}) is True
     assert politicas._alta_web_prendida(
         {"ALTA_WEB_ACTIVA_PRUEBA": "1",
          "DATABASE_URL": "postgresql:///expe_prueba"}) is True
@@ -97,8 +100,9 @@ def test_la_puerta_de_prueba_del_alta_web_exige_una_base_de_prueba():
 
 def test_bot_publico_tiene_su_puerta_de_prueba_y_exige_base_de_prueba():
     """25/10/2026: `BOT_PUBLICO` era un `False` literal y el banco no podía mostrar las puertas de B481. Misma forma que
-    la de la alta web: solo con `BOT_PUBLICO_PRUEBA=1`, solo con una base de prueba, y producción sigue en `False`."""
-    assert politicas._bot_publico({}) is False
+    la de la alta web: solo con `BOT_PUBLICO_PRUEBA=1` y solo con una base de prueba. Desde B707 (17/11/2026), sin la variable da
+    `True` (`tests/test_llaves_de_lanzamiento.py`)."""
+    assert politicas._bot_publico({}) is True
     assert politicas._bot_publico(
         {"BOT_PUBLICO_PRUEBA": "1", "DATABASE_URL": "postgresql:///expe_prueba"}) is True
     with pytest.raises(RuntimeError, match="base de"):
@@ -129,14 +133,14 @@ def test_las_diferencias_se_dicen_en_palabras_y_solo_las_que_estan_prendidas():
 
 def test_ayuda_y_start_dicen_que_es_el_bot_de_prueba(monkeypatch):
     monkeypatch.setenv("EDICTOS_SIN_LIMITES_PRUEBA", "1")
-    ayuda = marcado.sin_marcas(sesion.ayuda_marcada())
+    ayuda = marcado.sin_marcas(sesion.ayuda())
     assert "Este es el bot de prueba. Distinto de producción:" in ayuda
     assert "Este es el bot de prueba" in marcado.sin_marcas(
         sesion.con_entorno(marcado.Marcado("bienvenida")))
     monkeypatch.delenv("EDICTOS_SIN_LIMITES_PRUEBA")
     monkeypatch.delenv("EDICTOS_MESES_PRUEBA", raising=False)
     monkeypatch.delenv("EDICTOS_ACTIVO_PRUEBA", raising=False)
-    assert "bot de prueba" not in marcado.sin_marcas(sesion.ayuda_marcada())
+    assert "bot de prueba" not in marcado.sin_marcas(sesion.ayuda())
 
 
 # --- los tres límites apagados ---------------------------------------------------

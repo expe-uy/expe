@@ -11,10 +11,6 @@ from psycopg.rows import dict_row
 
 import politicas
 
-# El valor vive en `politicas.py`: lo comparten esta consulta y el timer, y
-# una copia acá divergiría. Se reexporta con el nombre que usan las llamadas.
-HORAS_ENTRE_CHEQUEOS = politicas.HORAS_ENTRE_CHEQUEOS
-MINUTOS_MARGEN = politicas.MINUTOS_MARGEN_CHEQUEO
 # Tope del backoff exponencial: la espera más larga es 2^FALLOS_TOPE veces
 # `HORAS_ENTRE_CHEQUEOS`. Un tope corto es a propósito: un expediente que falló
 # durante una caída del PJ vuelve a chequearse poco después de que el servicio
@@ -61,7 +57,7 @@ def expedientes_a_chequear(conn, limite=politicas.MAX_EXPEDIENTES_POR_CORRIDA, h
              order by greatest(e.ultimo_chequeo_at, e.ultimo_fallo_at) asc nulls first
              limit %s
             """,
-            (horas or HORAS_ENTRE_CHEQUEOS, FALLOS_TOPE, MINUTOS_MARGEN, limite),
+            (horas or politicas.HORAS_ENTRE_CHEQUEOS, FALLOS_TOPE, politicas.MINUTOS_MARGEN_CHEQUEO, limite),
         )
         return cur.fetchall()
 
@@ -124,7 +120,7 @@ def guardar_movimientos(conn, expediente_id, filas, historico=False):
             on conflict (expediente_id, hash)
                 do update set posicion = excluded.posicion
                 where movimientos.posicion is distinct from excluded.posicion
-            returning id, fecha, tipo, (xmax = 0) as insertado
+            returning id, fecha, tipo, (xmax = 0) as insertado, decreto
             """,
             (expediente_id, *fila, historico or vieja),
         )
@@ -139,7 +135,7 @@ def guardar_movimientos(conn, expediente_id, filas, historico=False):
         # diccionario de tipos.
         if encontrado is not None and encontrado[3] and not vieja:
             nuevos.append({"id": encontrado[0], "fecha": encontrado[1],
-                           "tipo": encontrado[2]})
+                           "tipo": encontrado[2], "decreto": encontrado[4]})
     return nuevos
 
 

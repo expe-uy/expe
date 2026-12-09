@@ -46,3 +46,7 @@ id_ed25519*
 # a un `git add -A` de subirse. La próxima fuente que se baje va a tener el
 # mismo problema, y nadie se va a acordar de agregarla acá (R6).
 /*.pdf
+
+informes/.msg*
+*.msg.tmp
+msg*.tmp

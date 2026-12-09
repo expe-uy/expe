@@ -279,7 +279,9 @@ def test_el_reparto_de_los_textos_entre_las_dos_ventanas():
     # revisión del 27/09/2026. **Lo que este test cuida es CUÁL ventana nombra
     # cada texto, no en qué unidad**: exigir «seis meses» hacía que un cambio de
     # unidad se leyera como un texto arrastrado de la otra ventana.
+    # B906: con doce meses la ventana se dice «del último año» (`textos.de_la_ventana`).
     nombre_dice = (textos.meses_en_palabras(politicas.MESES_NOMBRE_EDICTOS),
+                   textos.de_la_ventana(politicas.MESES_NOMBRE_EDICTOS),
                    f"{politicas.DIAS_NOMBRE_EDICTOS} días")
     # B397 (18/10/2026): LA FAQ REVISADA YA NO DICE QUÉ GUARDAMOS DEL ARCHIVO
     # («Guardamos las publicaciones de los últimos doce meses, tal como las sube

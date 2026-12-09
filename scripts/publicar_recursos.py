@@ -197,7 +197,7 @@ def sin_repetidos(oficinas):
     return salida
 
 
-def convertir(semilla, oficinas=()):
+def convertir(semilla, oficinas=(), copiado_el=None):
     """El directorio publicable, con `verificado_en` por bloque y sin fechas.
 
     Devuelve (datos, cuántos recursos, cuántas fechas del semilla se dejaron
@@ -206,6 +206,9 @@ def convertir(semilla, oficinas=()):
     `oficinas` son las que salen de las extracciones. Van
     DESPUÉS de los servicios: lo primero que alguien necesita leer es qué es
     cada servicio y quién puede usarlo, y recién después a dónde ir.
+
+    `copiado_el` es el día en que se arma el archivo (una `date`), y va a `_meta.copiado_el`: /ayuda-gratuita lo da como
+    la fecha de lo que publicaban las fuentes. No es una verificación nuestra, que va por bloque y en null.
     """
     recursos = list(semilla.get("recursos") or [])
     # `sedes_montevideo` se cae del paraguas cuando entran las oficinas: son las
@@ -234,6 +237,7 @@ def convertir(semilla, oficinas=()):
                 "pie de los avisos. Lo arma `scripts/publicar_recursos.py` "
                 "desde el semilla de `local/`."),
             "de": SEMILLA.name,
+            **({"copiado_el": copiado_el.isoformat()} if copiado_el else {}),
             "verificado_en": (
                 "Las fechas van por bloque y en null hasta que alguien nuestro "
                 "verifique contra la fuente: una fecha dice hasta cuándo "
@@ -296,7 +300,9 @@ def main(argv=None):
         print("  OJO: ninguna extracción disponible; se publica solo el semilla, "
               "que es la cáscara (B42)", file=sys.stderr)
 
-    datos, cuantos, descartadas = convertir(semilla, oficinas)
+    sys.path.insert(0, str(RAIZ))
+    import fechas
+    datos, cuantos, descartadas = convertir(semilla, oficinas, copiado_el=fechas.hoy())
     if not cuantos:
         print("el semilla no trae ningún recurso: no se publica nada",
               file=sys.stderr)

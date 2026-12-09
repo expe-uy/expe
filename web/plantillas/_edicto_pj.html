@@ -65,8 +65,11 @@
 {% endif %}
 {% set numeros = d.grupo.ficha.todas %}
 {% if d.juzgado or rubro or numeros %}
+  {# El encabezado de la respuesta del juzgado, solo para lector: a la vista, la ficha ya se distingue. #}
+  {% if d.juzgado %}<h3 class="solo-lector">{{ textos.WEB_FICHA_SEDE }}</h3>{% endif %}
   <div class="ficha">
-    <dl class="datos">
+    {# Una columna: en dos, a 412 px la dirección y el teléfono de la sede se parten. #}
+    <dl class="datos datos--una">
       {# El número de expediente va primero, con uno por renglón si el edicto nombra varios, y no aparece si no nombra ninguno. Es lo que la página le pide usar para confirmar si el edicto es suyo. #}
       {% if numeros %}
         <div><dt>{{ textos.EDICTOS_PAGINA_NUMERO }}</dt><dd>{% for n in numeros %}{{ n }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd></div>
@@ -75,7 +78,8 @@
         {% set juzgado = d.juzgado %}
         {# La misma ficha que en la página del expediente, así que la sede va
            resaltada igual. #}
-        <div><dt>{{ textos.WEB_FICHA_SEDE }}</dt><dd><strong>{{ juzgado.nombre | sede_legible }}</strong>{% include "_juzgado.html" %}</dd></div>
+        <div><dt>{{ textos.WEB_FICHA_SEDE }}</dt><dd><strong>{{ juzgado.nombre | sede_legible }}</strong><div id="juzgado-{{ d.grupo.edicto }}">{% include "_juzgado.html" %}</div>
+          {% if juzgado.tiene_datos %}{% import "_copiar.html" as copia with context %}{{ copia.boton("juzgado-" ~ d.grupo.edicto, textos.COPIAR_TITULO_JUZGADO ~ "\n" ~ (juzgado.nombre | sede_legible), textos.COPIAR_NOMBRE_JUZGADO, lineas=".juzgado-linea") }}{% endif %}</dd></div>
       {% endif %}
       {% if rubro %}
         <div><dt>{{ textos.EDICTOS_PAGINA_RUBRO }}</dt><dd>{{ rubro }}</dd></div>
@@ -91,7 +95,7 @@
   {# Sin consulta: no consultamos, y el enlace va siempre. #}
   {{ con_enlace(d.aviso[0], d.aviso[1], d.aviso[2]) }}
 {% elif d.estado == estados.CON_RESULTADO %}
-  <p class="tenue">{{ textos.EDICTOS_PAGINA_MEDIOS }}</p>
+  <h3 class="rotulo-medios">{{ textos.EDICTOS_PAGINA_MEDIOS }}</h3>
   <ul>
     {% for m in d.consulta.medios %}
       <li>{{ m.emisor }}:
@@ -101,7 +105,7 @@
            sirven. Si el Diario Oficial se buscara por número, se agregan; no se
            dejan por las dudas. Los campos siguen llegando de la
            consulta: lo que no va es a la pantalla. #}
-        {{ textos.EDICTOS_PAGINA_PRIMERA }} {{ m.primera_fecha | fecha_de_texto }}{% if m.ultima_fecha %} · {{ textos.EDICTOS_PAGINA_ULTIMA }} {{ m.ultima_fecha | fecha_de_texto }}{% endif %}</li>
+        {{ textos.EDICTOS_PAGINA_PRIMERA }} {{ m.primera_fecha | fecha_de_texto }}{% if m.ultima_fecha %} · {{ textos.EDICTOS_PAGINA_HASTA_DIARIO }} {{ m.ultima_fecha | fecha_de_texto }}{% endif %}</li>
     {% endfor %}
   </ul>
   {% if d.consulta.direccion_pdf %}

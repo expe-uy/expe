@@ -10,6 +10,10 @@ PLANTILLAS = pathlib.Path(__file__).resolve().parent.parent / "web" / "plantilla
 DEL_BOT = ("detalle", "decretos", "un_decreto", "edicto")
 
 
+def _css():
+    return (PLANTILLAS.parent / "static" / "base.css").read_text(encoding="utf-8")
+
+
 def _fuente(nombre):
     return (PLANTILLAS / f"{nombre}.html").read_text(encoding="utf-8")
 
@@ -20,7 +24,7 @@ def test_una_pagina_publica_lleva_la_barra_con_los_tres_enlaces_y_el_pie_sin_enl
     h = cliente.get("/faqs").get_data(as_text=True)
     barra = h[h.index('<header class="marca">'):h.index("</header>")]
     nav = barra[barra.index('<nav class="marca__nav"'):]
-    assert re.findall(r'class="marca__enlace" href="([^"]+)"', nav) == ["/sobre-expe", "/faqs", "/contacto"]   # B627: «Contacto» va al formulario. B626: el orden que pidió el responsable
+    assert re.findall(r'class="marca__enlace" href="([^"]+)"', nav) == ["/alta", "/sobre-expe", "/faqs", "/contacto"]   # B936: primero cómo empezar. B627: «Contacto» va al formulario. B626: el orden que pidió el responsable
     assert "beta" not in barra.lower(), "B653 (el responsable, 11/11/2026): la barra ya no lleva «Versión beta»"
     pie = h[h.index('<footer class="pie-sitio">'):]
     assert textos.PORTADA_PIE_TEXTO in pie and 'href="/faqs"' not in pie
@@ -48,7 +52,7 @@ def test_el_pie_comun_usa_la_direccion_de_faqs_de_la_pagina_y_no_queda_el_cierre
 
 def test_los_botones_son_de_8_px_y_no_pildora():
     """B653 REHECHA (el responsable, 11/11/2026): el botón único tiene esquinas de 8 px (maqueta aprobada); la píldora de B611 se fue."""
-    base = _fuente("base")
+    base = _css()
     inicio = base.index("button, .boton {")
     assert "border-radius: var(--radio-chico)" in base[inicio:inicio + 700] and "--radio-chico: 0.5rem" in base
     assert "border-radius: var(--radio-pastilla)" not in base[inicio:inicio + 700]
@@ -56,7 +60,7 @@ def test_los_botones_son_de_8_px_y_no_pildora():
 
 def test_el_enlace_de_accion_no_desborda_con_el_texto_al_doble():
     """«Vigilar un nombre en los edictos» tenía `white-space: nowrap` y a 320 px con el texto al 200 % sacaba la página del ancho (1.4.10)."""
-    base = _fuente("base")
+    base = _css()
     regla = re.search(r"^\.accion \{([^}]*)\}", base, re.M).group(1)
     assert "nowrap" not in regla and "display: inline-block" in regla and "max-width: 100%" in regla
 
@@ -71,7 +75,7 @@ def test_la_linea_de_pagina_generada_va_dentro_del_pie_y_no_suelta_entre_el_cuer
 def test_las_tarjetas_y_la_hoja_toman_la_forma_de_la_portada_en_escritorio():
     """B611 (01/11/2026, el responsable: «hacé lo visual»): tarjetas más redondeadas (`--radio` 1rem) y con más aire en escritorio, y la hoja de 52rem. El `h1` NO crece:
     decisión escrita de B115 (en estas páginas es el alias que puso la persona y lo importante es la resolución)."""
-    base = _fuente("base")
+    base = _fuente("base") + _css()
     assert re.search(r"--radio: 1rem;", base)
     assert ".ficha:not(.ficha--compacta), .dia { padding: var(--e-6); }" in base
     assert re.search(r"body:not\(\.portada\) \{\s*max-width: 52rem;", base)

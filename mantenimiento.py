@@ -28,6 +28,7 @@ import psycopg
 import ataques
 import registro_busquedas
 import audiencias_db
+import codigos_inicio
 import metricas
 import politicas
 import topes
@@ -55,6 +56,10 @@ def barrer(conn, ahora=None):
     pasadas = audiencias_db.borrar_pasadas(conn, ahora.date())
     if pasadas:
         log.info("audiencias pasadas borradas: %d", pasadas)
+    # Los códigos del «Iniciar» de Telegram vencidos: el mantenimiento corre cada hora, así que ninguno vive más de 75 minutos.
+    codigos = codigos_inicio.borrar_vencidos(conn, ahora)
+    if codigos:
+        log.info("códigos de inicio vencidos borrados: %d", codigos)
     # El registro de ataques se borra a los 90 días, salvo lo marcado «denuncia».
     atq = ataques.borrar_vencidos(conn, ahora)
     if atq:

@@ -10,6 +10,9 @@ Están en la raíz y no adentro de un proceso porque los escriben varios
 procesos: el worker, el sender, la web y el barrido. Duplicar las claves sería
 tener un nombre distinto por proceso para lo mismo en cuanto alguien toque uno.
 """
+from datetime import timedelta
+
+import politicas
 
 # Altas web
 ALTAS_PEDIDAS = "altas_pedidas"
@@ -97,6 +100,27 @@ ALTAS_FRENADAS_TRAMPA = "altas_frenadas_trampa"
 ALTAS_FRENADAS_SIN_HORA = "altas_frenadas_sin_hora"
 ALTAS_FRENADAS_RAPIDO = "altas_frenadas_rapido"
 
+# El formulario de contacto: los enviados y los rechazos, uno por filtro. Solo la clave y el día: nada de lo escrito, ni la
+# IP, ni la huella. El motivo de la suma es el que devuelve `suma_firmada.verificar`, de una lista cerrada. No cuenta los
+# errores de los campos ni el límite por hora en memoria.
+CONTACTO_ENVIADOS = "contacto_enviados"
+CONTACTO_FRENADO_TRAMPA = "contacto_frenado_trampa"
+CONTACTO_FRENADO_SIN_HORA = "contacto_frenado_sin_hora"
+CONTACTO_FRENADO_RAPIDO = "contacto_frenado_rapido"
+PREFIJO_CONTACTO_FRENADO_SUMA = "contacto_frenado_suma:"
+CONTACTO_FRENADO_PRUEBA = "contacto_frenado_prueba_trabajo"
+CONTACTO_FRENADO_TOPE_IP = "contacto_frenado_tope_conexion"
+CONTACTO_FRENADO_TOPE_DIA = "contacto_frenado_tope_dia"
+
+
+def contacto_frenado_suma(motivo):
+    import suma_firmada
+    if motivo not in (suma_firmada.FALTA, suma_firmada.INVALIDA, suma_firmada.VENCIDA,
+                      suma_firmada.USADA, suma_firmada.INCORRECTA):
+        raise ValueError(f"motivo de la suma desconocido: {motivo!r}")
+    return f"{PREFIJO_CONTACTO_FRENADO_SUMA}{motivo}"
+
+
 # Capacidad: cuánto tardan las corridas del worker, cuántas
 # corridas del sender dejaron cola, y el mensaje más lento del bot. Sin de
 # quién ni de qué expediente.
@@ -127,6 +151,9 @@ BOT_MENSAJE_MS_MAXIMO = "bot_mensaje_ms_maximo"
 BOT_ESPERA_MS_MAXIMO = "bot_espera_ms_maximo"
 # Cuántas veces se abrió el corte automático de las consultas al PJ.
 BOT_CORTES_PJ = "bot_cortes_pj"
+# La hora (segundos desde 1970) del último `getUpdates` que Telegram contestó. Es una marca y no un conteo: se lee con
+# `ultimo`, y es lo que mira el vigía para saber que el bot sigue recibiendo.
+BOT_ULTIMO_GETUPDATES = "bot_ultimo_getupdates"
 
 # Mensajes que telegram rechazó por el formato, y salieron sin marcas
 # Todo va como HTML con lo que viene de datos escapado, así que no
@@ -164,6 +191,42 @@ PREFIJO_EXPLICACION_PEDIDA = "explicacion_pedida:"
 
 def explicacion_pedida(pantalla):
     return f"{PREFIJO_EXPLICACION_PEDIDA}{pantalla}"
+
+
+# El resumen en lenguaje llano, por día y por cómo terminó cada pedido: `ok`, `no_se_entiende`, `sin_pedido`
+# (no había parte resolutiva que mandar), `descartado` (la verificación lo frenó) y `fallo` (la API no contestó). La
+# suma es la de pedidos; `descartado` es la de descartes. El estado sale de la lista cerrada de `llano_ia`, nunca del
+# texto: ni la resolución, ni el resumen, ni el motivo del descarte, ni de qué expediente (R2). `ok` es el resumen
+# entero; `parcial`, el que dejó puntos sin explicar, y cuántos se suman aparte en `LLANO_PUNTOS_SIN_EXPLICAR` (sin el
+# prefijo, para que la suma de los estados siga siendo la de pedidos).
+PREFIJO_LLANO_IA = "llano_ia:"
+LLANO_PARCIAL = "parcial"
+LLANO_PUNTOS_SIN_EXPLICAR = "llano_puntos_sin_explicar"
+
+
+def _estados_llano_ia():
+    import llano_ia
+    return (llano_ia.OK, llano_ia.NO_ENTENDIBLE, llano_ia.SIN_PEDIDO, llano_ia.DESCARTADO, llano_ia.FALLO, LLANO_PARCIAL)
+
+
+def llano_ia_resultado(estado):
+    if estado not in _estados_llano_ia():
+        raise ValueError(f"estado de llano_ia desconocido: {estado!r}")
+    return f"{PREFIJO_LLANO_IA}{estado}"
+
+
+# «¿Se entendió?» debajo del resumen. Un contador por versión del prompt y por respuesta,
+# sin texto, resolución, expediente ni persona (R2). La versión sale de `llano_ia.VERSION_PROMPT` (hasta el primer
+# espacio: «b959-8») y la respuesta de la lista cerrada `ENTENDIO_RESPUESTAS`; ninguna sale de lo que mande el navegador.
+PREFIJO_LLANO_ENTENDIO = "llano_entendio:"
+ENTENDIO_RESPUESTAS = ("si", "no")
+
+
+def llano_entendio(respuesta):
+    import llano_ia
+    if respuesta not in ENTENDIO_RESPUESTAS:
+        raise ValueError(f"respuesta de «¿Se entendió?» desconocida: {respuesta!r}")
+    return f"{PREFIJO_LLANO_ENTENDIO}{llano_ia.VERSION_PROMPT.split()[0]}:{respuesta}"
 
 
 # Por qué puerta entró alguien al bot. El `start` del enlace de Telegram
@@ -365,6 +428,19 @@ def contar(conn, fecha, clave, cuanto=1):
         """,
         (fecha, clave, cuanto),
     )
+
+
+# El día en que salió el aviso del cambio de términos (`scripts/avisar_cierre.py --cambio-de-terminos`); el valor
+# es a cuántas cuentas llegó. La clave nombra este cambio: el próximo lleva la suya.
+TERMINOS_AVISADOS = "terminos_avisados_b1100"
+
+
+def terminos_rigen_desde(conn):
+    """Desde qué día rige el cambio de términos, o None si el aviso no salió: sin aviso no rige."""
+    fila = conn.execute("select min(fecha) from metricas_diarias where clave = %s", (TERMINOS_AVISADOS,)).fetchone()
+    if not fila or not fila[0]:
+        return None
+    return fila[0] + timedelta(days=politicas.DIAS_DE_AVISO_DE_TERMINOS)
 
 
 def ultimo(conn, clave):

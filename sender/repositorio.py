@@ -10,6 +10,7 @@ import secrets
 from psycopg.rows import dict_row
 
 import politicas
+from inactividad import repositorio as inactividad_repositorio
 
 
 # Qué envíos están listos para salir. Una sola definición para `reclamar` y
@@ -82,14 +83,15 @@ def reclamar_uno(conn, envio_id, canales):
 def datos(conn, envio_id):
     """Todo lo que hace falta para armar el mail.
 
-    R1: no se trae la carátula. No está en la tabla y no se consulta al PJ.
+    La carátula no se trae: no está en la tabla y no se consulta al PJ. El número (`iue`) y la sede sí, para el
+    renglón del expediente en el cuerpo.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """
             select e.id, e.fecha_lote, e.motivo,
                    s.id as suscripcion_id, s.alias, s.nivel, s.optin_at,
-                   x.id as expediente_id, x.ultimo_mov_at, x.ultimo_chequeo_at, x.sede,
+                   x.id as expediente_id, x.iue, x.ultimo_mov_at, x.ultimo_chequeo_at, x.sede,
                    d.id as destino_id, d.tipo as destino_tipo,
                    d.valor as destino_valor, d.ultimo_msg_at,
                    s.usuario_id
@@ -160,6 +162,29 @@ def tipos_del_ultimo_dia(conn, expediente_id):
         )
         return [f["tipo"] for f in cur.fetchall()]
 
+def hubo_aviso_del_lote(conn, suscripcion_id, fecha_lote):
+    """¿La suscripción tuvo un aviso (no una renovación) con ese `fecha_lote`? Es lo que decide si el enlace de una renovación
+    abre ese lote o lo último."""
+    return conn.execute("select 1 from envios where suscripcion_id = %s and fecha_lote = %s and motivo <> 'renovacion' limit 1",
+                        (suscripcion_id, fecha_lote)).fetchone() is not None
+
+
+def primer_aviso_de_inactividad(conn, suscripcion_id, fecha_lote):
+    """El lote del aviso de inactividad mandado de esta vuelta que es anterior a `fecha_lote`, o `None` si el que se
+    arma es el primero. La vuelta la define `inactividad.repositorio.CICLO`, la misma que cuenta el job."""
+    fila = conn.execute(
+        """
+        select min(c.fecha_lote)
+          from suscripciones s
+          join expedientes x on x.id = s.expediente_id
+          cross join lateral (""" + inactividad_repositorio.CICLO + """) c
+         where s.id = %s
+           and c.fecha_lote < %s
+        """,
+        (suscripcion_id, fecha_lote)).fetchone()
+    return fila[0] if fila else None
+
+
 def crear_token(conn, suscripcion_id, tipo, vence_at, envio_id=None):
     """`envio_id` ata el token al aviso que lo mandó.
 
@@ -195,18 +220,31 @@ def token_de_baja(conn, suscripcion_id):
     return crear_token(conn, suscripcion_id, "baja", None)
 
 
-def marcar_enviado(conn, envio_id, proveedor_id):
+# Las dos colas que despacha el sender tienen las mismas columnas de estado: `envios` (los movimientos) y
+# `edictos_avisos`. El nombre de la tabla va en el SQL y por eso sale de este conjunto cerrado, nunca de afuera.
+TABLAS_DE_ENVIO = frozenset({"envios", "edictos_avisos"})
+
+
+def _tabla(tabla):
+    if tabla not in TABLAS_DE_ENVIO:
+        raise ValueError(f"tabla de envío desconocida: {tabla!r}")
+    return tabla
+
+
+def marcar_enviado(conn, envio_id, proveedor_id, tabla="envios"):
+    """`enviado_at` va en el mismo UPDATE que el estado, y solo en `envios`: `edictos_avisos` no tiene la columna."""
+    hora = ", enviado_at = now()" if tabla == "envios" else ""
     conn.execute(
-        "update envios set estado = 'enviado', proveedor_id = %s, error = null"
+        f"update {_tabla(tabla)} set estado = 'enviado', proveedor_id = %s, error = null{hora}"
         " where id = %s",
         (proveedor_id, envio_id),
     )
 
 
-def marcar_reintento(conn, envio_id, error, espera):
+def marcar_reintento(conn, envio_id, error, espera, tabla="envios"):
     """Rebote blando: vuelve a la cola cuando pase la espera."""
     conn.execute(
-        "update envios"
+        f"update {_tabla(tabla)}"
         "   set estado = 'reintentar',"
         "       intentos = intentos + 1,"
         "       proximo_intento_at = now() + %s,"
@@ -216,9 +254,9 @@ def marcar_reintento(conn, envio_id, error, espera):
     )
 
 
-def marcar_fallido(conn, envio_id, error):
+def marcar_fallido(conn, envio_id, error, tabla="envios"):
     conn.execute(
-        "update envios set estado = 'fallido', intentos = intentos + 1,"
+        f"update {_tabla(tabla)} set estado = 'fallido', intentos = intentos + 1,"
         " error = %s where id = %s",
         (error[:500], envio_id),
     )
@@ -274,3 +312,10 @@ def bloquear_por_direccion(conn, direccion):
         (direccion,),
     )
     return cur.rowcount
+
+
+def token_de_cuenta(conn, usuario_id, vence_at, minimo_dias):
+    """El token de la página de la cuenta para el pie del correo: vigente, y con por lo menos `minimo_dias`
+    por delante (si no, uno nuevo). Es el MISMO que usan el bot y la web: una sola definición de la credencial."""
+    from bot import repositorio as bot_repo
+    return bot_repo.token_de_cuenta(conn, usuario_id, vence_at, minimo_dias=minimo_dias)

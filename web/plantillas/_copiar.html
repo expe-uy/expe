@@ -1,0 +1,12 @@
+{# El botón «Copiar», en un solo lugar. Copia en el teléfono lo que ya se ve: `copiar.js` arma el texto desde
+   los elementos de `de` (ids separados por espacio) y le pone adelante `titulo`, que dice qué es. No va ni se guarda
+   nada en el servidor (R2), y el número del expediente no va en lo copiado.
+
+   `lineas`: un selector; con él, cada elemento que coincide es un renglón. `solo_titulo`: lo copiado es `titulo` entero, y
+   `de` es solo lo que se selecciona si el teléfono no deja copiar.
+
+   Sin JavaScript no se ve (`.copiar` en `base.css`). Es un `<p>` y no un `div`: va dentro de cajas que terminan en su
+   `</div>`. La región `status` está vacía al cargar y recibe «Copiado» para el lector de pantalla. #}
+{% macro boton(de, titulo, nombre, lineas="", solo_titulo=false) %}
+<p class="copiar"><button type="button" class="secundario boton-accion" aria-label="{{ nombre }}" data-copiar="{{ de }}" data-titulo="{{ titulo }}"{% if lineas %} data-lineas="{{ lineas }}"{% endif %}{% if solo_titulo %} data-solo-titulo{% endif %} data-listo="{{ textos.COPIAR_LISTO }}" data-a-mano="{{ textos.COPIAR_A_MANO }}">{{ textos.COPIAR_BOTON }}</button><span class="solo-lector" role="status"></span></p>
+{% endmacro %}

@@ -10,6 +10,7 @@ import datetime
 import pytest
 
 import politicas
+from tests._base_css import con_hojas
 import textos
 from bot import sesion as bot_sesion
 
@@ -267,7 +268,7 @@ def test_el_boton_de_confirmar_es_el_de_telegram_y_va_separado_del_texto(web):
     cuerpo = r.get_data(as_text=True)
     assert f">{textos.BOTON_EDICTOS_ACTIVAR}<" in cuerpo
     assert textos.EDICTOS_WEB_CONFIRMAR_BOTON == textos.BOTON_EDICTOS_ACTIVAR
-    css = c(True).get("/v/tok/vigilar").get_data(as_text=True)
+    css = con_hojas(c(True), c(True).get("/v/tok/vigilar").get_data(as_text=True))
     assert ".entrada + form { margin-top: var(--e-4); }" in css
 
 
@@ -337,9 +338,15 @@ def _confirmar(web, tipos):
 
 
 def test_la_confirmacion_dice_el_canal_de_la_cuenta(web):
-    assert "te avisaremos por Telegram cada vez" in _confirmar(web, {"telegram"})
-    assert "te avisaremos por correo cada vez" in _confirmar(web, {"email"})
-    assert "te avisaremos por Telegram y por correo cada vez" in _confirmar(web, {"email", "telegram"})
+    assert "te vamos a avisar por Telegram cada vez" in _confirmar(web, {"telegram"})
+    assert "te vamos a avisar por correo cada vez" in _confirmar(web, {"email"})
+
+
+def test_ninguna_confirmacion_promete_los_dos_canales(web):
+    """Telegram y el correo son cuentas separadas: ninguna tiene los dos destinos, y el texto no lo promete aunque la base trajera los dos."""
+    r = _confirmar(web, {"email", "telegram"})
+    assert "por Telegram y por correo" not in r
+    assert "te vamos a avisar por Telegram cada vez" in r
 
 
 def test_sin_canal_conocido_no_inventa_uno(web):

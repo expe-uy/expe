@@ -23,7 +23,7 @@ import bases
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 GUION = (RAIZ / "despliegue" / "desplegar.sh").read_text()
-BASE = "expe_migrar_prueba"
+BASE = bases.propia_de_la_carpeta("migrar")
 DSN = f"postgresql:///{BASE}"
 
 I = GUION.index("RESPALDOS=${EXPE_RESPALDOS")
@@ -191,15 +191,6 @@ def test_la_forma_del_respaldo_es_la_que_admite_la_barrera():
     expandido = (guion.group(1).replace('"$1', '"/var/lib/postgresql/respaldos').replace('"$2"', '"expe"')
                  .replace("$3", "20261018-150000").replace('"', ""))
     assert expandido == cmd, expandido
-
-
-@solo_en_el_taller
-def test_correr_fila_agrega_migrar_solo_si_la_fila_trae_migraciones():
-    sys.path.insert(0, str(RAIZ / "scripts"))
-    import correr_fila
-    base_cmd = correr_fila.DESPLEGAR
-    assert correr_fila.comando_desplegar(base_cmd, False) == base_cmd
-    assert correr_fila.comando_desplegar(base_cmd, True) == base_cmd + " --migrar"
 
 
 def test_el_pathspec_de_espera_esta_una_sola_vez():

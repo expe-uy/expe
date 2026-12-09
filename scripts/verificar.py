@@ -13,6 +13,7 @@ se guarda solo para mostrarla.
 `--mutar` rompe el archivo, corre los tests, y exige verde antes y rojo con la
 mutación. El archivo queda como estaba, pase lo que pase.
 """
+import ipaddress
 import os
 import pathlib
 import re
@@ -281,6 +282,58 @@ def inventada(iue):
 # pegada, es un número inventado más largo (tests/test_bot.py).
 _IUE = re.compile(r"(?<![0-9])[0-9]{1,4} *- *[0-9]{1,6} */ *[0-9]{4}(?![0-9])")
 _TOKEN = re.compile(r"[0-9]{6,12}:[A-Za-z0-9_-]{35}")
+
+# La dirección del servidor y la llave ssh no van en el repo, porque el repo se publica.
+# Viven en `local/servidor.env`, fuera del repo, y un comando las nombra con `$EXPE_SERVIDOR` y `$EXPE_CLAVE`.
+# Se frenan tres cosas:
+# - una IPv4 pública (las de documentación, privadas y locales pasan);
+# - el nombre que Lightsail le pone a sus llaves;
+# - los valores reales de `servidor.env`, si el archivo está en esta máquina.
+# Los valores se leen en memoria y nunca se imprimen. En CI el archivo no está, y valen las dos primeras.
+SERVIDOR_ENV = pathlib.Path(os.environ.get("EXPE_SERVIDOR_ENV", pathlib.Path.home() / "expe" / "local" / "servidor.env"))
+_IPV4 = re.compile(r"(?<![0-9.])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9.])")
+_LLAVE_LIGHTSAIL = re.compile(r"Lightsail[A-Za-z]*Key[A-Za-z0-9_-]*\.pem")
+# Las IP públicas que pasan son exactas, y cada una lleva su motivo.
+IPS_PERMITIDAS = {
+    "200.40.202.163": "a donde resolvía el DNS del Poder Judicial: es de la fuente, no nuestro",
+    "1.2.3.4": "un ejemplo que un informe cuenta que se sacó de un comentario",
+}
+# El respaldo toma la llave de `$EXPE_CLAVE`; no hay archivo que la nombre, así que no hay excepción.
+
+
+def valores_del_servidor(ruta=None):
+    """Los valores reales de `servidor.env`: la dirección sin el usuario y el nombre de la llave. Vacío si no está."""
+    try:
+        texto = pathlib.Path(ruta or SERVIDOR_ENV).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return set()
+    valores = set()
+    for linea in texto.splitlines():
+        m = re.match(r"\s*(?:export\s+)?(EXPE_SERVIDOR|EXPE_CLAVE)=(.*)", linea)
+        if not m:
+            continue
+        valor = m.group(2).strip().strip("\"'")
+        valor = valor.rpartition("@")[2] if m.group(1) == "EXPE_SERVIDOR" else valor.rpartition("/")[2]
+        if len(valor) >= 6:
+            valores.add(valor)
+    return valores
+
+
+def hallazgos_del_servidor(texto, reales=frozenset(), ruta=""):
+    """Lo que dice dónde está el servidor o cómo se entra: una lista de motivos, sin el valor."""
+    hallazgos = []
+    for m in _IPV4.finditer(texto):
+        try:
+            ip = ipaddress.ip_address(m.group())
+        except ValueError:
+            continue
+        if ip.is_global and m.group() not in IPS_PERMITIDAS:
+            hallazgos.append("una IP pública (va en $EXPE_SERVIDOR)")
+    if _LLAVE_LIGHTSAIL.search(texto):
+        hallazgos.append("el nombre de la llave (va en $EXPE_CLAVE)")
+    if any(v in texto for v in reales):
+        hallazgos.append("un valor de servidor.env")
+    return sorted(set(hallazgos))
 _DATOS = (".json", ".csv", ".log", ".xml", ".env")
 # La única configuración que es un `.json` y va al repo:
 # la del hook `Stop`, que Claude Code exige en ese formato. Se amplía la lista
@@ -321,6 +374,7 @@ def escanear_r5(rutas):
     miraba una persona, no el código de salida.
     """
     hallazgos = []
+    reales = valores_del_servidor()
     for ruta in map(pathlib.Path, rutas):
         if not ruta.is_file():
             continue
@@ -337,6 +391,7 @@ def escanear_r5(rutas):
                 hallazgos.append(f"{ruta}: IUE {iue}")
         if _TOKEN.search(texto):
             hallazgos.append(f"{ruta}: token de bot")
+        hallazgos += [f"{ruta}: {h}" for h in hallazgos_del_servidor(texto, reales, ruta)]
     return hallazgos
 
 
@@ -414,6 +469,11 @@ if __name__ == "__main__":
     if a[:1] == ["--mutar"]:
         if len(a) < 5 or a[4] != "--":
             sys.exit("uso: verificar.py --mutar ARCHIVO BUSCAR REEMPLAZAR -- [pytest]")
+        # Igual que `mutaciones.py`: en una copia descartable y nunca en la raíz de verdad.
+        import copia_descartable
+        if os.environ.get(copia_descartable.MARCA) != str(RAIZ):
+            sys.exit(copia_descartable.correr_en_copia(RAIZ, "scripts/verificar.py", a))
+        copia_descartable.exigir(RAIZ)
         veredicto = mutar(a[1], a[2], a[3], a[5:])
         print(veredicto.upper())
         sys.exit(0 if veredicto == "sostenida" else 1)

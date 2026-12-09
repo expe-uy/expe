@@ -68,7 +68,7 @@ def test_con_la_llave_el_formulario_pide_solo_el_numero_y_va_por_post(montar, ll
     assert 'action="/alta/buscar"' in cuerpo and 'method="post"' in cuerpo
     assert 'name="iue"' in cuerpo and 'name="email"' not in cuerpo
     # B653: sin el título «¿Qué expediente seguimos?»: la etiqueta del campo alcanza
-    assert "¿Qué expediente seguimos?" not in cuerpo and "Número de expediente (IUE)" in cuerpo and ">Buscar<" in cuerpo
+    assert "¿Qué expediente seguimos?" not in cuerpo and ">Número de expediente<" in cuerpo and ">Seguir este expediente<" in cuerpo
     # y el campo trampa y la hora siguen: la defensa contra programas ingenuos no se pierde
     assert 'name="sitio"' in cuerpo and 'name="desde"' in cuerpo
 
@@ -223,8 +223,9 @@ def test_B500_el_paso_1_no_dice_elegi_como_solo_con_la_llave_prendida(montar, mo
     monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
     cliente, *_ = montar()
     for ruta, con, sin in (("/alta", "Te avisamos cuando se mueva.", "Te avisamos cada vez que se mueva. ¿Por dónde querés los avisos?"),
-                           ("/edictos/alta", "Te avisamos si aparece un edicto con tu nombre.",
-                            "Te avisamos si aparece un edicto con tu nombre. ¿Por dónde querés los avisos?")):
+                           # B906 (24/11/2026): la línea de edictos dice buscar y avisar, con la ventana en palabras.
+                           ("/edictos/alta", "Buscamos en los edictos del último año y te avisamos si tu nombre aparece en uno nuevo.",
+                            "Buscamos en los edictos del último año y te avisamos si tu nombre aparece en uno nuevo. ¿Por dónde querés los avisos?")):
         apagada = _plano(cliente.get(ruta).get_data(as_text=True))
         assert _plano(sin) in apagada
         monkeypatch.setattr(politicas, "ALTA_RESULTADO_PRIMERO", True)

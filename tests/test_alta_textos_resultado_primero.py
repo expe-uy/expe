@@ -48,14 +48,18 @@ def test_expediente_el_correo_pedido_la_verificacion_y_el_reconocer_ya_no_dicen_
     pedida = cliente.post("/alta", data={"iue": IUE, "email": "a@ej.uy", "desde": "0"}).get_data(as_text=True)
     # B597 (H9): ya no dice «no guardamos lo que buscaste», que era falso: se guarda hasta que se verifica o vence, y dice cuándo se borra.
     assert "no guardamos lo que buscaste" not in _plano(pedida)
-    assert "borramos lo que buscaste y tu correo" in _plano(pedida)
+    # B700: dos frases, a dónde se mandó y qué hacer; los plazos y el spam no van en la pantalla.
+    assert "tocá el enlace del correo para confirmar tu dirección." in _plano(pedida)
+    # B761: el spam y la dirección mal escrita vuelven SOLO en la línea chica que B700 dejó abierta, nunca en las dos frases.
+    frases, _, linea_chica = _plano(pedida).partition("¿no te llegó?")
+    assert "horas" not in _plano(pedida) and "spam" not in frases and "spam" in linea_chica
     _sin_lo_prohibido(pedida, "ALTA_PEDIDA")
     correo = _cuerpo(transp.enviados[0])
     assert "hola, somos expe." in _plano(correo) and "si vos no iniciaste la solicitud, ignorá este mensaje." in _plano(correo)   # B651: el texto del responsable
     _sin_lo_prohibido(correo, "el correo de verificación")
     enlace = cliente.get("/alta/verificar/tok").get_data(as_text=True)
-    assert "Confirmá que es tu expediente" in enlace and "Ver mi expediente" in enlace
-    assert "volvemos a consultar el expediente" in _plano(enlace) and "para que confirmes que es el tuyo" in _plano(enlace)
+    # B700: el enlace lleva directo a la página del expediente, sin la pantalla intermedia.
+    assert "<h1>¿Es tu expediente?</h1>" in enlace and "Confirmá que es tu expediente" not in enlace
     _sin_lo_prohibido(enlace, "la página del enlace")
     reconocer = cliente.post("/alta/verificar/tok/buscar").get_data(as_text=True)
     assert "<h1>¿Es tu expediente?</h1>" in reconocer
@@ -65,15 +69,20 @@ def test_expediente_el_correo_pedido_la_verificacion_y_el_reconocer_ya_no_dicen_
 def test_edictos_el_pedido_el_correo_y_el_listo_dicen_lo_que_pasa(montar, prendida):
     cliente, repo, bot_repo, transp = montar(repo=RepoFalso(pendiente_edictos()))
     pedida = cliente.post("/edictos/alta", data={"apellidos": "Inventado Ejemplo", "nombres": "Ana", "email": "a@ej.uy", "desde": "0"}).get_data(as_text=True)
-    assert "si no entrás, no vigilamos ningún nombre y en 72 horas borramos lo que buscaste y tu correo" in _plano(pedida)
+    # B700: dos frases, a dónde se mandó y qué hacer; los plazos y el spam no van en la pantalla.
+    assert "tocá el enlace del correo para confirmar tu dirección." in _plano(pedida)
+    # B761: el spam y la dirección mal escrita vuelven SOLO en la línea chica que B700 dejó abierta, nunca en las dos frases.
+    frases, _, linea_chica = _plano(pedida).partition("¿no te llegó?")
+    assert "horas" not in _plano(pedida) and "spam" not in frases and "spam" in linea_chica
     assert "no guardamos lo que buscaste" not in _plano(pedida)
     _sin_lo_prohibido(pedida, "el pedido de edictos")
     correo = _cuerpo(transp.enviados[0])
-    assert "te ayudamos a buscar nombres en los edictos que publica el poder judicial" in _plano(correo)   # B651: el texto del responsable
+    # B651: el texto del responsable, con «tu nombre (o el que escribiste)» desde B939 (bandeja 26/11/2026 15:10)
+    assert "te ayudamos a buscar tu nombre (o el que escribiste) en los edictos que publica el poder judicial" in _plano(correo)
     assert "Inventado" not in correo and "Ana" not in correo, "R8: el correo no lleva el nombre buscado"
     _sin_lo_prohibido(correo, "el correo de edictos")
     listo = cliente.post("/edictos/alta/verificar/tok").get_data(as_text=True)
-    assert "Listo, lo vigilamos" in listo and "con el detalle de lo que encontramos" in _plano(listo)
+    assert "Listo, lo vigilamos" in listo and "con el detalle de lo que encontramos" not in _plano(listo)
     assert "Listo, lo buscamos" not in listo
 
 
@@ -93,7 +102,7 @@ def test_con_la_llave_apagada_los_textos_son_los_de_hoy(montar, apagada):
     assert "todavía no empezamos a buscar el expediente" in _plano(pedida)
     assert "si vos no iniciaste la solicitud, ignorá este mensaje." in _plano(_cuerpo(transp.enviados[0]))   # B651: el mismo correo con la llave apagada
     enlace = cliente.get("/alta/verificar/tok").get_data(as_text=True)
-    assert "Buscaremos tu expediente" in enlace and "Buscar mi expediente" in enlace
+    assert "<h1>Encontramos un expediente</h1>" in enlace and "Buscaremos tu expediente" not in enlace
     reconocer = cliente.post("/alta/verificar/tok/buscar").get_data(as_text=True)
     assert "<h1>Encontramos un expediente</h1>" in reconocer and "¿Es el que estás buscando?" in reconocer
 

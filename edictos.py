@@ -1282,6 +1282,25 @@ def reflujo(texto):
     return "\n".join(salida)
 
 
+# Lo que queda del PDF adentro de una entrada que cruza de página: la línea «página N de M» y, pegado a ella o
+# al principio, el nombre de la sección. Solo para lo que se MUESTRA: lo que se busca y lo precomputado no cambian.
+_RESTO_DE_PAGINA = re.compile(r"(?:\d+\s*)?página\s*(?:\d+\s*)?de\s*\d*", re.I)
+
+
+def sin_restos_de_pdf(texto):
+    """El texto de una entrada sin las líneas enteras «página N de M» ni el nombre de sección que las acompaña."""
+    if not texto:
+        return texto
+    secciones = {reglas.normalizar(n) for n in TIPOS_DE_EDICTO.values()}
+    lineas = [l for l in texto.splitlines() if l.strip()]
+    paginas = {i for i, l in enumerate(lineas) if _RESTO_DE_PAGINA.fullmatch(l.strip())}
+    sobran = set(paginas)
+    for i in {0} | {p + d for p in paginas for d in (-1, 1)}:
+        if 0 <= i < len(lineas) and reglas.normalizar(lineas[i].strip()) in secciones:
+            sobran.add(i)
+    return "\n".join(l for i, l in enumerate(lineas) if i not in sobran)
+
+
 def cuerpo_sin_firma(entrada):
     """El texto de la entrada sin la firma, o None si no hay un corte confiable.
 

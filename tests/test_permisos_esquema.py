@@ -6,14 +6,15 @@ pedido de búsqueda hacia atrás del bot de producción daba `permission denied`
 El banco, donde todo es del mismo usuario, no podía mostrarlo.
 """
 
+import bases
 import psycopg
 import pytest
 
 import alertas
 import esquema
 
-BASE = "expe_permisos_prueba"
-ROL = "expe_rol_sin_permiso_prueba"
+BASE = bases.propia_de_la_carpeta("permisos")
+ROL = bases.propia_de_la_carpeta("rol_sin_permiso")
 
 
 @pytest.fixture

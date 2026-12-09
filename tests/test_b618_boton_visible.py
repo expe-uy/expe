@@ -6,7 +6,7 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 
 
 def test_consulta_boton_va_en_el_form_y_no_en_el_boton_del_edicto_vencido():
-    html = (RAIZ / "web" / "plantillas" / "detalle.html").read_text(encoding="utf-8")
+    html = (RAIZ / "web" / "plantillas" / "_dias.html").read_text(encoding="utf-8")
     formulario = re.search(r'<form method="post" action="/v/\{\{ sus\.token \}\}/edicto/[^>]*>\s*<button[^>]*>', html)
     assert formulario, "no se encontró el formulario del enlace nuevo"
     assert 'class="consulta--boton"' in formulario.group(0)

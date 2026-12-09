@@ -20,8 +20,7 @@ import re
 
 import pytest
 
-CSS = re.search(r"<style>(.*?)</style>",
-                pathlib.Path("web/plantillas/base.html").read_text(), re.S).group(1)
+CSS = pathlib.Path("web/static/base.css").read_text(encoding="utf-8")
 
 
 def _tokens():

@@ -1,4 +1,5 @@
 """B619 y B620 (01/11/2026, el responsable): las preguntas frecuentes y las páginas públicas con el lenguaje de la portada. Los textos del responsable se escriben ACÁ, literales (14.3)."""
+import _base_css
 import pathlib
 import re
 
@@ -7,7 +8,7 @@ from tests.test_web import montar  # noqa: F401  (fixture)
 import textos
 
 PLANTILLAS = pathlib.Path(__file__).resolve().parent.parent / "web" / "plantillas"
-BASE = (PLANTILLAS / "base.html").read_text(encoding="utf-8")
+BASE = _base_css.leer((PLANTILLAS / "base.html"))
 
 
 def _pagina(montar, ruta):
@@ -48,7 +49,7 @@ def test_las_paginas_publicas_estan_dentro_de_las_preguntas_donde_corresponden(m
 
 def test_los_titulos_de_las_secciones_con_forma_de_pregunta_llevan_los_dos_signos(montar):
     esperados = {
-        "/como-ver-un-expediente": ["¿Qué es el número de expediente?", "¿Dónde figura el número?", "¿Cómo lo consulto?", "¿Qué agrega expe?", "Lo que la consulta no hace"],
+        "/como-ver-un-expediente": ["¿Cómo saber el número de expediente?","¿Cómo lo consulto?", "¿Qué agrega expe?", "Lo que la consulta no hace"],
         "/edictos": ["¿Por qué importa?", "¿Dónde se publican?", "¿Cómo busca expe?", "El límite que nos pusimos"],
         "/sobre-expe": ["¿Por qué existe?", "¿De dónde salen los datos?", "¿Qué no guardamos?", "El código"],
     }
@@ -75,7 +76,7 @@ def test_contacto_cae_en_la_pregunta_de_contacto_de_las_faqs(montar):
 
 def test_el_boton_solo_de_la_paginacion_queda_centrado_y_con_la_forma_de_los_de_la_portada():
     assert ".paginacion .acciones { margin-top: var(--e-2); justify-content: center; margin-inline: auto; }" in BASE
-    # B653 REHECHA: la forma es la del botón único de toda la web (40 px, 16 px de relleno, 8 px de esquinas), que ya no necesita reglas propias de `.boton-accion`
+    # B653 REHECHA: la forma es la del botón único de toda la web (42 px desde B765, 16 px de relleno, 8 px de esquinas), que ya no necesita reglas propias de `.boton-accion`
     assert ".boton-accion { padding: 0 1.15rem; }" not in BASE and "min-height: 3.25rem" not in BASE
 
 

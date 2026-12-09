@@ -37,14 +37,10 @@ from bot import comandos
 
 # --- qué se audita ---------------------------------------------------------
 
-# Oración larga. La tesis pide "oraciones breves"; el número es nuestro. 30 y
-# no 25 porque la única que queda entre esos dos valores es la advertencia del
-# límite estructural, que es condicional ("si te cita... eso está en...") y
-# parte la frase le saca el vínculo entre la condición y la consecuencia, que
-# es justamente lo que hay que entender.
-MAX_PALABRAS = 30
+# Oración larga: el tope, `bloques` y `oraciones` viven en `claridad.py`, que `llano_ia.verificar` también usa (B982).
+from claridad import MAX_PALABRAS, bloques, oraciones  # noqa: E402,F401
 
-# Párrafo: la tesis dice tres oraciones y de ocho a diez líneas.
+# Párrafo: la fuente dice «al menos tres oraciones», sin pasar de ocho o diez líneas; el tope de 3 es nuestro.
 MAX_ORACIONES = 3
 MAX_LINEAS = 10
 
@@ -57,7 +53,9 @@ PASIVA = re.compile(r"\b(es|son|fue|fueron|será|serán|sea|sean|fuera|siendo)"
 # FALSOS POSITIVOS DE LA REGEX, DECLARADOS UNO POR UNO (B397): «son demasiados»
 # y «es reservado» son adjetivo + ser, no la pasiva de «fue notificado». Una
 # frase que sí sea pasiva sigue fallando.
-PASIVA_FALSOS = {"son demasiados", "es reservado"}
+# «quien fue demandado» (B927, `FORMULAS_LLANO`, texto literal aprobado) nombra a una de las partes, la
+# demandada, y no esconde quién hace algo: quien emplaza está dicho, «el juzgado ordena llamar».
+PASIVA_FALSOS = {"son demasiados", "es reservado", "fue demandado"}
 
 ABREVIATURAS = re.compile(
     r"\b(fs\.|art\.|arts\.|etc\.|cfr\.|inc\.|núm\.|nro\.|pág\.|ss\.)", re.I)
@@ -85,7 +83,9 @@ MAYUSCULAS = re.compile(
 # busca tiene que encontrarla igual.
 SIGLAS = {"IUE": "úmero", "API": "se conectan", "BPS": "Banco de Previsión Social",
           # T3 (portada, texto literal del responsable): se explican en la misma frase
-          "WCAG": "pautas de accesibilidad", "AGESIC": "pide al Estado", "EUPL": "licencia"}
+          "WCAG": "pautas de accesibilidad", "AGESIC": "pide al Estado", "EUPL": "licencia",
+          # El texto aprobado de los derechos en /privacidad y en borrar todo: la nombra con su nombre entero al lado.
+          "URCDP": "Unidad Reguladora y de Control de Datos Personales"}
 
 # Constantes que no son prosa de cara al usuario.
 NO_ES_PROSA = {
@@ -109,7 +109,27 @@ NO_ES_PROSA = {
 # el número pegado a la sigla, que es lo que la explica: no hay palabra que
 # agregar sin cambiar el texto aprobado. Solo exime de la definición de la sigla.
 SIN_DEFINICION_DE_SIGLA = {"EDICTOS_VER_FUENTES_IUE"}
-EXCEPCIONES_PARRAFO = {"PIE", "PIE_POR_CANAL['email']"}
+# `BOT_COMANDOS` no es un párrafo: nadie lo recibe como mensaje, es la lista de la que sale el menú de comandos de
+# Telegram, un renglón por comando (B909, n.º 17).
+# `TERMINOS_CORREO_LEGAL` son cuatro oraciones en un párrafo: el responsable lo aprobó así, sin cambiar una palabra (B1200).
+EXCEPCIONES_PARRAFO = {"PIE", "PIE_POR_CANAL['email']", "BOT_COMANDOS", "TERMINOS_CORREO_LEGAL"}
+# Las oraciones largas de un texto aprobado que afirma un derecho, escritas enteras: se exime LA ORACIÓN y no la
+# constante, así que cualquier otra oración larga del mismo texto sigue fallando. Partirla es cambiar un texto legal
+# aprobado, y eso espera al responsable. Es la de /privacidad que repite borrar todo.
+ORACIONES_LARGAS_APROBADAS = {
+    "Si no te contestamos o no estás de acuerdo con la respuesta, podés reclamar ante la Unidad Reguladora y de Control "
+    "de Datos Personales (URCDP), el organismo del Estado que controla esto.",
+    # B698: salen recién con el correo prendido. La primera es de la respuesta aprobada «tal cual» (chat, 17/11/2026
+    # 20:45); la segunda suma la página de edictos. Partirlas cambia el texto: queda dicho en el informe de B698.
+    "Desde ahí, los avisos te llegan por correo, y al pie de cada uno está «Tus expedientes», donde ves lo que seguís, "
+    "le ponés nombre a cada uno y elegís si querés todos los avisos o solo los más importantes.",
+    "Y si no tenés ni el número ni el juzgado, probá buscando el nombre en los edictos en la [página de edictos]"
+    "(https://expe.com.uy/edictos/alta) o, en Telegram, escribiendo /buscar_edictos: si salió uno, ahí figura el número "
+    "del expediente.",
+    # B1191: texto de privacidad y términos que eligió el responsable (07/12/2026), literal.
+    "Si en algún momento cambiamos algo de esta información, lo actualizaremos en esta página y te avisaremos por el "
+    "mismo canal donde recibís los avisos antes de que el cambio empiece a regir.",
+}
 
 
 def cadenas():
@@ -140,38 +160,12 @@ def prosa():
     return [(n, s) for n, s in cadenas() if " " in s]
 
 
-def bloques(texto):
-    return [b for b in re.split(r"\n\s*\n", texto) if b.strip()]
-
-
-def oraciones(bloque):
-    """Las oraciones de un bloque, o ninguna si el bloque no es prosa.
-
-    Un bloque sin punto ni signo de cierre es una lista —la ayuda del bot es
-    `COMANDO` y abajo su línea— y ahí contar oraciones da el bloque entero
-    como una sola de noventa palabras. No se puede medir el largo de las
-    oraciones de algo que no tiene oraciones.
-    """
-    # UN RENGLÓN QUE EMPIEZA CON "/" ES UN ÍTEM DE LISTA (14/09/2026): la ayuda
-    # compacta tiene un comando por renglón. No es una oración de un párrafo,
-    # así que no suma a MAX_ORACIONES; su largo se mide aparte, en
-    # `test_oraciones_breves`, con el mismo tope de palabras.
-    bloque = "\n".join(l for l in bloque.splitlines()
-                       if not l.strip().startswith("/"))
-    bloque = re.sub(r"\{[^}]*\}", "X", bloque)
-    if not re.search(r"[.!?]", bloque):
-        return []
-    return [o.strip() for o in
-            # B568 (28/10/2026): un «?» suelto, rodeado de espacios («Con /ayuda o ? ves…»), es el comando y no cierra una oración.
-            re.split(r"(?<=\S[.!?])\s+", bloque.replace("\n", " ")) if o.strip()]
-
-
 # --- los marcadores --------------------------------------------------------
 
 @pytest.mark.parametrize("nombre,texto", prosa(), ids=[n for n, _ in prosa()])
 def test_oraciones_breves(nombre, texto):
     largas = [(len(o.split()), o) for b in bloques(texto)
-              for o in oraciones(b) if len(o.split()) > MAX_PALABRAS]
+              for o in oraciones(b) if len(o.split()) > MAX_PALABRAS and o not in ORACIONES_LARGAS_APROBADAS]
     # Los ítems de lista, cada uno por su cuenta.
     largas += [(len(l.split()), l) for l in texto.splitlines()
                if l.strip().startswith("/") and len(l.split()) > MAX_PALABRAS]

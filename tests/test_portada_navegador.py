@@ -45,7 +45,7 @@ def _medir(puertas, ancho, zoom=1):
     try:
         with sync_playwright() as pw:
             nav = pw.chromium.launch()
-            pag = nav.new_page(viewport={"width": ancho, "height": 900})
+            pag = nav.new_page(viewport={"width": ancho, "height": 900}, bypass_csp=zoom != 1)   # la CSP no deja inyectar el estilo del zoom
             pag.goto(f"http://127.0.0.1:{servidor.server_port}/")
             if zoom != 1:
                 pag.add_style_tag(content=f"html {{ font-size: {zoom * 100}%; }}")
@@ -54,7 +54,8 @@ def _medir(puertas, ancho, zoom=1):
                 const botones = [...document.querySelectorAll('.px-botones')[0].querySelectorAll('.px-boton')].map(e => ({
                     ...caja(e), peso: getComputedStyle(e).fontWeight, px: parseFloat(getComputedStyle(e).fontSize)}));
                 const enlace = document.querySelector('.px-nav__enlace:not(.px-nav__enlace--solo-escritorio)')   /* B620: el pie ya no lleva enlace; se compara con los de la barra */, texto = document.querySelector('.px-pie__texto');
-                return {botones, pieTexto: parseFloat(getComputedStyle(texto).fontSize), pieEnlace: parseFloat(getComputedStyle(enlace).fontSize),
+                const fila = document.querySelector('.px-botones'), hueco = parseFloat(getComputedStyle(fila).columnGap);
+                return {botones, caben: botones.length > 1 && botones[0].w + botones[1].w + hueco <= fila.clientWidth, fila: fila.clientWidth, pieTexto: parseFloat(getComputedStyle(texto).fontSize), pieEnlace: parseFloat(getComputedStyle(enlace).fontSize),
                         colorPie: getComputedStyle(texto).color,
                         scroll: document.documentElement.scrollWidth, ancho: document.documentElement.clientWidth,
                         h1: document.querySelectorAll('h1').length};
@@ -66,24 +67,25 @@ def _medir(puertas, ancho, zoom=1):
     return datos
 
 
-def test_a_420_los_botones_miden_40_van_juntos_y_no_se_estiran():
+def test_a_420_los_botones_miden_42_van_juntos_y_no_se_estiran():
     """B603 (SUMA 08:14): alto 44 px, peso 500, uno al lado del otro mientras entren (con la letra del sistema suman 353 px y a 390 px pasan uno debajo del otro; con Instrument Sans, más angosta, entrarían: queda
     atado a la decisión de la letra, PREGUNTA-B603), sin ocupar todo el ancho."""
     d = _medir(True, 420)
     a, b = d["botones"]
-    # B653 REHECHA (el responsable, 11/11/2026, maqueta aprobada): el MISMO botón que el resto de la web: 40 px de alto, peso 600, letra de 16 px
-    assert a["h"] >= 40 - 0.5 and b["h"] >= 40 - 0.5, (a, b)
+    # B653 REHECHA (el responsable, 11/11/2026, maqueta aprobada): el MISMO botón que el resto de la web: 42 px de alto (B765), peso 600, letra de 16 px
+    assert a["h"] >= 42 - 0.5 and b["h"] >= 42 - 0.5, (a, b)
     assert a["peso"] == "600" and b["peso"] == "600"
     assert abs(a["px"] - 16) < 0.5, "letra de 1 rem"
-    assert abs(a["y"] - b["y"]) < 1, "uno al lado del otro mientras entren"
-    assert a["w"] + b["w"] < 420 - 40 + 1, "no se estiran más allá de su texto"
+    # B1117: si entran depende de la letra del sistema (la del CI en Linux es más ancha y no entran)
+    assert (abs(a["y"] - b["y"]) < 1) == d["caben"], ("uno al lado del otro mientras entren", d)
+    assert max(a["w"], b["w"]) < d["fila"] - 1, ("no se estiran a todo el ancho", d)
 
 
-def test_a_1280_los_botones_son_los_mismos_de_40_px():
-    """B653 REHECHA: ya no hay un botón «grande» de escritorio: es el mismo de 40 px en todos los anchos."""
+def test_a_1280_los_botones_son_los_mismos_de_42_px():
+    """B653 REHECHA: ya no hay un botón «grande» de escritorio: es el mismo de 42 px en todos los anchos (B765)."""
     d = _medir(True, 1280)
     a, b = d["botones"]
-    assert a["h"] >= 40 - 0.5 and a["h"] < 44 and a["peso"] == "600", a
+    assert a["h"] >= 42 - 0.5 and a["h"] < 44 and a["peso"] == "600", a
 
 
 def test_el_pie_no_es_mas_chico_que_los_enlaces_y_no_hay_desplazamiento_horizontal():

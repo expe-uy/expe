@@ -114,6 +114,23 @@ LOT_132_136 = "Ley 15.750 (Orgánica de la Judicatura) arts. 132 y 136, en IMPO"
 CGP_107 = "CGP art. 107, en IMPO"
 CONCURSO_ALGUACIL = "Material de estudio del concurso de Alguacil, Poder Judicial, 2017"
 ESTRUCTURA_PJ = "Estructura del Poder Judicial, material de estudio, 2018"
+# Sin la ruta de la página de la 44/2025, que tiene la forma de una IUE y la frena el escaneo de R5.
+CIRCULARES_REMISIONES = ("Circulares de la Dirección General de los Servicios Administrativos del Poder Judicial "
+                         "nº 12/2022, nº 62/2022 y nº 44/2025 (remisiones electrónicas del Sistema de Gestión de "
+                         "Juzgados Multimateria; la 44/2025 las amplía a peritos y rematadores desde el 1/4/2025), "
+                         "en poderjudicial.gub.uy")
+VADEMECUM_CAU = "Vademécum del Colegio de Abogados 2023 y 2024, «Remisión electrónica de oficios al abogado»"
+# Las fuentes del PJ de las siglas de cuatro letras y de tres oficinas.
+TABLA_GIROS = ("Circular 42/08 de la Dirección General de los Servicios Administrativos, Tabla Única de Giros "
+               "(poderjudicial.gub.uy/contenido/download/5423/4241/19.html)")
+GIROS_COMUNES = ("Programa de Fortalecimiento del Poder Judicial, giros más comunes "
+                 "(poderjudicial.gub.uy/contenido/download/1748/21/19.html)")
+MANUAL_ORGANIZACION = ("Manual de Organización y Funciones del Poder Judicial (División Servicios Inspectivos, depende "
+                       "de la Suprema Corte de Justicia)")
+PROCESO_TRIBUNALES = ("Proceso de los Tribunales de Apelación, «Pase a Estudio» "
+                      "(poderjudicial.gub.uy/images/stories/proy/19.pdf)")
+APROBADO_B957 = "confirmado por el responsable (bandeja 28/11/2026 16:51)"
+_B957_TRIBUTOS = "El expediente espera que se pague un tributo que falta."
 
 # Los cuatro no son intercambiables y por eso están separados. CONFIRMADO no es
 # VERIFICADO: uno es alguien que sabe diciéndolo, el otro es un patrón en la
@@ -587,10 +604,72 @@ MOVIMIENTOS = {
                    "los expedientes entre los juzgados o las salas.",
         "procedencia": DEDUCCION,
     },
+    # Los textos aprobados, literales, con la fuente del PJ al lado. Sin nivel, que es el lado
+    # seguro: avisan en los tres. Ninguno habla de un plazo, así que el aviso también los explica.
     "casillero tributos impagos": {
         "nivel": SIN_NIVEL,
-        "detalle": None,
-        "procedencia": "ninguna lectura",
+        "detalle": _B957_TRIBUTOS,
+        "procedencia": f"{TABLA_GIROS} (TIMP); {GIROS_COMUNES}; {APROBADO_B957}",
+    },
+    # La misma oficina con su sigla de la Tabla Única de Giros: dos grafías, una explicación.
+    "timp": {
+        "nivel": SIN_NIVEL,
+        "detalle": _B957_TRIBUTOS,
+        "procedencia": f"{TABLA_GIROS}; {GIROS_COMUNES}; {APROBADO_B957}",
+    },
+    "alde": {
+        "nivel": SIN_NIVEL,
+        "detalle": "El expediente pasó al despacho del juez para que lo mire o resuelva.",
+        "procedencia": f"{TABLA_GIROS}; {GIROS_COMUNES}; {APROBADO_B957}",
+    },
+    "bade": {
+        "nivel": SIN_NIVEL,
+        "detalle": "El expediente volvió del despacho del juez a la oficina.",
+        "procedencia": f"{TABLA_GIROS}; {GIROS_COMUNES}; {APROBADO_B957}",
+    },
+    "cepa": {
+        "nivel": SIN_NIVEL,
+        "detalle": "Llegó un cedulón (una notificación) para agregar al expediente.",
+        "procedencia": f"{TABLA_GIROS}; {GIROS_COMUNES}; {APROBADO_B957}",
+    },
+    "noti": {
+        "nivel": SIN_NIVEL,
+        "detalle": "El expediente está en notificaciones: hay que avisarle a alguien de una resolución.",
+        "procedencia": f"{TABLA_GIROS}; {GIROS_COMUNES}; {APROBADO_B957}",
+    },
+    "ofac": {
+        "nivel": SIN_NIVEL,
+        "detalle": "El expediente está en la oficina del actuario, que lo tramita dentro del juzgado.",
+        "procedencia": f"{TABLA_GIROS}; {GIROS_COMUNES}; {APROBADO_B957}",
+    },
+    "pres": {
+        "nivel": SIN_NIVEL,
+        "detalle": "Se presentó un escrito en el expediente.",
+        "procedencia": f"{TABLA_GIROS}; {GIROS_COMUNES}; {APROBADO_B957}",
+    },
+    "remi": {
+        "nivel": SIN_NIVEL,
+        "detalle": "El expediente se mandó a otra oficina judicial.",
+        "procedencia": f"{TABLA_GIROS}; {GIROS_COMUNES}; {APROBADO_B957}",
+    },
+    "servicios inspectivos": {
+        "nivel": SIN_NIVEL,
+        "detalle": "El expediente fue a Servicios Inspectivos, la oficina de la Suprema Corte que controla a los "
+                   "juzgados.",
+        "procedencia": f"{MANUAL_ORGANIZACION}; {APROBADO_B957}",
+    },
+    "mesa pasaje a estudio": {
+        "nivel": SIN_NIVEL,
+        "detalle": "El expediente pasó a estudio: los jueces del tribunal lo leen antes de resolver.",
+        "procedencia": f"{PROCESO_TRIBUNALES}; {APROBADO_B957}",
+    },
+    # El texto aprobado, tal como se propuso, con su fuente. Sin nivel, que es el lado seguro: avisa en los tres.
+    # No dice a quién se mandó, porque el tipo no lo dice, y no habla de un plazo, así que el aviso también la explica.
+    "remisiones electronicas": {
+        "nivel": SIN_NIVEL,
+        "detalle": "El juzgado mandó un oficio por vía electrónica, por ejemplo al abogado o a un perito. Un "
+                   "oficio es una comunicación del juzgado a otra persona u oficina.",
+        "procedencia": f"{CIRCULARES_REMISIONES}; {VADEMECUM_CAU}; confirmado por el responsable (bandeja 27/11/2026 09:03)",
     },
     # ALTA: es el paso
     # previo a una publicación que puede valer como notificación aunque nadie
@@ -658,6 +737,12 @@ def titulo_ahora(ficha):
         if titulo.startswith(pasado):
             return presente + titulo[len(pasado):]
     return None
+
+
+# El aviso explica cada oficina de su línea de ubicación, SALVO las cuyo detalle habla de un plazo. Un plazo que no dice de quién es, en un correo que llega sin pedirlo, queda en la página
+# (`tests/test_envio.py::test_el_mail_no_explica_lo_que_puede_esperar`). Una oficina nueva cuyo detalle nombre un plazo
+# entra acá; lo vigila `tests/test_b758_oficinas_en_el_aviso.py`.
+HABLAN_DE_UN_PLAZO = frozenset({"casillero termino", "en confianza"})
 
 
 def clasificar(tipo):

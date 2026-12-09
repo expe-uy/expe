@@ -6,9 +6,9 @@
 un nombre aparece en los edictos que publica el Poder Judicial. Está pensado para la persona que tiene un juicio y no es
 abogada: con o sin abogado, desde un teléfono barato, con lector de pantalla, o ayudando a un familiar.
 
-Funciona en [expe.com.uy](https://expe.com.uy) y por Telegram. Hoy un expediente o un nombre se empieza a seguir desde el
-bot de Telegram; el alta desde la web, y con ella el aviso por correo, está construida y todavía apagada. Es gratuito, independiente y sin fines de lucro. **No es un
-servicio oficial del Poder Judicial y no reemplaza las notificaciones del juzgado.**
+Funciona en [expe.com.uy](https://expe.com.uy) y por Telegram. Un expediente o un nombre se empieza a seguir desde la web o
+desde el bot de Telegram, y los avisos llegan por correo o por Telegram. Es gratuito, independiente y sin fines de lucro.
+**No es un servicio oficial del Poder Judicial y no reemplaza las notificaciones del juzgado.**
 
 ---
 
@@ -29,8 +29,8 @@ Las reglas están escritas en el código, con su motivo, y varias las sostiene u
 
 - **La carátula no sale del servidor.** Tiene los nombres de las partes y la materia del juicio: no va en un mensaje ni en
   el asunto de un correo, solo en una página detrás de un enlace con una ficha secreta. Hay una sola excepción, decidida a
-  propósito: la pantalla «¿Es tu expediente?» muestra los primeros 15 caracteres de la carátula, solo después de probar el
-  canal y sin guardarlos, para que nadie siga por error el expediente de otra persona.
+  propósito: la pantalla «¿Es tu expediente?» muestra la carátula, solo después de probar el canal y sin guardarla, para
+  que nadie siga por error el expediente de otra persona.
 - **De las audiencias entra lo mínimo.** Solo el número del expediente, la fecha y la hora, y solo de expedientes que alguien
   sigue; nunca los autos ni el defensor.
 - **El texto de las resoluciones no se guarda.** Se trae de la fuente oficial cada vez que alguien lo abre. No hay tabla de
@@ -150,12 +150,6 @@ ejemplo se inventan enteros, nunca se derivan de uno real cambiándole una parte
 - **Los textos de cara a la persona** van en `textos.py`, en castellano rioplatense, en voseo y sin jerga.
 - **La accesibilidad no es opcional**: un cambio en una página no puede empeorar cómo se lee con lector de pantalla, a 320 px
   de ancho o con el texto al 200 %.
-
-## Cómo se hizo
-
-expe lo dirigió su responsable y lo programó Claude Code (Anthropic). Es lo que en inglés se llama *vibe coding*, pero con
-método: la persona responsable decidió qué hacer, qué no y por qué; la IA escribió el código, y cada cambio pasó por pruebas
-automáticas, pruebas de mutación y revisiones de seguridad, accesibilidad y textos hechas por sesiones aparte.
 
 ## Licencia
 

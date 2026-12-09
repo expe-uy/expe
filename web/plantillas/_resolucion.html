@@ -1,0 +1,53 @@
+{# Las tarjetas de la página del expediente: una por resolución, con su número y fecha, y una por edicto.
+   Por dónde pasó no va acá: es un solo recorrido, en `_recorrido.html`.
+
+   Dentro de la tarjeta: el encabezado, la caja de la explicación, el texto (que `plegar.js` achica a las primeras
+   líneas), «Copiar» y la audiencia que cita. El botón de explicar va ARRIBA del texto y la respuesta aparece donde
+   estaba (condición 5 de R3). #}
+{% import "_copiar.html" as copia with context %}
+{# Qué es un edicto, una sola vez: en la primera tarjeta de edicto de la página. #}
+{% set primer_edicto = dias | selectattr("edicto") | first %}
+{% for dia in dias %}
+  {% if dia.edicto %}
+    <div class="dia" id="edicto-{{ dia.fecha.isoformat() }}">
+      <h2>{{ titulo_pagina(dia) }}</h2>
+      <p>{{ dia.lineas[0].titulo }}</p>
+      {% if dia is sameas primer_edicto %}<p>{{ textos.EDICTOS_CORREO_QUE_ES }}</p>{% endif %}
+      {% if dia.edicto.token %}
+        <p class="accion-pie"><a class="accion" href="/e/{{ dia.edicto.token }}{% if dia.edicto.ancla %}#e-{{ dia.edicto.ancla }}{% endif %}">{{ textos.DIA_EDICTO_VER }}</a></p>
+      {% elif dia.edicto.aviso %}
+        {# Post y no un enlace: manda un mensaje, así que un escáner de correo que hace GET no puede dispararlo (RFC 8058). #}
+        <form method="post" action="/v/{{ sus.token }}/edicto/{{ dia.edicto.aviso }}/nuevo" class="consulta--boton">
+          <button class="boton-accion" type="submit">{{ textos.EDICTOS_ENLACE_VENCIDO_BOTON }}</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+  {% for r in dia.resoluciones %}
+    {% set ancla = "resolucion-" ~ dia.fecha.isoformat() ~ "-" ~ loop.index %}
+    <div class="dia bloque-resolucion" id="{{ ancla }}">
+      <h2>{% if r.numero %}{{ textos.RESOLUCION_ENCABEZADO.format(numero=r.numero, fecha=dia.fecha | fecha_corta) }}{% else %}{{ textos.DIA_RESOLVIO_PAGINA_FECHA_SIN_NUMERO.format(fecha=dia.fecha | fecha_corta) }}{% endif %}</h2>
+      {% if r.res.estado == decreto.OK %}
+        {% set con_caja_ia = llano_activo and sus.token %}
+        {% if con_caja_ia %}
+          {% set fecha_res = dia.fecha %}
+          {% set caja_id = "en-llano-" ~ (r.numero | replace("/", "-")) %}{% set tok = sus.token %}{% set numero = r.numero %}{% set en_llano = r.en_llano %}{% set volver_a = {"pagina": "actual" if todo else "aviso", "desde": desde or 0} %}
+          {% include "_en_llano.html" %}
+        {% endif %}
+        <div class="resolucion" id="{{ ancla }}-texto" data-plegar data-mas="{{ textos.RESOLUCION_LEER_ENTERA }}" data-menos="{{ textos.RESOLUCION_LEER_MENOS }}">{{ r.html|safe }}</div>
+        {% set fecha_copia = dia.fecha | fecha_corta %}
+        {{ copia.boton(ancla ~ "-texto",
+                       textos.RESOLUCION_ENCABEZADO.format(numero=r.numero, fecha=fecha_copia) if r.numero else textos.DIA_RESOLVIO_PAGINA_FECHA_SIN_NUMERO.format(fecha=fecha_copia),
+                       textos.COPIAR_NOMBRE_RESOLUCION.format(numero=r.numero) if r.numero else textos.COPIAR_NOMBRE_RESOLUCION_SIN_NUMERO.format(fecha=fecha_copia)) }}
+        {% if not con_caja_ia %}{% set llano = r.llano %}{% include "_formulas_llano.html" %}{% endif %}
+        {% set a = r.audiencia %}{% include "_audiencia.html" %}
+      {% elif r.res.estado == decreto.RESERVADO %}
+        <p class="aviso">{{ textos.DECRETO_RESERVADO }}</p>
+      {% elif r.res.estado == decreto.CAIDO %}
+        <p class="aviso">{{ textos.PJ_CAIDO_SIN_DATO }}</p>
+      {% else %}
+        <p class="aviso">{{ textos.RESOLUCION_NO_DISPONIBLE }}</p>
+      {% endif %}
+    </div>
+  {% endfor %}
+{% endfor %}

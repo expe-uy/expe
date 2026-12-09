@@ -57,7 +57,7 @@ CONTACTO = Direccion(
     donde="el User-Agent hacia el Poder Judicial y el mail a División Tecnología",
     reenvia_a="la casilla personal de quien opera expe, que no va en el repo",
     se_publica=False,
-    verificada_el=date(2026, 9, 13),
+    verificada_el=date(2026, 12, 8),
 )
 
 HOLA = Direccion(
@@ -67,7 +67,7 @@ HOLA = Direccion(
     reenvia_a="la casilla personal de quien opera expe, que no va en el repo",
     se_publica=True,
     # Se publica: tiene los MX de ImprovMX y el mail de prueba llega.
-    verificada_el=date(2026, 9, 13),
+    verificada_el=date(2026, 12, 8),
 )
 
 # Para los pedidos sobre datos personales: un pedido sobre los datos de alguien no puede caer mezclado con

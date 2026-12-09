@@ -77,7 +77,7 @@ OK = (200, {"ok": True, "result": {"message_id": 1}})
 
 def test_todo_mensaje_va_como_html_con_los_datos_escapados():
     s = SesionFalsa([OK])
-    mod_api.API(token="x", sesion=s).enviar(5, 'Tu alias "a<b&c"')
+    mod_api.API(token="x", sesion=s, dormir=lambda _: None).enviar(5, 'Tu alias "a<b&c"')
     assert s.enviados[0]["parse_mode"] == "HTML"
     assert s.enviados[0]["text"] == 'Tu alias "a&lt;b&amp;c"'
 
@@ -85,7 +85,7 @@ def test_todo_mensaje_va_como_html_con_los_datos_escapados():
 def test_si_telegram_rechaza_el_formato_sale_sin_marcas_y_se_cuenta():
     s = SesionFalsa([(400, {"ok": False, "description": "Bad Request: can't parse entities: unclosed tag"}), OK])
     contados = []
-    api = mod_api.API(token="x", sesion=s, al_degradar=lambda: contados.append(1))
+    api = mod_api.API(token="x", sesion=s, al_degradar=lambda: contados.append(1), dormir=lambda _: None)
     api.enviar(5, marcado.negrita("hola & chau"))
     assert len(s.enviados) == 2
     assert "parse_mode" not in s.enviados[1]
@@ -96,7 +96,7 @@ def test_si_telegram_rechaza_el_formato_sale_sin_marcas_y_se_cuenta():
 def test_otro_rechazo_no_se_disfraza_de_formato():
     s = SesionFalsa([(400, {"ok": False, "description": "Bad Request: chat not found"})])
     with pytest.raises(mod_api.TelegramError):
-        mod_api.API(token="x", sesion=s, al_degradar=lambda: None).enviar(5, "hola")
+        mod_api.API(token="x", sesion=s, al_degradar=lambda: None, dormir=lambda _: None).enviar(5, "hola")
     assert len(s.enviados) == 1
 
 

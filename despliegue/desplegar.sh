@@ -3,6 +3,7 @@
 #
 # sudo sh /opt/expe/despliegue/desplegar.sh [--con-textos] [--con-units]
 # [--migraciones-aplicadas] [--dependencias-instaladas] [--migrar] [--comprobar]
+# [--riesgo-bajo]
 #
 # SE CORRE EN EL SERVIDOR, con sudo (el usuario administrador del sistema, no un rol de Postgres). Hace los pasos
 # de despliegue/README.md y NO hace lo que ahí sigue siendo manual:
@@ -16,7 +17,7 @@
 # decisión); una unit BORRADA o RENOMBRADA frena siempre y se cambia a mano;
 # - Si toca TEXTOS DE USUARIO, frena salvo --con-textos: los textos se revisan
 # antes de llegarle a alguien;
-# - --comprobar evalúa solo el freno del catálogo de mutaciones y sale.
+# - --comprobar evalúa solo el freno (el CI verde sobre lo que se despliega) y sale.
 #
 # Anota el commit anterior en /var/lib/expe/desplegado-anterior, que es a donde
 # vuelve volver.sh, y termina mirando /salud: un despliegue sin 200 no terminó.
@@ -64,6 +65,7 @@ trap limpiar_al_salir EXIT
 # COPIA-LIMPIEZA-FIN
 ANTERIOR=/var/lib/expe/desplegado-anterior
 g() { sudo -u expe git -C "$REPO" -c safe.directory="$REPO" "$@"; }
+py_expe() { sudo -u expe "$REPO/.venv/bin/python" "$@"; }
 
 # ESTE SCRIPT SE RE-EJECUTA CON SU VERSIÓN NUEVA. El servidor corre el `desplegar.sh` que
 # está en /opt/expe, o sea el del despliegue ANTERIOR, y una opción que trae el despliegue nuevo (`--con-units`)
@@ -188,6 +190,7 @@ migraciones_aplicadas=no
 dependencias_instaladas=no
 migrar=no
 comprobar=no
+riesgo_bajo=no
 con_units=no
 units_nuevas=
 units_modificadas=
@@ -214,8 +217,10 @@ for arg in "$@"; do
         # después de aplicar, el freno de abajo le vuelve a preguntar. Sin esta
         # bandera, el freno (salida 3).
         --migrar) migrar=si ;;
-        # Solo mira el freno del catálogo: no despliega ni toca nada.
+        # Solo mira el freno: no despliega ni toca nada.
         --comprobar) comprobar=si ;;
+        # Además del CI, la lista de lo que no es de riesgo bajo (abajo, «RIESGO-BAJO»).
+        --riesgo-bajo) riesgo_bajo=si ;;
         *) echo "NO: opción desconocida: $arg" >&2; exit 2 ;;
     esac
 done
@@ -223,56 +228,63 @@ done
 g fetch -q --prune origin   # Ídem (ver arriba)
 antes=$(g rev-parse HEAD)
 nuevo=$(g rev-parse origin/main)
-# EL CATÁLOGO DE MUTACIONES TIENE QUE HABERSE SOSTENIDO. El catálogo
-# corre después de cada commit, en segundo plano, y publica su veredicto en origin: la rama
-# `catalogo-verde` es el último commit cuyo catálogo se sostuvo entero, y
-# `catalogo-rojo` existe mientras el último NO se sostuvo. **Este freno es lo que
-# impide que un commit con código se dé por bueno sin su catálogo.** Sin bandera:
-# una opción que lo saltee sería el --no-verify del despliegue. Volver atrás
-# (volver.sh) no pasa por acá.
-# CATALOGO-INICIO
-catalogo_frena() {
-    # El rojo frena solo si es de LO QUE SE DESPLIEGA: el commit
-    # de origin/main o un ancestro suyo. Un rojo de otra rama
-    # no es de este despliegue y solo se informa.
-    if g rev-parse -q --verify refs/remotes/origin/catalogo-rojo >/dev/null; then
-        # Un rojo que es ANCESTRO ESTRICTO de un `catalogo-verde` que es origin/main o ancestro suyo ya lo levantó el verde
-        # posterior (es lo que dice el mensaje de abajo). Un rojo en el mismo commit que el verde, en main o más nuevo que el verde, frena.
-        if g rev-parse -q --verify refs/remotes/origin/catalogo-verde >/dev/null \
-           && [ "$(g rev-parse origin/catalogo-rojo)" != "$(g rev-parse origin/catalogo-verde)" ] \
-           && g merge-base --is-ancestor origin/catalogo-rojo origin/catalogo-verde \
-           && g merge-base --is-ancestor origin/catalogo-verde origin/main; then
-            echo "aviso: origin/catalogo-rojo ($(g rev-parse --short origin/catalogo-rojo)) quedó atrás de un catálogo verde posterior ($(g rev-parse --short origin/catalogo-verde)) y no frena." >&2
-        elif g merge-base --is-ancestor origin/catalogo-rojo origin/main; then
-            echo "NO: el último catálogo de mutaciones NO se sostuvo (origin/catalogo-rojo en $(g rev-parse --short origin/catalogo-rojo))." >&2
-            echo "   Un catálogo verde posterior lo levanta (ver despliegue/README.md, «El freno del catálogo»)." >&2
-            return 1
-        else
-            echo "aviso: origin/catalogo-rojo ($(g rev-parse --short origin/catalogo-rojo)) es de otra rama y no frena este despliegue." >&2
-        fi
-    fi
-    if ! g rev-parse -q --verify refs/remotes/origin/catalogo-verde >/dev/null; then
-        echo "NO: ningún catálogo de mutaciones se sostuvo todavía (no existe origin/catalogo-verde)." >&2
+# EL FRENO ES EL CI: un comando, sin el catálogo de mutaciones adelante. Lo que se despliega tiene que
+# ser lo que el CI ya pasó en verde (`origin/ci-verde`, que el CI publica al pasar sobre main), salvo documentos de
+# `informes/`. Las mutaciones corren una vez por semana sobre lo grave y no frenan un despliegue. Lo que no cambia: el
+# respaldo antes de tocar nada, `volver.sh` (que no pasa por acá) y la negativa a desplegar con el PJ inventado prendido.
+# RIESGO-BAJO-INICIO
+# `--riesgo-bajo`: EN VEZ DEL CATÁLOGO, LA LISTA Y EL CI. Un cambio que no toca nada de `despliegue/riesgo_alto.txt`
+# (la base, el despliegue, las dependencias, las llaves y los topes, las firmas, los datos de personas, las
+# credenciales) sale con la suite y el CI en verde, sin esperar el catálogo, que corre igual después. Lo decide
+# `scripts/riesgo_bajo.py` de la versión que está corriendo, con la lista de esa versión: un cambio que toca la
+# lista toca `despliegue/` y se niega. El CI publica `ci-verde` en origin al pasar sobre main; un commit que el CI
+# no cubrió (salvo documentos de `informes/`, que no lo corren) se niega.
+riesgo_bajo_frena() {
+    if ! g cat-file -e "$1:scripts/riesgo_bajo.py" 2>/dev/null; then
+        echo "NO: la versión que corre no tiene scripts/riesgo_bajo.py; este despliegue va sin --riesgo-bajo." >&2
         return 1
     fi
-    if ! g merge-base --is-ancestor origin/catalogo-verde origin/main; then
-        echo "NO: origin/catalogo-verde no es ancestro de origin/main: lo que se despliega no desciende de lo verificado." >&2
+    if ! py_expe "$REPO/scripts/riesgo_bajo.py" "$1" "$2" >&2; then
+        echo "NO: no es de riesgo bajo (arriba, qué toca); va sin --riesgo-bajo." >&2
         return 1
     fi
-    sin_cubrir=$(g diff --name-only origin/catalogo-verde origin/main | grep -E '\.(py|html)$' || true)
-    if [ -n "$sin_cubrir" ]; then
-        echo "NO: hay código que el catálogo todavía no cubrió (sigue corriendo, o falló al publicar):" >&2
-        echo "$sin_cubrir" | sed 's/^/   /' >&2
-        echo "   Esperá a que origin/catalogo-verde llegue a origin/main." >&2
+    ci_frena "$2"
+}
+# El freno de todo despliegue: el CI pasó en verde sobre lo que se despliega.
+ci_frena() {
+    if ! g rev-parse -q --verify refs/remotes/origin/ci-verde >/dev/null; then
+        echo "NO: el CI no publicó ningún verde todavía (no existe origin/ci-verde)." >&2
+        return 1
+    fi
+    if ! g merge-base --is-ancestor origin/ci-verde "$1"; then
+        echo "NO: origin/ci-verde no es ancestro de lo que se despliega." >&2
+        return 1
+    fi
+    sin_ci=$(g diff --name-only origin/ci-verde "$1" | grep -v '^informes/' || true)
+    if [ -n "$sin_ci" ]; then
+        echo "NO: el CI todavía no pasó sobre lo que se despliega (sigue corriendo, o falló):" >&2
+        echo "$sin_ci" | sed 's/^/   /' >&2
         return 1
     fi
 }
-# CATALOGO-FIN
+# RIESGO-BAJO-FIN
+# El freno de este despliegue: el del CI, o con `--riesgo-bajo` además la lista de lo que no es de riesgo bajo.
+freno_del_despliegue() {
+    if [ "$riesgo_bajo" = si ]; then
+        riesgo_bajo_frena "$antes" "$nuevo"
+    else
+        ci_frena "$nuevo"
+    fi
+}
 # `--comprobar` EVALÚA SOLO EL FRENO y sale: sirve para ver, sin
-# desplegar nada, si el catálogo deja pasar lo que hay en origin/main.
+# desplegar nada, si el freno deja pasar lo que hay en origin/main.
 if [ "$comprobar" = si ]; then
-    if catalogo_frena; then
-        echo "el freno del catálogo deja pasar $(g rev-parse --short origin/main)"
+    if freno_del_despliegue; then
+        if [ "$riesgo_bajo" = si ]; then
+            echo "el freno de riesgo bajo deja pasar $(g rev-parse --short origin/main)"
+        else
+            echo "el freno del CI deja pasar $(g rev-parse --short origin/main)"
+        fi
         exit 0
     fi
     exit 9
@@ -281,7 +293,7 @@ if [ "$antes" = "$nuevo" ]; then
     echo "nada que desplegar: ya está en $(g rev-parse --short HEAD)"
     exit 0
 fi
-catalogo_frena || exit 9
+freno_del_despliegue || exit 9
 
 # CLAVE-INICIO
 # SIN `EXPE_CLAVE_FIRMAS` LA WEB NO ARRANCA (`firmas.py`): se cae de forma segura, pero se cae. Por eso se mira ACÁ, antes del
@@ -301,6 +313,15 @@ comprobar_clave_firmas() {
 }
 # CLAVE-FIN
 comprobar_clave_firmas || exit 10
+# PJ-INVENTADO-INICIO
+# EL PODER JUDICIAL INVENTADO NUNCA EN PRODUCCIÓN: `EXPE_PJ_INVENTADO` en el `.env` haría que el worker consulte
+# expedientes que no existen y avise de movimientos falsos. El código ya se niega con una base que no es de prueba; esto
+# frena antes de tocar nada. Se busca la clave, sin imprimir el archivo.
+if grep -q '^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}EXPE_PJ_INVENTADO' "$ENV_EXPE" 2>/dev/null; then
+    echo "NO: $ENV_EXPE tiene EXPE_PJ_INVENTADO; en producción no va. Sacala y volvé a correr." >&2
+    exit 11
+fi
+# PJ-INVENTADO-FIN
 # --migrar: EL RESPALDO, LAS MIGRACIONES QUE FALTAN, Y NADA MÁS.
 #
 # El procedimiento vive acá y en ningún otro lado, para que no haya dos respuestas:
@@ -615,7 +636,9 @@ if [ -n "$units_modificadas" ]; then
 fi
 systemctl restart expe-web expe-telegram || fallo_tras_el_merge "el reinicio de expe-web y expe-telegram"
 sleep 4
-systemctl is-active --quiet expe-web expe-telegram || fallo_tras_el_merge "el chequeo de que expe-web y expe-telegram quedaran activos"
+# DE A UNO: `is-active` con dos units sale con 0 si CUALQUIERA está activa, y con la web arriba un bot caído pasaba por sano.
+systemctl is-active --quiet expe-web || fallo_tras_el_merge "el chequeo de que expe-web quedara activo"
+systemctl is-active --quiet expe-telegram || fallo_tras_el_merge "el chequeo de que expe-telegram (el bot) quedara activo"
 # UN 200 NO ALCANZA: `/salud` contesta por el worker que atienda, y gunicorn
 # corre con --workers 2. La puerta pide hasta ver EL COMMIT NUEVO EN DOS
 # PIDS DISTINTOS, con tope de 5 minutos, y los pids los aprende de las

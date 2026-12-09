@@ -46,6 +46,7 @@ un dict de Python con comentarios no se compara.
 import json
 import pathlib
 from datetime import date, timedelta
+from urllib.parse import urlsplit
 
 import fechas
 import politicas
@@ -205,3 +206,166 @@ def para_mostrar(recurso, hoy=None):
         return None
     visible["bloques_vencidos"] = afuera
     return visible
+
+
+# --- La página /ayuda-gratuita -------------------------------------------------------------------------------------------
+#
+# La página se arma desde este directorio con la fuente al lado de cada recurso, y como nadie nuestro verificó ninguno (`verificado_en` en null), no presenta ninguno como verificado:
+# dice de dónde sale cada dato y cuándo lo copiamos. La vigencia por bloque de arriba (`para_mostrar`) se aplica antes que
+# todo lo de acá.
+#
+# Qué campo va y con qué rótulo, en este orden. Lo que no está en esta lista ni en `CAMPOS_QUE_NO_VAN` no se muestra, y el
+# test cruza las dos contra el archivo publicado: un campo nuevo del directorio pone el test en rojo en vez de quedar
+# afuera sin que nadie lo decida (14.3, un índice incompleto no falla: omite).
+CAMPOS_PAGINA = (
+    ("servicio", "Qué hace"),
+    ("cobertura", "Dónde atiende"),
+    ("materias", "Temas"),
+    ("excluye", "No atiende"),
+    ("requisitos", "Requisitos"),
+    ("direccion", "Dirección"),
+    ("direccion_nacional", "Oficina central"),
+    ("oficina", "Oficina"),
+    ("horario", "Horario"),
+    ("telefono", "Teléfono"),
+    ("contacto", "Teléfono"),
+    ("correos", "Correo"),
+    ("acceso", "Cómo pedir hora"),
+    ("agenda", "Cómo pedir hora"),
+    ("como_ubicar", "Cómo encontrarlo"),
+)
+# Las sedes de un recurso, cada una con su nombre y sus datos.
+CAMPOS_SEDE_NOMBRE = ("barrio", "municipio", "lugar", "tema", "nombre")
+CAMPOS_SEDE = (
+    ("direccion", "Dirección"),
+    ("horario", "Horario"),
+    ("telefono", "Teléfono"),
+    ("contacto", "Contacto"),
+    ("primera_vez", "La primera vez"),
+    ("modalidad", "Cómo se atiende"),
+    ("requisitos", "Requisitos"),
+)
+CAMPOS_CON_SEDES = ("sedes", "sedes_montevideo")
+# Lo que está en el directorio y no va a la página, cada uno con su motivo.
+CAMPOS_QUE_NO_VAN = {
+    "id": "es nuestro, no de la persona",
+    "nombre": "va como título del recurso",
+    "tipo": "una categoría nuestra; el grupo de la página ya la dice",
+    "fuente_url": "va aparte, como la fuente del recurso",
+    "verificado_en": "nadie nuestro verificó ninguno: la página lo dice una vez, arriba",
+    "personas": "los nombres de los funcionarios no hacen falta para ir a la oficina y son lo que primero envejece",
+    "nota": "son notas de quien armó el directorio («el agente debe confirmar…»), no para la persona",
+    "periodo": "es el semestre de un servicio, y el único que hay ya terminó",
+    "estudios_fundadores": "de la fundación, que no atiende al público",
+    "enfoque": "de la fundación, que no atiende al público",
+    "como_llegan_los_casos": "de la fundación, que no atiende al público",
+}
+CAMPOS_SEDE_QUE_NO_VAN = {
+    "fuente": "va con las fuentes del recurso",
+    "fechas_2026": "fechas de un semestre que ya terminó",
+}
+# Recursos enteros que no van, con su motivo. Mandar a alguien a una puerta que no lo va a atender es peor que no
+# nombrarla (el comentario de `textos.PIE_PAGINA`).
+RECURSOS_QUE_NO_VAN = {
+    "fundacion-pro-bono-uy": "no atiende al público directamente; su propia ficha dice que se llega por una ONG",
+    "ucu-clinica-juridica": "atendía hasta el 3 de noviembre de 2026 y el directorio no dice cuándo vuelve",
+}
+# Un dato de un recurso que no va, con su motivo.
+DATOS_QUE_NO_VAN = {
+    ("fder-udelar-consultorio-central", "agenda"):
+        "la dirección de la agenda no parece real",
+    ("defensoria-de-oficio-de-maldonado-maldonado", "direccion"):
+        "dice «Defensor Público de la Cap. RESERVADO», que no es una dirección",
+}
+# Los grupos de la página, en orden, por el comienzo del id. El último no tiene comienzo: junta el resto, así que ningún
+# recurso queda afuera por no tener grupo.
+GRUPOS = (
+    ("defensoria", ("defensoria-publica", "defensoria-de-", "dinadef")),
+    ("consultorios", ("fder-", "ced-", "ucu-", "claeh-")),
+    ("mediacion", ("pj-centros-mediacion", "centro-de-mediacion-")),
+    ("otros", ()),
+)
+
+
+def _grupo(recurso):
+    ident = str(recurso.get("id") or "")
+    for clave, comienzos in GRUPOS:
+        if not comienzos or ident.startswith(comienzos):
+            return clave
+
+
+def _texto(valor):
+    """Un valor del directorio como texto de una línea: las listas, separadas por coma. Vacío si no hay nada."""
+    if isinstance(valor, (list, tuple)):
+        return ", ".join(str(v).strip() for v in valor if str(v).strip())
+    return str(valor).strip() if valor else ""
+
+
+def _fuentes(recurso):
+    """`(sitio, dirección)` de cada página https de donde sale el recurso, sin repetir: las suyas y las de sus sedes."""
+    crudo = recurso.get("fuente_url")
+    urls = list(crudo) if isinstance(crudo, list) else [crudo]
+    for campo in CAMPOS_CON_SEDES:
+        for sede in recurso.get(campo) or ():
+            if isinstance(sede, dict):
+                urls.append(sede.get("fuente"))
+    vistos, salida = set(), []
+    for url in urls:
+        if isinstance(url, str) and url.startswith("https://") and url not in vistos:
+            vistos.add(url)
+            sitio = (urlsplit(url).hostname or "").removeprefix("www.")
+            if sitio:
+                salida.append((sitio, url))
+    return salida
+
+
+def _sedes(recurso):
+    salida = []
+    for campo in CAMPOS_CON_SEDES:
+        for sede in recurso.get(campo) or ():
+            if not isinstance(sede, dict):
+                continue
+            nombre = next((_texto(sede.get(c)) for c in CAMPOS_SEDE_NOMBRE if _texto(sede.get(c))), "")
+            datos = [(rotulo, _texto(sede.get(c))) for c, rotulo in CAMPOS_SEDE if _texto(sede.get(c))]
+            if datos:
+                salida.append({"nombre": nombre, "datos": datos})
+    return salida
+
+
+def para_la_pagina(recursos, hoy=None):
+    """Los recursos de /ayuda-gratuita por grupo: `[(grupo, [recurso de la página])]`, sin grupos vacíos.
+
+    Cada recurso de la página es `{"id", "nombre", "datos": [(rótulo, texto)], "sedes", "fuentes"}`. Primero la vigencia
+    (`para_mostrar`), después lo que no va. Un recurso sin ninguna forma de llegar (ni dirección, ni teléfono, ni correo,
+    ni sede) no entra: un nombre solo no le sirve a nadie y ocuparía lugar como si fuera una puerta.
+    """
+    por_grupo = {clave: [] for clave, _ in GRUPOS}
+    for crudo in recursos or ():
+        if not isinstance(crudo, dict) or crudo.get("id") in RECURSOS_QUE_NO_VAN:
+            continue
+        recurso = para_mostrar(crudo, hoy)
+        if recurso is None:
+            continue
+        recurso = {k: v for k, v in recurso.items() if (recurso.get("id"), k) not in DATOS_QUE_NO_VAN}
+        sedes = _sedes(recurso)
+        if not sedes and not any(_texto(recurso.get(c)) for c in CAMPOS[CONTACTO] if c not in CAMPOS_CON_SEDES):
+            continue
+        datos = [(rotulo, _texto(recurso.get(c))) for c, rotulo in CAMPOS_PAGINA if _texto(recurso.get(c))]
+        por_grupo[_grupo(recurso)].append({
+            "id": recurso.get("id"), "nombre": _texto(recurso.get("nombre")),
+            "datos": datos, "sedes": sedes, "fuentes": _fuentes(recurso)})
+    return [(clave, por_grupo[clave]) for clave, _ in GRUPOS if por_grupo[clave]]
+
+
+def copiado_el(ruta=None):
+    """El día en que se copió el directorio de sus fuentes (`_meta.copiado_el`), o `None` si no está o no se lee.
+
+    Es la fecha que la página da como la de la fuente: no es una verificación nuestra (esa va por bloque, arriba), es el
+    día en que `scripts/publicar_recursos.py` armó el archivo con lo que publicaban las fuentes.
+    """
+    ruta = pathlib.Path(ruta) if ruta else ARCHIVO
+    try:
+        meta = json.loads(ruta.read_text(encoding="utf-8")).get("_meta") or {}
+        return date.fromisoformat(meta["copiado_el"])
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError, AttributeError, KeyError, TypeError, ValueError):
+        return None

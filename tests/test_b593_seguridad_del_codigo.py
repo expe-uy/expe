@@ -102,6 +102,20 @@ def test_un_post_del_propio_sitio_o_de_un_cliente_viejo_pasa_igual_que_antes(mon
         assert cliente.post(ruta, data={"iue": IUE, "desde": "0"}, headers=cabeceras).status_code != 403, (ruta, cabeceras)
 
 
+def test_ninguna_ruta_post_acepta_un_origen_ajeno(montar, abierta):
+    """B1017: recorre las reglas de la app; cada una que acepta POST (de cualquier blueprint) da 403 con `Sec-Fetch-Site` ajeno, con `Origin` ajeno y con `Origin: null`,
+    y con el origen propio no da 403. Una ruta POST nueva queda cubierta sola."""
+    cliente, *_ = montar()
+    cliente.application.config["PROPAGATE_EXCEPTIONS"] = False  # el repo falso no tiene todo: un 500 con el origen propio sirve, solo no puede ser 403
+    rutas = [re.sub(r"<[^>]+>", "x", r.rule) for r in cliente.application.url_map.iter_rules() if "POST" in r.methods]
+    assert len(rutas) >= 10 and "/contacto" in rutas and "/alta" in rutas, rutas
+    for ruta in rutas:
+        for cabeceras in ({"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"}, {"Origin": "https://otro.example"}, {"Origin": "null"}):
+            assert cliente.post(ruta, data={}, headers=cabeceras).status_code == 403, (ruta, cabeceras)
+        for cabeceras in ({}, {"Sec-Fetch-Site": "same-origin"}, {"Origin": "http://localhost"}):
+            assert cliente.post(ruta, data={}, headers=cabeceras).status_code != 403, (ruta, cabeceras)
+
+
 def test_un_get_nunca_se_rechaza_por_el_origen(montar, abierta):
     cliente, *_ = montar()
     assert cliente.get("/alta", headers={"Origin": "https://otro.example", "Sec-Fetch-Site": "cross-site"}).status_code == 200

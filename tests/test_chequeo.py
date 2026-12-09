@@ -6,6 +6,7 @@ nada que R1 y R2 prohíben persistir, y que el filtrado por nivel llegue
 efectivamente hasta la cola de envío.
 """
 
+from worker import reglas
 from datetime import date, datetime
 
 import dobles
@@ -24,7 +25,7 @@ TEXTO_DECRETO = "Montevideo, 4 de Febrero de 2010. Como pide, cumplase.-"
 HOY = date(2026, 9, 8)
 
 
-def respuesta(movimientos, estado=chequeo.ESTADO_OK):
+def respuesta(movimientos, estado=reglas.ESTADO_OK):
     """Respuesta del WS con la forma que devuelve `parsear_iue`."""
     return {
         "estado": estado,
@@ -137,7 +138,7 @@ def entorno(monkeypatch):
 # `historial_cargado_at` con valor: es un expediente que YA se chequeó antes,
 # que es el caso normal. La primera corrida se prueba aparte.
 EXP = {"id": 7, "iue": "999-99999/2099", "iue_original": "999-99999/2099",
-       "estado": chequeo.ESTADO_OK, "fallos": 0, "estado_avisado_at": None,
+       "estado": reglas.ESTADO_OK, "fallos": 0, "estado_avisado_at": None,
        "ultimo_chequeo_at": datetime(2026, 9, 7, 8, 0),
        "historial_cargado_at": datetime(2026, 9, 7, 8, 0)}
 
@@ -249,7 +250,7 @@ def test_sin_movimientos_nuevos_no_encola(entorno):
 
 # --- estados que no son DATOS DEL EXPEDIENTE --------------------------------
 
-@pytest.mark.parametrize("estado", [chequeo.ESTADO_RESERVA, chequeo.ESTADO_NO_ESTA])
+@pytest.mark.parametrize("estado", [reglas.ESTADO_RESERVA, reglas.ESTADO_NO_ESTA])
 def test_estado_sin_datos_registra_y_no_guarda_movimientos(entorno, estado):
     conn, repo, poner = entorno
     _con_destino(repo, MAS)
@@ -272,7 +273,7 @@ def test_estado_sin_datos_registra_y_no_guarda_movimientos(entorno, estado):
 def test_el_expediente_que_desaparece_encola_el_aviso(entorno):
     conn, repo, poner = entorno
     _con_destino(repo, MAS)
-    poner(respuesta([], estado=chequeo.ESTADO_NO_ESTA))
+    poner(respuesta([], estado=reglas.ESTADO_NO_ESTA))
 
     resultado = chequeo.procesar(conn, None, EXP, HOY)
 
@@ -285,7 +286,7 @@ def test_el_expediente_que_desaparece_no_se_da_de_baja(entorno):
     Darlo de baja convertiría una limitación nuestra en una pérdida suya."""
     conn, repo, poner = entorno
     _con_destino(repo, MAS)
-    poner(respuesta([], estado=chequeo.ESTADO_NO_ESTA))
+    poner(respuesta([], estado=reglas.ESTADO_NO_ESTA))
 
     chequeo.procesar(conn, None, EXP, HOY)
 
@@ -297,7 +298,7 @@ def test_la_desaparicion_avisa_una_sola_vez(entorno):
     """Sin el candado saldría en cada corrida: dos veces por día hábil."""
     conn, repo, poner = entorno
     _con_destino(repo, MAS)
-    poner(respuesta([], estado=chequeo.ESTADO_NO_ESTA))
+    poner(respuesta([], estado=reglas.ESTADO_NO_ESTA))
     ya_avisado = dict(EXP, estado_avisado_at=datetime(2026, 9, 8, 8, 0))
 
     resultado = chequeo.procesar(conn, None, ya_avisado, HOY)
@@ -309,7 +310,7 @@ def test_la_desaparicion_avisa_una_sola_vez(entorno):
 def test_avisar_marca_el_candado_en_la_misma_transaccion(entorno):
     conn, repo, poner = entorno
     _con_destino(repo, MAS)
-    poner(respuesta([], estado=chequeo.ESTADO_NO_ESTA))
+    poner(respuesta([], estado=reglas.ESTADO_NO_ESTA))
 
     chequeo.procesar(conn, None, EXP, HOY)
 
@@ -321,7 +322,7 @@ def test_sin_destinos_entregables_igual_marca_el_candado(entorno):
     marca, el worker mira la misma lista vacía dos veces por día para
     siempre."""
     conn, repo, poner = entorno
-    poner(respuesta([], estado=chequeo.ESTADO_NO_ESTA))
+    poner(respuesta([], estado=reglas.ESTADO_NO_ESTA))
 
     chequeo.procesar(conn, None, EXP, HOY)
 
@@ -335,7 +336,7 @@ def test_la_reserva_avisa_con_su_propio_motivo(entorno):
     desaparición sería afirmar algo falso."""
     conn, repo, poner = entorno
     _con_destino(repo, MAS)
-    poner(respuesta([], estado=chequeo.ESTADO_RESERVA))
+    poner(respuesta([], estado=reglas.ESTADO_RESERVA))
 
     resultado = chequeo.procesar(conn, None, EXP, HOY)
 
@@ -347,7 +348,7 @@ def test_la_reserva_avisa_con_su_propio_motivo(entorno):
 def test_la_reserva_tambien_avisa_una_sola_vez(entorno):
     conn, repo, poner = entorno
     _con_destino(repo, MAS)
-    poner(respuesta([], estado=chequeo.ESTADO_RESERVA))
+    poner(respuesta([], estado=reglas.ESTADO_RESERVA))
     ya_avisado = dict(EXP, estado_avisado_at=datetime(2026, 9, 8, 8, 0))
 
     assert chequeo.procesar(conn, None, ya_avisado, HOY)["dejo_de_verse"] == 0
@@ -356,17 +357,17 @@ def test_la_reserva_tambien_avisa_una_sola_vez(entorno):
 
 def test_los_dos_estados_no_comparten_texto(entorno):
     """La garantía que separa los dos motivos: cada estado tiene el suyo."""
-    assert (chequeo.MOTIVO_POR_ESTADO[chequeo.ESTADO_NO_ESTA]
-            != chequeo.MOTIVO_POR_ESTADO[chequeo.ESTADO_RESERVA])
-    assert set(chequeo.MOTIVO_POR_ESTADO) == {chequeo.ESTADO_NO_ESTA,
-                                              chequeo.ESTADO_RESERVA}
+    assert (chequeo.MOTIVO_POR_ESTADO[reglas.ESTADO_NO_ESTA]
+            != chequeo.MOTIVO_POR_ESTADO[reglas.ESTADO_RESERVA])
+    assert set(chequeo.MOTIVO_POR_ESTADO) == {reglas.ESTADO_NO_ESTA,
+                                              reglas.ESTADO_RESERVA}
 
 
 def test_un_estado_no_visible_no_limpia_el_candado(entorno):
     """El candado se limpia cuando el expediente vuelve a ser visible, no
     cuando cambia de un estado ilegible a otro."""
     conn, repo, poner = entorno
-    poner(respuesta([], estado=chequeo.ESTADO_NO_ESTA))
+    poner(respuesta([], estado=reglas.ESTADO_NO_ESTA))
 
     chequeo.procesar(conn, None, EXP, HOY)
 
@@ -379,7 +380,7 @@ def test_cuando_vuelve_a_aparecer_se_limpia_el_candado(entorno):
     conn, repo, poner = entorno
     poner(respuesta([mov("03/09/2026", "Decreto", "123/2026")]))
 
-    chequeo.procesar(conn, None, dict(EXP, estado=chequeo.ESTADO_NO_ESTA), HOY)
+    chequeo.procesar(conn, None, dict(EXP, estado=reglas.ESTADO_NO_ESTA), HOY)
 
     assert repo.visible is True
 
@@ -469,7 +470,7 @@ def test_guarda_sede_del_movimiento_mas_reciente_y_fecha_maxima(entorno):
     chequeo.procesar(conn, None, EXP, HOY)
 
     _, estado, sede, ultimo_mov, iue_original = _args(repo, "actualizar_expediente")
-    assert estado == chequeo.ESTADO_OK
+    assert estado == reglas.ESTADO_OK
     assert sede == "Jdo.Ldo. Ejemplo 2ºT"
     assert ultimo_mov == date(2026, 9, 3)
     assert iue_original == "999-99999/2099"
@@ -611,7 +612,7 @@ def test_toda_consulta_sin_datos_se_cuenta(entorno):
     """La métrica que faltaba. La normalización cubre lo que previmos; el
     conteo cubre lo que no."""
     conn, repo, poner = entorno
-    poner(respuesta([], estado=chequeo.ESTADO_NO_ESTA))
+    poner(respuesta([], estado=reglas.ESTADO_NO_ESTA))
 
     chequeo.procesar(conn, None, EXP, HOY)
 
@@ -819,7 +820,7 @@ def test_una_lectura_no_cuenta_como_chequeo_del_worker(entorno):
     """Sumadas, los segundos por expediente del resumen salían más bajos que
     los reales: el tiempo medido es solo del worker (sección 14.5)."""
     conn, repo, poner = entorno
-    poner(respuesta([], estado=chequeo.ESTADO_NO_ESTA))
+    poner(respuesta([], estado=reglas.ESTADO_NO_ESTA))
     chequeo.procesar(conn, None, EXP, HOY, penalizar=False)
     claves = [k for k, _ in conn.contados]
     assert metricas.LECTURAS_PJ in claves

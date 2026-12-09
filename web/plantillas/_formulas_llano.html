@@ -1,0 +1,15 @@
+{# Qué quieren decir las fórmulas frecuentes que trae esta resolución, en llano (`formulas_llano.encontrar`).
+   Debajo del texto y nunca arriba: si una frase no le cabe al caso, el único que puede darse cuenta es quien leyó el
+   original. Sin fórmulas conocidas, no hay caja. #}
+{% if llano %}
+  <div class="llano">
+    <h3 class="llano__titulo">{{ textos.FORMULAS_LLANO_ENCABEZADO }}</h3>
+    <dl>
+      {% for formula, frase in llano %}
+        <dt>{{ formula }}</dt>
+        <dd>{{ frase }}</dd>
+      {% endfor %}
+    </dl>
+    <p class="llano__nota">{{ textos.FORMULAS_LLANO_NOTA }}</p>
+  </div>
+{% endif %}

@@ -36,7 +36,7 @@ def test_sin_la_variable_la_ventana_es_la_de_produccion():
     meses, dias, archivo = r.stdout.splitlines()[0].split()
     assert int(meses) == 12 and int(dias) == 12 * 365 // 12
     assert int(archivo) == 12, "el archivo guarda doce y la búsqueda mira los mismos"
-    assert "de los últimos doce meses" in r.stdout
+    assert "del último año" in r.stdout   # B906: doce meses se dicen «del último año»
 
 
 def test_un_mes_con_base_de_prueba_y_el_texto_lo_dice():

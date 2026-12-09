@@ -11,9 +11,10 @@ a expe.com.uy no puede ser el alta. Sin eso no se manda el Correo 1.
 LO QUE ESTE ARCHIVO NO PUEDE VERIFICAR, y por eso la portada se aprueba
 mirándola: que se vea bien (14.3, lo visual no se aprueba leyendo). Acá está lo
 que sí se puede afirmar: qué piezas tiene, que no tiene las que no queremos,
-que no depende de JavaScript y que el negro no cambia con el tema.
+que no depende de JavaScript y que sigue el tema del navegador (clara desde B977).
 """
 
+import _base_css
 import pytest
 
 import json
@@ -32,7 +33,7 @@ RAIZ = pathlib.Path(__file__).resolve().parents[1]
 def _html(cliente):
     r = cliente.get("/")
     assert r.status_code == 200, "la raíz sigue sin llevar a ningún lado"
-    return r.get_data(as_text=True)
+    return _base_css.con_hojas(cliente, r.get_data(as_text=True))
 
 
 def test_la_portada_es_una_pagina_y_no_una_redireccion(montar):
@@ -102,7 +103,7 @@ def test_lleva_solo_a_las_preguntas_frecuentes_y_el_bot_dice_proximamente(montar
     assert textos.PORTADA_PROXIMAMENTE in cuerpo
     destinos = set(re.findall(r'href="([^"]+)"', cuerpo))
     # B620: la barra lleva «Preguntas frecuentes», «Sobre expe» y «Contacto»; el pie ya no lleva el enlace a las preguntas frecuentes.
-    assert destinos == {"/", "#como", "/faqs", "/sobre-expe", "/contacto", "/privacidad"}, destinos  # B636: «Privacidad» en el pie
+    assert destinos == {"/", "#como", "/faqs", "/sobre-expe", "/contacto", "/privacidad", "/terminos", "#contenido"}, destinos  # B1232: «Saltar al contenido»; B636: «Privacidad» en el pie; B697: «Términos de uso» al lado
     assert not destinos & {"/como-ver-un-expediente", "/edictos"}
 
 
@@ -129,26 +130,30 @@ def test_la_portada_solo_registra_el_service_worker(montar):
     cuerpo = cuerpo[cuerpo.index("<body"):]
     # B319: un solo script propio, el que registra el service worker.
     # B626: y el del menú de la barra (`menu.js`), que está en todas las páginas.
-    assert re.findall(r"<script[^>]*>", cuerpo) == ['<script src="/static/registro.js" defer>', '<script src="/static/menu.js" defer>']
+    assert re.findall(r"<script[^>]*>", re.sub(r"\?v=[0-9a-f]{10}", "", cuerpo)) == ['<script src="/static/registro.js" defer>', '<script src="/static/menu.js" defer>']
     assert "onclick" not in cuerpo
     assert "connect-src" not in r.headers.get("Content-Security-Policy", "")
 
 
-def test_es_negra_siempre_y_no_sigue_el_tema_del_navegador(montar):
-    """LA ÚNICA PÁGINA DEL SITIO QUE NO SIGUE EL TEMA, y por eso tiene test: si
-    alguien la "arregla" para que se adapte, deshace una decisión.
+def test_es_clara_como_el_resto_y_sigue_el_tema_del_navegador(montar):
+    """B977 (respuesta 3 = A de B973): la portada deja de ser negra siempre y sigue el tema del
+    navegador, como el resto del sitio. Reemplaza a `test_es_negra_siempre_y_no_sigue_el_tema_del_navegador`.
 
-    Se verifica por lo que la hace independiente del tema: el cuerpo lleva su
-    clase, y esa clase redefine los tokens con su propio negro en vez de
-    heredar los de `:root`, que son los que la media query cambia.
-    """
+    Se verifica por lo que la hacía independiente del tema: el bloque de la portada ya no redefine los tokens de color
+    que cambia la media query ni fija `color-scheme`, y el CSS de la portada no escribe colores sueltos salvo el hover
+    del botón principal, que es el mismo en los dos temas porque el botón lo es. El efecto (fondo crema en claro, el
+    oscuro del sitio en oscuro) lo mide `scripts/captura_b977.py` en el navegador."""
     cliente, *_ = montar()
     html = _html(cliente)
     assert 'class="portada"' in html
     bloque = html[html.index("body.portada {"):]
     bloque = bloque[:bloque.index("}")]
-    assert "--fondo: #000000;" in bloque
-    assert "color-scheme: dark;" in bloque
+    for token in ("--fondo:", "--texto:", "--texto-2:", "--acento:", "--borde:", "color-scheme"):
+        assert token not in bloque, token
+    css = html[html.index("body.portada {"):html.index("body.portada * { transition")]
+    sueltos = set(re.findall(r"#[0-9a-fA-F]{6}\b", css))
+    assert sueltos == {"#f0d27f"}, sueltos
+    assert "html:has(body.portada)" not in html
 
 
 def test_el_isologo_esta_escrito_en_un_solo_lugar(montar):
@@ -177,28 +182,31 @@ def test_lo_unico_que_se_toca_se_toca_con_el_pulgar_y_proximamente_es_un_boton_a
     assert boton, "«Próximamente» tiene que ser un <button>"
     etiqueta = boton.group(0)
     assert 'aria-disabled="true"' in etiqueta and "href" not in etiqueta and 'type="button"' in etiqueta
-    # B653: el botón de la portada es el único de la web (40 px), sin medida propia en angosto
+    # B653: el botón de la portada es el único de la web (42 px desde B765), sin medida propia en angosto
     assert "min-height: 2.75rem" in html[html.index(".px-nav__enlace {"):].split("}")[0]
     assert "min-height: 2.75rem" in html[html.index(".px-pie__nav a {"):].split("}")[0]
 
 
 
-def test_los_seis_puntos_son_tarjetas_abiertas_con_el_texto_del_responsable(montar):
-    """B603 (el responsable, 31/10/2026): los puntos de «¿Por qué expe?» son SEIS TARJETAS ABIERTAS, sin desplegables, con el texto
-    literal de `textos.PORTADA_PUNTOS`. LOS VALORES SE ESCRIBEN ACÁ y no se leen de `textos` (14.3)."""
+def test_los_cuatro_puntos_son_una_lista_abierta_con_el_texto_del_responsable(montar):
+    """B603 (el responsable, 31/10/2026): los puntos de «¿Por qué expe?» van abiertos, sin desplegables, con el texto literal
+    de `textos.PORTADA_PUNTOS`. B977 (B973, P1 y respuesta 3 = A): son CUATRO, en una lista y sin tarjetas; salieron
+    «Privacidad desde el diseño» (repetía la línea de debajo de los botones) y «Multicanal y accesible» (repetía el paso 2).
+    LOS VALORES SE ESCRIBEN ACÁ y no se leen de `textos` (14.3)."""
     cuerpo = _html(montar()[0])
-    items = re.findall(r'<article class="px-punto">.*?<h3 class="px-h3">(.*?)</h3>\s*<p>(.*?)</p>\s*</article>', cuerpo, re.S)
+    items = re.findall(r'<li class="px-punto">.*?<h3 class="px-h3">(.*?)</h3><p>(.*?)</p></div>\s*</li>', cuerpo, re.S)
     assert [r for r, _ in items] == [
-        "Alertas automáticas", "Cero jerga técnica", "Privacidad desde el diseño",
-        "Multicanal y accesible", "Audiencias y calendario", "Proyecto independiente y sin fines de lucro"]
+        "Te avisamos solos", "Cero jerga técnica", "Audiencias y calendario", "Proyecto independiente y sin fines de lucro"]
+    assert '<ul class="px-puntos">' in cuerpo and "<article" not in cuerpo, "una lista, no tarjetas"
     # Con el código sin publicar (`EXPE_CODIGO_PUBLICADO` apagado); prendido, el título es el de `textos._textos_codigo`.
     assert "<details" not in cuerpo
     frases = [f for _, f in items]
     assert all(f[0].isupper() for f in frases), "empiezan con mayúscula"
     assert "últimos 12 meses" in frases[0], "el número sale de la constante del archivo"
-    assert frases[2] == textos.PRIVACIDAD_FRASE          # B597: la frase de B587 con su plazo, de la constante
+    assert textos.PORTADA_PRIVACIDAD in cuerpo, "B977: lo de la privacidad lo dice la línea de debajo de los botones"
+    assert textos.PRIVACIDAD_FRASE not in " ".join(cuerpo.split())
     assert "Solo guardamos" not in cuerpo, "la segunda oración de «Privacidad» salió"
-    assert cuerpo.count('aria-hidden="true"><svg viewBox="0 0 24 24"') == 6, "los íconos son decoración"
+    assert cuerpo.count('aria-hidden="true"><svg viewBox="0 0 24 24"') == 4, "los íconos son decoración"
 
 
 
@@ -206,12 +214,12 @@ def test_el_titulo_por_que_expe_va_despues_de_como_funciona_y_antes_de_las_tarje
     """B603: `h2` «¿Por qué expe?» exacto, después de «Cómo funciona» y antes de la primera tarjeta."""
     cuerpo = _html(montar()[0])
     assert '<h2 id="porque" class="px-h2">¿Por qué expe?</h2>' in cuerpo
-    assert cuerpo.index('id="como"') < cuerpo.index('id="porque"') < cuerpo.index('<article class="px-punto">')
+    assert cuerpo.index('id="como"') < cuerpo.index('id="porque"') < cuerpo.index('<li class="px-punto">')
 
 
 
 def test_el_boton_de_la_portada_es_el_unico_de_la_web(montar):
-    """B653 REHECHA (el responsable, 11/11/2026): el botón de la portada es el MISMO que el del resto de la web (maqueta aprobada): 40 px, 16 px de relleno, esquinas de 8 px, letra de 16 px en
+    """B653 REHECHA (el responsable, 11/11/2026): el botón de la portada es el MISMO que el del resto de la web (maqueta aprobada): 42 px desde B765, 16 px de relleno, esquinas de 8 px, letra de 16 px en
     seminegrita; el principal con los tokens del botón único y el secundario con borde de 1,5 px."""
     html = _html(montar()[0])
     boton = html[html.index(".px-boton {"):].split("}")[0]
@@ -224,11 +232,12 @@ def test_el_boton_de_la_portada_es_el_unico_de_la_web(montar):
 
 def test_el_acento_de_la_portada_es_el_de_las_faq(montar):
     """25/10/2026 (el responsable): el amarillo de la portada es el MISMO token que el de los títulos de las FAQ (`--acento`), no otro
-    hex: la portada solo redefine el valor del token, y el botón principal lo usa."""
+    hex. Desde B977 la portada ni siquiera redefine su valor: usa el de `:root`, que cambia con el tema."""
     html = _html(montar()[0])
-    estilo = open(RAIZ / "web" / "plantillas" / "base.html", encoding="utf8").read()
+    estilo = _base_css.leer(RAIZ / "web" / "plantillas" / "base.html")
     assert "color: var(--acento)" in re.search(r"\.faq-grupo \{[^}]*\}", estilo).group(0)
-    assert "--acento: #e8c46a;" in html[html.index("body.portada {"):].split("}")[0]
+    assert "--acento:" not in html[html.index("body.portada {"):].split("}")[0]
+    assert "color: var(--acento)" in re.search(r"\.px-sobre \{[^}]*\}", html).group(0)
     # (el botón principal ya no usa `--acento` sino los tokens del botón único: B653)
 
 
@@ -236,8 +245,9 @@ def test_el_acento_de_la_portada_es_el_de_las_faq(montar):
 @pytest.mark.usefixtures("llaves_apagadas")
 def test_con_las_puertas_prendidas_no_hay_proximamente_y_los_dos_botones_van_juntos(montar, monkeypatch):
     """B603 (el responsable, 31/10/2026): con la web prendida desaparece «Próximamente» y quedan los DOS botones, «Seguir un
-    expediente» (lleno) y «Buscar un edicto» (borde), arriba y, repetidos, en el cierre, donde el segundo dice «Vigilar
-    edictos». LOS TEXTOS SE ESCRIBEN ACÁ (14.3)."""
+    expediente» (lleno) y «Buscar un edicto» (borde), arriba y, repetidos, en el cierre. B977 (B973,
+    respuesta 3 = A): el de edictos lleva el MISMO nombre en el cierre; antes decía «Vigilar edictos». LOS TEXTOS SE
+    ESCRIBEN ACÁ (14.3)."""
     cliente, *_ = montar()
     apagada = cliente.get("/").get_data(as_text=True)
     assert textos.PORTADA_PROXIMAMENTE in apagada
@@ -250,20 +260,24 @@ def test_con_las_puertas_prendidas_no_hay_proximamente_y_los_dos_botones_van_jun
     assert len(filas) == 2
     pares = [re.findall(r'<a class="px-boton (px-boton--(?:pri|sec))" href="([^"]+)">([^<]+)</a>', f) for f in filas]
     assert pares[0] == [("px-boton--pri", "/alta", "Seguir un expediente"), ("px-boton--sec", "/edictos/alta", "Buscar un edicto")]
-    assert pares[1] == [("px-boton--pri", "/alta", "Seguir un expediente"), ("px-boton--sec", "/edictos/alta", "Vigilar edictos")]
+    assert pares[1] == [("px-boton--pri", "/alta", "Seguir un expediente"), ("px-boton--sec", "/edictos/alta", "Buscar un edicto")]
+    assert "Vigilar edictos" not in cuerpo
 
 
 def test_la_portada_y_la_pregunta_frecuente_dicen_lo_mismo_de_lo_que_guardamos(montar):
-    """B479: la frase de privacidad sale de UNA constante (14.4) y la oración vieja no queda en ningún texto."""
+    """B479: la frase de privacidad sale de UNA constante (14.4) y la oración vieja no queda en ningún texto. B977: la
+    portada ya no lleva la frase entera en un punto; lo dice la línea de debajo de los botones, que empieza igual."""
     frase = ("No guardamos los nombres de las partes ni el texto de las resoluciones. Solo si una conexión choca con los límites de búsqueda, "
              f"guardamos cifrado lo que buscó, por {politicas.ATAQUES_DIAS_DE_VIDA} días y para frenar abusos.")
     cliente, *_ = montar()
     assert textos.PRIVACIDAD_FRASE == frase
-    assert frase in " ".join(cliente.get("/").get_data(as_text=True).split())
+    portada = " ".join(cliente.get("/").get_data(as_text=True).split())
+    assert textos.PORTADA_PRIVACIDAD in portada
+    assert textos.PORTADA_PRIVACIDAD.startswith("No guardamos los nombres de las partes ni el texto de las resoluciones")
     pregunta = next(r for p, r in textos.FAQ if p == "¿Hay personas leyendo mi expediente o guardando mis datos?")
     assert frase in " ".join(pregunta.split())
     assert "No almacenamos nombres de las partes" not in " ".join(pregunta.split()), "la frase vieja no queda en ningún texto"
-    assert " ".join(textos.PORTADA_PUNTOS[2][1].split()) == textos.PRIVACIDAD_FRASE, "el punto de la portada es la misma constante"
+    assert "No almacenamos nombres de las partes" not in portada
 
 
 
@@ -316,6 +330,35 @@ def test_sobre_expe_tiene_el_titulo_que_coincide_con_su_subtitulo(montar):
     assert "<h2>¿Por qué existe?</h2>" in html
 
 
+B920_CON_EDICTOS = ("expe es un proyecto independiente y sin fines de lucro, hecho en Uruguay. Avisa cuando se mueve un "
+                    "expediente judicial y explica qué pasó en castellano llano. También busca si aparece tu nombre en un "
+                    "edicto y te avisa si sale uno nuevo. Los datos salen de la consulta pública del Poder Judicial y de "
+                    "las publicaciones de edictos que hace el Poder Judicial.")
+
+
+@pytest.mark.parametrize("activo", [True, False])
+def test_b920_sobre_expe_habla_de_edictos_solo_si_estan_prendidos(activo):
+    """B920: con edictos prendidos, el párrafo de «Sobre expe» es el literal aprobado; apagados,
+    no ofrece lo que el bot no hace. Se importa `textos` en un proceso aparte porque la constante se arma al importar."""
+    import subprocess
+    import sys
+    raiz = pathlib.Path(__file__).resolve().parent.parent
+    codigo = (f"import politicas; politicas.EDICTOS_ACTIVO = {activo}; import textos; "
+              "print(textos.PAGINA_SOBRE_RESPUESTA, end='')")
+    salida = subprocess.run([sys.executable, "-c", codigo], cwd=raiz, capture_output=True, text=True, check=True).stdout
+    assert (salida == B920_CON_EDICTOS) is activo
+    assert ("edicto" in salida) is activo
+    # La fuente que nombra es la que se consulta de verdad.
+    import consulta_edictos
+    assert consulta_edictos.URL.startswith("https://edictos.poderjudicial.gub.uy/")
+
+
+def test_b920_la_pagina_muestra_el_parrafo(montar):
+    cliente, *_ = montar()
+    html = cliente.get("/sobre-expe").get_data(as_text=True)
+    assert textos.PAGINA_SOBRE_RESPUESTA in html
+
+
 def test_ningun_texto_afirma_que_cumple_wcag():
     """T3, regla del 23/10/2026: la accesibilidad se NOMBRA como objetivo («se construye siguiendo las pautas»);
     afirmar que se cumple sigue prohibido hasta que la revisión esté cerrada (B99)."""
@@ -324,12 +367,15 @@ def test_ningun_texto_afirma_que_cumple_wcag():
     for nombre, texto in tt.textos_de_usuario():
         if re.search(r"WCAG|accesib", texto, re.I):
             assert not prohibido.search(texto), f"{nombre}: {texto[:100]!r}"
-    assert "se construye siguiendo" in " ".join(f for _, f in textos.PORTADA_PUNTOS)
+    # B977: la frase pasó del punto «Multicanal y accesible» al paso 2 de «Cómo funciona», con correo y sin él.
+    for con_correo in (False, True):
+        assert "se construye siguiendo" in " ".join(f for _, f in textos.portada_pasos(con_correo))
 
 
 def test_titulo_y_descripcion_de_la_portada_son_los_textos_literales_de_responsable(montar):
     """B491 (bandeja `ac69d3b`, el responsable 25/10/2026 05:41): el título es EXACTAMENTE «expe: Seguí tus expedientes judiciales y edictos»,
-    sin el sufijo « · expe» de las demás páginas, y `og:title` y el `name` del `WebSite` lo siguen. La descripción (agregado del
+    sin el sufijo « · expe» de las demás páginas, y `og:title` lo sigue; el `name` del `WebSite` es «expe» desde el informe de Bing
+    (bandeja 21/11/2026 11:26): los buscadores lo usan como nombre del sitio. La descripción (agregado del
     chat, para revisar) está en la meta, en `og:description`, en `og:image:alt` y en el JSON-LD. LOS VALORES SE ESCRIBEN ACÁ (14.3)."""
     titulo = "expe: Seguí tus expedientes judiciales y edictos"
     descripcion = ("Seguí tus expedientes judiciales y los edictos del Poder Judicial de Uruguay, explicados sin jerga. "
@@ -345,7 +391,7 @@ def test_titulo_y_descripcion_de_la_portada_son_los_textos_literales_de_responsa
     assert html.count(descripcion) >= 4, "meta, og:description, og:image:alt y el JSON-LD (dos veces)"
     ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S).group(1))["@graph"]
     sitio = {n["@type"]: n for n in ld}
-    assert sitio["WebSite"]["name"] == titulo and sitio["Organization"]["name"] == "expe"
+    assert sitio["WebSite"]["name"] == "expe" == sitio["Organization"]["name"]
     assert sitio["WebSite"]["description"] == descripcion and sitio["Organization"]["description"] == descripcion
     assert textos.PORTADA_BAJADA == "Seguimiento de edictos y expedientes judiciales para gente de a pie de todo Uruguay.", "la frase visible es la del responsable (B616)"
     assert "<title>" in html and " · expe</title>" not in cabeza.split("</title>")[0].split("<title>")[1] + "</title>"
@@ -407,7 +453,8 @@ def test_con_los_dos_prendidos_aparecen_las_dos_puertas(montar, monkeypatch):
     cuerpo = _html(montar()[0])
     assert 'href="/alta"' in cuerpo and 'href="/edictos/alta"' in cuerpo
     # B479: el botón de la portada NO es el título de su página (`b62cbf2`); el título de `/edictos/alta` no cambia.
-    assert textos.PORTADA_PUERTA_EDICTOS == "Buscar un edicto" and textos.EDICTOS_WEB_TITULO == "Buscar edictos con tu nombre"
+    # B906: el título de la página pasa a ser la pregunta; el botón de la portada no cambia.
+    assert textos.PORTADA_PUERTA_EDICTOS == "Buscar un edicto" and textos.EDICTOS_WEB_TITULO == "¿Hay un edicto con tu nombre?"
     assert textos.PORTADA_PUERTA_EDICTOS in cuerpo and textos.EDICTOS_WEB_TITULO not in cuerpo
     # B603: los botones de la portada llevan su propia clase (`px-boton`), con el foco del sitio.
     assert cuerpo.count('class="px-boton px-boton--pri"') == 2
@@ -429,7 +476,7 @@ def test_el_ejemplo_de_aviso_sale_del_cuerpo_real_con_datos_inventados(montar):
     R5), y está rotulado como ejemplo."""
     cuerpo = _html(montar()[0])
     assert "Ejemplo de aviso" in cuerpo
-    assert "Hubo novedades en un expediente que seguís." in cuerpo and "Lo seguís como «Juicio de la casa»." in cuerpo
+    assert "Hay novedades en un expediente que seguís." in cuerpo and "En los avisos aparece como «Juicio de la casa»." in cuerpo
     burbuja = cuerpo[cuerpo.index('class="px-chat__burbuja"'):cuerpo.index('class="px-chat__hora"')]
     assert "[" not in burbuja and "{" not in burbuja
     assert not re.search(r"\d+\s*-\s*\d+\s*/\s*\d{4}", burbuja), "ninguna IUE en el ejemplo"
@@ -438,9 +485,8 @@ def test_el_ejemplo_de_aviso_sale_del_cuerpo_real_con_datos_inventados(montar):
 def test_ningun_var_de_la_portada_apunta_a_un_token_que_no_existe():
     """B603: el CSS de la portada vive en su propia plantilla (`{% block estilo_pagina %}`), y `tests/test_estilo.py` solo mira
     el bloque de `base.html`. Un `var()` sin valor no falla: la propiedad se descarta (14.1). Acá se mira el de la portada."""
-    base = open(RAIZ / "web" / "plantillas" / "base.html", encoding="utf8").read()
-    portada = open(RAIZ / "web" / "plantillas" / "portada.html", encoding="utf8").read()
-    propio = portada[portada.index("{% block estilo_pagina %}"):]
+    base = _base_css.leer(RAIZ / "web" / "plantillas" / "base.html")
+    propio = open(RAIZ / "web" / "static" / "portada.css", encoding="utf8").read()
     definidos = set(re.findall(r"(--[a-z0-9-]+)\s*:", base)) | set(re.findall(r"(--[a-z0-9-]+)\s*:", propio))
     usados = set(re.findall(r"var\((--[a-z0-9-]+)\s*[,)]", propio))
     assert not sorted(usados - definidos), sorted(usados - definidos)

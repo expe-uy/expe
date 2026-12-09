@@ -58,11 +58,31 @@ HORAS_ALTA_PENDIENTE = HORAS_VERIFICACION_ALTA + HORAS_GRACIA_ALTA
 # Una confirmación pendiente vence: alcanza para contestar y no para olvidarse de
 # que quedó armada.
 MINUTOS_CONFIRMACION = 10
+# Con cuánto tiempo le recomendamos llegar a una audiencia en la sede. Es un consejo y no decide nada en el código;
+# vive acá porque el texto lo nombra. La lista sin mirar dice de 15 a 20.
+MINUTOS_ANTES_DE_LA_AUDIENCIA = 15
 # Las confirmaciones de alta valen un día: se pueden deshacer, y quien contesta
 # horas después sigue queriendo lo mismo. Las que destruyen algo (BORRAR TODO, la
 # baja) y los pasos en que se escribe siguen en `MINUTOS_CONFIRMACION`: una
 # palabra suelta horas después no puede tomarse como respuesta (`pregunta_vigente`).
 MINUTOS_CONFIRMACION_ALTA = 24 * 60
+# El código de un solo uso del «Iniciar» de Telegram: vence a los 15 minutos.
+MINUTOS_CODIGO_INICIO = 15
+# Techo de códigos vivos a la vez: quien toca el botón muchas veces no puede llenar la tabla; pasado el techo el botón lleva al enlace común.
+TOPE_CODIGOS_INICIO = 500
+
+
+def _inicio_con_codigo_activo(entorno=os.environ):
+    """`EXPE_INICIO_CON_CODIGO=1` prende el «Seguir por Telegram» con código. Apagado hasta que esté aprobado el texto de privacidad que lo cuenta."""
+    valor = entorno.get("EXPE_INICIO_CON_CODIGO", "")
+    if valor == "":
+        return False
+    if valor != "1":
+        raise RuntimeError("EXPE_INICIO_CON_CODIGO solo acepta 1")
+    return True
+
+
+INICIO_CON_CODIGO = _inicio_con_codigo_activo()
 # A la primera respuesta que no contesta, se deja de preguntar y se dice cómo
 # volver a empezar. En los pasos que piden un nombre cualquier palabra es la
 # respuesta: de ahí se sale con un comando con barra.
@@ -71,6 +91,8 @@ INTENTOS_PREGUNTA = 1
 # Telegram acepta alrededor de 1 mensaje por segundo por chat; el sender lo
 # respeta con `destinos.ultimo_msg_at` (dos avisos seguidos al mismo chat).
 SEGUNDOS_ENTRE_MENSAJES = {"telegram": 1.0}
+# Cuántos días después del aviso empieza a regir un cambio de términos.
+DIAS_DE_AVISO_DE_TERMINOS = 7
 
 # Un parpadeo de red no se come un mensaje que sale: del lado de la persona, un
 # aviso que no llegó es indistinguible de que no haya novedades. Se reintenta lo
@@ -122,8 +144,11 @@ UMBRAL_SIN_DATOS = 0.30
 # `DIAS_HASTA_BAJA` después. Es largo a propósito: un expediente puede estar
 # quieto esperando una pericia o un informe, y en enero hay feria; un plazo corto
 # da de baja causas vivas. Mantener un expediente quieto cuesta dos consultas por día hábil.
+# No se deja de seguir al primer aviso: si nadie contesta, `DIAS_HASTA_BAJA` después sale un
+# segundo, y la baja llega `DIAS_HASTA_BAJA` después del segundo. Los dos avisos dicen la misma fecha.
 MESES_INACTIVIDAD = 8
 DIAS_HASTA_BAJA = 30
+AVISOS_ANTES_DE_LA_BAJA = 2
 
 # Qué días corre el worker, para que el resumen sepa si un día sin corrida es
 # esperable. El timer dispara cada hora entre las 8 y las 19, de lunes a viernes
@@ -596,6 +621,12 @@ SEGUNDOS_MINIMOS_FORMULARIO = 2
 # worker y cuántos envíos despacha el sender por corrida. Son configuración, no
 # física: subirlos no cuesta nada hasta el techo por tiempo.
 MAX_EXPEDIENTES_POR_CORRIDA = 400
+
+# El worker lee el texto de cada resolución nueva (en memoria, R2) para decir en el aviso si cita a una audiencia.
+# Lee DESPUÉS de encolar el aviso, así que no lo frena; el tope de espera y el de resoluciones por expediente acotan cuánto
+# se demora la corrida, no el aviso. Pasado el tope de resoluciones, las demás salen sin la línea.
+SEGUNDOS_DECRETO_DEL_AVISO = 10
+MAX_DECRETOS_DEL_AVISO = 3
 MAX_ENVIOS_POR_CORRIDA = 50
 # Desde qué fracción de un techo avisa el resumen: deja margen para actuar
 # antes de tocarlo.
@@ -668,12 +699,19 @@ SES_FALLAS_API_ALERTA_DIA = 5
 # murió, el expediente que quedó atrás en el backoff. No detecta un atraso de
 # carga del PJ; detecta lo que del lado de la persona no se ve de ninguna manera.
 HORAS_SIN_CONSULTAR_ALERTA = 72
+# Pasado este tiempo sin una consulta buena, la página del expediente lo avisa arriba; antes, la hora va al pie.
+HORAS_SIN_CONSULTAR_PARA_AVISAR = 24
 
 
 # El vigía: que un proceso caído avise en minutos. Consulta /salud cada cinco
 # minutos y avisa al segundo fallo seguido: uno solo puede ser un reinicio, y
 # avisar por un reinicio enseña a no leer.
 FALLOS_SALUD_PARA_ALERTAR = 2
+# El bot vivo y mudo: sin ningún `getUpdates` contestado en este lapso, el vigía avisa. El long polling contesta
+# como mucho cada 50 segundos; diez minutos dejan pasar un despliegue o un corte corto de Telegram.
+MINUTOS_SIN_GETUPDATES = 10
+# Cada cuánto, como mucho, el bot anota en la base que Telegram le contestó.
+SEGUNDOS_ENTRE_LATIDOS_BOT = 60
 
 # Cuándo una fuente del poder judicial se da por caída: tres intentos seguidos que
 # abarquen al menos diez minutos. Uno suelto puede ser un tropiezo, y tres en una
@@ -693,18 +731,22 @@ SEGUNDOS_ESPERA_VIGIA = 10
 # lapso y no una por corrida: el ruido se deja de leer.
 HORAS_ENTRE_AVISOS_CAIDA = 6
 
+# El enlace «Tus expedientes» del pie de cada correo dura por lo menos una semana: al armar el correo, un token de
+# cuenta al que le quedan 7 días o menos no se reusa, se emite uno nuevo.
+DIAS_MINIMOS_ENLACE_CUENTA = 7
 
-# El alta por web como puerta de entrada. Apagada: hoy se entra solo por
-# Telegram, y las preguntas frecuentes publican su versión solo Telegram
-# (`textos._CON_CORREO`). Prenderla es una decisión de producto: se cambia el
-# `return False` de abajo, y queda el rastro en el repo. La puerta de prueba,
-# `ALTA_WEB_ACTIVA_PRUEBA=1`, deja mirar en el banco lo que cuelga de esto y exige
-# una base de prueba: el alta escribe en `altas_pendientes` (R6).
+
+# El alta por web como puerta de entrada. Prendida: la web ofrece el correo, y las
+# preguntas frecuentes publican la versión de los dos canales (`textos._CON_CORREO`).
+# Apagarla es una decisión de producto: se vuelve al `return False` de abajo, y
+# queda el rastro en el repo.
+# La puerta de prueba, `ALTA_WEB_ACTIVA_PRUEBA=1`, deja mirar en el banco lo que
+# cuelga de esto y exige una base de prueba: el alta escribe en `altas_pendientes` (R6).
 def _alta_web_prendida(entorno=os.environ):
-    """Si la web es puerta de entrada. En el banco, con la variable de prueba."""
+    """Si la web es puerta de entrada: sí. La variable de prueba sigue exigiendo una base de prueba."""
     prueba = entorno.get("ALTA_WEB_ACTIVA_PRUEBA")
     if not prueba:
-        return False
+        return True
     if prueba != "1":
         raise RuntimeError("ALTA_WEB_ACTIVA_PRUEBA solo acepta 1")
     import bases
@@ -800,14 +842,8 @@ DIAS_COPIAS_SEGURIDAD = 15  # `despliegue/podar_respaldos.sh`
 DIAS_REGISTROS_SERVIDOR = 30  # `despliegue/journald/expe.conf` (`MaxRetentionSec=30day`)
 DIAS_HABILES_RESPUESTA_DATOS = 5  # Ley 18.331, arts. 14 (acceso) y 15 (rectificación y supresión): «cinco días hábiles», leído en IMPO 
 
-# El conteo de fórmulas y palabras del lenguaje judicial, sin nombres y sin
-# guardar el caso. Por debajo de este número de fuentes distintas (publicaciones o
-# expedientes, nunca decretos) una fórmula guarda huella y conteo, nunca su texto:
-# una oración con un nombre no aparece igual en cinco fuentes, una fórmula sí.
-FUENTES_PARA_GUARDAR_FORMULA = 5
-# De estas fuentes no se guarda nunca el texto de una fórmula: los nombres de
-# personas viven en los edictos, y uno que se repite pasa la barrera de las cinco.
-FUENTES_SIN_TEXTO = ("edictos",)
+# El conteo de fórmulas y palabras del lenguaje judicial, sin nombres y sin guardar el caso.
+# Del texto de una fórmula no se guarda nada, en ninguna fuente: solo huella y conteo.
 LENGUAJE_TOP = 50  # Cuántas palabras y cuántas fórmulas salen en el reporte semanal por fuente
 
 
@@ -824,6 +860,24 @@ def _lenguaje_activo(entorno=os.environ):
 
 
 LENGUAJE_ACTIVO = _lenguaje_activo()
+
+
+# El resumen en lenguaje llano (`llano_ia`), que manda el texto de una resolución a la
+# API de Anthropic cuando la persona aprieta «¿Querés que te lo expliquemos?». Apagado por defecto; `EXPE_LLANO_IA=1`
+# lo prende, en el banco o en producción, sin pedir el Poder Judicial inventado. La clave
+# (`ANTHROPIC_API_KEY`, en producción de `/etc/expe/env`) la exige la web al arrancar (`llano_ia.exigir_clave`) y no
+# esta función: este módulo lo importan el worker y el sender, y una clave que falta no puede frenar un aviso.
+def _llano_ia_activo(entorno=os.environ):
+    """Si el resumen en lenguaje llano está prendido: `EXPE_LLANO_IA=1`. Cualquier otro valor no arranca."""
+    valor = entorno.get("EXPE_LLANO_IA", "")
+    if valor == "":
+        return False
+    if valor != "1":
+        raise RuntimeError("EXPE_LLANO_IA solo acepta 1")
+    return True
+
+
+LLANO_IA_ACTIVO = _llano_ia_activo()
 # Lo que se sella tiene techo, para que una conexión marcada no pueda llenar la tabla.
 ATAQUES_MAX_BYTES_SOBRE = 8192
 ATAQUES_MAX_FILAS_MARCA = 200  # Pedidos guardados por conexión (o subred) dentro de su ventana de marca
@@ -834,6 +888,10 @@ ATAQUES_MARCA_POR_TOPE_GLOBAL = False
 # Lo mismo para el cupo por hora: choca contra él quien llega cuando el sistema ya
 # gastó la hora, no quien abusa. Apagado. El tope por IP del día sí marca.
 ATAQUES_MARCA_POR_CUPO_HORA = False
+
+# La pregunta de /faqs que nombra la tesis «El derecho a comprender» y a su autora. Apagada hasta que se le avise a la
+# autora: es nombrarla en una página pública. Prenderla es cambiar este valor.
+TESIS_EN_FAQ = False
 ATAQUES_CLAVE_PUBLICA = os.environ.get("ATAQUES_CLAVE_PUBLICA_ARCHIVO", "/etc/expe/ataques.pub")
 
 # El registro corto: la IP de toda búsqueda sin cuenta, sin el nombre, 48 horas, y
@@ -886,16 +944,15 @@ MAX_MEMORIA_EXTRACCION_PDF = 2 * 1024 * 1024 * 1024
 # Cuánto puede tardar el hijo antes de darlo por colgado.
 SEGUNDOS_MAX_EXTRACCION_PDF = 300
 
-# El bot público. Apagado: la portada dice «Próximamente» donde va el botón. Un
-# solo interruptor para los dos lugares que lo enlazan (la portada y «¿Tengo que
-# crear una cuenta?»), para que la página no ofrezca por un lado lo que niega por
-# el otro. Anunciar el bot es la decisión de lanzamiento: se cambia el `return
-# False` de abajo. La puerta de prueba, `BOT_PUBLICO_PRUEBA=1`, exige una base de prueba.
+# El bot público. Prendido: la portada ofrece Telegram, y con `ALTA_WEB_ACTIVA` apagada es la única puerta
+# (`PORTADA_POR_AHORA`). Un solo interruptor para los dos lugares que lo enlazan (la portada y «¿Tengo que crear una
+# cuenta?»), para que la página no ofrezca por un lado lo que niega por el otro. Dejar de anunciarlo es volver al
+# `return False` de abajo. La puerta de prueba, `BOT_PUBLICO_PRUEBA=1`, sigue exigiendo una base de prueba.
 def _bot_publico(entorno=os.environ):
-    """Si el bot se anuncia. En el banco, con la variable de prueba."""
+    """Si el bot se anuncia: sí. La variable de prueba sigue exigiendo una base de prueba."""
     prueba = entorno.get("BOT_PUBLICO_PRUEBA")
     if not prueba:
-        return False
+        return True
     if prueba != "1":
         raise RuntimeError("BOT_PUBLICO_PRUEBA solo acepta 1")
     import bases

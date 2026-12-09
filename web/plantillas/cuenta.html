@@ -1,19 +1,46 @@
 {% extends "base.html" %}
-{# La página de la cuenta. Un índice de los expedientes de quien entra por correo, con el alias que
-   la persona eligió y el enlace propio de cada uno. Sin IUE ni carátula (R1). #}
+{# La página de la cuenta: el índice de los expedientes de quien entra por correo, y lo que en Telegram son /menos, /mas,
+   /alias y /audiencias. De cada expediente, el alias, el número, la sede y la fecha del último movimiento; la carátula no va,
+   porque no se guarda (R1). #}
 {% block titulo %}{{ textos.TITULO_CUENTA }}{% endblock %}
 {% block contenido %}
   <h1>{{ textos.TITULO_CUENTA }}</h1>
+  {% if recibo %}<p class="destacado" role="status" tabindex="-1" data-foco>{{ recibo }}</p>{% endif %}
   {% if expedientes %}
     <p>{{ textos.CUENTA_INTRO }}</p>
     <ul class="enlaces-publicos">
       {% for e in expedientes %}
-        {# «Expediente 1 · Juzgado Letrado de Ejemplo de 2º Turno · Último movimiento:». Sin IUE ni carátula (R1). #}
-        <li><a href="{{ e.enlace }}">{{ e.alias }}</a>{% if e.sede %} · {{ e.sede }}{% endif %}{% if e.ultimo %} · {{ textos.ENCONTRADO_ULTIMO.format(fecha=e.ultimo) }}{% endif %}</li>
+        <li>
+          <a href="{{ e.enlace }}">{{ e.alias }}</a>{% if e.iue %} · {{ textos.EXPEDIENTE_NUMERO.format(iue=e.iue) }}{% endif %}{% if e.sede %} · {{ e.sede }}{% endif %}{% if e.ultimo %} · {{ textos.ENCONTRADO_ULTIMO.format(fecha=e.ultimo) }}{% endif %}
+          <p class="tenue">{% if e.menos %}{{ textos.CUENTA_NIVEL_ESTADO_MENOS.format(avisa=lo_que_avisa) }}{% else %}{{ textos.CUENTA_NIVEL_ESTADO_MAS }}{% endif %}</p>
+          <form method="post" action="/m/{{ cuenta }}/nivel" class="acciones">
+            <input type="hidden" name="expediente" value="{{ e.id }}">
+            <input type="hidden" name="nivel" value="{{ 'MAS' if e.menos else 'MENOS' }}">
+            <button type="submit" class="secundario boton-accion">{{ textos.CUENTA_BOTON_MAS if e.menos else textos.CUENTA_BOTON_MENOS }}</button>
+          </form>
+          <form method="post" action="/m/{{ cuenta }}/alias" class="campo" novalidate>
+            <input type="hidden" name="expediente" value="{{ e.id }}">
+            {% if e.error %}<div class="destacado error-campo" id="error-alias-{{ e.id }}" role="alert" tabindex="-1" data-foco>{{ e.error|parrafos }}</div>{% endif %}
+            <label for="alias-{{ e.id }}">{{ textos.CUENTA_ALIAS_ETIQUETA }}</label>
+            <input type="text" id="alias-{{ e.id }}" name="alias" value="{{ e.alias_pedido or e.alias }}" maxlength="{{ max_alias }}" spellcheck="false"{% if e.error %} aria-invalid="true" aria-describedby="error-alias-{{ e.id }}"{% endif %}>
+            <button type="submit" class="secundario boton-accion">{{ textos.CUENTA_ALIAS_BOTON }}</button>
+          </form>
+        </li>
       {% endfor %}
     </ul>
+    <h2>{{ textos.CUENTA_AUDIENCIAS_TITULO }}</h2>
+    {% if audiencias %}
+      <ul>{% for linea in audiencias %}<li>{{ linea }}</li>{% endfor %}</ul>
+      <p class="tenue">{{ textos.AUDIENCIAS_PIE }}</p>
+    {% else %}<p>{{ textos.AUDIENCIAS_VACIO }}</p>{% endif %}
   {% else %}
     <p>{{ textos.CUENTA_VACIA }}</p>
+    {# La salida: con el mismo interruptor que la puerta de la portada, para no ofrecer una ruta que redirige. #}
+    {% if puerta_alta %}
+      <p>{{ textos.CUENTA_VACIA_COMO }}</p>
+      <p><a class="boton boton-accion" href="/alta">{{ textos.PORTADA_PUERTA_EXPEDIENTES }}</a></p>
+    {% endif %}
   {% endif %}
+  {% if recibo or expedientes|selectattr("error")|list %}<script src="{{ estatico('foco.js') }}" defer></script>{% endif %}
 {% endblock %}
 {% block pie_generada %}{% include "_generada.html" %}{% endblock %}

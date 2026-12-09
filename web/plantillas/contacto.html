@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {# El formulario de contacto. La misma forma que `alta.html` y `alta_edictos.html` (un formulario en tarjeta con etiquetas visibles y el error asociado a su campo), no una maquetación propia.
-   Las dos líneas de arriba, los cuatro campos y la suma salen de `textos`. LA SUMA: el campo es de texto con la pregunta como etiqueta (nombre accesible); la ficha firmada viaja oculta. La prueba de trabajo es la de la
+   Las tres líneas de arriba, los cuatro campos y la suma salen de `textos`. LA SUMA: el campo es de texto con la pregunta como etiqueta (nombre accesible); la ficha firmada viaja oculta. La prueba de trabajo es la de la
    búsqueda por nombre (`prueba_de_trabajo.js`) con textos propios del envío: sin ella el servidor lo dice y el `<noscript>` lo adelanta. #}
 {% block faqs_href %}/faqs{% endblock %}
 
@@ -9,8 +9,9 @@
 {% block contenido %}
   <h1>{{ textos.CONTACTO_TITULO }}</h1>
 
-  {# Dos párrafos y nada más: invita, y dice lo que no podemos hacer. #}
+  {# Tres párrafos y nada más: invita, dice que acá también se pide lo de los datos propios y dice lo que no podemos hacer. #}
   <p class="entrada">{{ textos.CONTACTO_LINEA_INVITA }}</p>
+  <p>{{ textos.CONTACTO_LINEA_TUS_DATOS }}</p>
   <p>{{ textos.CONTACTO_LINEA_SIN_ASESORAMIENTO }}</p>
 
   {# El error dentro de la tarjeta, arriba del campo que falló (como `alta.html`); el que no es de un campo sale arriba del primero. #}
@@ -35,8 +36,10 @@
     {{ error_del("celular") }}
     <div class="campo">
       <label for="celular">{{ textos.CONTACTO_CELULAR }}</label>
-      <input type="tel" id="celular" name="celular" value="{{ campos.celular }}" maxlength="{{ largos.CONTACTO_LARGO_CELULAR + 40 }}"{{ invalido("celular") }}
+      <input type="tel" id="celular" name="celular" value="{{ campos.celular }}" maxlength="{{ largos.CONTACTO_LARGO_CELULAR + 40 }}"{% if error and campo_error == "celular" %} aria-invalid="true" aria-describedby="error-contacto celular-para" autofocus data-foco{% else %} aria-describedby="celular-para"{% endif %}
              autocomplete="tel" inputmode="tel">
+      {# Para qué es, con la misma forma que la ayuda del número en `alta.html`, y leído con el campo. #}
+      <span class="tenue" id="celular-para">{{ textos.CONTACTO_CELULAR_PARA }}</span>
     </div>
     {{ error_del("comentario") }}
     <div class="campo">
@@ -63,7 +66,7 @@
     <p class="tenue" id="estado-busqueda" role="status" data-espera="{{ textos.CONTACTO_PT_ESPERA }}" data-error="{{ textos.CONTACTO_PT_ERROR }}" data-sin-soporte="{{ textos.CONTACTO_PT_SIN_SOPORTE }}"></p>
     <button type="submit" class="boton-accion">{{ textos.CONTACTO_BOTON }}</button>
   </form>
-  <script src="/static/prueba_de_trabajo.js" defer></script>
+  <script src="{{ estatico('prueba_de_trabajo.js') }}" defer></script>
 
   {% include "_volver.html" %}
 {% endblock %}

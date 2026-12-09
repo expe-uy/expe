@@ -48,7 +48,10 @@ from flask import Blueprint, abort, g, redirect, render_template, request
 
 import archivo_edictos
 import ataques
+import codigos_inicio
+import dias
 import registro_busquedas
+from worker import reglas
 import edictos
 import edictos_sin_cuenta
 import metricas
@@ -82,6 +85,32 @@ def _clase_del_error(error):
 # mandamos: si la dirección no existe, el link no se usa nunca.
 # La parte local no puede traer `[ ] < >,;: " \\`: con ellos una dirección se leería como el enlace `[x](url)@…` de las páginas que la repiten.
 RE_EMAIL = re.compile(r"^[^@\s\[\]()<>,;:\"\\]+@[^@\s.\[\]()<>,;:\"\\]+\.[^@\s\[\]()<>,;:\"\\]+$")
+_SIGNO_QUE_NO_VA = re.compile(r"[\[\]()<>,;:\"\\]")
+
+
+def error_del_correo(email):
+    """Qué le falta a una dirección que `RE_EMAIL` no acepta, para decírselo a la persona en vez de «revisala».
+
+    Va de lo más visible a lo más fino. Lo que queda al final, con una sola @, sin espacios ni signos y con algo de
+    cada lado, solo puede fallar en `RE_EMAIL` porque después de la @ no hay «nombre, punto y algo»: el servicio está
+    incompleto. Llamarla con una dirección que `RE_EMAIL` acepta no tiene sentido."""
+    if not email:
+        return textos.ALTA_EMAIL_VACIO
+    if re.search(r"\s", email):
+        return textos.ALTA_EMAIL_CON_ESPACIO
+    arrobas = email.count("@")
+    if arrobas == 0:
+        return textos.ALTA_EMAIL_SIN_ARROBA
+    if arrobas > 1:
+        return textos.ALTA_EMAIL_VARIAS_ARROBAS
+    if _SIGNO_QUE_NO_VA.search(email):
+        return textos.ALTA_EMAIL_INVALIDO
+    usuario, servicio = email.split("@")
+    if not usuario:
+        return textos.ALTA_EMAIL_SIN_USUARIO
+    if not servicio:
+        return textos.ALTA_EMAIL_SIN_SERVICIO
+    return textos.ALTA_EMAIL_SERVICIO_INCOMPLETO
 
 
 def _parece_programa(form, ahora=None):
@@ -110,6 +139,19 @@ def _parece_programa(form, ahora=None):
     if transcurrido < politicas.SEGUNDOS_MINIMOS_FORMULARIO:
         return metricas.ALTAS_FRENADAS_RAPIDO
     return None
+
+
+def _dias_del_expediente(datos):
+    """Los últimos días del expediente, armados como en su página (`dias.agrupar`), desde lo que el alta acaba de
+    consultar. En el orden de la base (`movimientos_para_ver`): la fecha de la más nueva a la más vieja y, dentro del
+    día, la posición de la más vieja a la más nueva. Sin el texto de los decretos: traerlo serían más consultas al Poder
+    Judicial antes de que la persona diga que sí."""
+    filas = sorted(datos.get("movimientos") or [], key=lambda f: (f[0], -f[5]), reverse=True)
+    movs = [{"fecha": f[0], "tipo": f[1], "decreto": f[2]} for f in filas]
+    jornadas = dias.agrupar(movs, "MAS", actual=dias.donde_esta(movs))[:politicas.DIAS_POR_PAGINA]
+    for jornada in jornadas:
+        jornada.resoluciones = []
+    return jornadas
 
 
 def _datos_del_expediente(sesion_pj, iue):
@@ -230,6 +272,28 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
             modo = "correo"
         return {"modo": modo, "bot_url": textos.bot_telegram_url(puerta)}
 
+    def _medios_con_codigo(medios, accion, campos):
+        """Con `EXPE_INICIO_CON_CODIGO` prendida, el botón de Telegram es un formulario que POSTea a `accion` con lo ya validado. La
+        búsqueda NO crea nada: el código nace recién cuando la persona toca el botón. Sin la llave, o sin el bot entre los medios, queda el
+        enlace de siempre (`start=expediente` / `start=edictos`)."""
+        if not politicas.INICIO_CON_CODIGO or medios["modo"] not in ("ambos", "telegram"):
+            return medios
+        return {**medios, "codigo_accion": accion, "codigo_campos": campos}
+
+    def _ir_al_bot(puerta, crear):
+        """Redirige al bot con el código de un solo uso, o al enlace común si no se pudo (el código es una comodidad, no un paso que frene).
+        Nada de esto se loguea: ni el código ni el dato (R8)."""
+        if not politicas.INICIO_CON_CODIGO:
+            abort(404)
+        codigo = None
+        try:
+            with conectar() as conn:
+                codigo = crear(conn, datetime.now(politicas.TZ))
+        except Exception as e:
+            log.warning("alta: no se pudo crear el código de inicio: %s", type(e).__name__)
+        destino = textos.bot_telegram_url(codigos_inicio.PREFIJO + codigo if codigo else puerta)
+        return redirect(destino, code=303)
+
     def _medios_de_edictos():
         """Los medios del paso siguiente de la búsqueda de edictos. Con las dos puertas apagadas «correo» sería un formulario que POSTea a una ruta que no existe
         (`_edictos_correo_abierto`): en ese caso no hay ningún medio y la página muestra el resultado y nada más."""
@@ -273,7 +337,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         if len(encontradas) > 1:
             return _volver(textos.BOT_IUE_AMBIGUA)
         if not encontradas:
-            return _volver(textos.BOT_IUE_MAL_FORMADA)
+            return _volver(textos.ALTA_IUE_MAL_FORMADA)
         iue = encontradas[0]
 
         frenada = _parece_programa(request.form)
@@ -312,7 +376,8 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
             return _volver(textos.ALTA_NO_ENCONTRADO_AVISO.format(iue=iue), 404)
         ultimo = datos.get("ultimo_mov_at")
         return render_template(
-            "alta_resultado.html", textos=textos, iue=datos.get("iue") or iue, medios=_medios("expediente"),
+            "alta_resultado.html", textos=textos, iue=datos.get("iue") or iue,
+            medios=_medios_con_codigo(_medios("expediente"), "/alta/telegram", {"iue": iue}),
             # La ficha de tres datos (número, juzgado, último movimiento con el año completo); sin carátula ni fragmento (R1) ni texto de decretos (R2)
             juzgado="\n".join(filter(None, (juzgados.nombre_legible(datos.get("sede")), direccion))),
             # El formato de fechas es UNO para la persona (`fechas.corta`, dd/mm/aaaa, con el año completo)
@@ -332,7 +397,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
                                    medios=_medios("expediente"), campo_error=campo), 400
 
         if not RE_EMAIL.match(email):
-            return _volver(textos.ALTA_EMAIL_INVALIDO, campo="email")
+            return _volver(error_del_correo(email), campo="email")
 
         # Misma regla que el bot, y por el mismo motivo: en un formulario el
         # copiado y pegado desde un PDF es todavía más probable.
@@ -340,7 +405,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         if len(encontradas) > 1:
             return _volver(textos.BOT_IUE_AMBIGUA)
         if not encontradas:
-            return _volver(textos.BOT_IUE_MAL_FORMADA)
+            return _volver(textos.ALTA_IUE_MAL_FORMADA)
         iue = encontradas[0]
 
         # No se descarta en silencio. Quien llenó rápido de verdad, o a quien el
@@ -399,11 +464,17 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
             log.warning("verificación no salió para el dominio %s: %s", email.rpartition("@")[2], _clase_del_error(r.error))
             with conectar() as conn:
                 repo.borrar_alta_pendiente(conn, token)
+            # «Probar de nuevo» manda el mismo pedido: el número, la dirección y la hora del formulario que ya pasó el
+            # filtro contra programas (con la hora de ahora, un segundo toque rápido se frenaría).
             return mensaje(textos.ALTA_NO_SALIO_TITULO,
-                           textos.ALTA_NO_SALIO, 502)
+                           textos.ALTA_NO_SALIO, 502,
+                           reintentar={"accion": "/alta", "campos": (
+                               ("iue", iue), ("email", email), ("desde", request.form.get("desde") or ""))})
 
+        # Con la llave apagada, `ALTA_PEDIDA` ya trae el spam y la dirección mal escrita: la línea chica sería repetirlo.
         return mensaje(textos.ALTA_PEDIDA_TITULO,
-                       _t(textos.ALTA_PEDIDA, textos.ALTA_PEDIDA_RP).format(email=email))
+                       _t(textos.ALTA_PEDIDA, textos.ALTA_PEDIDA_RP).format(email=email),
+                       no_llega=_t(None, "/alta"))
 
     @bp.get("/alta/verificar/<token>")
     def verificar_confirmar(token):
@@ -425,23 +496,23 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         with conectar() as conn:
             if _ya_en_el_tope(conn, pendiente["email"]):
                 return mensaje(textos.ALTA_TOPE_TITULO, textos.ALTA_TOPE, 409)
-        # El get solo muestra el botón. Un escáner de correo que sigue el link
-        # no puede suscribir a nadie, y tampoco puede hacernos consultar al PJ:
-        # la búsqueda es el POST de ese botón.
-        return render_template("confirmar.html", titulo=_t(textos.VERIFICAR_TITULO, textos.VERIFICAR_TITULO_RP),
-                               cuerpo=_t(textos.VERIFICAR_CUERPO, textos.VERIFICAR_CUERPO_RP).format(
-                                   iue=pendiente["iue"]),
-                               boton=_t(textos.VERIFICAR_BOTON, textos.VERIFICAR_BOTON_RP),
-                               accion=f"/alta/verificar/{token}/buscar")
+        # El enlace lleva directo a la página del expediente: probar el canal es abrir este enlace, y desde acá se ve lo
+        # que expe hace. Un escáner de correo que lo abre solo gasta una consulta, con los mismos topes que una persona,
+        # y no suscribe a nadie: suscribirse es el POST del «Sí».
+        return _mostrar_expediente(token, pendiente)
 
     @bp.post("/alta/verificar/<token>/buscar")
     def buscar(token):
-        """Busca el expediente: recién acá, con el correo verificado, se consulta al PJ."""
+        """Atiende el botón «Ver mi expediente» de una pantalla de confirmación que quedó abierta en un navegador: muestra el expediente igual que el enlace."""
         limitar_ip()
         pendiente, error = _pendiente_vigente(token)
         if error:
             return error
+        return _mostrar_expediente(token, pendiente)
 
+    def _mostrar_expediente(token, pendiente, alias="", error_alias=None):
+        """Consulta el expediente y muestra su página con «¿Es tu expediente?»: recién acá, con el correo verificado, se
+        consulta al PJ y se muestra el principio de la carátula (R1)."""
         # Con el tope global alcanzado NO se borra el pendiente: el problema
         # es de volumen y es pasajero, así que el mismo link tiene que servir
         # para reintentar.
@@ -509,8 +580,9 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         return render_template(
             "alta_reconocer.html", textos=textos, alta_token=token,
             titulo_reconocer=_t(textos.ALTA_RECONOCER_TITULO, textos.ALTA_RECONOCER_TITULO_RP), resultado_primero=politicas.ALTA_RESULTADO_PRIMERO,
-            email=pendiente["email"],
-            iue=datos.get("iue") or pendiente["iue"], info=_info(datos))
+            email=pendiente["email"], dias=_dias_del_expediente(datos),
+            alias=alias, error_alias=error_alias, max_alias=politicas.MAX_ALIAS,
+            iue=datos.get("iue") or pendiente["iue"], info=_info(datos)), (409 if error_alias else 200)
 
     @bp.post("/alta/verificar/<token>/no-seguro")
     def no_seguro(token):
@@ -560,6 +632,13 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
                 return _reofrecer(pendiente, token)
 
             email, iue = pendiente["email"], pendiente["iue"]
+            # El nombre que eligió, en el mismo formulario del «sí». Con un error se vuelve a la misma página, con lo que
+            # escribió y el porqué: el «sí» no se pierde, se vuelve a tocar.
+            alias, error_alias = sesion.alias_de_expediente(conn, bot_repo, repo.usuario_de_email(conn, email),
+                                                            request.form.get("alias"))
+        if error_alias:
+            return _mostrar_expediente(token, pendiente, alias=alias, error_alias=error_alias)
+        with conectar() as conn:
             metricas.contar(conn, datetime.now(politicas.TZ).date(), CONFIRMADAS)
 
             # Recién acá se escribe en las tablas reales.
@@ -609,7 +688,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
                 nueva = bot_repo.alta(conn, usuario_id, iue, datos.get("iue") or iue,
                                       datos.get("sede"), optin,
                                       datos.get("ultimo_mov_at"),
-                                      datos.get("movimientos"))
+                                      datos.get("movimientos"), alias=alias)
             except psycopg.errors.CheckViolation:
                 # El trigger del tope, que es LA AUTORIDAD: la cuenta de
                 # arriba puede quedar vieja si dos altas de la misma dirección
@@ -794,7 +873,27 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         return render_template(
             "alta_edictos_resultado.html", textos=textos, apellidos=apellidos, nombres=nombres,
             busqueda=busqueda, un_solo_apellido=(aviso == edictos.UN_SOLO_APELLIDO),
-            ventana=textos.de_la_ventana(politicas.MESES_NOMBRE_EDICTOS), medios=_medios_de_edictos())
+            correo_elegido=request.form.get("medio") == "correo",
+            ventana=textos.de_la_ventana(politicas.MESES_NOMBRE_EDICTOS),
+            ventana_en=textos.en_la_ventana(politicas.MESES_NOMBRE_EDICTOS),
+            medios=_medios_con_codigo(_medios_de_edictos(), "/edictos/alta/telegram", {"apellidos": apellidos, "nombres": nombres}))
+
+    @bp.post("/alta/telegram")
+    def telegram_con_codigo_expediente():
+        """El botón «Seguir por Telegram» del resultado de un expediente. Valida de nuevo el número, deja un código de un solo uso
+        (15 minutos) y manda al bot. Sin número válido, al enlace común."""
+        encontradas = comandos.iues_en((request.form.get("iue") or "").strip())
+        if len(encontradas) != 1:
+            return _ir_al_bot("expediente", lambda c, ahora: None)
+        return _ir_al_bot("expediente", lambda c, ahora: codigos_inicio.crear_de_expediente(c, encontradas[0], ahora))
+
+    @bp.post("/edictos/alta/telegram")
+    def telegram_con_codigo_edictos():
+        """Lo mismo para una búsqueda por nombre: el nombre se valida con las mismas funciones que el alta y solo vive en la fila del código."""
+        apellidos, nombres = _nombre_del_form()
+        if apellidos is None:
+            return _ir_al_bot("edictos", lambda c, ahora: None)
+        return _ir_al_bot("edictos", lambda c, ahora: codigos_inicio.crear_de_nombre(c, apellidos, nombres, ahora))
 
     @bp.post("/edictos/alta")
     def edictos_pedir():
@@ -809,16 +908,21 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         limitar_ip()
         email = (request.form.get("email") or "").strip().lower()
         apellidos, nombres = _nombre_del_form()
+        # «Primero el detalle»: lo manda el formulario del resultado que encontró un edicto. Elige qué se hace en la
+        # propia cuenta (mandar el edicto sin vigilar), así que no hace falta que sea confiable.
+        hay = request.form.get("hay") == "1"
 
         def _volver(error, campo="apellidos"):
             return render_template(
-                "alta_edictos.html", textos=textos, error=error, email=email,
+                "alta_edictos.html", textos=textos, error=error, email=email, hay=hay,
+                # El rótulo con el que llegó desde el resultado: este botón manda un correo, no busca.
+                boton=textos.EDICTOS_DETALLE_PASO_BOTON if hay else textos.ALTA_RP_AVISAME_BOTON,
                 apellidos=(request.form.get("apellidos") or "").strip(),
                 nombres=(request.form.get("nombres") or "").strip(),
                 medios=_medios("edictos"), campo_error=campo), 400
 
         if not RE_EMAIL.match(email):
-            return _volver(textos.ALTA_EMAIL_INVALIDO, campo="email")
+            return _volver(error_del_correo(email), campo="email")
         if apellidos is None:
             return _volver(textos.EDICTOS_WEB_SIN_NOMBRE)
 
@@ -851,10 +955,13 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
                 ahora + timedelta(hours=HORAS_VERIFICACION))
             metricas.contar(conn, ahora.date(), PEDIDAS)
 
-        cuerpo = _t(textos.CUERPO_VERIFICACION_EDICTOS, textos.CUERPO_VERIFICACION_EDICTOS_RP).format(
-            link=f"{base_url.rstrip('/')}/edictos/alta/verificar/{token}")
-        r = transporte.enviar(mod_transporte.armar_mensaje_simple(
-            remitente, email, textos.ASUNTO_VERIFICACION_EDICTOS, cuerpo))
+        link = f"{base_url.rstrip('/')}/edictos/alta/verificar/{token}"
+        if hay:
+            asunto, cuerpo = textos.EDICTOS_DETALLE_ASUNTO, textos.CUERPO_VERIFICACION_EDICTOS_DETALLE.format(link=link + "/detalle")
+        else:
+            asunto = textos.ASUNTO_VERIFICACION_EDICTOS
+            cuerpo = _t(textos.CUERPO_VERIFICACION_EDICTOS, textos.CUERPO_VERIFICACION_EDICTOS_RP).format(link=link)
+        r = transporte.enviar(mod_transporte.armar_mensaje_simple(remitente, email, asunto, cuerpo))
         if not r.ok:
             # Ni se anuncia como enviado ni queda el pendiente: si quedara,
             # `hay_pendiente_vigente` le cierra la puerta 48 horas por un fallo
@@ -868,7 +975,8 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
 
         return mensaje(textos.ALTA_PEDIDA_TITULO,
                        (textos.ALTA_PEDIDA_EDICTOS_RP if politicas.ALTA_RESULTADO_PRIMERO
-                        else textos.ALTA_PEDIDA).format(email=email))
+                        else textos.ALTA_PEDIDA).format(email=email),
+                       no_llega=_t(None, "/edictos/alta"))
 
     def _edictos_pendiente(token):
         """La fila del pedido, o None si venció o no es de edictos.
@@ -893,11 +1001,17 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         return (pendiente is not None and pendiente["apellidos"] is not None
                 and pendiente.get("usado_at") is not None)
 
-    def _edictos_listo_ya_hecho():
+    def _edictos_listo_ya_hecho(detalle=False):
+        if detalle:
+            return mensaje(textos.EDICTOS_DETALLE_LISTO_TITULO, textos.EDICTOS_DETALLE_YA_HECHO)
         return mensaje(_t(textos.EDICTOS_WEB_LISTO_TITULO, textos.EDICTOS_WEB_LISTO_TITULO_RP), textos.VERIFICADA_YA_HECHO)
 
+    @bp.get("/edictos/alta/verificar/<token>/detalle")
+    def edictos_verificar_detalle_confirmar(token):
+        return edictos_verificar_confirmar(token, detalle=True)
+
     @bp.get("/edictos/alta/verificar/<token>")
-    def edictos_verificar_confirmar(token):
+    def edictos_verificar_confirmar(token, detalle=False):
         """El nombre a la vista, antes de guardar nada.
 
         Es el paso que frena el error de tipeo, y por eso no se puede saltear:
@@ -909,7 +1023,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
             abort(404)
         limitar_ip()
         if _edictos_ya_hecho(token):
-            return _edictos_listo_ya_hecho()
+            return _edictos_listo_ya_hecho(detalle)
         pendiente = _edictos_pendiente(token)
         if pendiente is None:
             # El mismo texto que el de expedientes, que ya cubre sus causas sin
@@ -920,7 +1034,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         nombre = f"{pendiente['nombres']} {pendiente['apellidos']}"
         _, aviso = edictos.validar(pendiente["apellidos"], pendiente["nombres"])
         return render_template("alta_edictos_confirmar.html", textos=textos,
-                               token=token, nombre=nombre,
+                               token=token, nombre=nombre, detalle=detalle,
                                un_solo_apellido=(aviso == edictos.UN_SOLO_APELLIDO))
 
     @bp.post("/edictos/alta/verificar/<token>/corregir")
@@ -940,9 +1054,25 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
                 repo.borrar_alta_pendiente(conn, token)
         return redirect("/edictos/alta", code=303)
 
+    def _seguimiento_del_nombre(conn, usuario_id, apellidos, nombres):
+        """La fila de esa cuenta con ese nombre (sin tildes ni mayúsculas), o None."""
+        buscado = (reglas.normalizar(apellidos), reglas.normalizar(nombres))
+        for fila in bot_repo.nombres_vigilados(conn, usuario_id):
+            seg = bot_repo.nombre_vigilado(conn, usuario_id, fila["id"])
+            if seg and (reglas.normalizar(seg["apellidos"]), reglas.normalizar(seg["nombres"])) == buscado:
+                return seg
+        return None
+
+    @bp.post("/edictos/alta/verificar/<token>/detalle")
+    def edictos_verificar_detalle(token):
+        return edictos_verificar(token, detalle=True)
+
     @bp.post("/edictos/alta/verificar/<token>")
-    def edictos_verificar(token):
+    def edictos_verificar(token, detalle=False):
         """El «sí»: crea el usuario, el destino verificado y el seguimiento.
+
+        Con `detalle` («primero el detalle») crea solo la búsqueda: manda el edicto y no vigila nada hasta el «sí»
+        del correo o de la página del edicto.
 
         El destino queda verificado porque el correo ya se probó: llegar acá es
         haber abierto el enlace que se mandó a esa dirección, que es exactamente
@@ -952,7 +1082,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
             abort(404)
         limitar_ip()
         if _edictos_ya_hecho(token):
-            return _edictos_listo_ya_hecho()
+            return _edictos_listo_ya_hecho(detalle)
         pendiente = _edictos_pendiente(token)
         if pendiente is None:
             return render_template("alta_edictos.html", textos=textos, email="",
@@ -964,28 +1094,66 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
             usuario_id = repo.usuario_de_email(conn, email)
             if usuario_id is None:
                 usuario_id = repo.crear_usuario_con_email(conn, email)
-            # El tope de nombres también vale acá: el alta
-            # web es otra puerta al mismo `activar_edictos`, y sin esta guarda
-            # una cuenta con dos nombres crearía el tercero por correo. El pedido
-            # no se borra: si deja de vigilar uno antes de que venza, el mismo
-            # enlace sirve.
-            if bot_repo.cuantos_nombres_vigilados(conn, usuario_id) >= \
-                    politicas.MAX_NOMBRES_VIGILADOS:
-                return mensaje(textos.EDICTOS_WEB_TOPE_TITULO,
-                               textos.EDICTOS_TOPE_NOMBRES.format(
-                                   n=textos.nombres_en_palabras(
-                                       politicas.MAX_NOMBRES_VIGILADOS)), 409)
-            # CON RASTREO: quien da de alta por web pide las dos cosas, la
-            # búsqueda hacia atrás y los avisos de lo nuevo. `activar_edictos`
-            # cuenta el cupo, igual que por el bot. Este camino no pregunta el
-            # alias, así que queda el automático (`nombre N`); el de vigilar un
-            # nombre desde la cuenta sí lo pregunta.
-            bot_repo.activar_edictos(conn, usuario_id, pendiente["apellidos"],
-                                     pendiente["nombres"], True)
+            previa = _seguimiento_del_nombre(conn, usuario_id, pendiente["apellidos"], pendiente["nombres"])
+            buscar = True
+            if previa is None:
+                # El tope de nombres también vale acá: el alta
+                # web es otra puerta al mismo `activar_edictos`, y sin esta guarda
+                # una cuenta con dos nombres crearía el tercero por correo. El pedido
+                # no se borra: si deja de vigilar uno antes de que venza, el mismo
+                # enlace sirve.
+                if bot_repo.cuantos_nombres_vigilados(conn, usuario_id) >= \
+                        politicas.MAX_NOMBRES_VIGILADOS:
+                    return mensaje(textos.EDICTOS_WEB_TOPE_TITULO,
+                                   textos.EDICTOS_TOPE_NOMBRES.format(
+                                       n=textos.nombres_en_palabras(
+                                           politicas.MAX_NOMBRES_VIGILADOS)), 409)
+                # CON RASTREO: la búsqueda hacia atrás. Sin `detalle`, además los avisos de lo nuevo.
+                # `activar_edictos` cuenta el cupo, igual que por el bot. Este camino no pregunta el
+                # alias, así que queda el automático (`nombre N`); el de vigilar un
+                # nombre desde la cuenta sí lo pregunta.
+                try:
+                    bot_repo.activar_edictos(conn, usuario_id, pendiente["apellidos"],
+                                             pendiente["nombres"], True, solo_busqueda=detalle)
+                except bot_repo.TopeDeCambios:
+                    return mensaje(textos.EDICTOS_WEB_TOPE_TITULO,
+                                   sesion.tope_de_cambios(conn, bot_repo, usuario_id), 409)
+            elif not detalle:
+                # Ya estaba buscado o vigilado: pedir avisos lo prende, sin otra búsqueda.
+                bot_repo.seguir_ademas_de_buscar(conn, previa["id"])
+                buscar = False
+            elif not previa["solo_busqueda"]:
+                repo.marcar_alta_usada(conn, token)
+                return mensaje(textos.EDICTOS_DETALLE_YA_VIGILADO_TITULO,
+                               textos.EDICTOS_DETALLE_YA_VIGILADO.format(email=email))
+            elif sesion.estado_busqueda(previa) == sesion.BUSQUEDA_HECHA:
+                # El mismo nombre buscado otra vez: la búsqueda se repite sobre esa fila, con el cupo de la cuenta (R8), como en el bot.
+                quedan, libre = sesion._cupo_edictos(conn, bot_repo, usuario_id)
+                if not quedan:
+                    return mensaje(textos.EDICTOS_DETALLE_SIN_CUPO_TITULO,
+                                   textos.EDICTOS_DETALLE_SIN_CUPO.format(
+                                       fecha=fechas.corta(libre.astimezone(politicas.TZ))), 429)
+                bot_repo.nueva_busqueda_edictos(conn, previa["id"], pendiente["apellidos"], pendiente["nombres"])
             metricas.contar(conn, datetime.now(politicas.TZ).date(), CONFIRMADAS)
             repo.marcar_alta_usada(conn, token)
+            cubierta = bot_repo.ventana_edictos_cubierta(conn, datetime.now(politicas.TZ).date())
+            if detalle:
+                texto_detalle = textos.EDICTOS_DETALLE_LISTO
+                if not cubierta:
+                    texto_detalle = textos.EDICTOS_DETALLE_SIN_ARCHIVO
+                elif sesion._busquedas_trabadas(conn, bot_repo, usuario_id):
+                    texto_detalle = textos.EDICTOS_DETALLE_DEMORADO
+        # Afuera del `with`: la búsqueda corre en otro proceso y tiene que ver la fila ya guardada. Sin esto la hace el timer en su minuto.
+        if buscar:
+            sesion._disparar_busqueda()
+        if detalle:
+            return mensaje(textos.EDICTOS_DETALLE_LISTO_TITULO, texto_detalle.format(email=email), instalar=True)
+        if not buscar:
+            return mensaje(textos.EDICTOS_WEB_VIGILAR_LISTO_TITULO, textos.EDICTOS_OTRO_LISTO, instalar=True)
+        # Con «resultado primero», acá llega quien no vio ningún edicto; sin las publicaciones enteras no se afirma.
+        listo_rp = textos.EDICTOS_WEB_LISTO_RP if cubierta else textos.EDICTOS_WEB_LISTO_SIN_ARCHIVO_RP
         return mensaje(_t(textos.EDICTOS_WEB_LISTO_TITULO, textos.EDICTOS_WEB_LISTO_TITULO_RP),
-                       _t(textos.EDICTOS_WEB_LISTO, textos.EDICTOS_WEB_LISTO_RP).format(nombre=nombre, email=email),
+                       _t(textos.EDICTOS_WEB_LISTO, listo_rp).format(nombre=nombre, email=email),
                        instalar=True)
 
     def _contar_falla_del_registro(clave):
@@ -995,30 +1163,6 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
                 metricas.contar(c, datetime.now(politicas.TZ).date(), clave)
         except Exception as e:
             log.warning("registro: tampoco se pudo contar la falla: %s", type(e).__name__)
-
-    @bp.before_request
-    def _solo_del_mismo_origen():
-        """Un POST de otro sitio no gasta nuestros topes. Los formularios públicos no tienen cookies ni sesión, así que no hay un CSRF clásico; pero un sitio ajeno con
-        tráfico podría armar un formulario que mandara a cada visitante a `/edictos/alta/buscar` y agotar el tope global del día de todos (y dejar IP de terceros en el registro de ataques).
-        Se rechaza con 403 lo que declara venir de otro origen (`Sec-Fetch-Site`) o cuyo `Origin` no es el nuestro. Un cliente que no manda ninguno de los dos pasa."""
-        if request.method != "POST":
-            return None
-        sitio = request.headers.get("Sec-Fetch-Site")
-        if sitio is not None and sitio not in ("same-origin", "none"):
-            abort(403)
-        origen = request.headers.get("Origin")
-        if origen is not None and origen != "null":
-            propios = {request.host_url.rstrip("/")}
-            base = (base_url or "").rstrip("/")
-            if base:
-                propios.add(base)
-            if origen.rstrip("/") not in propios:
-                abort(403)
-        elif origen == "null":
-            # `null` es siempre 403, con o sin `Sec-Fetch-Site`: la web manda `Referrer-Policy: same-origin` (web/app.py), con la que un formulario del
-            # propio sitio lleva su origen real; un `null` no se puede atribuir a nadie.
-            abort(403)
-        return None
 
     @bp.after_request
     def _registro_corto(respuesta):

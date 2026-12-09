@@ -3,7 +3,7 @@ import pathlib
 import re
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
-HTML = (RAIZ / "web" / "plantillas" / "portada.html").read_text(encoding="utf-8")
+HTML = (RAIZ / "web" / "static" / "portada.css").read_text(encoding="utf-8")
 
 
 def _regla(selector):

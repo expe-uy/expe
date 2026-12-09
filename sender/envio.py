@@ -26,12 +26,15 @@ from datetime import datetime, time, timedelta
 
 import psycopg
 
+import audiencias_db
 import dias
+import juzgados
 import maquina
 import marcado
 import metricas
 import politicas
 from scripts.movimientos import clasificar, es_archivo
+from inactividad import repositorio as inactividad_repositorio
 from sender import edictos as sender_edictos
 from sender import recordatorios as sender_recordatorios
 from sender import repositorio as repo
@@ -91,6 +94,13 @@ def armar(conn, d, base_url, canal="email"):
     link_baja = _link(base_url, "b", token_baja)
     vence_vista = (datetime.now(politicas.TZ)
                    + timedelta(days=politicas.TOKEN_VISTA_DIAS))
+    # «Tus expedientes» al pie de todo correo: la entrada a la página de la cuenta, que es el índice de quien entra por
+    # correo (en Telegram, `/expedientes`). El token sale de ESTA cuenta (el usuario del envío, nunca la dirección) y
+    # vence siempre. No va en el de borrar todo, que confirma que no quede nada.
+    enlace_cuenta = None
+    if not botones and d["motivo"] != textos.BORRAR:
+        enlace_cuenta = _link(base_url, "m", repo.token_de_cuenta(
+            conn, d["usuario_id"], vence_vista, minimo_dias=politicas.DIAS_MINIMOS_ENLACE_CUENTA))
 
     if d["motivo"] == textos.MOVIMIENTO:
         movs = repo.movimientos_del_lote(conn, d["expediente_id"], d["fecha_lote"],
@@ -160,6 +170,18 @@ def armar(conn, d, base_url, canal="email"):
                    for j in jornadas]
         # Un día que se queda sin título y sin líneas no deja un bloque vacío.
         bloques = [b for b in bloques if b]
+        # Qué es cada oficina que nombra la línea de ubicación, debajo de ella. En el correo, sin las que su día ya
+        # explica en un renglón propio (Archivo, el casillero de audiencias); el bot no escribe esos detalles.
+        # Los nombres, como los elige `_linea_ubicacion`: el recorrido del día si lo hay, si no la oficina donde está.
+        _paso = dias.paso_por(mostrados)
+        _donde = None if _paso else dias.donde_esta(mostrados)
+        nombrados = _paso[0] if _paso else ([_donde[0]] if _donde else [])
+        if nombrados and ubicacion:
+            ya = (set() if botones else
+                  set().union(*(dias.claves_explicadas_en_el_correo(j, _sin_titulo(j)) for j in jornadas)))
+            ubicacion = _con_explicaciones(ubicacion, dias.explicaciones_del_aviso(nombrados, ya), botones)
+        # La audiencia que cita una resolución del aviso, si el worker la leyó: va al final de la lista.
+        bloques += _lineas_de_audiencia(conn, d["expediente_id"], jornadas)
         lista = (marcado.unir("\n\n", bloques) if botones
                  else "\n\n".join(bloques))
         hay_decreto = any(j.decretos for j in jornadas)
@@ -169,16 +191,18 @@ def armar(conn, d, base_url, canal="email"):
         # En Telegram el link va en un botón: fuera del texto, y además un
         # botón de URL no genera vista previa ni con las previews activas.
         asunto, cuerpo = textos.armar(
-            textos.MOVIMIENTO, None if botones else link_baja, canal=canal,
+            textos.MOVIMIENTO, None if botones else link_baja, canal=canal, enlace_cuenta=enlace_cuenta,
             # SIN SUBRAYADO: el alias no es la primera línea, así que no es
             # el título del aviso, y el subrayado está reservado para los títulos. Queda la negrita,
             # que es lo que la persona busca en el mensaje.
-            alias=_alias(d["alias"], botones), lista=lista,
+            alias=_alias(d["alias"], botones), lista=lista, expediente=_expediente(d),
             ubicacion=ubicacion,
             # En Telegram la llamada a la acción ES el botón: dejar además la
             # línea "entrá acá:" la deja apuntando a nada.
             cta="" if botones else cta,
             link="" if botones else "\n" + link_vista)
+        # El asunto dice si el juzgado escribió algo o si solo se movió (`html_correo` mira los dos).
+        asunto = textos.asunto_movimiento(hay_decreto)
         return Armado(asunto, cuerpo, link_baja, link_vista,
                       hay_decreto=hay_decreto)
 
@@ -186,11 +210,13 @@ def armar(conn, d, base_url, canal="email"):
         # El envío de renovación lleva el `fecha_lote` del aviso original, así
         # que el token nuevo abre exactamente el mismo lote que el link que
         # venció. No lista movimientos: es un reemplazo de link.
-        token = repo.crear_token(conn, d["suscripcion_id"], "vista",
-                                 vence_vista, envio_id=d["id"])
+        # Solo si ese lote fue de un aviso: la renovación de un enlace que no vino de uno (sin lote, encolada con la fecha
+        # de hoy) da un enlace sin aviso, que abre lo último, igual que el vencido.
+        token = repo.crear_token(conn, d["suscripcion_id"], "vista", vence_vista,
+                                 envio_id=d["id"] if repo.hubo_aviso_del_lote(conn, d["suscripcion_id"], d["fecha_lote"]) else None)
         return Armado(*textos.armar(textos.RENOVACION,
-                                    None if botones else link_baja, canal,
-                                    alias=_alias(d["alias"], botones),
+                                    None if botones else link_baja, canal, enlace_cuenta=enlace_cuenta,
+                                    alias=_alias(d["alias"], botones), expediente=_expediente(d),
                                     link=_link(base_url, "v", token)),
                       link_baja=link_baja,
                       **_boton(botones, textos.RENOVACION, _link(base_url, "v", token), con_acciones=False))
@@ -198,9 +224,17 @@ def armar(conn, d, base_url, canal="email"):
     if d["motivo"] == textos.DESAPARICION:
         token = repo.crear_token(conn, d["suscripcion_id"], "vista",
                                  vence_vista, envio_id=d["id"])
+        # La fecha es la del lote: el día que el worker vio que no estaba, el mismo que sella `estado_avisado_at` y que
+        # dice la página de lo último registrado.
+        # El correo dice «consultá en el juzgado» y da cómo llegar, con la ficha de la última sede que registramos
+        # (y entonces el renglón del expediente va sin el juzgado, como en la reserva). Telegram no la lleva.
+        ficha = "" if botones else juzgados.bloque_aviso(_juzgado(conn, d.get("sede")), textos, canal)
         return Armado(*textos.armar(textos.DESAPARICION,
-                                    None if botones else link_baja, canal,
-                                    alias=_alias(d["alias"], botones),
+                                    None if botones else link_baja, canal, enlace_cuenta=enlace_cuenta,
+                                    alias=_alias(d["alias"], botones), fecha=fechas.corta(d["fecha_lote"]),
+                                    expediente=_expediente(d, con_juzgado=not ficha),
+                                    juzgado=textos.juzgado_de_la_desaparicion(ficha),
+                                    audiencias=_audiencias_que_conociamos(conn, d),
                                     link=_link(base_url, "v", token)),
                       link_baja=link_baja, **_boton(botones, textos.DESAPARICION, _link(base_url, "v", token)))
 
@@ -209,8 +243,8 @@ def armar(conn, d, base_url, canal="email"):
         # El enlace al expediente es un token de vista SIN envío atado: abre el expediente, no un aviso. Va porque quien acaba de darse de alta puede esperar semanas el primer aviso.
         token = repo.crear_token(conn, d["suscripcion_id"], "vista", vence_vista)
         return Armado(*textos.armar(textos.BIENVENIDA,
-                                    None if botones else link_baja, canal,
-                                    alias=_alias(d["alias"], botones),
+                                    None if botones else link_baja, canal, enlace_cuenta=enlace_cuenta,
+                                    alias=_alias(d["alias"], botones), expediente=_expediente(d),
                                     link=_link(base_url, "v", token)),
                       link_baja=link_baja)
 
@@ -231,10 +265,15 @@ def armar(conn, d, base_url, canal="email"):
 
     if d["motivo"] == textos.RESERVA:
         # Sin token ni link: durante la reserva no hay nada nuevo que mostrar,
-        # y una página con lo viejo se leería como el estado de hoy.
+        # y una página con lo viejo se leería como el estado de hoy. Por eso el
+        # juzgado va en el cuerpo: es a quien hay que ir o llamar para saber qué pasó.
+        # Con la ficha del juzgado al final, el renglón del expediente lleva solo el número: el nombre ya está en la ficha.
+        ficha = juzgados.bloque_aviso(_juzgado(conn, d.get("sede")), textos, canal)
         return Armado(*textos.armar(textos.RESERVA,
-                                    None if botones else link_baja, canal,
-                                    alias=_alias(d["alias"], botones)),
+                                    None if botones else link_baja, canal, enlace_cuenta=enlace_cuenta,
+                                    alias=_alias(d["alias"], botones), expediente=_expediente(d, con_juzgado=not ficha),
+                                    audiencias=_audiencias_que_conociamos(conn, d),
+                                    juzgado=ficha),
                       link_baja=link_baja)
 
     if d["motivo"] == textos.INACTIVIDAD:
@@ -248,20 +287,32 @@ def armar(conn, d, base_url, canal="email"):
         if any(es_archivo(t)
                for t in repo.tipos_del_ultimo_dia(conn, d["expediente_id"])):
             motivo = textos.INACTIVIDAD_ARCHIVO
-        fecha_baja = d["fecha_lote"] + timedelta(days=politicas.DIAS_HASTA_BAJA)
+        # El segundo aviso de la vuelta dice que es el segundo, y los dos dicen la misma fecha de baja, salvo que el
+        # segundo haya salido tarde (`inactividad.repositorio.fecha_de_baja`, la cuenta del job).
+        es_el_segundo = repo.primer_aviso_de_inactividad(conn, d["suscripcion_id"], d["fecha_lote"]) is not None
+        fecha_baja = inactividad_repositorio.fecha_de_baja(es_el_segundo, d["fecha_lote"])
+        # El job solo encola expedientes con último movimiento (`inactividad.repositorio`): sin fecha el texto diría «es del None».
+        if d["ultimo_mov_at"] is None:
+            raise ValueError("aviso de inactividad sin último movimiento")
         # El token de seguir vence junto con la fecha límite que anuncia el
         # propio mail, y es de un solo uso.
         token = repo.crear_token(
             conn, d["suscripcion_id"], "seguir",
             datetime.combine(fecha_baja, time.max, tzinfo=politicas.TZ),
             envio_id=d["id"])
-        return Armado(*textos.armar(
-            motivo, None if botones else link_baja, canal,
-            alias=_alias(d["alias"], botones),
+        asunto, cuerpo = textos.armar(
+            motivo, None if botones else link_baja, canal, enlace_cuenta=enlace_cuenta,
+            alias=_alias(d["alias"], botones), expediente=_expediente(d),
             meses=_meses_entre(d["ultimo_mov_at"], d["fecha_lote"]),
+            fecha_ultimo=fechas.corta(d["ultimo_mov_at"]),
             fecha_baja=fechas.corta(fecha_baja),
-            link_seguir=_link(base_url, "s", token)), link_baja=link_baja,
-            **_boton(botones, motivo, _link(base_url, "s", token), con_acciones=False))
+            segundo=textos.INACTIVIDAD_SEGUNDO if es_el_segundo else "",
+            link_seguir=_link(base_url, "s", token))
+        # El segundo dice que es el último y la fecha de baja, la misma del cuerpo.
+        if es_el_segundo:
+            asunto = textos.INACTIVIDAD_ASUNTO_SEGUNDO.format(fecha=fechas.corta(fecha_baja))
+        return Armado(asunto, cuerpo, link_baja=link_baja,
+                      **_boton(botones, motivo, _link(base_url, "s", token), con_acciones=False))
 
     if d["motivo"] == textos.EDICTOS_YA_ESTABAS:
         # El mensaje a quien ya seguía expedientes cuando edictos se prendió.
@@ -272,10 +323,61 @@ def armar(conn, d, base_url, canal="email"):
         # nombra ningún expediente** (R1, y está escrito arriba del texto). Le
         # llega a quien sigue uno o tres, y lo que cambió es el producto.
         # En el correo no lleva la baja de «este expediente», porque no nombra ninguno; la cabecera `List-Unsubscribe` sí queda.
-        return Armado(*textos.armar(textos.EDICTOS_YA_ESTABAS, None, canal),
+        return Armado(*textos.armar(textos.EDICTOS_YA_ESTABAS, None, canal, enlace_cuenta=enlace_cuenta),
                       link_baja=link_baja)
 
     raise ValueError(f"motivo desconocido: {d['motivo']!r}")
+
+
+def _lineas_de_audiencia(conn, expediente_id, jornadas):
+    """Las líneas «Esta resolución cita a una audiencia…» de los días del aviso que traen resolución.
+
+    La audiencia NUNCA frena el aviso: si la consulta falla, el aviso sale sin la línea, que es como salía antes. La fecha
+    y la hora las guardó el worker (`worker.chequeo.leer_audiencias`) leyendo el texto en memoria; acá no se lee nada del
+    Poder Judicial, así que tampoco demora."""
+    dias_con_decreto = [j.fecha for j in jornadas if j.decretos]
+    if not dias_con_decreto:
+        return []
+    try:
+        with conn.transaction():
+            auds = audiencias_db.de_las_resoluciones(
+                conn, expediente_id, dias_con_decreto, datetime.now(politicas.TZ).date())
+        return [textos.aviso_audiencia(a) for a in auds]
+    except Exception as e:
+        # Solo la clase: una excepción de la base trae sus valores, y esos no van al log.
+        log.warning("expediente %s: la audiencia del aviso no está disponible: %s", expediente_id, type(e).__name__)
+        return []
+
+
+def _audiencias_que_conociamos(conn, d):
+    """El párrafo de las audiencias que vienen de la suscripción, para la desaparición y la reserva, o vacío.
+
+    Nunca frena el aviso: que deje de verse un expediente es justo cuando más importa que llegue, así que si la consulta
+    falla sale sin el párrafo, como salía antes, y queda la línea en el log."""
+    try:
+        with conn.transaction():
+            auds = audiencias_db.de_la_suscripcion(conn, d["suscripcion_id"], datetime.now(politicas.TZ).date())
+        return textos.audiencias_que_conociamos(auds)
+    except Exception as e:
+        # Solo la clase: una excepción de la base trae sus valores, y esos no van al log.
+        log.warning("suscripción %s: las audiencias del aviso no están disponibles: %s", d["suscripcion_id"], type(e).__name__)
+        return ""
+
+
+def _juzgado(conn, sede):
+    """La ficha del juzgado para el cuerpo de un aviso, o None. Nunca frena el aviso: si falla, sale sin el juzgado."""
+    try:
+        return juzgados.ficha(conn, datetime.now(politicas.TZ).date(), sede=sede)
+    except Exception as e:
+        errores.loguear(log, "aviso sin el juzgado", e)
+        return None
+
+
+def _expediente(d, con_juzgado=True):
+    """El renglón del número y el juzgado del cuerpo, de lo que ya está en la base: la carátula no se guarda. Sin
+    sede, el número solo; sin número, vacío y el aviso sale como antes."""
+    sede = d.get("sede") if con_juzgado else None
+    return textos.expediente_del_aviso(d.get("iue"), juzgados.nombre_legible(sede) if sede else None)
 
 
 def _alias(alias, botones, titulo=False):
@@ -329,6 +431,24 @@ def _linea_ubicacion(movs, marcar=False, consultado=None):
     oficinas = dias.enumerar(nombres)
     linea = plantilla.format(oficina=oficinas, recorrido=dias.frase_paso(nombres), **datos)
     return "\n" + textos.pegar_visto(linea, marca_pegada) + "\n"
+
+
+# Vive en `dias`: la ficha del bot escribe la misma línea.
+_en_minuscula = dias.en_minuscula
+
+
+def _con_explicaciones(ubicacion, explicaciones, marcar):
+    """La línea de ubicación (que ya termina en salto) con una línea por oficina explicada debajo."""
+    if not explicaciones:
+        return ubicacion
+    if marcar:
+        return marcado.unir("", [ubicacion] + [
+            marcado.unir("", [marcado.armar(textos.OFICINA_EXPLICADA, oficina=marcado.negrita(nombre),
+                                            explicacion=_en_minuscula(explicacion)), "\n"])
+            for nombre, explicacion in explicaciones])
+    return ubicacion + "".join(
+        textos.OFICINA_EXPLICADA.format(oficina=nombre, explicacion=_en_minuscula(explicacion)) + "\n"
+        for nombre, explicacion in explicaciones)
 
 
 def botones_de_aviso(armado, suscripcion_id):

@@ -4,13 +4,15 @@ Description=Busqueda de edictos al pedirla: solo los rastreos pendientes
 OnFailure=expe-caido@%n.service
 
 [Service]
-# ENDURECIMIENTO DE BAJO RIESGO (hallazgo 5 parte 3): las tres directivas que NO restringen qué se escribe.
+# ENDURECIMIENTO DE BAJO RIESGO (hallazgo 5 parte 3): las tres directivas que no restringen qué se escribe.
 # Ninguna unit usa sudo ni `$HOME` ni comparte `/tmp` con otra, y todas corren como `expe` con el código en `/opt/expe`.
-# `ProtectSystem=strict` con `ReadWritePaths` NO entra acá: necesita medir qué escribe cada servicio en el servidor (fila para después
-# del lanzamiento).
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=yes
+# Todo el sistema de archivos queda de solo lectura para el servicio, salvo `/var/lib/expe` y su `/tmp` propio. La lista sale de lo que `expe` puede escribir
+# en producción (`docs/13/escrituras-de-las-units-medidas-con-un-gancho-de-auditoria.md`). Un servicio que necesite escribir en otro lado se mide antes de sumarle la ruta.
+ProtectSystem=strict
+ReadWritePaths=/var/lib/expe
 Type=oneshot
 User=expe
 WorkingDirectory=/opt/expe

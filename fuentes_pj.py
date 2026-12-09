@@ -151,11 +151,12 @@ def ultimo_ok(conn, fuente):
     return fila[0] if fila else None
 
 
-def dias_sin_leer(conn, desde):
-    """Los días de edictos que quedaron sin mirar porque el servicio no contestó, del más viejo al más nuevo."""
+def dias_sin_leer(conn, desde, agotados=False):
+    """Los días de edictos que quedaron sin mirar porque el servicio no contestó, del más viejo al más nuevo: los que
+    todavía se reintentan o, con `agotados`, los que ya gastaron sus intentos."""
     return [f[0] for f in conn.execute(
-        "select fecha from edictos_dias where estado = 'no_leida' and fecha >= %s order by fecha",
-        (desde,)).fetchall()]
+        "select fecha from edictos_dias where estado = 'no_leida' and fecha >= %s and (intentos >= %s) = %s"
+        " order by fecha", (desde, politicas.INTENTOS_DIA_EDICTOS, agotados)).fetchall()]
 
 
 def linea(conn, fuente, cuando=None):

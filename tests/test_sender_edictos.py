@@ -24,6 +24,11 @@ class RepoFalso:
         self.hecho.append(("alias", suscripcion_id))
         return self._alias
 
+    # B901 (23:00): el renglón del número y el juzgado, con la firma del real. Solo lo pide el camino por IUE.
+    def expediente_de(self, conn, suscripcion_id):
+        self.hecho.append(("expediente", suscripcion_id))
+        return textos.expediente_del_aviso("1-12345/2025", "Juzgado Letrado de Rocha de 2.º Turno")
+
     # EL DEL NOMBRE VIGILADO (etapa 5 de B269), con la firma del real.
     def alias_del_nombre(self, conn, seguimiento_id):
         self.hecho.append(("alias_nombre", seguimiento_id))
@@ -114,7 +119,7 @@ def test_el_fin_con_coincidencias_dice_que_termino_y_no_cuenta(publicaciones):
     _, cuerpo, botones = t.enviados[0]
     assert str(cuerpo).startswith("<b>🔎 Encontramos el nombre que buscabas en un edicto.</b>\n\n")
     plano = " ".join(_plano(cuerpo).split())
-    assert f"de los últimos {textos.meses_en_palabras(politicas.MESES_NOMBRE_EDICTOS)}" in plano
+    assert textos.de_la_ventana(politicas.MESES_NOMBRE_EDICTOS) in plano
     assert " una" not in plano and "algunas" not in plano
     assert "otra persona que se llama igual" in plano
     assert not re.search(r"\d", plano), "ni el nombre ni números: pantalla bloqueada"
@@ -170,8 +175,9 @@ def test_el_fin_de_un_rastreo_sin_coincidencias_sale_sin_enlace():
     assert edictos.procesar(None, t, a, "https://ej.uy/", repo) == "enviado"
     _, cuerpo, botones = t.enviados[0]
     assert botones is None and ("token", 5, 9) not in repo.hecho
+    # B909 n.º 16 (bandeja 25/11/2026 14:35, A): cambia solo el literal de la primera línea.
     assert str(cuerpo).startswith(
-        "<b>🔎 No encontramos el nombre que buscabas en ningún edicto.</b>")
+        "<b>No encontramos edictos con ese nombre en el último año.</b>")
     plano = " ".join(_plano(cuerpo).split()).lower()
     assert "no encontramos" in plano and "puede estar escrito de otra forma" in plano
     assert not re.search(r"\d", plano), "ni el nombre ni números: pantalla bloqueada"
@@ -266,23 +272,25 @@ def test_B676_el_correo_de_edictos_no_crea_un_token_de_cuenta():
 
 def test_el_asunto_no_dice_de_que_se_trata():
     """R1. El asunto se ve en la pantalla bloqueada igual que un mensaje de
-    chat, y ahí no puede decir de qué se trata ni nombrar a nadie. Y NO LLEVA LA
-    PALABRA "EDICTO", que es lo que el mensaje del bot tampoco dice."""
+    chat, y ahí no puede nombrar a nadie ni el expediente ni el juzgado. La palabra
+    «edicto» sí puede ir: B938 («Que diga edicto»), sabiendo que
+    se ve con la pantalla bloqueada."""
     RepoCorreo.tokens, RepoCorreo.fallos = 0, []
     tr = TransporteCorreo()
     edictos.procesar(None, None, _aviso_correo(), "https://expe.com.uy",
                             repo=RepoCorreo, transporte_correo=tr,
                             remitente="avisos@expe.com.uy")
     asunto = tr.mandados[0]["Subject"]
-    for prohibido in ("edicto", "Edicto", "juzgado", "expediente"):
+    assert asunto == textos.EDICTOS_ASUNTO_NOMBRE, asunto
+    for prohibido in ("juzgado", "Juzgado", "expediente", "«"):
         assert prohibido not in asunto, asunto
     assert not any(c.isdigit() for c in asunto), asunto
 
 
-def test_por_correo_el_fin_de_busqueda_dice_busqueda_terminada_y_sin_etiquetas():
-    """B218, también en el correo: todo fin de búsqueda —con o sin
-    coincidencias— lleva «Búsqueda terminada» de asunto, y el cuerpo no trae
-    la negrita de Telegram escrita como etiquetas."""
+def test_por_correo_el_fin_de_busqueda_dice_si_salio_un_edicto_y_sin_etiquetas():
+    """B218, también en el correo, y B938: el fin de búsqueda dice en el asunto
+    si salió un edicto o no, y el cuerpo no trae la negrita de Telegram escrita
+    como etiquetas."""
     for publicaciones in ([1133], []):
         RepoCorreo.tokens, RepoCorreo.fallos = 0, []
         tr = TransporteCorreo()
@@ -290,7 +298,7 @@ def test_por_correo_el_fin_de_busqueda_dice_busqueda_terminada_y_sin_etiquetas()
                          "https://expe.com.uy", repo=RepoCorreo, transporte_correo=tr,
                          remitente="avisos@expe.com.uy")
         msg = tr.mandados[0]
-        assert msg["Subject"] == textos.EDICTOS_ASUNTO_FIN == "Búsqueda terminada"
+        assert msg["Subject"] == (textos.EDICTOS_ASUNTO_NOMBRE if publicaciones else textos.EDICTOS_ASUNTO_NOMBRE_SIN)
         cuerpo = msg.get_content()
         # B254: el cuerpo abre con la respuesta, y el ASUNTO sigue siendo
         # neutro —es lo que se ve en la pantalla bloqueada de un correo—.
@@ -385,6 +393,25 @@ def test_un_reenvio_pedido_no_anuncia_una_busqueda_que_termino(monkeypatch):
     assert ("token", 5, 9) in repo.hecho, "el enlace es nuevo, no el viejo"
 
 
+def test_b733_el_reenvio_del_edicto_de_un_expediente_no_se_lee_como_uno_nuevo():
+    """B733 (respuesta B, 24/11/2026): el reenvío pedido desde
+    /e/<token>/nuevo o /v/<token>/edicto/<n>/nuevo salía con el mismo texto del
+    aviso, «🔎 Encontramos un edicto…», y en el chat se leía como otro edicto.
+    El mismo aviso, con y sin reenvío, da dos textos distintos."""
+    repo, t = RepoFalso([], alias="el juicio de mamá"), Anota()
+    original = aviso(motivo="nuevo", suscripcion_id=7, huellas=["aaa"])
+    edictos.procesar(None, t, original, "https://ej.uy/", repo)
+    edictos.procesar(None, t, dict(original, reenvios=1), "https://ej.uy/", repo)
+    (_, primero, _), (_, reenvio, botones) = t.enviados
+    assert _plano(primero).splitlines()[0] == textos.EDICTOS_FIN_ENCONTRADO_IUE
+    # B901 (23:00): el número y el juzgado, en el cuerpo y debajo; la primera línea es la de siempre.
+    assert _plano(reenvio).split("\n\n")[0] == ("Acá tenés el enlace nuevo del edicto que te avisamos "
+                                                "de «el juicio de mamá». Lo ves con el botón de abajo.")
+    assert "🔎" not in reenvio and "Encontramos" not in _plano(reenvio)
+    assert botones == [[{"text": textos.EDICTOS_BOTON_VER,
+                         "url": "https://ej.uy/e/tok-edicto"}]]
+
+
 def test_el_aviso_de_tope_dice_que_manana_y_no_culpa_al_poder_judicial():
     """B274 (25/09/2026): el tope es NUESTRO —cuántas búsquedas resolvemos por
     día— y se hacen sobre el archivo que ya está en disco, sin pedirle nada a
@@ -421,15 +448,79 @@ def test_el_aviso_por_IUE_abre_con_la_respuesta_y_dice_edicto():
                          "url": "https://ej.uy/e/tok-edicto"}]]
 
 
-def test_el_aviso_por_IUE_lleva_EL_ALIAS_Y_NUNCA_LA_IUE():
-    """R1: el número de expediente no viaja por ningún canal, y el aviso se lee
-    en una pantalla bloqueada. El alias lo puso la persona."""
+def test_B901_el_aviso_por_IUE_lleva_el_alias_y_el_numero_en_el_cuerpo_nunca_en_la_primera_linea():
+    """B901 (bandeja 23:00, A): R8 se acota para el camino por IUE. El número y el juzgado van en el cuerpo, una vez,
+    debajo del alias; la primera línea, que se ve en la pantalla bloqueada, no los lleva."""
     repo, t = RepoFalso([]), Anota()
     edictos.procesar(None, t, aviso(motivo="nuevo", suscripcion_id=7),
                      "https://ej.uy/", repo)
     plano = _plano(t.enviados[0][1])
+    lineas = plano.splitlines()
     assert '«divorcio inventado»' in plano
+    assert plano.count("1-12345/2025") == 1
+    assert textos.EXPEDIENTE_JUZGADO.format(juzgado="Juzgado Letrado de Rocha de 2.º Turno") in lineas
+    assert not re.search(r"\d{1,4}\s*-\s*\d{1,6}\s*/\s*\d{4}", lineas[0])
+    assert "Juzgado" not in lineas[0]
+    assert plano.index("divorcio inventado") < plano.index("1-12345/2025")
+
+
+@pytest.mark.parametrize("cambios", [dict(motivo="nuevo", reenvios=1)])
+def test_B901_el_reenvio_y_el_fin_sin_coincidencias_por_IUE_llevan_el_numero_fuera_de_la_primera_linea(cambios):
+    repo, t = RepoFalso([]), Anota()
+    edictos.procesar(None, t, aviso(suscripcion_id=7, **cambios), "https://ej.uy/", repo)
+    lineas = _plano(t.enviados[0][1]).splitlines()
+    assert "1-12345/2025" not in lineas[0]
+    assert sum("1-12345/2025" in l for l in lineas) == 1
+
+
+def test_B909_el_fin_sin_coincidencias_por_IUE_no_se_manda_y_la_fila_queda_cerrada_con_su_motivo():
+    """El caso `dict(motivo="rastreo", publicaciones=[])` del test de arriba, cambiado como se decidió (bandeja
+    25/11/2026 08:40, 1A): el «no encontramos ningún edicto» de un expediente seguido no se manda después del alta.
+    No sale nada por ningún canal, no se crea token, y la fila queda cerrada (es la marca de que la búsqueda se hizo)
+    con el motivo escrito. Con coincidencias, el mismo aviso por IUE sigue saliendo."""
+    for tipo in ("telegram", "email"):
+        repo, t = RepoFalso([]), Anota()
+        correo = Anota()
+        r = edictos.procesar(None, t, aviso(suscripcion_id=7, motivo="rastreo", publicaciones=[],
+                                            destino_tipo=tipo),
+                             "https://ej.uy/", repo, transporte_correo=correo, remitente="expe <a@ej.uy>")
+        assert r == "sin_mandar"
+        assert t.enviados == [] and correo.enviados == []
+        assert repo.hecho == [("fallido", 9)], "solo cierra la fila: ni alias, ni token, ni envío"
+    errores = []
+
+    class ConMotivo(RepoFalso):
+        def marcar_fallido(self, conn, aviso_id, error):
+            errores.append(error)
+    edictos.procesar(None, Anota(), aviso(suscripcion_id=7, motivo="rastreo", publicaciones=[]), "https://ej.uy/",
+                     ConMotivo([]))
+    assert errores == [edictos.NO_SE_MANDA_SIN_COINCIDENCIAS_IUE] and "no se manda" in errores[0]
+    t = Anota()
+    edictos.procesar(None, t, aviso(suscripcion_id=7, motivo="rastreo"), "https://ej.uy/", RepoFalso([]))
+    assert len(t.enviados) == 1, "con coincidencias el aviso por IUE sale"
+
+
+def test_B901_sin_expediente_en_la_base_el_aviso_por_IUE_sale_como_antes():
+    """Sin fila (la cascada se lo llevó), `expediente_de` da vacío y el aviso sale sin renglón ni hueco."""
+    class SinExpediente(RepoFalso):
+        def expediente_de(self, conn, suscripcion_id):
+            return ""
+    repo, t = SinExpediente([]), Anota()
+    edictos.procesar(None, t, aviso(motivo="nuevo", suscripcion_id=7), "https://ej.uy/", repo)
+    plano = _plano(t.enviados[0][1])
+    assert "Número de expediente" not in plano and "\n\n\n" not in plano
+
+
+@pytest.mark.parametrize("cambios", [dict(motivo="nuevo"), dict(motivo="rastreo"),
+                                     dict(motivo="rastreo", publicaciones=[]), dict(motivo="nuevo", reenvios=1)])
+def test_B901_el_aviso_por_NOMBRE_no_pide_el_expediente_ni_lleva_un_numero(cambios):
+    """La otra mitad de la decisión, con control fuerte: el aviso por nombre sale igual que hoy (R8)."""
+    repo, t = RepoFalso([]), Anota()
+    edictos.procesar(None, t, aviso(seguimiento_id=3, **cambios), "https://ej.uy/", repo)
+    plano = _plano(t.enviados[0][1])
+    assert not any(h[0] == "expediente" for h in repo.hecho)
     assert not re.search(r"\d{1,4}\s*-\s*\d{1,6}\s*/\s*\d{4}", plano)
+    assert "Número de expediente" not in plano and "Juzgado:" not in plano
 
 
 def test_sin_alias_el_aviso_por_IUE_dice_menos_en_vez_de_comillas_vacias():
@@ -468,7 +559,7 @@ def test_sin_coincidencias_por_IUE_no_habla_de_ningun_nombre_ni_de_seis_meses():
     plano = marcado.sin_marcas(texto)
     assert plano.startswith(textos.EDICTOS_FIN_SIN_COINCIDENCIAS_IUE)
     assert "divorcio" in plano
-    assert "doce meses" in plano, "la ventana es la del archivo, no la del nombre"
+    assert textos.de_la_ventana(politicas.MESES_ARCHIVO_EDICTOS) in plano, "la ventana es la del archivo, no la del nombre"
     assert "seis meses" not in plano
     assert "nombre" not in plano, "por este camino no hay ningún nombre"
     assert "Diario Oficial" in plano
@@ -482,8 +573,10 @@ def test_sin_coincidencias_por_nombre_sigue_igual():
         aviso(motivo="rastreo", publicaciones=[]))
     import marcado
     plano = marcado.sin_marcas(texto)
-    assert plano.startswith(textos.EDICTOS_FIN_SIN_COINCIDENCIAS)
-    assert textos.meses_en_palabras(politicas.MESES_NOMBRE_EDICTOS) in plano
+    # B909 n.º 16: la ventana va en la primera línea, «en el último año».
+    ventana = textos.en_la_ventana(politicas.MESES_NOMBRE_EDICTOS)
+    assert plano.startswith(textos.EDICTOS_FIN_SIN_COINCIDENCIAS.format(ventana=ventana))
+    assert ventana in plano
 
 
 def test_con_varios_edictos_el_aviso_DICE_CUANTOS(monkeypatch):
@@ -536,7 +629,7 @@ def test_el_aviso_nuevo_por_nombre_dice_el_alias_y_nunca_el_nombre():
                      "https://ej.uy/", repo)
     chat, cuerpo, botones = t.enviados[0]
     assert cuerpo == textos.EDICTOS_AVISO_NUEVO_NOMBRE.format(alias="mamá")
-    assert "vigilás como «mamá»" in cuerpo
+    assert "aparece como «mamá»" in cuerpo
     assert ("alias_nombre", 11) in repo.hecho
     assert ("alias", 7) not in repo.hecho, "el alias de un expediente no se pide"
 
@@ -565,8 +658,8 @@ def test_el_aviso_de_una_busqueda_suelta_no_dice_que_vigilas_ese_nombre():
         edictos.procesar(None, t, aviso(motivo="rastreo", seguimiento_id=12, **kw),
                          "https://ej.uy/", repo)
         cuerpo = _plano(t.enviados[0][1])
-        assert textos.EDICTOS_NOMBRE_BUSQUEDA == "Es la búsqueda que pediste."
-        assert "Es la búsqueda que pediste." in cuerpo
+        # B909 punto 6 (bandeja 25/11/2026 08:40, 2A): la línea salió.
+        assert "Es la búsqueda que pediste." not in cuerpo
         assert "vigilás" not in cuerpo and "«nombre 1»" not in cuerpo
 
 
@@ -598,3 +691,22 @@ def test_B624_M14_el_fin_sin_coincidencias_dice_como_probar_otro_nombre_y_si_seg
         cuerpo = " ".join(_plano(t.enviados[0][1]).split())
         assert textos.EDICTOS_PROBAR_OTRO_NOMBRE in cuerpo and "/buscar_edictos" in cuerpo
         assert (textos.EDICTOS_SIGUE_MIRANDO in cuerpo) is sigue, cuerpo
+
+
+def test_el_estado_de_un_aviso_de_edictos_se_marca_en_su_tabla_y_ninguna_otra_entra():
+    """Las tres marcas de estado se escriben una sola vez, en `sender/repositorio.py`, con la tabla como parámetro: el
+    aviso de edictos tiene que caer en `edictos_avisos` y no en `envios`, y una tabla fuera del conjunto cerrado no llega
+    al SQL."""
+    import dobles
+    from sender import repositorio as repo_envio
+    conn = dobles.ConexionFalsa()
+    edictos.marcar_enviado(conn, 5, "p-1")
+    edictos.marcar_reintento(conn, 5, "rebote", "1 hour")
+    edictos.marcar_fallido(conn, 5, "duro")
+    sqls = [" ".join(s.split()) for s, _ in conn.ejecutado]
+    assert len(sqls) == 3 and all(s.startswith("update edictos_avisos set") for s in sqls), sqls
+    assert [p[-1] for _, p in conn.ejecutado] == [5, 5, 5]
+    repo_envio.marcar_fallido(conn, 6, "duro")
+    assert " ".join(conn.ejecutado[-1][0].split()).startswith("update envios set")
+    with pytest.raises(ValueError):
+        repo_envio.marcar_enviado(conn, 6, "p-1", tabla="usuarios")

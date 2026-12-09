@@ -13,6 +13,9 @@ se mira y lo que se audita no pueden divergir.
 **El conteo sale del código**: se cuentan las llamadas a `armar_mensaje(` y `armar_mensaje_simple(` en el código de producción, y el índice dice
 cuáles dibujó la galería y cuáles no (con el motivo). Un correo nuevo que nadie sumó acá aparece como «sin dibujar»: no se pierde en silencio.
 
+**El dominio es el de producción** (`BASE_PRODUCCION`), y el logo sale del disco: la galería muestra los enlaces y el logo que
+ve la persona, no los de los dobles de los tests.
+
 **Lo que no muestra**: cómo lo dibuja Gmail en Android u otro cliente real (queda para una prueba con un correo real) ni la
 pantalla con JavaScript corriendo: las páginas se piden y se dibujan sin esperar sondeos.
 
@@ -43,6 +46,17 @@ from werkzeug.serving import make_server                   # noqa: E402
 ANCHO_CORREO = 390
 ANCHO_WEB = 1280
 CALIDAD = 82
+# Una sede inventada entera (R5), para que los recordatorios lleven la ficha del juzgado como en producción.
+SEDE = {"nombre": "Jdo.Ldo. Ejemplo 2ºT", "direccion": "Calle Inventada 123", "localidad": "Villa Inventada",
+        "telefono": "1907 Int. 9901", "mail": "jinventado@poderjudicial.gub.uy",
+        "tipo_juzgado": "Juzgado Letrado de Familia", "suprimida": False}
+# Los correos se arman con el dominio y el remitente de producción, no con los `https://ej.uy` de los dobles de los tests. Con el de
+# los tests, los enlaces irían a `ej.uy` bajo la firma `expe.com.uy`, y el logo (que sale del origen de los enlaces de expe,
+# `html_correo._marca`) se pediría a `ej.uy` y saldría roto: un correo de aspecto falso que en producción no existe.
+BASE_PRODUCCION = "https://expe.com.uy"
+REMITENTE_PRODUCCION = "avisos@expe.com.uy"
+# El logo se sirve desde el disco (`web/static/`), el mismo archivo que despliega producción: la galería no le pide nada al servidor.
+ESTATICOS = RAIZ / "web" / "static"
 
 
 def _slug(texto):
@@ -123,14 +137,25 @@ def correos():
             variantes = [("", {}, movs_sin)]
             if motivo == textos.MOVIMIENTO:
                 variantes = [("un día con resolución", {}, movs_resolucion), ("un día sin resolución", {}, movs_sin), ("varios días", {}, movs_varios)]
+            if motivo in (textos.INACTIVIDAD, textos.INACTIVIDAD_ARCHIVO):
+                # El segundo aviso de la vuelta es el mismo motivo con un primero mandado antes (`primer_aviso_de_inactividad`).
+                # Sale en SU lote, `DIAS_HASTA_BAJA` después del primero, como en producción: así los dos anuncian la misma fecha
+                # (`inactividad.repositorio.fecha_de_baja`). Armado en el lote del primero, el segundo mostraría una fecha
+                # anterior a la del primero, que el cálculo real no da.
+                segundo = {"primer_aviso": test_envio.LOTE, "fecha_lote": test_envio.LOTE + timedelta(days=politicas.DIAS_HASTA_BAJA)}
+                variantes = [("primer aviso", {}, movs_sin), ("segundo aviso", segundo, movs_sin)]
             for etiqueta, extra, movs in variantes:
                 nombre = f"Aviso: {asunto}"
                 try:
                     # `inactividad_archivo` NO es un motivo de la fila: es `inactividad` cuando el último día pasó por Archivo (`sender/envio.py`)
                     archivo = motivo == textos.INACTIVIDAD_ARCHIVO
                     with MonkeyPatch.context() as mp:
+                        mp.setattr(test_envio, "BASE", BASE_PRODUCCION)
+                        mp.setattr(test_envio, "REMITENTE", REMITENTE_PRODUCCION)
                         _, _, resultado = test_envio.correr(
-                            mp, datos=dict({"motivo": textos.INACTIVIDAD if archivo else motivo, "nivel": "MAS", "destino_tipo": "email", "alias": "expediente 1"}, **extra),
+                            mp, datos=dict({"motivo": textos.INACTIVIDAD if archivo else motivo, "nivel": "MAS", "destino_tipo": "email", "alias": "expediente 1",
+                                       # El número y el juzgado que van en el cuerpo del aviso.
+                                       "iue": "999-99999/2099", "sede": "Jdo.Ldo. Ejemplo 2ºT"}, **extra),
                             movimientos=movs, tipos_ultimo_dia=("Archivo",) if archivo else ())
                     sumar(nombre, etiqueta or "motivo " + str(motivo), cap.tomar(), None if resultado == "enviado" else f"el despacho dio «{resultado}»")
                 except Exception as e:  # noqa: BLE001: el motivo va al índice
@@ -146,14 +171,23 @@ def correos():
                 ("Edictos: búsqueda terminada", "con publicaciones leídas", dict(seguimiento_id=9, motivo="rastreo", publicaciones=[1133])),
                 ("Edictos: búsqueda terminada", "sin resultados", dict(seguimiento_id=9, motivo="rastreo", publicaciones=[])),
                 ("Edictos: novedades en un expediente que seguís", "por expediente seguido", dict(suscripcion_id=5, motivo="nuevo", publicaciones=[1]))):
+            mp = MonkeyPatch()
             try:
+                # La ficha del juzgado del expediente seguido sale de la base; acá, la de la sede inventada.
+                import juzgados
+                mp.setattr(juzgados.sedes, "datos_de", lambda conn, sede: dict(SEDE))
+                mp.setattr(sender_edictos, "ficha_del_expediente", lambda conn, sid, hoy: (
+                    juzgados.bloque_aviso(juzgados.ficha(None, hoy, sede=SEDE["nombre"]), textos, "email"),
+                    textos.expediente_del_aviso("1-12345/2025")))
                 RepoConBaja.tokens, RepoConBaja.fallos = 0, []
-                sender_edictos.procesar(None, None, _aviso_correo(**kw), "https://expe.com.uy", repo=RepoConBaja,
-                                        transporte_correo=TransporteCorreo(), remitente="avisos@expe.com.uy")
+                sender_edictos.procesar(None, None, _aviso_correo(**kw), BASE_PRODUCCION, repo=RepoConBaja,
+                                        transporte_correo=TransporteCorreo(), remitente=REMITENTE_PRODUCCION)
                 sumar(nombre, estado, cap.tomar())
             except Exception as e:  # noqa: BLE001
                 cap.tomar()
                 sumar(nombre, estado, [], f"no se pudo armar: {type(e).__name__}: {e}")
+            finally:
+                mp.undo()
 
         # --- Las dos verificaciones del alta (`web/alta.py`): se piden por la web, con sus dobles
         for nombre, ruta, datos in (
@@ -163,7 +197,7 @@ def correos():
             try:
                 mp.setattr(politicas, "ALTA_WEB_ACTIVA", True)
                 mp.setattr(politicas, "EDICTOS_ACTIVO", True)
-                app = axe_paginas._montar_alta(mp)
+                app = axe_paginas._montar_alta(mp, base_url=BASE_PRODUCCION, remitente=REMITENTE_PRODUCCION)
                 app.config["TESTING"] = True
                 app.test_client().post(ruta, data=datos)
                 sumar(nombre, "el correo que sale al pedir", cap.tomar())
@@ -175,22 +209,45 @@ def correos():
 
         # --- El recordatorio de audiencia: su armado vive en `sender/recordatorios._mandar`, que necesita una base; se arma acá con las MISMAS
         # funciones (`textos.audiencia_recordatorio`, `transporte.armar_mensaje`) y el mismo pegado. Es la única réplica de esta galería, y el índice lo dice.
+        # El juzgado y el número van como en `_mandar`: la ficha de una sede inventada y `expediente_del_aviso`.
+        mp = MonkeyPatch()
         try:
+            import juzgados
+            mp.setattr(juzgados.sedes, "datos_de", lambda conn, sede: dict(SEDE))
             aud = {"fecha": date(2026, 11, 3), "hora": datetime(2026, 11, 3, 10, 0).time(), "decreto_fecha": date(2026, 10, 1)}
-            enlace = "https://expe.com.uy/v/vistainventada/decretos"
-            link_baja = "https://expe.com.uy/b/bajainventada"
+            enlace = f"{BASE_PRODUCCION}/v/vistainventada/decretos"
+            link_baja = f"{BASE_PRODUCCION}/b/bajainventada"
+            ficha = juzgados.ficha(None, date(2026, 11, 2), sede=SEDE["nombre"])
+            datos_juzgado = juzgados.datos_aviso(ficha, textos, SEDE["nombre"])
+            agendar = f"{BASE_PRODUCCION}/v/vistainventada/audiencia/uidinventado.ics"
             for antes in ("semana", "dia", "hora"):
-                texto = textos.audiencia_recordatorio(antes, "mi juicio", aud, enlace)
-                transporte.armar_mensaje("avisos@expe.com.uy", "ana@ejemplo.invalid", textos.AUDIENCIA_RECORDATORIO_ASUNTO,
+                texto = textos.audiencia_recordatorio(antes, "mi juicio", aud, "999-99999/2099", datos_juzgado,
+                                                      datos_juzgado["mapa"] if datos_juzgado else None, agendar, enlace, correo=True)
+                transporte.armar_mensaje(REMITENTE_PRODUCCION, "ana@ejemplo.invalid", textos.audiencia_recordatorio_asunto(antes, aud["hora"]),
                                          f"{texto}\n\n{textos.BAJA.format(link_baja=link_baja)}\n\n{textos.PIE}", link_baja)
                 sumar("Recordatorio de una audiencia", f"{antes} antes (armado con las mismas funciones; el despacho necesita una base)", cap.tomar())
         except Exception as e:  # noqa: BLE001
             cap.tomar()
             sumar("Recordatorio de una audiencia", "—", [], f"no se pudo armar: {type(e).__name__}: {e}")
+        finally:
+            mp.undo()
     return salida
 
 
 # ---------------------------------------------------------------- Las imágenes
+
+def _servir_logo(ctx):
+    """Las imágenes que pide el correo (el logo, `html_correo.RUTA_DEL_LOGO`) salen de `web/static/` en el disco; lo que no esté ahí se corta
+    y se ve roto, igual que en un cliente real."""
+    def servir(ruta):
+        archivo = ESTATICOS / ruta.request.url.rsplit("/static/", 1)[-1].split("?")[0]
+        if archivo.is_file() and archivo.resolve().parent == ESTATICOS.resolve():
+            ruta.fulfill(status=200, content_type="image/png", body=archivo.read_bytes())
+        else:
+            ruta.abort()
+    ctx.route(f"{BASE_PRODUCCION}/static/**", servir)
+    ctx.route(lambda url: not url.startswith(f"{BASE_PRODUCCION}/static/"), lambda ruta: ruta.abort())
+
 
 def _imagenes_correos(navegador, destino, filas):
     hechas = []
@@ -202,8 +259,12 @@ def _imagenes_correos(navegador, destino, filas):
         archivos = []
         for tema in ("light", "dark"):
             ctx = navegador.new_context(viewport={"width": ANCHO_CORREO, "height": 900}, color_scheme=tema)
+            _servir_logo(ctx)
             pag = ctx.new_page()
             pag.set_content(html)
+            # El logo tiene que haber cargado: si no, la imagen muestra un correo roto que en producción no existe.
+            if "correo-logo.png" in html and not pag.evaluate("[...document.images].every(i => i.complete && i.naturalWidth > 0)"):
+                raise RuntimeError(f"el logo no cargó en el correo {n} ({nombre}, {estado})")
             archivo = f"correo-{n:02d}-{_slug(nombre)}-{_slug(estado)}-{ANCHO_CORREO}-{'claro' if tema == 'light' else 'oscuro'}.jpg"
             pag.screenshot(path=str(destino / archivo), full_page=True, type="jpeg", quality=CALIDAD)
             archivos.append(archivo)
@@ -218,7 +279,8 @@ def _imagenes_pantallas(navegador, destino):
         mp = MonkeyPatch()
         servidor = None
         try:
-            # Igual que el recorrido de axe: las dos puertas y el bot prendidos, que es como están en producción
+            # Igual que el recorrido de axe: las dos puertas y el bot prendidos, para dibujar también las pantallas del correo
+            # aunque en producción el alta por web esté apagada (`politicas._alta_web_prendida`)
             mp.setattr(politicas, "ALTA_WEB_ACTIVA", True)
             mp.setattr(politicas, "EDICTOS_ACTIVO", True)
             mp.setattr(politicas, "BOT_PUBLICO", True)

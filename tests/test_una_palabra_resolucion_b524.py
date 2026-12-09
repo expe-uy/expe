@@ -66,10 +66,10 @@ def test_el_comando_sigue_llamandose_decretos():
     assert comandos.DECRETOS == "DECRETOS"
 
 
-def test_la_linea_de_donde_mirar_esta_en_la_pagina_de_una_resolucion_y_no_en_las_que_no_la_muestran():
-    assert textos.DECRETO_QUE_MIRAR == "Si acá hay una fecha, una audiencia o un plazo, consultá enseguida."
+def test_la_linea_de_donde_mirar_ya_no_esta_en_la_pagina_de_una_resolucion():
+    """B967: «Si acá hay una fecha, una audiencia o un plazo, consultá enseguida» sale de la
+    web. Se mira la plantilla y el texto, para que no vuelva por otra constante."""
     fuente = (RAIZ / "web" / "plantillas" / "un_decreto.html").read_text(encoding="utf-8")
-    # dentro del `if` de «el texto se pudo leer»: en la reserva o con el PJ caído la línea no tiene de qué hablar
-    bloque_ok = fuente.split("{% if res.estado == decreto.OK %}", 1)[1].split("{% elif", 1)[0]
-    assert "DECRETO_QUE_MIRAR" in bloque_ok
-    assert fuente.count("DECRETO_QUE_MIRAR") == 1
+    assert "DECRETO_QUE_MIRAR" not in fuente and not hasattr(textos, "DECRETO_QUE_MIRAR")
+    plantillas = " ".join(p.read_text(encoding="utf-8") for p in (RAIZ / "web" / "plantillas").glob("*.html"))
+    assert "consultá enseguida" not in plantillas

@@ -9,7 +9,7 @@ import pytest
 from scripts import audiencias as a
 
 # Forma (a): «Convócase para audiencia a {partes} con asistencia letrada para el día {N} de {mes} de {AAAA} a la hora {HH.MM}»
-FORMA_A = ("Convócase para audiencia a PEREZ GOMEZ, ANA MARIA y a LOPEZ RUIZ, LUIS ALBERTO con asistencia letrada para el día 12 de marzo de 2099 "
+FORMA_A = ("Convócase para audiencia a ZUL DRE, NOA MIB y a QUIB TOR, BEL ORT con asistencia letrada para el día 12 de marzo de 2099 "
            "a la hora 10.30. Notifíquese.")
 # Forma (b): «Convócase a las partes a audiencia {tipo} a celebrarse el día {N} de {Mes con mayúscula} de {AAAA} a la hora {HH.MM}»
 FORMA_B = ("Convócase a las partes a audiencia preliminar con diligenciamiento de prueba y tentativa de conciliación a celebrarse el día 5 de Abril de 2099 "

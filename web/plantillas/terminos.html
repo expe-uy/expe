@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{# La página de términos de uso y la de sus cambios (`/terminos/cambios`). Una plantilla propia, como `privacidad.html`: una sección lleva párrafos Y listas, y un
+   ítem de lista puede empezar en negrita (un par `(fuerte, resto)`). El texto sale de `textos.PAGINA_TERMINOS_*`; los párrafos
+   pasan por `parrafos` porque pueden llevar un enlace (`textos.enlace`), que se convierte después de escapar. #}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+  <div class="privacidad documento">
+  <h1>{{ titulo }}</h1>
+  {% if actualizada %}<p class="revision">{{ actualizada }}</p>{% endif %}
+  {% if respuesta %}<p class="respuesta">{{ respuesta }}</p>{% endif %}
+  {% for subtitulo, bloques in secciones %}
+    <h2>{{ subtitulo }}</h2>
+    {% for bloque in bloques %}
+      {% if bloque is string %}{{ bloque|parrafos }}
+      {% else %}<ul>{% for item in bloque %}<li>{% if item is string %}{{ item }}{% else %}<strong>{{ item[0] }}</strong>{{ item[1] }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+    {% endfor %}
+  {% endfor %}
+  </div>
+{% endblock %}

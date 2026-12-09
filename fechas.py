@@ -18,6 +18,10 @@ Las dos excepciones, las dos a propósito:
 
 - **`dia_y_mes`**, sin año, para el resumen de `/ultimos`: ahí las fechas son
   del rango que se acaba de nombrar y el año se repetiría en cada una.
+- **`larga`**, con el día de la semana, el mes en letras y el año, para la
+  fecha de una audiencia: es el día en que la persona tiene que estar en un
+  lugar, se agenda y lo lee un lector de pantalla, y «el 2 de diciembre» solo
+  no dice qué día cae ni de qué año es.
 - **Esto no toca el parseo.** `worker/reglas.py` acepta las formas en que el
   Poder Judicial escribe una fecha, ISO incluida, y eso se queda: leer es
   tolerante y escribir es una sola forma.
@@ -65,6 +69,23 @@ def corta_completa(f):
 def dia_y_mes(f):
     """dd/mm, sin año. Solo para las fechas de adentro de un rango ya nombrado."""
     return f"{f:{SIN_ANIO}}" if f else None
+
+
+# Los nombres van acá y no con `strftime("%A")`, que depende del locale de la
+# máquina: en el servidor sale «Tuesday» y nada falla.
+MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre", "octubre", "noviembre",
+         "diciembre")
+DIAS_DE_LA_SEMANA = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+
+
+def dia_de_mes(f):
+    """«2 de diciembre», sin año: solo junto a una fecha `larga` que ya lo dice."""
+    return f"{f.day} de {MESES[f.month - 1]}"
+
+
+def larga(f):
+    """«martes 2 de diciembre de 2026», en minúscula para ir en medio de la frase. La fecha de una audiencia."""
+    return f"{DIAS_DE_LA_SEMANA[f.weekday()]} {dia_de_mes(f)} de {f.year}"
 
 
 def con_hora(f):

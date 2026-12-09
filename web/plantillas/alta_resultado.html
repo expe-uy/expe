@@ -32,9 +32,10 @@
     </div>
     <button type="submit" class="boton-accion">{{ textos.ALTA_RP_AVISAME_BOTON }}</button>
     <p class="tenue">{{ textos.ALTA_RP_CORREO_CONFIRMA }}</p>
-    <p class="tenue">{{ textos.ALTA_RP_NADA_GUARDADO }}</p>
+    <p class="tenue">{{ textos.ALTA_RP_RECONOCER_DESPUES }}</p>
   </form>
   {% endset %}
-  {% with formulario=formulario, ayuda_medios=textos.ALTA_RP_AYUDA_MEDIOS, ayuda_telegram=textos.ALTA_AYUDA_TELEGRAM %}{% include "_medios.html" %}{% endwith %}
+  {% with formulario=formulario, elegir_primero=true, preguntar=true, ayuda_telegram=textos.ALTA_AYUDA_TELEGRAM, guarda_telegram=textos.ALTA_RP_TELEGRAM_GUARDA %}{% include "_medios.html" %}{% endwith %}
+  <p class="tenue">{{ textos.ALTA_RP_NADA_GUARDADO }}</p>
   </div>
 {% endblock %}

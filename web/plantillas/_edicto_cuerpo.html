@@ -26,7 +26,7 @@
       <p><a class="boton boton-accion" href="{{ seguir.enlaces[iue] }}">{{ textos.EDICTO_BOTON_VER_MOVIMIENTOS }}</a></p>
     {% endif %}
   {% elif seguir.lugar <= 0 %}
-    <p class="tenue">{{ textos.EDICTOS_SEGUIR_TOPE | replace("\n", " ") }}</p>
+    <p class="tenue">{{ (textos.EDICTOS_SEGUIR_TOPE_CORREO if seguir.correo else textos.EDICTOS_SEGUIR_TOPE) | replace("\n", " ") }}</p>
   {% else %}
     <form method="post" action="/e/{{ token }}/seguir/{{ d.grupo.ficha.publicacion }}/{{ d.grupo.edicto }}/{{ indice }}">
       <p class="tenue">{{ textos.EDICTO_SEGUIR_EXPLICA }}</p>
@@ -57,6 +57,8 @@
                     textos.EDICTOS_ENLACE_PUBLICACIONES) }}
     </div>
   {% endif %}
+  {# Las palabras de juzgado del texto, subrayadas y con su definición, como en la página del expediente. #}
+  {% set resaltados, terminos = resaltar_edictos(detalles | map(attribute="grupo.ficha.texto") | list) %}
   {% for d in detalles %}
     {# Un bloque por edicto, con la clase de los días de expedientes: sin ella se pegarían unos con otros y el juzgado de uno
        se leería como el comienzo del siguiente. #}
@@ -81,8 +83,12 @@
          no el del edicto. #}
       {# El tipo de edicto, del título de su grupo: llega del archivo,
          sin esperar al Poder Judicial. Sin tipo reconocido, no se dice nada. #}
-      {% if d.grupo.tipo %}<p>{{ textos.EDICTOS_PAGINA_RUBRO }}: <strong>{{ d.grupo.tipo }}</strong></p>{% endif %}
-      {{ f.encontrado(d.grupo.fechas | map(attribute=0) | list) }}
+      {% if d.grupo.tipo %}<p>{{ textos.EDICTOS_PAGINA_RUBRO }}: <strong>{{ d.grupo.tipo }}</strong></p>
+        {# Qué es ese tipo, en llano. Un tipo sin explicación no dice nada de más. #}
+        {% set explica = textos.EDICTOS_TIPO_EXPLICA.get(d.grupo.tipo) %}
+        {% if explica %}<p>{{ explica }}</p>{% endif %}
+      {% endif %}
+      <div id="edicto-{{ loop.index }}-fechas">{{ f.encontrado(d.grupo.fechas | map(attribute=0) | list) }}</div>
       {# En qué zona apareció el nombre: en la carátula es una
          parte del juicio; NOMBRADO es el tramo donde el juzgado nombra a las
          personas del caso —la curadora designada, a quien se emplaza—; y
@@ -90,11 +96,14 @@
       {% if d.grupo.zona == estados.edictos.CARATULA %}<p>{{ textos.EDICTOS_PAGINA_ZONA_CARATULA }}</p>
       {% elif d.grupo.zona == estados.edictos.NOMBRADO %}<p>{{ textos.EDICTOS_PAGINA_ZONA_NOMBRADO }}</p>
       {% elif d.grupo.zona == estados.edictos.MENCIONADO %}<p>{{ textos.EDICTOS_PAGINA_ZONA_MENCIONADO }}</p>{% endif %}
-      {# La última publicación, solo cuando consta. Es el dato más
-         consecuente de la página: desde ahí se cuenta el plazo. Con la marca
-         ausente no se dice nada, porque puede ser un día que no leímos. #}
-      {% if d.grupo.ultima %}{{ (textos.EDICTOS_PAGINA_ULTIMA_PUBLICACION_UNA if d.grupo.fechas | length == 1 else textos.EDICTOS_PAGINA_ULTIMA_PUBLICACION) | parrafos }}{% endif %}
-      {% if d.grupo.ficha.texto %}<div class="resolucion">{{ d.grupo.ficha.texto }}</div>{% endif %}
+      {# Hasta cuándo salió en el sitio del Poder Judicial, solo con la marca.
+         No dice desde cuándo corre ningún plazo. #}
+      {% if d.grupo.ultima %}<p>{{ textos.EDICTOS_PAGINA_HASTA_SITIO.replace("{hasta}", d.grupo.fechas[0][0] | fecha_corta) }}</p>{% endif %}
+      {% if d.grupo.ficha.texto %}<blockquote class="resolucion" id="edicto-{{ loop.index }}-texto">{{ resaltados[loop.index0] | safe }}</blockquote>
+        {% import "_copiar.html" as copia with context %}
+        {{ copia.boton("edicto-" ~ loop.index ~ "-fechas edicto-" ~ loop.index ~ "-texto", textos.COPIAR_TITULO_EDICTO,
+                       textos.COPIAR_NOMBRE_EDICTO_N.format(n=loop.index) if detalles | length > 1 else textos.COPIAR_NOMBRE_EDICTO) }}
+      {% endif %}
 
       {# Lo que viene del Poder Judicial, después: la página se dibuja con
          lo del archivo y esto llega por `/e/<token>/pj`. Es una región viva:
@@ -123,7 +132,7 @@
                (estados.MEDIOS, textos.EDICTOS_PAGINA_PREGUNTA_MEDIOS, textos.EDICTOS_PAGINA_ESPERA_MEDIOS)] %}
             <div class="pj-pregunta">
               <button type="button" class="boton secundario boton-accion" data-pj-que="{{ que }}">{{ rotulo }}</button>
-              <p class="tenue pj-espera cargando"><span class="puntos" aria-hidden="true"><i></i><i></i><i></i></span>{{ espera_texto }}</p>
+              <p class="tenue pj-espera cargando" hidden><span class="puntos" aria-hidden="true"><i></i><i></i><i></i></span>{{ espera_texto }}</p>
               <div id="pj-{{ que }}-{{ d.grupo.edicto }}" data-pj-zona="{{ que }}" data-pj-edicto="{{ d.grupo.edicto }}" data-pj-pub="{{ d.grupo.ficha.publicacion }}" aria-live="polite"></div>
             </div>
           {% endfor %}
@@ -186,3 +195,4 @@
       </ul>
     </details>
   {% endif %}
+  {% include "_glosario.html" %}

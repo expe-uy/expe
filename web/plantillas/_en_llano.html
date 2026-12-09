@@ -1,0 +1,60 @@
+{# La resolución entera en llano, escrita por un programa (`llano_ia.explicar`). En la página del expediente va arriba
+   del texto y en la de una resolución sola, debajo (condición 5 de R3). El título es «En lenguaje llano», sin decir que lo escribió un programa y sin la nota
+   «vale lo que dice el juzgado». Si no hay resumen, una línea que lo dice: la persona apretó el botón y tiene que
+   enterarse de qué pasó. Es la misma frase sea cual sea el motivo: «No pudimos explicar esta resolución sin riesgo de
+   equivocarnos…».
+
+   Es la ÚNICA caja de explicación de la resolución: el botón, la espera y el
+   resumen viven acá adentro, y la caja de frases no se muestra con la llave prendida. Con JavaScript, `llano.js` pide
+   la explicación sin cambiar de página: el botón dice «Preparando la explicación…» mientras espera, la región `status`
+   (vacía al cargar) se lo dice al lector de pantalla, y esta caja se cambia por la de la respuesta. Sin JavaScript el
+   formulario carga la página entera.
+
+   El título sale solo con la respuesta: antes de pedirla, la caja es el botón
+   solo, sin la barra ni el fondo (`.llano--pedir`).
+
+   Con la respuesta la caja lleva `data-foco`: `llano.js` (o `foco.js`, si cargó la página entera) le pone el foco y el
+   lector de pantalla la anuncia por su título; sin resumen, también la línea que lo dice.
+
+   Necesita `en_llano` (None si nadie lo pidió todavía), `numero`, `tok` (el token de la vista) y `caja_id`, que es
+   único en la página: en la del expediente hay una caja por resolución;
+   `fecha_res` es la fecha de la resolución, para lo que se copia. Con `volver_a` (la página del expediente:
+   `pagina` y `desde`), el formulario lo manda y la respuesta es esa misma página, no la de la resolución sola. #}
+<section class="llano llano--ia{% if not en_llano %} llano--pedir{% endif %}" id="{{ caja_id }}"{% if en_llano %} aria-labelledby="{{ caja_id }}-titulo" tabindex="-1" data-foco{% endif %}{% if en_llano and en_llano.estado != llano_ia.OK %} aria-describedby="{{ caja_id }}-sin"{% endif %}>
+  {% if en_llano %}
+  <h3 class="llano__titulo" id="{{ caja_id }}-titulo">{{ textos.LLANO_IA_TITULO }}</h3>
+    {% if en_llano.estado == llano_ia.OK %}
+      {# Un renglón por punto de la resolución. #}
+      <div id="{{ caja_id }}-texto">{% for renglon in en_llano.texto.splitlines() if renglon.strip() %}<p>{{ renglon }}</p>{% endfor %}</div>
+      {% import "_copiar.html" as copia with context %}
+      {{ copia.boton(caja_id ~ "-texto",
+                     textos.COPIAR_TITULO_EXPLICACION.format(numero=numero, fecha=fecha_res | fecha_corta) if fecha_res else textos.COPIAR_TITULO_EXPLICACION_SIN_FECHA.format(numero=numero),
+                     textos.COPIAR_NOMBRE_EXPLICACION.format(numero=numero), lineas="p") }}
+      {# «¿Se entendió?». Responde en el mismo lugar: el formulario manda un POST normal, la ruta
+         contesta 204 y `llano.js` esconde los botones y escribe «Gracias por responder.» en la región `aria-live`.
+         Sin JavaScript el voto se cuenta igual y no se ve el mensaje. No se guarda quién respondió ni sobre qué:
+         solo un contador por versión del prompt (R2). #}
+      <form method="post" action="/v/{{ tok }}/entendio" class="llano__entendio"
+            aria-labelledby="{{ caja_id }}-entendio" data-gracias="{{ textos.LLANO_ENTENDIO_GRACIAS }}">
+        <p class="llano__entendio-pregunta" id="{{ caja_id }}-entendio">{{ textos.LLANO_ENTENDIO_PREGUNTA }}</p>
+        <button type="submit" name="respuesta" value="si" class="secundario boton-accion">{{ textos.LLANO_ENTENDIO_SI }}</button>
+        <button type="submit" name="respuesta" value="no" class="secundario boton-accion">{{ textos.LLANO_ENTENDIO_NO }}</button>
+        <p class="llano__gracias" role="status" aria-live="polite" tabindex="-1" hidden></p>
+      </form>
+    {% else %}
+      <div id="{{ caja_id }}-sin"><p>{{ textos.LLANO_IA_SIN_RESUMEN }}</p></div>
+    {% endif %}
+  {% else %}
+    {# Ya explicada, no se vuelve a ofrecer. El número va en el formulario y la ruta vuelve a verificar que sea de
+       este expediente. El ancla lleva la respuesta a esta misma caja. #}
+    <form method="post" action="/v/{{ tok }}/explicacion#{{ caja_id }}" class="consulta--boton"
+          data-llano="{{ textos.LLANO_IA_ESPERANDO }}">
+      <input type="hidden" name="numero" value="{{ numero }}">
+      {% if volver_a %}<input type="hidden" name="pagina" value="{{ volver_a.pagina }}">
+      <input type="hidden" name="desde" value="{{ volver_a.desde }}">{% endif %}
+      {# Con ícono y forma de botón, para que no se lea como un título. El ícono no lo lee el lector de pantalla. #}
+      <button type="submit" class="secundario boton-accion"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>{{ textos.EXPLICACION_BOTON_IA }}</button>
+    </form>
+    <p class="solo-lector" role="status"></p>
+  {% endif %}
+</section>
