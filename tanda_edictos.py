@@ -1173,8 +1173,10 @@ def buscar_pedidas(dsn, ahora=None):
         # rastreo tarda segundos y el sender corre cada quince minutos. El aviso de
         # un expediente puede esperar; este lo está esperando una persona.
         # Fuera del candado: despachar no lee el archivo, y el candado es para
-        # no leerlo dos veces a la vez. Un error acá no pierde nada: el aviso
-        # queda en la cola y lo manda el sender, que es el camino habitual.
+        # no leerlo dos veces a la vez. Un error antes de reclamar no pierde nada:
+        # el aviso queda en la cola y lo manda el sender. Uno después de reclamar lo
+        # deja en `enviando`, que no vuelve solo a la cola: ese lo ve el cuadre del
+        # vigía al día siguiente.
         # Los de IUE también despachan acá: la búsqueda hacia
         # atrás de un expediente recién dado de alta la está esperando una
         # persona igual que la de un nombre, y el motivo es el mismo.

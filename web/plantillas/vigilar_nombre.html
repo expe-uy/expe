@@ -13,7 +13,7 @@
   <div class="entrada">{{ textos.EDICTOS_WEB_BAJADA|parrafos }}</div>
 
   {# Lo mismo que el alta (`alta_edictos.html`): el error DENTRO de la tarjeta, arriba del primer campo, con `role="alert"`, el campo marcado `aria-invalid` y asociado al error, `novalidate` (el que valida es el servidor, con su texto) y `foco.js`, que lleva el foco al error. #}
-  <form method="post" action="/v/{{ token }}/vigilar" class="ficha alta__form" novalidate>
+  <form method="post" action="/v/{{ token }}/buscar-nombre" class="ficha alta__form" novalidate>
     {% if error %}
       <div class="destacado error-campo" id="error-alta" role="alert" tabindex="-1" data-foco>{{ error|parrafos }}</div>
     {% endif %}
@@ -29,5 +29,6 @@
     </div>
     <button type="submit" class="boton-accion">{{ textos.EDICTOS_WEB_BOTON }}</button>
   </form>
+  {% include "_volver.html" %}
   <script src="{{ estatico('foco.js') }}" defer></script>
 {% endblock %}

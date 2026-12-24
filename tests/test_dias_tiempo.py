@@ -208,9 +208,9 @@ def test_el_titulo_del_dia_en_la_pagina_dice_el_numero_del_decreto():
     import fechas as _f
     hoy = _f.corta(HOY)
     uno = dias.agrupar([m(HOY, "Decreto", "5/2026")], "MAS")[0]
-    assert dias.titulo_pagina(uno) == f"Resolución del {hoy} · nº 5/2026"
+    assert dias.titulo_pagina(uno) == f"Resolución del {hoy} · 5/2026"
     dos = dias.agrupar([m(HOY, "Decreto", "5/2026"), m(HOY, "Decreto", "6/2026")], "MAS")[0]
-    assert dias.titulo_pagina(dos) == f"Resoluciones del {hoy} · nº 5/2026 y 6/2026"
+    assert dias.titulo_pagina(dos) == f"Resoluciones del {hoy} · 5/2026 y 6/2026"
 
 
 def test_el_titulo_de_la_pagina_va_sin_punto_final():

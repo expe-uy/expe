@@ -36,7 +36,7 @@ def test_la_huella_distingue_el_ORDEN():
 
 
 def test_la_huella_no_lleva_nada_de_nadie():
-    """14.6: un comando es `/vigilar` y su descripción, que son textos
+    """14.6: un comando es `/buscar` y su descripción, que son textos
     nuestros; la huella además no deja leer ninguno."""
     h = m.huella(MENU)
     assert len(h) == 8 and all(c in "0123456789abcdef" for c in h)

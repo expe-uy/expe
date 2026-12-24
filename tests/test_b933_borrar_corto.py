@@ -2,7 +2,7 @@
 
 Decidido por el chat de decisiones (bandeja 14:00): la confirmación queda en qué se borra (la lista, entera), «No se
 puede deshacer», «Tu juicio sigue igual: solo dejás de recibir avisos» y una sola línea «Tus derechos sobre tus datos»
-con el enlace a /privacidad, donde sigue el párrafo aprobado. «vigilar» sale del texto. Lo esperado va escrito a mano.
+con el enlace a /privacidad, donde sigue el párrafo aprobado. «buscar» sale del texto. Lo esperado va escrito a mano.
 """
 import html
 import re
@@ -69,12 +69,8 @@ def test_telegram_es_mas_corto_que_antes():
     assert palabras <= 100, palabras
 
 
-def test_la_pagina_del_correo_tampoco_trae_el_parrafo_y_enlaza_privacidad(base, monkeypatch):
+def test_la_pagina_del_correo_no_trae_el_parrafo_ni_el_enlace_de_derechos(base, monkeypatch):
     cliente, _, _, enlace = _borrar_hasta_el_correo(base, monkeypatch)
-    pagina = cliente.get(enlace).get_data(as_text=True)
-    plano = _plano(pagina)
-    assert JUICIO in plano
-    for palabra in ("18.331", "URCDP", "reclamar", "Defensoría", "no se toca"):
+    plano = _plano(cliente.get(enlace).get_data(as_text=True))
+    for palabra in ("18.331", "URCDP", "reclamar", "Defensoría", "no se toca", "Tus derechos"):
         assert palabra not in plano, palabra
-    assert '<a href="/privacidad">Tus derechos sobre tus datos</a>' in pagina
-    assert plano.index("Tus derechos sobre tus datos") < plano.index(textos.BORRAR_BOTON)

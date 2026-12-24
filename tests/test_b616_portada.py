@@ -37,17 +37,15 @@ def test_el_paso_elegi_por_donde_con_el_correo(montar, monkeypatch):
     assert "Telegram, correo electrónico, vía web o instalalo en tu celular." in plano
 
 
-def test_la_frase_de_accesibilidad_va_en_el_paso_de_los_canales_y_no_hay_tarjeta_multicanal(montar, monkeypatch):
-    """B977 (respuesta 3 = A de B973): salió la tarjeta «Multicanal y accesible», que repetía el paso 2, y su frase
-    de accesibilidad pasó a ese paso. Lo de B616 que sigue: la web no es «ágil» y no se afirma que cumple las pautas."""
-    sin = _plano(montar, monkeypatch, web=False, bot=True)
-    con = _plano(montar, monkeypatch, web=True, bot=True)
-    assert ("Telegram, vía web o instalalo en tu celular. La web se construye siguiendo pautas de accesibilidad "
-            "(WCAG 2.2 nivel AA).") in sin
-    assert ("Telegram, correo electrónico, vía web o instalalo en tu celular. La web se construye siguiendo pautas de "
-            "accesibilidad (WCAG 2.2 nivel AA).") in con
-    assert "Multicanal y accesible" not in sin + con and "Vía web que se instala como" not in sin + con
-    assert "ágil" not in (sin + con).lower() and "cumple" not in re.findall(r"La web [a-z]+", sin + con)
+def test_la_frase_de_accesibilidad_va_en_por_que_expe_y_no_en_el_paso_de_los_canales(montar, monkeypatch):
+    """B1356: la frase salió de «Elegí por dónde» y es el punto «Accesible». Lo de B616 que sigue:
+    la web no es «ágil» y no se afirma que cumple las pautas."""
+    for web in (False, True):
+        plano = _plano(montar, monkeypatch, web=web, bot=True)
+        assert "o instalalo en tu celular. La web" not in plano
+        assert "Accesible La web se construye siguiendo las pautas de accesibilidad WCAG 2.2 nivel AA." in plano
+        assert "Multicanal y accesible" not in plano and "Vía web que se instala como" not in plano
+        assert "ágil" not in plano.lower() and "cumple" not in re.findall(r"La web [a-z]+", plano)
 
 
 def test_el_logo_de_la_barra_sube_un_veinticinco_por_ciento_en_las_dos_barras():

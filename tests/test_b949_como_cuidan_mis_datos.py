@@ -37,30 +37,3 @@ class _Details(HTMLParser):
     def handle_data(self, data):
         if self._id is not None:
             self.texto[self._id] += data
-
-
-def test_la_pregunta_se_ve_con_lo_que_se_guarda_y_el_enlace_a_privacidad(montar):
-    cliente, _ = montar(fila())
-    ancla = textos.ancla_faq(PREGUNTA)
-    for ruta in ("/faqs", "/v/tok/faqs"):
-        r = cliente.get(ruta)
-        assert r.status_code == 200, ruta
-        p = _Details()
-        p.feed(r.get_data(as_text=True))
-        assert ancla in p.texto, f"{ruta}: la pregunta no está en la página"
-        t = re.sub(r"\s+", " ", p.texto[ancla])
-        assert PREGUNTA in t, ruta
-        assert "No hay nadie leyendo tu caso" in t, ruta
-        assert "Guardamos lo mínimo para avisarte" in t, ruta
-        assert "página de privacidad" in t, ruta
-        assert any(re.search(r"/privacidad/?$", h) for h in p.enlaces[ancla]), \
-            f"{ruta}: sin enlace a /privacidad: {p.enlaces[ancla]}"
-
-
-def test_la_pregunta_esta_en_tus_datos_y_la_vieja_lleva_a_ella():
-    """Está en el grupo «Tus datos» de la lista que leen la página y el bot, con o sin edictos, y el título viejo
-    resuelve en ella."""
-    assert ("Tus datos", PREGUNTA) in {(g, p) for g, p, _ in textos._FAQ}
-    assert PREGUNTA in dict(textos.FAQ)
-    assert PREGUNTA in dict(textos._CON_EDICTOS_PLANA)
-    assert textos.titulo_de_hoy("¿Cómo cuidan mis datos?") == PREGUNTA

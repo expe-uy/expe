@@ -37,6 +37,6 @@
     <input type="hidden" name="numero" value="{{ partes.numero }}">
     <input type="hidden" name="anio" value="{{ partes.anio }}">
     <input type="hidden" name="bAceptar" value="Ver Datos">
-    <button type="submit" class="secundario boton-accion">{{ textos.PJ_VERIFICAR }}</button>
+    <button type="submit" class="secundario boton-accion">{{ rotulo or textos.PJ_VERIFICAR }}</button>
   </form>
 {% endif %}

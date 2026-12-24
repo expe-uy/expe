@@ -156,7 +156,7 @@ def test_la_frase_de_la_prorroga_dice_de_cuando_a_cuando_y_segun_que_resolucion(
     sid, exp, x = _convocada(base)
     y = adb.guardar(base, exp, ad.Audiencia(date(2099, 11, 20), time(15, 30), False, reemplaza=True), "40", D2, HOY)
     frase = textos.audiencia_frase(y)
-    assert "La audiencia del 3 de noviembre se pasó al viernes 20 de noviembre de 2099 a las 15:30" in frase
-    assert "según la resolución del 10/10/2099" in frase and textos.AUDIENCIA_MAS_INFO in frase
-    sin_hora = textos.audiencia_frase({**y, "hora": None})
-    assert "No pudimos leer la hora" in sin_hora and "se pasó al viernes 20 de noviembre de 2099" in sin_hora
+    assert "La audiencia del 3 de noviembre se pasó a esta fecha" in frase
+    assert "según la resolución del 10/10/2099" in frase
+    assert textos.audiencia_renglones(y)["fecha_texto"] == "viernes 20 de noviembre de 2099"
+    assert textos.audiencia_renglones({**y, "hora": None})["hora_texto"] == textos.AUDIENCIA_HORA_SIN_LEER

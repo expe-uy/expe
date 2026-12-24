@@ -92,7 +92,7 @@ def test_despues_del_nombre_dice_que_sigue():
 def test_la_ayuda_dice_que_es_expe_antes_de_los_botones():
     # Debajo de la pregunta va la lista de comandos (B1131).
     assert marcado.sin_marcas(responder(RepoFalso(), "?")) == (
-        "Hola, somos expe. Te avisamos cada vez que se mueve tu expediente judicial y te mostramos la resolución."
+        f"Hola, somos expe. {textos.LINEA_EXPE}"
         f"\n\n¿Qué querés hacer?\n\n{textos.BOT_COMANDOS}")
     # Borrar todo sigue a mano, en el menú de Telegram.
     assert "/borrar_todo - " in textos.BOT_COMANDOS

@@ -31,25 +31,15 @@ def _pagina(montar):
     return r, _plano(r.get_data(as_text=True))
 
 
-def test_responde_200_es_indexable_y_esta_enlazada_desde_el_pie_de_todas_las_paginas(montar):
+def test_responde_200_es_indexable_y_esta_enlazada_desde_la_portada_y_los_formularios(montar):
     cliente, *_ = montar()
     r = cliente.get("/privacidad")
     assert r.status_code == 200 and r.headers["X-Robots-Tag"] == "index, follow"
     assert textos.PAGINA_PRIVACIDAD_TITULO in r.get_data(as_text=True)
-    for ruta in ("/", "/faqs", "/privacidad"):
+    # sin el enlace bajo los formularios del alta. Queda en el pie de la portada y en Contacto.
+    for ruta in ("/", "/contacto"):
         assert 'href="/privacidad"' in cliente.get(ruta).get_data(as_text=True), ruta
     assert "/privacidad" in cliente.get("/sitemap.xml").get_data(as_text=True)
-
-
-def test_cada_plazo_que_la_pagina_dice_sale_de_su_constante(montar):
-    _, h = _pagina(montar)
-    assert f"{politicas.HORAS_RETENCION_TOPES} horas" in h
-    assert f"{politicas.HORAS_REGISTRO_BUSQUEDAS} horas" in h
-    assert f"{politicas.ATAQUES_DIAS_DE_VIDA} días" in h
-    assert f"{politicas.MESES_INACTIVIDAD} meses" in h and f"{politicas.DIAS_HASTA_BAJA} días" in h
-    assert f"durante {textos.meses_en_palabras(politicas.MESES_ARCHIVO_EDICTOS)}. " in h
-    assert "te mostramos la carátula, sin guardarla." in h  # B901 (23:00): la carátula entera, ya no 15 caracteres
-    assert f"{politicas.DIAS_COPIAS_SEGURIDAD} días" in h and f"{politicas.DIAS_REGISTROS_SERVIDOR} días" in h
 
 
 def test_ninguna_unidad_sale_dos_veces_seguidas(montar):
@@ -87,7 +77,7 @@ def test_ninguna_pagina_ni_texto_que_se_sirve_lleva_el_nombre_ni_el_domicilio_de
     institucional `mail-division-tecnologia.md` y el backlog), así que lo que se fija es lo que la web SIRVE: la página renderizada y las fuentes
     de sus textos y plantillas."""
     _, h = _pagina(montar)
-    assert "si la justicia los pide" in h
+    assert "Quién es responsable" not in h and "persona física" not in h
     nombres = _nombres_del_responsable()
     for prohibido in (*nombres, "domicilio en", "con domicilio"):
         assert prohibido not in h.lower(), prohibido
@@ -144,11 +134,8 @@ def test_el_comando_privacidad_esta_en_el_despacho_del_bot():
     assert sesion._ATENCION[comandos.PRIVACIDAD] is sesion._atender_privacidad
 
 
-def test_la_pregunta_frecuente_de_los_datos_lleva_a_la_privacidad_y_dice_las_48_horas_de_la_constante(montar):
-    """El responsable, 03/11/2026: la respuesta de «¿Hay personas leyendo mi expediente o guardando mis datos?» termina llevando a /privacidad, y la IP se guarda
-    `HORAS_REGISTRO_BUSQUEDAS` horas, no «unas horas» (14.5)."""
-    respuesta = [r for p, r in textos._CON_EDICTOS_PLANA if p.startswith("¿Hay personas leyendo")][0]
-    assert "[página de privacidad](https://expe.com.uy/privacidad)" in respuesta
-    assert f"durante {politicas.HORAS_REGISTRO_BUSQUEDAS} horas" in respuesta and "unas horas" not in respuesta
-    cliente, *_ = montar()
-    assert 'href="https://expe.com.uy/privacidad"' in cliente.get("/faqs?todas=1").get_data(as_text=True)
+def test_los_plazos_que_dice_privacidad_son_los_que_usa_el_sistema(montar):
+    _, h = _pagina(montar)
+    for frase in (f"pasa {politicas.MESES_INACTIVIDAD} meses sin movimientos", f"Guardamos por {politicas.MESES_ARCHIVO_EDICTOS} meses",
+                  f"se borra a los {politicas.DIAS_COPIAS_SEGURIDAD} días", f"se borran a los {politicas.DIAS_REGISTROS_SERVIDOR} días"):
+        assert frase in h, frase

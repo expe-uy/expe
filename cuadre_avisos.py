@@ -11,7 +11,9 @@ haber un envío de ese día (la agrupación diaria hace que muchos movimientos d
 
 Dos problemas, y el vigía avisa los dos al Telegram de alertas:
 - Sin encolar: un detectado sin envío de ese día.
-- Sin salir: un envío `fallido`, o `pendiente`/`reintentar`/`enviando` de un día anterior al de hoy.
+- Sin salir: un envío `fallido`, o `pendiente`/`reintentar`/`enviando` de un día anterior al de hoy. Y lo mismo para los
+  avisos de edictos (`edictos_avisos`, por el día de `creado_at`), menos el fin sin coincidencias de un expediente
+  seguido, que se cierra como `fallido` a propósito y no se manda.
 
 Nada de nadie en lo que se avisa: solo cuántos y de qué día. Para mirar cuáles: `python -m cuadre_avisos`, que lista los
 números internos de suscripción y de envío.
@@ -24,6 +26,7 @@ from datetime import datetime, timedelta
 
 import fechas
 import politicas
+from sender.edictos import NO_SE_MANDA_SIN_COINCIDENCIAS_IUE
 from worker import reglas
 
 # Un movimiento recién visto todavía puede estar en la transacción que lo encola.
@@ -70,14 +73,29 @@ def _trabados(conn, desde_dia, hoy):
         """, (desde_dia, hoy)).fetchall()
 
 
+def _edictos_trabados(conn, desde_dia, hoy):
+    """[(aviso_id, dia, estado)] de los avisos de edictos que no salieron, con el mismo criterio que `_trabados`."""
+    return conn.execute(
+        """
+        select id, dia, estado from (
+            select id, (creado_at at time zone %s)::date as dia, estado, error from edictos_avisos) a
+         where dia >= %s
+           and ((estado = 'fallido' and error is distinct from %s)
+                or (estado in ('pendiente', 'reintentar', 'enviando') and dia < %s))
+         order by id
+        """, (str(politicas.TZ), desde_dia, NO_SE_MANDA_SIN_COINCIDENCIAS_IUE, hoy)).fetchall()
+
+
 def cuadre(conn, ahora, dias=VENTANA_DIAS):
-    """Lo que el vigía necesita: {"sin_encolar": [...], "trabados": [...]} de hoy y los `dias` anteriores."""
+    """Lo que el vigía necesita: {"sin_encolar": [...], "trabados": [...], "edictos_trabados": [...]} de hoy y los
+    `dias` anteriores."""
     hoy = ahora.astimezone(politicas.TZ).date()
     desde_dia = hoy - timedelta(days=dias)
     desde = datetime.combine(desde_dia, datetime.min.time(), politicas.TZ)
     detectados = _detectados(conn, desde, ahora - GRACIA)
     return {"sin_encolar": [(s, d, dia) for s, d, dia, hay, _ in detectados if not hay],
-            "trabados": _trabados(conn, desde_dia, hoy)}
+            "trabados": _trabados(conn, desde_dia, hoy),
+            "edictos_trabados": _edictos_trabados(conn, desde_dia, hoy)}
 
 
 def del_dia(conn, dia):
@@ -89,7 +107,8 @@ def del_dia(conn, dia):
 
 def _claves(resultado):
     return ({f"f:{s}:{d}:{dia}" for s, d, dia in resultado["sin_encolar"]}
-            | {f"e:{envio}" for envio, *_ in resultado["trabados"]})
+            | {f"e:{envio}" for envio, *_ in resultado["trabados"]}
+            | {f"a:{aviso}" for aviso, *_ in resultado.get("edictos_trabados", [])})
 
 
 def mensaje(resultado):
@@ -102,6 +121,9 @@ def mensaje(resultado):
     m = len(resultado["trabados"])
     if m:
         partes.append(f"{m} envío{'s' if m != 1 else ''} sin salir (fallido{'s' if m != 1 else ''} o trabado{'s' if m != 1 else ''} desde un día anterior)")
+    k = len(resultado.get("edictos_trabados", []))
+    if k:
+        partes.append(f"{k} aviso{'s' if k != 1 else ''} de edictos sin salir (fallido{'s' if k != 1 else ''} o trabado{'s' if k != 1 else ''} desde un día anterior)")
     return TEXTO_ALARMA.format(que=" y ".join(partes)) if partes else None
 
 
@@ -130,7 +152,10 @@ def main(argv=None):
     print(f"sin salir: {len(r['trabados'])}")
     for envio, dia, estado in r["trabados"]:
         print(f"  envío {envio}, día {dia}, {estado}")
-    return 1 if r["sin_encolar"] or r["trabados"] else 0
+    print(f"avisos de edictos sin salir: {len(r['edictos_trabados'])}")
+    for aviso, dia, estado in r["edictos_trabados"]:
+        print(f"  aviso de edicto {aviso}, día {dia}, {estado}")
+    return 1 if r["sin_encolar"] or r["trabados"] or r["edictos_trabados"] else 0
 
 
 if __name__ == "__main__":

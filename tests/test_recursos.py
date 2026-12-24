@@ -497,6 +497,34 @@ def test_el_directorio_publicado_tiene_contacto_de_verdad_y_ninguna_persona():
     assert cuenta["contacto"] > 50, cuenta
 
 
+def test_los_centros_de_mediacion_dicen_lo_que_hacen_y_no_representacion_en_juicio():
+    """B1239: «b1239 ok». Los 19 centros
+    de mediación decían «asesoramiento y representación en juicio», que es lo de
+    las defensorías: una persona podía ir a un centro de mediación a buscar quien
+    la defienda. Dicen lo de la ficha resumen, sacada de la página del organismo.
+
+    Lee el JSON publicado y el publicador: si el publicador volviera a escribir el
+    texto viejo, la próxima publicación lo traería de vuelta sin que nada falle.
+    """
+    from scripts import publicar_recursos as pr
+    mediacion = "mediación, información, asesoramiento y derivación"
+    defensa = "asesoramiento y representación en juicio"
+    rs = json.loads(PUBLICADO.read_text(encoding="utf-8"))["recursos"]
+    centros = [r for r in rs if r["id"].startswith("centro-de-mediacion-")]
+    assert len(centros) == 19
+    assert [r["id"] for r in centros if r["servicio"] != mediacion] == []
+    resumen = next(r for r in rs if r["id"] == "pj-centros-mediacion")
+    assert resumen["servicio"] == mediacion, "la ficha resumen y los centros dicen lo mismo"
+    defensorias = [r for r in rs if r["id"].startswith("defensoria-publica-de-")]
+    assert defensorias
+    assert [r["id"] for r in defensorias if r["servicio"] != defensa] == [], "las defensorías no cambian"
+
+    generados = pr.centros_de_mediacion([_ficha("Centro de Mediación Inventado")])
+    assert [g["servicio"] for g in generados] == [mediacion]
+    ofs, _ = pr.defensorias([], [_ficha("Defensoría Pública de Artigas")])
+    assert [o["servicio"] for o in ofs] == [defensa]
+
+
 # --- Los nombres de los defensores: datos aparte, que la web muestra y la exportación no lleva ---------------------------
 
 @solo_en_el_taller   # el archivo de nombres no se publica: en un clon no existe

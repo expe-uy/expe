@@ -10,10 +10,15 @@ from datetime import datetime, timedelta
 import pytest
 
 import politicas
+import textos
 from bot import repositorio as bot_repo
 from sender import transporte
 from tests.test_integracion import DSN, IUE, base  # noqa: F401  (la fixture)
+from web import alta as mod_alta
 from web import app as mod_app
+
+# Se toma al importar, antes de que `conftest` la apague para toda la suite.
+LA_DE_VERDAD = mod_alta.motivo_de_la_prueba
 
 
 @pytest.fixture
@@ -60,7 +65,7 @@ def test_la_pagina_lista_los_alias_con_el_enlace_propio_de_cada_expediente(clien
     assert enlace, html[:600]
     assert http.get(enlace.group(1)).status_code == 200, "el enlace de cada expediente abre"
     # R1 acotada (B901): el número sí, detrás del token; la carátula no, porque no se guarda
-    assert f"Número de expediente: {IUE}" in html and "PEREZ" not in html
+    assert f">{IUE}<" in html and "PEREZ" not in html
     assert r.headers["X-Robots-Tag"] == "noindex, nofollow"
     assert "no-store" in r.headers["Cache-Control"]
 
@@ -85,7 +90,8 @@ def test_solo_las_suscripciones_activas(cliente):
     otra = bot_repo.alta(conn, uid, "999-99997/2099", "999-99997/2099", None, "si")
     conn.execute("update suscripciones set alias = 'dada de baja', activa = false where id = %s", (otra["id"],))
     html = http.get(f"/m/{bot_repo.token_de_cuenta(conn, uid, _vence())}").get_data(as_text=True)
-    assert "viva" in html and "dada de baja" not in html
+    activas = html.split("Dejaste de seguir")[0]   # la baja aparece solo en su lista, para volver a seguirla
+    assert "viva" in activas and "dada de baja" not in activas
 
 
 def test_vencido_desconocido_y_tokens_de_otro_tipo(cliente):
@@ -208,8 +214,8 @@ def test_B763_la_cuenta_muestra_el_numero_la_sede_y_el_ultimo_movimiento_de_cada
     conn.execute("update expedientes set sede = 'Jdo.Ldo. Ejemplo 2ºT', ultimo_mov_at = '2026-09-03' where iue = %s", (IUE,))
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
     html = " ".join(http.get(f"/m/{token}").get_data(as_text=True).split())
-    assert re.search(r'<a href="/v/[^"]+">mamá</a> · Número de expediente: ' + re.escape(IUE)
-                     + r' · Juzgado Letrado de Ejemplo de 2º Turno · Último movimiento: 03/09/2026 <p class="tenue">', html), html[-900:]
+    assert re.search(r'<a href="/v/[^"]+">mamá</a></h2> <span class="iue">' + re.escape(IUE)
+                     + r'</span> </div> <p class="ficha__juzgado">Juzgado Letrado de Ejemplo de 2º Turno</p> <section class="ficha__nuevo"[^>]*> <h3>[^<]+</h3> <ul class="lista-sola"> <li>Último movimiento: 03/09/2026</li>', html), html[-900:]
     assert "PEREZ" not in html
 
 
@@ -222,8 +228,8 @@ def test_B763_con_dos_expedientes_cada_numero_va_con_su_alias(cliente):
     conn.execute("update suscripciones set alias = 'el mío' where id = %s", (sus["id"],))
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
     html = " ".join(http.get(f"/m/{token}").get_data(as_text=True).split())
-    assert re.search(r'>mamá</a> · Número de expediente: ' + re.escape(IUE) + ' ', html), html[-1500:]
-    assert re.search(r'>el mío</a> · Número de expediente: ' + re.escape(otro) + ' ', html), html[-1500:]
+    assert re.search(r'>mamá</a></h2> <span class="iue">' + re.escape(IUE) + '</span>', html), html[-1500:]
+    assert re.search(r'>el mío</a></h2> <span class="iue">' + re.escape(otro) + '</span>', html), html[-1500:]
 
 
 def test_B517_un_expediente_sin_sede_ni_fecha_sale_con_su_alias_y_su_numero_sin_huecos(cliente):
@@ -231,5 +237,318 @@ def test_B517_un_expediente_sin_sede_ni_fecha_sale_con_su_alias_y_su_numero_sin_
     uid, sid = _cuenta(conn, IUE, "el de la casa", "a@ejemplo.uy")
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
     html = " ".join(http.get(f"/m/{token}").get_data(as_text=True).split())
-    assert re.search(r'<a href="/v/[^"]+">el de la casa</a> · Número de expediente: ' + re.escape(IUE)
-                     + r' <p class="tenue">', html), html[-600:]
+    assert re.search(r'<a href="/v/[^"]+">el de la casa</a></h2> <span class="iue">' + re.escape(IUE)
+                     + r'</span> </div> (?:<section class="ficha__nuevo"|<p class="cuenta-ver">)', html), html[-600:]
+
+
+def test_el_enlace_de_la_cuenta_es_personal_y_no_vence_en_la_practica(base):
+    """se guarda en favoritos. Diez años, y se anula a mano."""
+    uid, _ = _cuenta(base, IUE, "mamá", "a@ejemplo.uy")
+    tok = bot_repo.token_de_cuenta(base, uid, _vence(1))
+    dias = base.execute("select extract(epoch from vence_at - now()) / 86400 from tokens_cuenta where token = %s", (tok,)).fetchone()[0]
+    assert dias > 3000
+
+
+def test_dejar_de_seguir_desde_la_cuenta_da_de_baja_solo_ese_expediente(cliente):
+    http, conn = cliente
+    uid, sid = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    token = bot_repo.token_de_cuenta(conn, uid, _vence())
+    r = http.post(f"/m/{token}/baja", data={"expediente": sid})
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    assert "dejaste de seguir «mamá»" in html
+    assert conn.execute("select activa from suscripciones where id = %s", (sid,)).fetchone()[0] is False
+
+
+def test_dejar_de_seguir_no_toca_un_expediente_de_otra_cuenta(cliente):
+    http, conn = cliente
+    uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    otro_uid = conn.execute("insert into usuarios default values returning id").fetchone()[0]
+    ajena = bot_repo.alta(conn, otro_uid, "2-345/2099", "2-345/2099", None, "si")
+    token = bot_repo.token_de_cuenta(conn, uid, _vence())
+    http.post(f"/m/{token}/baja", data={"expediente": ajena["id"]})
+    assert conn.execute("select activa from suscripciones where id = %s", (ajena["id"],)).fetchone()[0] is True
+
+
+def test_generar_un_enlace_nuevo_anula_el_anterior_y_abre_el_nuevo(cliente):
+    http, conn = cliente
+    uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    viejo = bot_repo.token_de_cuenta(conn, uid, _vence())
+    r = http.post(f"/m/{viejo}/enlace-nuevo")
+    assert r.status_code == 303
+    nuevo = r.headers["Location"].split("/m/")[1].split("?")[0]
+    assert nuevo != viejo
+    assert http.get(f"/m/{nuevo}").status_code == 200
+    assert http.get(f"/m/{viejo}").status_code == 410, "el anterior deja de servir"
+
+
+def test_el_enlace_nuevo_se_muestra_y_se_manda_por_correo(base):
+    """«Generar enlace nuevo» no dejaba ver el enlace ni lo mandaba: la persona quedaba con una página que ya no podía volver a abrir."""
+    t = transporte.TransporteFalso()
+    app = mod_app.crear_app(dsn=DSN, sesion_pj=object(), transporte=t, remitente="avisos@ej.uy", base_url="https://ej.uy")
+    app.config["TESTING"] = True
+    http = app.test_client()
+    uid, _ = _cuenta(base, IUE, "mamá", "a@ejemplo.uy")
+    viejo = bot_repo.token_de_cuenta(base, uid, _vence())
+    r = http.post(f"/m/{viejo}/enlace-nuevo")
+    destino = r.headers["Location"]
+    nuevo = destino.split("/m/")[1].split("/")[0]
+    html = http.get(destino).get_data(as_text=True)
+    assert f"https://ej.uy/m/{nuevo}" in html and textos.CUENTA_ENLACE_NUEVO_CORREO in html
+    (m,) = t.enviados
+    assert m["To"] == "a@ejemplo.uy" and f"/m/{nuevo}" in m.get_content()
+
+
+def test_sin_correo_el_enlace_nuevo_se_muestra_y_dice_que_se_guarde(cliente):
+    http, conn = cliente
+    uid = conn.execute("insert into usuarios default values returning id").fetchone()[0]
+    conn.execute("insert into destinos (usuario_id, tipo, valor, verificado_at) values (%s, 'telegram', '123', now())", (uid,))
+    sus = bot_repo.alta(conn, uid, IUE, IUE, None, "si")
+    viejo = bot_repo.token_de_cuenta(conn, uid, _vence())
+    destino = http.post(f"/m/{viejo}/enlace-nuevo").headers["Location"]
+    html = http.get(destino).get_data(as_text=True)
+    assert "https://ej.uy/m/" in html and textos.CUENTA_ENLACE_NUEVO_GUARDALO in html
+    assert textos.CUENTA_ENLACE_NUEVO_CORREO not in html
+
+
+def test_mis_expedientes_responde_igual_exista_o_no_el_correo(cliente):
+    http, conn = cliente
+    _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    con = http.post("/mis-expedientes", data={"email": "a@ejemplo.uy"})
+    sin = http.post("/mis-expedientes", data={"email": "nadie@ejemplo.uy"})
+    assert con.status_code == sin.status_code == 200
+    assert "Revisá tu correo" in con.get_data(as_text=True) and "Revisá tu correo" in sin.get_data(as_text=True)
+
+
+def test_mis_expedientes_pide_un_correo_completo(cliente):
+    http, _ = cliente
+    r = http.post("/mis-expedientes", data={"email": "no-es-un-correo"})
+    assert r.status_code == 400 and "correo completa" in r.get_data(as_text=True)
+    assert http.get("/mis-expedientes").status_code == 200
+
+
+def test_la_cuenta_ofrece_seguir_otro_hasta_el_tope(cliente, monkeypatch):
+    http, conn = cliente
+    monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
+    uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    token = bot_repo.token_de_cuenta(conn, uid, _vence())
+    assert "Seguir otro expediente" in http.get(f"/m/{token}").get_data(as_text=True)
+    for n in range(politicas.TOPE_EXPEDIENTES - 1):
+        iue = f"2-{345 + n}/2099"
+        bot_repo.alta(conn, uid, iue, iue, None, "si")
+    html = http.get(f"/m/{token}").get_data(as_text=True)
+    assert "Seguir otro expediente" not in html and "el máximo" in html
+
+
+def test_el_expediente_ofrece_volver_a_la_cuenta_solo_si_se_llego_desde_ahi(cliente):
+    http, conn = cliente
+    uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    token = bot_repo.token_de_cuenta(conn, uid, _vence())
+    html = http.get(f"/m/{token}").get_data(as_text=True)
+    enlace = re.search(r'<a href="(/v/[A-Za-z0-9_\-]+)">mamá</a>', html).group(1)
+    desde = http.get(enlace, headers={"Referer": f"http://localhost/m/{token}"}).get_data(as_text=True)
+    assert f'<a href="/m/{token}">Volver a tus expedientes</a>' in desde
+    assert "Volver a tus expedientes" not in http.get(enlace).get_data(as_text=True)
+    assert "Volver a tus expedientes" not in http.get(enlace, headers={"Referer": f"https://otro.sitio/m/{token}"}).get_data(as_text=True)
+
+
+def test_la_solapa_de_edictos_muestra_el_nombre_si_no_hay_alias_y_las_dos_cosas_si_lo_hay(cliente, monkeypatch):
+    http, conn = cliente
+    monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
+    monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
+    uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    token = bot_repo.token_de_cuenta(conn, uid, _vence())
+    html = http.get(f"/m/{token}/edictos").get_data(as_text=True)
+    assert "Todavía no buscás ningún nombre" in html and "/buscar" in html
+    # la solapa está en el menú de la cuenta y la actual va marcada
+    assert f'href="/m/{token}/edictos" aria-current="page"' in html
+    bot_repo.activar_edictos(conn, uid, "Apellidoinventado", "Nombreinventado", False)
+    html = http.get(f"/m/{token}/edictos").get_data(as_text=True)
+    assert "<h3>Nombreinventado Apellidoinventado</h3>" in html and "nombre 1" not in html
+    bot_repo.cambiar_alias_vigilado(conn, uid, bot_repo.nombres_vigilados(conn, uid)[0]["id"], "la tía")
+    html = http.get(f"/m/{token}/edictos").get_data(as_text=True)
+    assert "<h3>la tía</h3>" in html and "Nombreinventado Apellidoinventado" in html
+    # en la solapa de expedientes el nombre no sale: es la de los expedientes
+    assert "Apellidoinventado" not in http.get(f"/m/{token}").get_data(as_text=True)
+
+
+def test_la_configuracion_tiene_el_enlace_nuevo_y_borrar_todo(cliente):
+    http, conn = cliente
+    uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    token = bot_repo.token_de_cuenta(conn, uid, _vence())
+    html = http.get(f"/m/{token}/configuracion").get_data(as_text=True)
+    assert "Generar enlace nuevo" in html and "Borrar todo" in html and f'action="/m/{token}/borrar"' in html
+
+
+def test_dejar_de_vigilar_y_cambiar_el_nombre_desde_la_cuenta(cliente, monkeypatch):
+    http, conn = cliente
+    monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
+    monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
+    uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    otro, _ = _cuenta(conn, "2-345/2099", "otra", "b@ejemplo.uy")
+    seg = bot_repo.activar_edictos(conn, uid, "Apellidoinventado", "Nombreinventado", False, alias="la tía")
+    ajeno = bot_repo.activar_edictos(conn, otro, "Otroinventado", "Nombreinventado", False, alias="ajeno")
+    token = bot_repo.token_de_cuenta(conn, uid, _vence())
+    html = http.post(f"/m/{token}/edicto/alias", data={"edicto": seg, "alias": "tía Ana"}).get_data(as_text=True)
+    assert "ahora se llama" in html and "<h3>tía Ana</h3>" in html
+    # un id de otra cuenta no se toca
+    http.post(f"/m/{token}/edicto/baja", data={"edicto": ajeno})
+    assert [v["alias"] for v in bot_repo.nombres_vigilados(conn, otro)] == ["ajeno"]
+    html = http.post(f"/m/{token}/edicto/baja", data={"edicto": seg}).get_data(as_text=True)
+    assert "dejaste de buscar" in html and bot_repo.nombres_vigilados(conn, uid) == []
+
+
+def test_la_cuenta_no_muestra_audiencias_si_no_hay_ni_la_frase_de_tocar(cliente):
+    http, conn = cliente
+    uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    token = bot_repo.token_de_cuenta(conn, uid, _vence())
+    html = http.get(f"/m/{token}").get_data(as_text=True)
+    assert "Audiencias" not in html and "Tocá uno" not in html
+
+
+def test_la_cuenta_no_habla_de_edictos_con_la_puerta_cerrada(cliente, monkeypatch):
+    http, conn = cliente
+    monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", False)
+    uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    token = bot_repo.token_de_cuenta(conn, uid, _vence())
+    html = http.get(f"/m/{token}").get_data(as_text=True)
+    assert "Tus edictos" not in html and "/edictos" not in html
+
+
+def test_el_estado_del_nombre_vigilado_enlaza_la_ultima_aparicion_y_no_la_marcada_erronea(base):
+    uid, _ = _cuenta(base, IUE, "mamá", "a@ejemplo.uy")
+    seg = bot_repo.activar_edictos(base, uid, "Apellidoinventado", "Nombreinventado", True, alias="la tía")
+    assert bot_repo.estado_vigilado(base, uid, seg)["token"] is None
+    assert bot_repo.estado_vigilado(base, uid + 1, seg) is None, "el nombre es solo de su cuenta"
+    aviso = base.execute(
+        "insert into edictos_avisos (usuario_id, destino_id, motivo, publicaciones, fechas, publicacion_desde,"
+        " publicacion_hasta, seguimiento_id) select usuario_id, id, 'nuevo', '{1}', '{2099-01-15}', 1, 1, %s"
+        " from destinos where usuario_id = %s returning id", (seg, uid)).fetchone()[0]
+    base.execute("insert into edictos_tokens (token, usuario_id, aviso_id, vence_at)"
+                 " values ('edictoinventado', %s, %s, now() + interval '30 days')", (uid, aviso))
+    assert bot_repo.estado_vigilado(base, uid, seg)["token"] == "edictoinventado"
+    base.execute("insert into edictos_avisos_huellas (aviso_id, huella) values (%s, 'h')", (aviso,))
+    base.execute("insert into edictos_descartados (seguimiento_id, huella) values (%s, 'h')", (seg,))
+    assert bot_repo.estado_vigilado(base, uid, seg)["token"] is None
+
+
+def test_quien_solo_vigila_nombres_recibe_el_enlace_para_entrar_y_puede_borrar_todo(base):
+    falso = transporte.TransporteFalso()
+    app = mod_app.crear_app(dsn=DSN, sesion_pj=object(), transporte=falso, remitente="avisos@ej.uy",
+                            base_url="https://ej.uy")
+    c = app.test_client()
+    uid = base.execute("insert into usuarios default values returning id").fetchone()[0]
+    base.execute("insert into destinos (usuario_id, tipo, valor, verificado_at) values (%s, 'email', %s, now())",
+                 (uid, "solo@ejemplo.uy"))
+    bot_repo.activar_edictos(base, uid, "Apellidoinventado", "Nombreinventado", True, alias="la tía")
+
+    conocido = c.post("/mis-expedientes", data={"email": "solo@ejemplo.uy"})
+    ajeno = c.post("/mis-expedientes", data={"email": "nadie@ejemplo.uy"})
+    assert conocido.get_data() == ajeno.get_data(), "la pantalla no dice si el correo tiene cuenta"
+    assert len(falso.enviados) == 1 and falso.enviados[0]["To"] == "solo@ejemplo.uy"
+
+    token = bot_repo.token_de_cuenta(base, uid, None)
+    assert "Borrar todo" in c.get(f"/m/{token}/configuracion").get_data(as_text=True)
+    c.post(f"/m/{token}/borrar")
+    assert base.execute("select count(*) from usuarios where id = %s", (uid,)).fetchone()[0] == 1, "sin confirmar no borra"
+    c.post(f"/m/{token}/borrar", data={"confirmar": "si"})
+    assert base.execute("select count(*) from usuarios where id = %s", (uid,)).fetchone()[0] == 0
+
+
+def test_dejaste_de_seguir_lista_las_bajas_y_se_puede_volver_a_seguir(cliente):
+    http, conn = cliente
+    uid, sid = _cuenta(conn, IUE, "viva", "a@ejemplo.uy")
+    otra = bot_repo.alta(conn, uid, "999-99997/2099", "999-99997/2099", None, "si")
+    conn.execute("update suscripciones set alias = 'la de antes', activa = false where id = %s", (otra["id"],))
+    token = bot_repo.token_de_cuenta(conn, uid, _vence())
+    html = http.get(f"/m/{token}").get_data(as_text=True)
+    assert "Dejaste de seguir" in html and "la de antes" in html and "Volver a seguir" in html
+    antes = conn.execute("select optin_at from suscripciones where id = %s", (otra["id"],)).fetchone()[0]
+    r = http.post(f"/m/{token}/volver", data={"expediente": otra["id"]})
+    assert r.status_code == 200 and "volviste a seguir «la de antes»" in r.get_data(as_text=True)
+    activa, despues = conn.execute("select activa, optin_at from suscripciones where id = %s", (otra["id"],)).fetchone()
+    assert activa and despues > antes, "vuelve activa y con consentimiento nuevo: los avisos cuentan desde ahora"
+    assert "Dejaste de seguir" not in http.get(f"/m/{token}").get_data(as_text=True)
+
+
+def test_volver_a_seguir_solo_toca_lo_propio_y_respeta_el_maximo(cliente):
+    http, conn = cliente
+    a, _ = _cuenta(conn, IUE, "de A", "a@ejemplo.uy")
+    b, sid_b = _cuenta(conn, "999-99998/2099", "de B", "b@ejemplo.uy")
+    conn.execute("update suscripciones set activa = false where id = %s", (sid_b,))
+    token_a = bot_repo.token_de_cuenta(conn, a, _vence())
+    http.post(f"/m/{token_a}/volver", data={"expediente": sid_b})
+    assert not conn.execute("select activa from suscripciones where id = %s", (sid_b,)).fetchone()[0], "ajena: no se toca"
+    # con tres activas, no vuelve otra
+    for n in (1, 2):
+        bot_repo.alta(conn, a, f"999-9999{n}/2099", f"999-9999{n}/2099", None, "si")
+    uno = conn.execute("select id from suscripciones where usuario_id = %s and activa order by id limit 1", (a,)).fetchone()[0]
+    conn.execute("update suscripciones set activa = false where id = %s", (uno,))
+    nueva = bot_repo.alta(conn, a, "999-99990/2099", "999-99990/2099", None, "si")
+    r = http.post(f"/m/{token_a}/volver", data={"expediente": uno})
+    assert "el máximo" in r.get_data(as_text=True)
+    assert not conn.execute("select activa from suscripciones where id = %s", (uno,)).fetchone()[0]
+
+
+def test_entrar_pide_la_prueba_de_trabajo_y_sin_ella_no_manda_nada(cliente, monkeypatch):
+    import prueba_de_trabajo
+    monkeypatch.setattr(mod_alta, "motivo_de_la_prueba", LA_DE_VERDAD)   # la suite la apaga; acá vale la de verdad
+    monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
+    http, conn = cliente
+    _cuenta(conn, IUE, "viva", "a@ejemplo.uy")
+    r = http.post("/mis-expedientes", data={"email": "a@ejemplo.uy"})
+    assert r.status_code == 400 and "volvé a enviar" in r.get_data(as_text=True).lower()
+    desafio = prueba_de_trabajo.nuevo_desafio()
+    ok = http.post("/mis-expedientes", data={"email": "a@ejemplo.uy", "desafio": desafio,
+                                             "solucion": str(prueba_de_trabajo.resolver(desafio))})
+    assert ok.status_code == 200
+    html = http.get("/mis-expedientes").get_data(as_text=True)
+    assert 'name="desafio"' in html and "prueba_de_trabajo.js" in html
+
+
+def test_entrar_con_el_correo_manda_el_enlace_del_tablero_no_el_de_un_expediente(base):
+    """quien sigue un expediente y pedía entrar recibía el enlace de ESE expediente (/v/), no su cuenta."""
+    correo = transporte.TransporteFalso()
+    app = mod_app.crear_app(dsn=DSN, sesion_pj=object(), transporte=correo,
+                            remitente="avisos@ej.uy", base_url="https://ej.uy")
+    app.config["TESTING"] = True
+    _cuenta(base, IUE, "mamá", "a@ejemplo.uy")
+    r = app.test_client().post("/mis-expedientes", data={"email": "a@ejemplo.uy"})
+    assert r.status_code == 200
+    cuerpo = "".join(str(m) for m in correo.enviados)
+    assert len(correo.enviados) == 1 and "https://ej.uy/m/" in cuerpo and "/v/" not in cuerpo
+
+
+def test_dentro_de_la_cuenta_el_menu_dice_mi_cuenta_y_vuelve_al_tablero(cliente, monkeypatch):
+    """ya adentro, «Entrar» pedía el correo de nuevo."""
+    monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
+    http, conn = cliente
+    uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    t = bot_repo.token_de_cuenta(conn, uid, _vence())
+    html = http.get(f"/m/{t}").get_data(as_text=True)
+    assert f'href="/m/{t}">{textos.BARRA_MI_CUENTA}</a>' in html and f">{textos.BARRA_ENTRAR}</a>" not in html
+    fuera = http.get("/faqs").get_data(as_text=True)
+    assert f'href="/mis-expedientes">{textos.BARRA_ENTRAR}</a>' in fuera and textos.BARRA_MI_CUENTA not in fuera
+
+
+def test_entrar_enviado_no_ofrece_reenviar_y_vuelve_a_pedir_el_acceso(cliente, monkeypatch):
+    """«Volver a enviar correo» repetía un correo mal escrito; mejor volver a la pantalla del correo."""
+    monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
+    http, conn = cliente
+    _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    for correo in ("a@ejemplo.uy", "nadie@ejemplo.uy"):
+        html = http.post("/mis-expedientes", data={"email": correo}).get_data(as_text=True)
+        assert textos.ENTRAR_ENVIADO_TITULO in html and "carpeta de spam" in html and "no está registrado" in html
+        assert textos.ALTA_REENVIAR_BOTON not in html and 'name="reenvio"' not in html
+        assert "Volver a pedir" not in html and "Volver a enviar" not in html
+        assert textos.ENTRAR_PRIMERA_VEZ in html and 'href="/alta">' in html
+
+
+def test_entrar_orienta_a_quien_nunca_siguio_nada(cliente, monkeypatch):
+    """quien entra por primera vez nunca recibe el correo; la pantalla le dice por dónde empezar (igual para todos)."""
+    monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
+    monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
+    http, _ = cliente
+    html = http.get("/mis-expedientes").get_data(as_text=True)
+    assert textos.ENTRAR_PRIMERA_VEZ in html
+    assert 'href="/alta">Seguir un expediente</a>' in html and 'href="/edictos/alta">Buscar un edicto</a>' in html

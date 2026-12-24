@@ -33,7 +33,7 @@
   {# «RESULTADO PRIMERO»: solo el nombre, por POST y sin el nombre en la dirección; el correo se pide después del resultado. #}
   {% set formulario %}
   {# La prueba de trabajo (`prueba_de_trabajo.py`). Con JavaScript, `prueba_de_trabajo.js` resuelve el desafío antes de mandar; sin él, el
-     servidor lo dice con un texto claro (`EDICTOS_PT_SIN_JS`) y el `<noscript>` de abajo lo adelanta. El estado de espera es una región `status`
+     servidor lo dice con un texto claro (`EDICTOS_PT_SIN_JS`). El estado de espera es una región `status`
      (la lee el lector de pantalla sin mover el foco). #}
   <form method="post" action="/edictos/alta/buscar" class="ficha alta__form" novalidate data-prueba-de-trabajo>
     {# El formulario no lleva título: las etiquetas de los campos alcanzan. #}
@@ -58,7 +58,6 @@
     {% if medios is defined and medios.modo == "ambos" %}<input type="hidden" name="medio" value="correo">{% endif %}
     <input type="hidden" name="desafio" value="{{ desafio_pow() }}">
     <input type="hidden" name="solucion" value="">
-    <noscript><p class="tenue">{{ textos.EDICTOS_PT_SIN_JS_PREVIO|parrafos }}</p></noscript>
     <p class="tenue" id="estado-busqueda" role="status" data-espera="{{ textos.EDICTOS_PT_ESPERA }}" data-error="{{ textos.EDICTOS_PT_ERROR }}" data-sin-soporte="{{ textos.EDICTOS_PT_SIN_SOPORTE }}"></p>
     <button type="submit" class="boton-accion">{{ textos.ALTA_RP_BOTON_BUSCAR }}</button>
   </form>
@@ -66,7 +65,7 @@
   {% endset %}
   {% else %}
   {% set formulario %}
-  <form method="post" action="/edictos/alta" class="ficha alta__form" novalidate>
+  <form method="post" action="/edictos/alta" class="ficha alta__form" novalidate data-prueba-de-trabajo>
     {% if hay %}<input type="hidden" name="hay" value="1">{% endif %}
     {{ error_del("apellidos") }}
     <div class="campo">
@@ -92,8 +91,10 @@
       <input type="text" id="sitio" name="sitio" value="" tabindex="-1"
              autocomplete="off">
     </div>
+    {% include "_prueba_envio.html" %}
     <button type="submit" class="boton-accion">{{ boton or textos.EDICTOS_WEB_BOTON }}</button>
   </form>
+  <script src="{{ estatico('prueba_de_trabajo.js') }}" defer></script>
   {% endset %}
   {% endif %}
   {% with formulario=formulario, elegir_primero=true, ayuda_medios=textos.EDICTOS_ALTA_AYUDA_MEDIOS, ayuda_telegram=textos.EDICTOS_ALTA_AYUDA_TELEGRAM, boton_telegram=textos.EDICTOS_ALTA_BOTON_TELEGRAM %}{% include "_medios.html" %}{% endwith %}
@@ -108,6 +109,7 @@
     <p class="ayuda">{{ textos.EDICTOS_ALTA_AYUDA_TELEGRAM }}</p>
   </section>
   {% endif %}
+  <p class="tenue"><a href="/mis-expedientes">{{ textos.MIS_EXPEDIENTES_ENLACE }}</a></p>
   <script src="{{ estatico('foco.js') }}" defer></script>
 </div>
 {% endblock %}

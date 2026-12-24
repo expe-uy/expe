@@ -34,7 +34,7 @@ def test_el_alias_que_pone_la_base_se_reconoce_como_automatico(web):
 
 
 def test_el_correo_del_edicto_ya_vigilado_no_lleva_el_alias_automatico(web):
-    """El caso de la captura: la vigilancia creada por la web, sin alias elegido, y su correo de detalle."""
+    """El caso de la captura: la búsqueda creada por la web, sin alias elegido, y su correo de detalle."""
     cliente, falso, conn, _ = web
     cliente.post(_pedir(cliente, falso, hay=False)[1])
     assert conn.execute("select alias, solo_busqueda from edictos_seguimientos").fetchone() == ("nombre 1", False)

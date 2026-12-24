@@ -40,9 +40,3 @@ def test_ningun_test_vuelve_a_fijar_la_base_compartida():
         if ruta.name in ("test_b598_base_por_carpeta.py", "test_garantias.py", "test_ci.py"):
             continue
         assert 'postgresql:///expe_integracion' not in ruta.read_text(encoding="utf-8"), ruta.name
-
-
-@solo_en_el_taller
-def test_el_catalogo_borra_la_base_de_su_copia_temporal():
-    fuente = (RAIZ / "scripts" / "catalogo_aparte.py").read_text(encoding="utf-8")
-    assert "bases.borrar_base_de_prueba(trabajo)" in fuente

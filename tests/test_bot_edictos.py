@@ -201,7 +201,7 @@ def test_con_el_seguimiento_apagado_es_un_comando_que_no_existe():
 
 def test_activar_de_punta_a_punta(activo):
     repo = RepoEdictos()
-    assert hablar(repo, "vigilar", explicito=True) == textos.EDICTOS_PREGUNTA_APELLIDOS
+    assert hablar(repo, "buscar", explicito=True) == textos.EDICTOS_PREGUNTA_APELLIDOS
     assert hablar(repo, "Rodríguez Silva") == textos.EDICTOS_PREGUNTA_NOMBRES
     # EL ALIAS SE PIDE ANTES DE CONFIRMAR (etapa 5, decisión 5): es con lo que
     # el aviso va a nombrar el nombre, y el nombre no viaja (R1).
@@ -209,16 +209,16 @@ def test_activar_de_punta_a_punta(activo):
     r = hablar(repo, "mamá")
     assert "María Fernanda Rodríguez Silva" in r, "nombres y después apellidos"
     assert textos.de_la_ventana(politicas.MESES_NOMBRE_EDICTOS) in r
-    assert r.rstrip().endswith("¿Lo vigilamos?")
+    assert r.rstrip().endswith("¿Lo buscamos?")
     # B345: LA SALIDA SE FUE DE LA CONFIRMACIÓN Y ESTÁ EN EL MENSAJE DE DESPUÉS DEL
     # SÍ, con el comando que es. Este test exigía la frase en la confirmación, y
     # decía `/edictos`, que ya no existe: se invierte a propósito y se cruza con el
     # lugar nuevo, para que la salida no quede en ningún lado.
-    assert "dejemos de vigilarlo" not in r and "/edictos" not in r
+    assert "dejemos de buscarlo" not in r and "/edictos" not in r
     assert "Rastrearemos" not in r
     activado = hablar(repo, "si")
     assert activado == textos.EDICTOS_ACTIVADO
-    assert "Para dejar de vigilarlo: /vigilar." in activado
+    assert "Para dejar de buscarlo: /buscar." in activado
     assert ("activar", "Rodríguez Silva", "María Fernanda", True, False) in repo.hecho
     assert repo.alias_activado == "mamá", "el alias que escribió es el que se guarda"
 
@@ -226,13 +226,13 @@ def test_activar_de_punta_a_punta(activo):
 def test_un_apellido_que_se_lee_como_comando_es_el_apellido(activo):
     """Sin barra, con la pregunta abierta, "Juzgado" es un apellido."""
     repo = RepoEdictos()
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     assert hablar(repo, "Juzgado") == textos.EDICTOS_PREGUNTA_NOMBRES
 
 
 def test_un_comando_con_barra_descarta_la_pregunta(activo):
     repo = RepoEdictos()
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     assert hablar(repo, "ayuda", explicito=True) != textos.EDICTOS_PREGUNTA_NOMBRES
     assert repo.estado(None, 1)["eligiendo"] == sesion.AYUDA_MENU, "la pregunta se suelta y queda el menú de la ayuda (B909)"
 
@@ -240,7 +240,7 @@ def test_un_comando_con_barra_descarta_la_pregunta(activo):
 def test_sin_letras_se_vuelve_a_pedir_y_a_la_segunda_se_deja_de_preguntar(activo, monkeypatch):
     monkeypatch.setattr(politicas, "INTENTOS_PREGUNTA", 2)  # el camino de repetir, con la política de antes
     repo = RepoEdictos()
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     assert hablar(repo, "1234") == textos.EDICTOS_SIN_APELLIDOS
     assert "edictos" in hablar(repo, "----")
     assert repo.estado(None, 1)["eligiendo"] is None
@@ -248,7 +248,7 @@ def test_sin_letras_se_vuelve_a_pedir_y_a_la_segunda_se_deja_de_preguntar(activo
 
 def test_con_un_solo_apellido_se_advierte_antes_de_confirmar(activo):
     repo = RepoEdictos()
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     hablar(repo, "de la Fuente")
     hablar(repo, "Juan")
     # EL ALIAS VA EN EL MEDIO desde la etapa 5 (decisión 5): la advertencia sale
@@ -263,7 +263,7 @@ def test_con_dos_apellidos_no_sale_la_advertencia_del_apellido_unico(activo):
     """La otra dirección (B345): la línea es de quien escribió UN apellido. Con dos
     sería ruido en un mensaje que se pidió que fuera corto."""
     repo = RepoEdictos()
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     hablar(repo, "Rodríguez Silva")
     hablar(repo, "María")
     r = hablar(repo, "mamá")  # el alias, desde la etapa 5
@@ -275,7 +275,7 @@ def test_sin_cupo_se_dice_que_el_seguimiento_solo_mira_lo_nuevo(activo):
     """Sin búsquedas disponibles, activar el seguimiento no hace ninguna hacia
     atrás, y la confirmación lo dice antes del «sí» (B284)."""
     repo = RepoEdictos(busquedas=SIN_CUPO)
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     hablar(repo, "Rodríguez Silva")
     hablar(repo, "María")
     r = hablar(repo, "mamá")
@@ -292,7 +292,7 @@ def test_con_el_archivo_sin_cubrir_la_ventana_se_dice_en_el_momento(activo):
     completo, y quien activa se entera ahí y no esperando un aviso que no llega.
     """
     repo = RepoEdictos(cubierta=False)
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     hablar(repo, "Rodríguez Silva")
     hablar(repo, "María")
     hablar(repo, "mamá")
@@ -309,7 +309,7 @@ def test_sin_cupo_el_archivo_no_cambia_lo_que_se_dice(activo):
     """No hay búsqueda hacia atrás que esperar, así que el archivo no viene al
     caso: decir que falta sería hablar de algo que no le va a pasar."""
     repo = RepoEdictos(busquedas=SIN_CUPO, cubierta=False)
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     hablar(repo, "Rodríguez Silva")
     hablar(repo, "María")
     hablar(repo, "mamá")
@@ -331,7 +331,7 @@ def test_activo_muestra_el_nombre_y_apagar_pide_confirmacion(activo):
     assert "mamá" in lista and "Nombre Inventado Ejemplo" not in lista
     assert repo.estado(None, 1)["eligiendo"] == sesion.NOMBRES_MENU
     assert "Nombre Inventado Ejemplo" in hablar(repo, "VER_NOMBRE 11", explicito=True)
-    assert hablar(repo, "VIGILAR APAGAR 11", explicito=True).startswith(
+    assert hablar(repo, "BUSCAR APAGAR 11", explicito=True).startswith(
         "Borraremos este nombre")
     assert hablar(repo, "si") == textos.EDICTOS_APAGADO
     assert ("apagar",) in repo.hecho
@@ -387,7 +387,7 @@ def test_con_la_busqueda_pendiente_no_se_puede_cambiar_el_nombre(activo, cubiert
     archivo completo."""
     for seg in (BUSQUEDA_PEDIDA, dict(SEGUIMIENTO, rastreo_pedido_at=datetime.now(politicas.TZ))):
         repo = RepoEdictos(seguimiento=seg, busquedas=UNA_BUSQUEDA, cubierta=cubierta)
-        r = hablar(repo, "vigilar cambiar", explicito=True)
+        r = hablar(repo, "buscar cambiar", explicito=True)
         assert r.startswith("Tenés una búsqueda en curso con este nombre: Nombre Inventado Ejemplo.")
         # B261 (24/09/2026): «menos de un minuto», que es lo que ahora tarda de
         # punta a punta. Con el archivo a medias no se promete ningún plazo.
@@ -425,7 +425,7 @@ def test_el_menu_no_queda_colgado_de_otra_respuesta(activo):
     """Con un texto cualquiera y no un comando: un comando ya descarta la
     pregunta por la regla común, y el menú no es una pregunta que se contesta."""
     repo = RepoEdictos(seguimiento=SEGUIMIENTO)
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     assert hablar(repo, "hola") == textos.BOT_NO_ENTENDI
     assert repo.estado(None, 1)["eligiendo"] is None
 
@@ -501,8 +501,8 @@ def test_los_botones_de_cada_paso(monkeypatch, paso, modo, busqueda, etiquetas):
         # porque es destructivo; «Usar otro nombre» manda el comando CON SU FILA,
         # no un Sí (un botón es un mensaje congelado, 14.6).
         assert len(botones) == 2
-        assert botones[0][1]["callback_data"] == "VIGILAR CAMBIAR 11"
-        assert botones[1][0]["callback_data"] == "VIGILAR APAGAR 11"
+        assert botones[0][1]["callback_data"] == "BUSCAR CAMBIAR 11"
+        assert botones[1][0]["callback_data"] == "BUSCAR APAGAR 11"
 
 
 # --- /buscar_edictos: la búsqueda sola (B179, 20/09/2026) ---------------------
@@ -631,21 +631,21 @@ def test_buscar_con_el_seguimiento_activo_no_ofrece_prenderlo(activo):
                         rastreo_hecho_at=datetime.now(politicas.TZ))
     r = hablar(RepoEdictos(seguimiento=activo_hecho, busquedas=SIN_CUPO),
                "buscar_edictos", explicito=True)
-    assert "Nombre Inventado Ejemplo" in r and "/vigilar" not in r
+    assert "Nombre Inventado Ejemplo" in r and "/buscar" not in r
 
 
 def test_seguir_sobre_una_busqueda_ofrece_como_pregunta_y_no_afirma_que_ya_vigila(activo):
-    """B624 A1: el ofrecimiento es una PREGUNTA con el botón «Vigilar este
+    """B624 A1: el ofrecimiento es una PREGUNTA con el botón «Buscar este
     nombre». Antes decía «A partir de hoy te avisaremos…», que se lee como una
-    vigilancia ya activa y no lo está hasta tocar el botón. No dice «tenés una
+    búsqueda ya activa y no lo está hasta tocar el botón. No dice «tenés una
     búsqueda pedida» ni nombra el detalle interno de no gastar otra búsqueda."""
     repo = RepoEdictos(seguimiento=BUSQUEDA_PEDIDA, busquedas=UNA_BUSQUEDA)
-    r = hablar(repo, "vigilar", explicito=True)
+    r = hablar(repo, "buscar", explicito=True)
     assert r == marcado.sin_marcas(marcado.armar(textos.EDICTOS_SEGUIR_OFRECER,
                                                  nombre="Nombre Inventado Ejemplo"))
     assert r.startswith("¿Querés que te avisemos cuando este nombre aparezca")
     assert "A partir de hoy" not in r and "te avisaremos" not in r
-    assert textos.BOTON_EDICTOS_SEGUIR_ACTIVAR == "Vigilar este nombre"
+    assert textos.BOTON_EDICTOS_SEGUIR_ACTIVAR == "Buscar este nombre"
     for frase in ("Tenés una búsqueda", "no gastás", "Si querés"):
         assert frase not in r, frase
     assert hablar(repo, "si").startswith(textos.EDICTOS_SOBRE_BUSQUEDA_ACTIVADO)
@@ -660,7 +660,7 @@ def test_al_activar_el_resultado_llega_aparte_solo_si_la_busqueda_sigue_pendient
     aparte» sería hablar de algo que ya pasó."""
     seg = BUSQUEDA_HECHA if hecha else BUSQUEDA_PEDIDA
     repo = RepoEdictos(seguimiento=seg, busquedas=UNA_BUSQUEDA)
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     assert (textos.EDICTOS_SOBRE_BUSQUEDA_APARTE in hablar(repo, "si")) is aparte
 
 
@@ -668,8 +668,8 @@ def test_usar_otro_nombre_cambia_y_prende_el_seguimiento(activo):
     """B223: «Usar otro nombre» lleva al cambio de nombre con sus límites, y al
     confirmar prende lo que la persona vino a pedir."""
     repo = RepoEdictos(seguimiento=BUSQUEDA_HECHA, busquedas=UNA_BUSQUEDA)
-    hablar(repo, "vigilar", explicito=True)
-    assert hablar(repo, "vigilar cambiar", explicito=True) == textos.EDICTOS_PREGUNTA_APELLIDOS
+    hablar(repo, "buscar", explicito=True)
+    assert hablar(repo, "buscar cambiar", explicito=True) == textos.EDICTOS_PREGUNTA_APELLIDOS
     hablar(repo, "Otro Apellido")
     r = hablar(repo, "Otra")
     assert "Como ya revisamos el historial" in r, "el costo se dice en esa pantalla"
@@ -680,7 +680,7 @@ def test_usar_otro_nombre_cambia_y_prende_el_seguimiento(activo):
 
 def test_cancelar_otro_nombre_desde_una_busqueda_no_habla_de_seguimiento(activo):
     repo = RepoEdictos(seguimiento=BUSQUEDA_HECHA, busquedas=UNA_BUSQUEDA)
-    hablar(repo, "vigilar cambiar", explicito=True)
+    hablar(repo, "buscar cambiar", explicito=True)
     hablar(repo, "Otro Apellido")
     hablar(repo, "Otra")
     assert hablar(repo, "no") == textos.EDICTOS_CAMBIO_CANCELADO_SIN_SEGUIMIENTO
@@ -741,7 +741,7 @@ def test_los_dos_botones_de_esa_pregunta_mandan_el_comando(monkeypatch):
     # Llevan la marca de la pregunta, para que un toque viejo no la reabra.
     marcas = {d.partition("@")[2] for d in datos}
     assert len(marcas) == 1 and marcas.pop().isdigit()
-    assert [d.partition("@")[0] for d in datos] == ["BUSCAR_EDICTOS", "VIGILAR"]
+    assert [d.partition("@")[0] for d in datos] == ["BUSCAR_EDICTOS", "BUSCAR"]
     for d in datos:
         comando = d.partition("@")[0]
         assert comandos.parsear(comando).nombre == comando, "el botón tiene que parsear"
@@ -767,18 +767,18 @@ def test_los_botones_del_menu_siguen_valiendo_con_la_forma_vieja(activo):
     assert esperado.startswith("Borraremos este nombre")
     assert hablar(RepoEdictos(seguimiento=SEGUIMIENTO), "edictos apagar",
                   explicito=True) == esperado
-    assert hablar(RepoEdictos(seguimiento=SEGUIMIENTO), "vigilar apagar",
+    assert hablar(RepoEdictos(seguimiento=SEGUIMIENTO), "buscar apagar",
                   explicito=True) == esperado
     # Y CON UNA BÚSQUEDA PEDIDA TAMBIÉN (B202): el botón viejo de borrar tiene
     # que seguir llegando a la confirmación, no al ofrecimiento de seguir.
     r = hablar(RepoEdictos(seguimiento=BUSQUEDA_PEDIDA, busquedas=UNA_BUSQUEDA),
-               "vigilar apagar", explicito=True)
+               "buscar apagar", explicito=True)
     assert r.startswith("Borraremos este nombre")
 
 
 def test_el_nombre_viejo_del_comando_ya_no_se_reconoce_y_no_activa_nada(activo):
     """B314 (11/10/2026, decisión del responsable): `/avisarme_edictos` pasó a
-    `/vigilar` y **no se conserva como alias**, porque el único usuario es él. El
+    `/buscar` y **no se conserva como alias**, porque el único usuario es él. El
     viejo no empieza la pregunta de los apellidos ni toca el seguimiento: es un
     texto que el bot no entiende. Un botón viejo con ese nombre deja de servir, y
     es lo decidido."""
@@ -795,9 +795,9 @@ def test_el_nombre_viejo_del_comando_ya_no_se_reconoce_y_no_activa_nada(activo):
 def test_el_boton_de_cambiar_el_nombre_manda_el_comando_nuevo():
     """El `callback_data` es el mismo identificador que el comando escrito: el
     botón del menú de lo ya activo tiene que llegar al mismo lugar."""
-    cmd = comandos.parsear("VIGILAR CAMBIAR")
+    cmd = comandos.parsear("BUSCAR CAMBIAR")
     assert (cmd.nombre, cmd.argumento) == (comandos.VIGILAR, "CAMBIAR")
-    cmd = comandos.parsear("vigilar")
+    cmd = comandos.parsear("buscar")
     assert (cmd.nombre, cmd.argumento) == (comandos.VIGILAR, "")
 
 
@@ -862,19 +862,19 @@ def test_borrar_nombre_sin_nombre_y_sin_tocar_los_expedientes(activo):
 def test_el_menu_de_la_busqueda_no_ofrece_borrar(activo):
     """B223: los botones eran activar, no activar y borrar; borrar va aparte."""
     repo = RepoEdictos(seguimiento=BUSQUEDA_PEDIDA, busquedas=UNA_BUSQUEDA)
-    r = hablar(repo, "vigilar", explicito=True)
-    assert "¿Lo vigilamos?" not in r and "borrar" not in r.lower()
+    r = hablar(repo, "buscar", explicito=True)
+    assert "¿Lo buscamos?" not in r and "borrar" not in r.lower()
 
 
 def test_borrar_no_dice_que_se_desactivo_lo_que_nunca_se_activo(activo):
     """«Quedó desactivado» sería falso para quien pidió una búsqueda: no activó
     nada. Es la 14.5 en una línea."""
     repo = RepoEdictos(seguimiento=BUSQUEDA_PEDIDA, busquedas=UNA_BUSQUEDA)
-    hablar(repo, "vigilar apagar", explicito=True)
+    hablar(repo, "buscar apagar", explicito=True)
     assert hablar(repo, "si") != textos.EDICTOS_APAGADO
 
     activa = RepoEdictos(seguimiento=SEGUIMIENTO)
-    hablar(activa, "vigilar apagar", explicito=True)
+    hablar(activa, "buscar apagar", explicito=True)
     assert hablar(activa, "si") == textos.EDICTOS_APAGADO
 
 
@@ -1110,7 +1110,7 @@ def test_al_pedir_la_busqueda_con_otras_trabadas_no_promete_cuando(activo):
 
 def test_al_activar_con_otras_trabadas_tampoco(activo):
     repo = RepoEdictos(trabados=[TRABADO])
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     hablar(repo, "Rodríguez Silva")
     hablar(repo, "María Fernanda")
     hablar(repo, "mamá")
@@ -1522,7 +1522,7 @@ def test_ultimos_trae_los_edictos_del_expediente_con_su_enlace():
 
 
 def _armar_la_confirmacion(repo):
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     hablar(repo, "Rodríguez Silva")
     hablar(repo, "María")
     # EL CUARTO PASO ES EL ALIAS (etapa 5, decisión 5): el alta pide apellidos,
@@ -1532,8 +1532,8 @@ def _armar_la_confirmacion(repo):
 
 
 def test_el_si_a_los_84_minutos_activa_el_seguimiento(activo):
-    """B345, EL CASO LITERAL: el responsable mandó `/vigilar` a las 21:46 y tocó «Sí,
-    vigilalo» a las 23:10, o sea 84 minutos después. Con el plazo de diez
+    """B345, EL CASO LITERAL: el responsable mandó `/buscar` a las 21:46 y tocó «Sí,
+    buscalo» a las 23:10, o sea 84 minutos después. Con el plazo de diez
     minutos el bot respondía «ya no está abierta». Una confirmación de alta vale
     24 horas, y a los 84 minutos activa."""
     repo = RepoEdictos()
@@ -1564,7 +1564,7 @@ def test_los_mensajes_de_despues_del_si_dicen_como_dejar_de_vigilar():
         assert textos.EDICTOS_PARA_DEJAR in texto, nombre
         assert "/edictos" not in texto.replace("/edictos_", ""), (
             f"{nombre} manda a un comando que ya no existe")
-    assert textos.EDICTOS_PARA_DEJAR == "Para dejar de vigilarlo: /vigilar."
+    assert textos.EDICTOS_PARA_DEJAR == "Para dejar de buscarlo: /buscar."
 
 
 def test_ningun_texto_de_edictos_llega_cortado_a_mitad_de_frase():
@@ -1573,7 +1573,7 @@ def test_ningun_texto_de_edictos_llega_cortado_a_mitad_de_frase():
     El reflow del bot junta una línea con la siguiente solo si la primera viene
     LLENA (60 caracteres o más). Un renglón de 55 o 58 —«…del Poder Judicial»— se
     deja como está y en la pantalla la frase queda partida. El responsable lo vio en
-    `/vigilar` ('Poder Judicial / de los últimos', 'atentos a las / nuevas'), y al
+    `/buscar` ('Poder Judicial / de los últimos', 'atentos a las / nuevas'), y al
     medir aparecieron tres más con el mismo defecto.
 
     **EL CRITERIO ES EL EFECTO, no la forma**: pasado por `reflow`, ningún renglón
@@ -1664,7 +1664,7 @@ def test_la_lista_muestra_el_alias_de_cada_nombre_y_NUNCA_el_nombre(activo):
     """Decisión 1 y R8: la pantalla puede quedar en el chat, y la lista no
     recibe el nombre ni siquiera para ocultarlo."""
     repo = _repo_con_dos()
-    r = hablar(repo, "vigilar", explicito=True)
+    r = hablar(repo, "buscar", explicito=True)
     assert textos.EDICTOS_LISTA in r
     assert "mamá" in r and "yo" in r
     for prohibido in ("Inventado", "Ana", "Beto"):
@@ -1676,7 +1676,7 @@ def test_con_uno_solo_tambien_es_la_lista_porque_ahi_esta_vigilar_otro(activo):
     """Un atajo a la ficha dejaba la cuenta con un nombre SIN CÓMO agregar el
     segundo: el tope es de dos a la vez, no de uno."""
     repo = RepoEdictos(seguimiento=SEGUIMIENTO)
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     assert repo.estado(None, 1)["eligiendo"] == sesion.NOMBRES_MENU
 
 
@@ -1716,7 +1716,7 @@ def test_un_boton_de_un_nombre_ajeno_o_que_ya_no_esta_lleva_a_la_lista(activo):
     repo = _repo_con_dos()
     r = hablar(repo, "VER_NOMBRE 999", explicito=True)
     assert textos.EDICTOS_LISTA in r and "Beto" not in r and "Ana" not in r
-    for boton in ("VIGILAR APAGAR 999", "VIGILAR CAMBIAR 999"):
+    for boton in ("BUSCAR APAGAR 999", "BUSCAR CAMBIAR 999"):
         r = hablar(repo, boton, explicito=True)
         assert textos.EDICTOS_LISTA in r, boton
         assert repo.ids == [], "no actuó sobre ninguna fila"
@@ -1733,12 +1733,12 @@ def test_los_botones_de_la_lista_llevan_la_fila_y_el_otro_nombre_solo_con_lugar(
 
     uno = botones(DOS_NOMBRES[:1])
     assert [b["callback_data"] for f in uno for b in f] == [
-        "VER_NOMBRE 11", "VIGILAR OTRO"]
+        "VER_NOMBRE 11", "BUSCAR OTRO"]
     dos = botones(DOS_NOMBRES)
     assert [b["callback_data"] for f in dos for b in f] == ["VER_NOMBRE 11", "VER_NOMBRE 12"], (
         "con el cupo lleno no se ofrece un botón que va a decir que no (14.5)")
-    for d in ("VER_NOMBRE 11", "VIGILAR OTRO", "VIGILAR CAMBIAR 12",
-              "VIGILAR APAGAR 12"):
+    for d in ("VER_NOMBRE 11", "BUSCAR OTRO", "BUSCAR CAMBIAR 12",
+              "BUSCAR APAGAR 12"):
         assert comandos.parsear(d).nombre in (comandos.VER_NOMBRE, comandos.VIGILAR), d
 
 
@@ -1754,35 +1754,35 @@ def test_los_botones_de_la_ficha_llevan_la_fila_y_corregir_es_solo_antes_del_ras
                 for f in ad.botones_pendientes(dobles.ConexionFalsa(), 1) for b in f]
 
     # el 12 todavía no corrió: se puede corregir sin gastar búsqueda
-    assert botones(12) == [(textos.BOTON_EDICTOS_CORREGIR, "VIGILAR CAMBIAR 12"),
-                           (textos.BOTON_EDICTOS_ALIAS, "VIGILAR ALIAS 12"),
-                           (textos.BOTON_EDICTOS_DEJAR, "VIGILAR APAGAR 12")]
+    assert botones(12) == [(textos.BOTON_EDICTOS_CORREGIR, "BUSCAR CAMBIAR 12"),
+                           (textos.BOTON_EDICTOS_ALIAS, "BUSCAR ALIAS 12"),
+                           (textos.BOTON_EDICTOS_DEJAR, "BUSCAR APAGAR 12")]
     # el 11 ya corrió (decisión 3): corregirlo ya no es gratis y el botón no sale
     # —**pero el del nombre corto sí** (B269 (h)): cambiar cómo lo llamamos no
     # gasta ninguna búsqueda ni cambia a quién se busca—.
-    assert botones(11) == [(textos.BOTON_EDICTOS_ALIAS, "VIGILAR ALIAS 11"),
-                           (textos.BOTON_EDICTOS_DEJAR, "VIGILAR APAGAR 11")]
+    assert botones(11) == [(textos.BOTON_EDICTOS_ALIAS, "BUSCAR ALIAS 11"),
+                           (textos.BOTON_EDICTOS_DEJAR, "BUSCAR APAGAR 11")]
 
 
 def test_el_argumento_de_una_accion_con_fila_se_lee_como_accion_y_fila():
     """`CAMBIAR:7` y no `CAMBIAR 7`: el adaptador lee `<COMANDO>:<id>` como una
     suscripción y la valida contra las del dueño del chat, y una fila de nombre
     no lo es. Por eso el botón lleva un espacio y el parser lo traduce."""
-    c = comandos.parsear("VIGILAR CAMBIAR 7")
+    c = comandos.parsear("BUSCAR CAMBIAR 7")
     assert (c.nombre, c.argumento) == (comandos.VIGILAR, "CAMBIAR:7")
-    c = comandos.parsear("VIGILAR APAGAR 7")
+    c = comandos.parsear("BUSCAR APAGAR 7")
     assert c.argumento == "APAGAR:7"
     c = comandos.parsear("VER_NOMBRE 7")
     assert (c.nombre, c.argumento) == (comandos.VER_NOMBRE, "7")
     # y las formas de siempre siguen valiendo (14.6)
-    assert comandos.parsear("VIGILAR CAMBIAR").argumento == "CAMBIAR"
-    assert comandos.parsear("VIGILAR").argumento == ""
+    assert comandos.parsear("BUSCAR CAMBIAR").argumento == "CAMBIAR"
+    assert comandos.parsear("BUSCAR").argumento == ""
 
 
 def test_dejar_de_vigilar_quita_ESE_nombre_y_el_otro_queda(activo):
     """Decisión 2 y 6. Antes borraba por cuenta, o sea los dos."""
     repo = _repo_con_dos()
-    r = hablar(repo, "VIGILAR APAGAR 12", explicito=True)
+    r = hablar(repo, "BUSCAR APAGAR 12", explicito=True)
     assert r.startswith("Borraremos este nombre") and "Beto Inventado Dos" in r
     assert "Ana" not in r, "la confirmación nombra el que se quita"
     assert hablar(repo, "si") == textos.EDICTOS_APAGADO
@@ -1792,7 +1792,7 @@ def test_dejar_de_vigilar_quita_ESE_nombre_y_el_otro_queda(activo):
 
 def test_cancelar_el_borrado_no_quita_nada_y_la_fila_se_lee_antes_de_limpiar(activo):
     repo = _repo_con_dos()
-    hablar(repo, "VIGILAR APAGAR 12", explicito=True)
+    hablar(repo, "BUSCAR APAGAR 12", explicito=True)
     assert hablar(repo, "no") == textos.EDICTOS_APAGAR_CANCELADO
     assert repo.ids == []
 
@@ -1800,9 +1800,9 @@ def test_cancelar_el_borrado_no_quita_nada_y_la_fila_se_lee_antes_de_limpiar(act
 def test_quitar_el_ultimo_deja_la_lista_vacia_que_vuelve_a_pedir_el_primero(activo):
     """Decisión 2: no hay «prendido sin nombre»."""
     repo = RepoEdictos(seguimiento=SEGUIMIENTO)
-    hablar(repo, "VIGILAR APAGAR 11", explicito=True)
+    hablar(repo, "BUSCAR APAGAR 11", explicito=True)
     hablar(repo, "si")
-    assert hablar(repo, "vigilar", explicito=True) == textos.EDICTOS_PREGUNTA_APELLIDOS
+    assert hablar(repo, "buscar", explicito=True) == textos.EDICTOS_PREGUNTA_APELLIDOS
 
 
 def test_borrar_nombre_con_varios_muestra_la_lista_y_no_elige_por_ella(activo):
@@ -1819,7 +1819,7 @@ def test_borrar_nombre_con_varios_muestra_la_lista_y_no_elige_por_ella(activo):
 def test_vigilar_otro_nombre_pide_el_alias_y_crea_la_segunda_fila(activo):
     """Decisiones 1, 4 y 5 juntas, de punta a punta."""
     repo = RepoEdictos(seguimiento=SEGUIMIENTO, busquedas=UNA_BUSQUEDA)
-    assert hablar(repo, "VIGILAR OTRO", explicito=True) == textos.EDICTOS_PREGUNTA_APELLIDOS
+    assert hablar(repo, "BUSCAR OTRO", explicito=True) == textos.EDICTOS_PREGUNTA_APELLIDOS
     assert hablar(repo, "Ramos Inventado") == textos.EDICTOS_PREGUNTA_NOMBRES
     assert hablar(repo, "Pedro") == textos.EDICTOS_PREGUNTA_ALIAS
     assert "Pedro Ramos Inventado" in hablar(repo, "papá")
@@ -1835,7 +1835,7 @@ def test_el_tercero_dice_el_tope_con_el_texto_del_responsable(activo):
     repo = _repo_con_dos()
     esperado = textos.EDICTOS_TOPE_NOMBRES.format(
         n=textos.nombres_en_palabras(politicas.MAX_NOMBRES_VIGILADOS))
-    assert hablar(repo, "VIGILAR OTRO", explicito=True) == esperado
+    assert hablar(repo, "BUSCAR OTRO", explicito=True) == esperado
     assert "dos nombres a la vez" in esperado
     assert repo.estado(None, 1)["eligiendo"] is None, "no queda una pregunta colgada"
 
@@ -1843,7 +1843,7 @@ def test_el_tercero_dice_el_tope_con_el_texto_del_responsable(activo):
 def test_el_tope_se_vuelve_a_mirar_al_si_y_no_crea_el_tercero(activo):
     """Un «Sí» de un alta abierta antes de que la cuenta se llenara (14.6)."""
     repo = RepoEdictos(seguimiento=SEGUIMIENTO, busquedas=UNA_BUSQUEDA)
-    hablar(repo, "VIGILAR OTRO", explicito=True)
+    hablar(repo, "BUSCAR OTRO", explicito=True)
     hablar(repo, "Ramos Inventado")
     hablar(repo, "Pedro")
     hablar(repo, "papá")
@@ -1859,7 +1859,7 @@ def test_el_tope_se_vuelve_a_mirar_al_si_y_no_crea_el_tercero(activo):
 
 def test_el_alias_repetido_se_vuelve_a_pedir_y_no_revienta_el_unique(activo):
     repo = RepoEdictos(seguimiento=SEGUIMIENTO, busquedas=UNA_BUSQUEDA)
-    hablar(repo, "VIGILAR OTRO", explicito=True)
+    hablar(repo, "BUSCAR OTRO", explicito=True)
     hablar(repo, "Ramos Inventado")
     hablar(repo, "Pedro")
     assert hablar(repo, "mamá") == textos.EDICTOS_ALIAS_REPETIDO
@@ -1875,7 +1875,7 @@ def test_el_alias_no_puede_ser_un_numero_ni_una_iue(activo, alias, texto):
     (14.4), y si «2» pudiera ser un alias el número de la lista tendría dos
     lecturas."""
     repo = RepoEdictos(seguimiento=SEGUIMIENTO, busquedas=UNA_BUSQUEDA)
-    hablar(repo, "VIGILAR OTRO", explicito=True)
+    hablar(repo, "BUSCAR OTRO", explicito=True)
     hablar(repo, "Ramos Inventado")
     hablar(repo, "Pedro")
     assert hablar(repo, alias) == texto
@@ -1884,7 +1884,7 @@ def test_el_alias_no_puede_ser_un_numero_ni_una_iue(activo, alias, texto):
 def test_corregir_el_nombre_reemplaza_ESA_fila_sin_tocar_la_otra(activo):
     """Decisión 3: la corrección gratuita de B236, en su único caso legítimo."""
     repo = _repo_con_dos()
-    assert hablar(repo, "VIGILAR CAMBIAR 12",
+    assert hablar(repo, "BUSCAR CAMBIAR 12",
                   explicito=True) == textos.EDICTOS_PREGUNTA_APELLIDOS
     hablar(repo, "Ramos Corregido")
     r = hablar(repo, "Pedro")
@@ -1894,14 +1894,14 @@ def test_corregir_el_nombre_reemplaza_ESA_fila_sin_tocar_la_otra(activo):
 
 
 def test_B676_corregir_la_tilde_del_propio_nombre_no_choca_consigo_mismo(activo):
-    """Corregir una fila con el mismo nombre escrito de otra forma no es «ya lo vigilás»:
+    """Corregir una fila con el mismo nombre escrito de otra forma no es «ya lo buscás»:
     la fila que se edita se excluye de la comparación. Con otra fila sí choca."""
     repo = _repo_con_dos()
-    hablar(repo, "VIGILAR CAMBIAR 12", explicito=True)
+    hablar(repo, "BUSCAR CAMBIAR 12", explicito=True)
     hablar(repo, "inventado dós")
     assert hablar(repo, "beto") != textos.EDICTOS_YA_VIGILADO
     repo = _repo_con_dos()
-    hablar(repo, "VIGILAR CAMBIAR 12", explicito=True)
+    hablar(repo, "BUSCAR CAMBIAR 12", explicito=True)
     hablar(repo, "Inventado Uno")
     assert hablar(repo, "Ana") == textos.EDICTOS_YA_VIGILADO
 
@@ -1910,7 +1910,7 @@ def test_la_confirmacion_de_corregir_habla_de_ESA_fila_y_no_de_la_unica(activo):
     """Con dos filas `seguimiento_edictos` devuelve None: leer de ahí daba una
     confirmación sin el estado de la búsqueda (14.1)."""
     repo = _repo_con_dos()
-    hablar(repo, "VIGILAR CAMBIAR 11", explicito=True)
+    hablar(repo, "BUSCAR CAMBIAR 11", explicito=True)
     hablar(repo, "Ramos Corregido")
     r = hablar(repo, "Pedro")
     assert "Como ya revisamos el historial con el nombre anterior" in r, (
@@ -1940,10 +1940,10 @@ def test_borrar_todo_en_el_bot_nombra_los_dos_nombres(activo):
 
 
 def test_B624_M1_un_si_con_punto_confirma_la_vigilancia_y_no_pierde_lo_escrito(activo):
-    """La confirmación de /vigilar pasaba lo mismo que el alta: «Sí.» cancelaba y
+    """La confirmación de /buscar pasaba lo mismo que el alta: «Sí.» cancelaba y
     se perdían los apellidos, los nombres y el alias."""
     repo = RepoEdictos(seguimiento=BUSQUEDA_PEDIDA, busquedas=UNA_BUSQUEDA)
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     r = hablar(repo, "Sí.")
     assert "dejamos de preguntar" not in r
     assert r.startswith(textos.EDICTOS_SOBRE_BUSQUEDA_ACTIVADO)
@@ -1961,7 +1961,7 @@ def test_B624_M13_el_boton_cancelar_sale_de_los_pasos_escritos_de_edictos(activo
     El botón manda NO con la marca: limpia el estado y contesta lo que contesta
     un «No» en la confirmación, no «no tenés nada pendiente»."""
     repo = RepoEdictos(seguimiento=None, busquedas=UNA_BUSQUEDA)
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     for m in mensajes:
         hablar(repo, m)
     assert repo.estado(None, 1)["eligiendo"] in (sesion.EDICTOS_APELLIDOS, sesion.EDICTOS_NOMBRES,
@@ -1976,7 +1976,7 @@ def test_B624_M13_un_no_escrito_en_un_paso_de_edictos_sigue_siendo_texto(activo)
     """Solo el botón cancela: «No» escrito en el paso de los apellidos podría ser
     parte de un apellido."""
     repo = RepoEdictos(seguimiento=None, busquedas=UNA_BUSQUEDA)
-    hablar(repo, "vigilar", explicito=True)
+    hablar(repo, "buscar", explicito=True)
     hablar(repo, "No")
     assert repo.estado(None, 1)["eligiendo"] == sesion.EDICTOS_NOMBRES
 
@@ -2002,7 +2002,7 @@ def test_B624_M2_la_pregunta_del_nombre_del_expediente_lleva_el_boton_dejarlo_co
 def test_borrar_todo_manda_a_borrar_nombre_y_no_a_edictos(activo):
     """B624 A3: la salida más chica para quien tiene nombres es /borrar_nombre.
     Mandarlo a /edictos para «cambiar el nombre» era una opción que la ficha
-    no tiene (solo cambia el alias y deja de vigilar)."""
+    no tiene (solo cambia el alias y deja de buscar)."""
     repo = _repo_con_dos()
     r = hablar(repo, "borrar todo", explicito=True)
     assert ("Si solo querés que dejemos de buscar un nombre en los edictos, usá /borrar_nombre."
@@ -2014,7 +2014,7 @@ def test_la_pregunta_del_alias_se_repite_con_el_mismo_texto_ante_un_comando_mal_
     """Con la pregunta abierta, un texto que no la contesta no la tira: el alias
     es texto libre, y de ahí se sale con un comando con barra."""
     repo = RepoEdictos(seguimiento=SEGUIMIENTO, busquedas=UNA_BUSQUEDA)
-    hablar(repo, "VIGILAR OTRO", explicito=True)
+    hablar(repo, "BUSCAR OTRO", explicito=True)
     hablar(repo, "Ramos Inventado")
     hablar(repo, "Pedro")
     assert repo.estado(None, 1)["eligiendo"] == sesion.EDICTOS_ALIAS
@@ -2032,7 +2032,7 @@ def test_la_pregunta_del_alias_se_repite_con_el_mismo_texto_ante_un_comando_mal_
 
 def _cambiando_el_alias(repo, fila=12):
     hablar(repo, f"VER_NOMBRE {fila}", explicito=True)
-    return hablar(repo, f"VIGILAR ALIAS {fila}", explicito=True)
+    return hablar(repo, f"BUSCAR ALIAS {fila}", explicito=True)
 
 
 def test_cambiar_el_nombre_corto_dice_el_de_ahora_y_guarda_el_nuevo(activo):

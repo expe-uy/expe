@@ -128,10 +128,15 @@ WORKER_MS = "worker_ms"
 # Corridas del worker que dejaron expedientes para la siguiente por el tope.
 WORKER_CORRIDAS_INCOMPLETAS = "worker_corridas_incompletas"
 SENDER_CORRIDAS_CON_COLA = "sender_corridas_con_cola"
-# Los envíos por CORREO que SES no aceptó en el momento (un error de la API: credenciales, cuota, red,
+# Los envíos por CORREO que SES no aceptó en el momento, de las tres colas del sender (avisos, edictos y recordatorios de
+# audiencia; un error de la API: credenciales, cuota, red,
 # rechazo). No son rebotes —esos llegan después por SNS— y el resumen cuenta el envío como fallido o a reintentar,
 # pero sin separar el canal ni avisar. Una cuenta de SES que deja de mandar es mudez total, así que se cuenta aparte.
 SES_FALLAS_API = "ses_fallas_api"
+# Los rebotes permanentes y las quejas que SES avisó por SNS después de aceptar el correo (`web/ses.py`), una por
+# dirección. Solo el número: ninguna dirección.
+SES_REBOTES_SNS = "ses_rebotes_sns"
+SES_QUEJAS_SNS = "ses_quejas_sns"
 # Un decreto que convoca con fecha y SIN hora. Un juez no cita sin hora, así que es un error de tipeo del
 # Poder Judicial y es una alarma: el resumen la muestra cuando es mayor que 0. Nunca la IUE ni el texto.
 AUDIENCIA_SIN_HORA = "audiencia_sin_hora"
@@ -154,6 +159,15 @@ BOT_CORTES_PJ = "bot_cortes_pj"
 # La hora (segundos desde 1970) del último `getUpdates` que Telegram contestó. Es una marca y no un conteo: se lee con
 # `ultimo`, y es lo que mira el vigía para saber que el bot sigue recibiendo.
 BOT_ULTIMO_GETUPDATES = "bot_ultimo_getupdates"
+# La API de Anthropic, para el vigía. Marcas y no conteos (se leen con `ultimo`): la hora (segundos desde 1970)
+# de la última respuesta buena, y de la última falla de cuenta por tipo (`llano_ia.CREDITO`, `CLAVE`, `LIMITE`). Nada
+# del pedido ni de qué expediente (R2).
+LLANO_API_ULTIMO_OK = "llano_api_ultimo_ok"
+PREFIJO_LLANO_API_FALLA = "llano_api_ultima_falla:"
+
+
+def llano_api_falla(cuenta):
+    return f"{PREFIJO_LLANO_API_FALLA}{cuenta}"
 
 # Mensajes que telegram rechazó por el formato, y salieron sin marcas
 # Todo va como HTML con lo que viene de datos escapado, así que no

@@ -21,6 +21,8 @@ from worker import chequeo
 
 RAIZ = Path(__file__).resolve().parents[1]
 CARATULA = "INVENTADO EJEMPLO, ANA MARÍA C/ FICTICIO GÓMEZ, BETO - DAÑOS Y PERJUICIOS - PROCESO ORDINARIO"
+# Desde B1319 «C/» sale subrayado como término del glosario.
+CARATULA_HTML = CARATULA.replace(" C/ ", ' <a class="termino" href="#def-c">C/</a> ')
 
 
 @pytest.fixture
@@ -46,30 +48,36 @@ def _ficha(html):
 def test_la_caratula_va_debajo_del_nombre_que_puso_la_persona(montar, con_caratula, ruta):
     """El agregado del responsable, textual: «les falta eso si el nombre de la caratula». Ya salía desde B728; en las capturas
     de B973 faltaba porque el Poder Judicial de juguete no la traía. Va en la ficha de las tres páginas, debajo del
-    nombre y del número y antes del juzgado; en la del expediente, «Último movimiento» va después."""
-    ficha = _ficha(_armar(montar).get(ruta).get_data(as_text=True))
-    orden = [ficha.index(p) for p in ("<h1>divorcio</h1>", 'class="iue"', f'<p class="ficha__caratula">{CARATULA}</p>',
+    nombre y del número y antes del juzgado; en la del expediente, «Último movimiento» va después: desde B1334, en el
+    rectángulo de «Lo nuevo», fuera de la ficha."""
+    html = _armar(montar).get(ruta).get_data(as_text=True)
+    ficha = _ficha(html)
+    orden = [ficha.index(p) for p in ("<h1>divorcio</h1>", 'class="iue"', f'<p class="ficha__caratula">{CARATULA_HTML}</p>',
                                       "ficha__juzgado")]
     assert orden == sorted(orden), orden
-    estado = 'class="ficha__estado"' in ficha
+    assert 'class="ficha__estado"' not in ficha
+    estado = 'class="ficha__estado"' in html
     assert estado is (ruta != "/v/tok/decreto/3031/2026"), "«Último movimiento», solo en las del expediente"
     if estado:
-        assert ficha.index("ficha__caratula") < ficha.index("ficha__estado")
+        assert html.index('class="ficha__caratula"') < html.index('class="ficha__nuevo"') < html.index('class="ficha__estado"')
 
 
 def test_la_pagina_del_expediente_no_tiene_las_cajas_de_antes(montar, con_caratula):
     """B973: la tarjeta de «Último movimiento» con su desplegable y su caja amarilla, las cajitas del recorrido, el
     glosario en MAYÚSCULAS, el bloque de caminos y la nota con fondo. Ninguna queda."""
-    html = _armar(montar).get("/v/tok").get_data(as_text=True)
+    cliente, _ = montar(fila(), movimientos=[mov("Decreto", "3031/2026"), mov("Notificaciones"), mov("Despacho")],
+                        ultimos=[mov("Decreto", "3031/2026"), mov("Notificaciones"), mov("Despacho"), mov("Archivo")],
+                        decretos=DECRETOS)   # hay más que el aviso: el botón se ofrece
+    html = cliente.get("/v/tok").get_data(as_text=True)
     for clase in ('class="estado', 'class="recorrido__pasos', 'class="paso', '<h2 class="glosario',
                   'class="caminos', 'details class="oficina"'):
         assert clase not in html, clase
     assert textos.OFICINA_SIN_EXPLICACION not in html
-    # Un solo botón lleno abajo, «Ver el expediente completo»; el Poder Judicial es un enlace adentro de la nota.
+    # Un solo botón lleno abajo, «Ver el expediente completo»; el Poder Judicial es una de las preguntas (B1333).
     llenos = re.findall(r'class="boton boton-accion"[^>]*>([^<]+)<', html)
     assert llenos == [textos.VER_EXPEDIENTE_COMPLETO], llenos
-    nota = html[html.index('<div class="nota-abogado">'):]
-    assert textos.PJ_VERIFICAR in nota
+    nota = html[html.index('<div class="preguntas-finales">'):]
+    assert textos.PREGUNTA_VER_EN_PJ in nota
 
 
 def test_cada_enlace_del_recorrido_tiene_su_definicion_y_cada_definicion_su_enlace(montar, con_caratula):
@@ -132,10 +140,11 @@ def servidor():
 
 
 @en_el_navegador
-@pytest.mark.parametrize("ruta, tope", [("/v/tok", 10), ("/v/tok/actual", 10), ("/v/tok/decreto/3031/2026", 6)])
+@pytest.mark.parametrize("ruta, tope", [("/v/tok", 11), ("/v/tok/actual", 11), ("/v/tok/decreto/3031/2026", 6)])
 def test_las_cajas_quedan_como_en_la_propuesta(servidor, ruta, tope):
     """Medido como lo midió B973 (`MEDIR`: todo elemento con borde o fondo propio): el expediente pasa de 19 cajas a
-    10 y la resolución de 9 a 6, a 360 px."""
+    10 y la resolución de 9 a 6, a 360 px. B1333: el expediente suma una, la raya entre las dos
+    preguntas del final."""
     from playwright.sync_api import sync_playwright
     base, cb = servidor
     with sync_playwright() as pw:

@@ -32,37 +32,6 @@ def test_cada_comando_dice_que_es_en_telegram():
         assert not _sin_canal(pares), f"{nombre}: {_sin_canal(pares)}"
 
 
-def test_las_tres_que_decian_el_chat():
-    """Las tres que la auditoría de B950 encontró diciendo «en el chat» o «el bot» sin Telegram, con la mitad de Telegram
-    del texto que el responsable aprobó para B704 (bandeja 17/11/2026 20:45)."""
-    faq = {p: " ".join(r.split()) for p, r in textos.FAQ_CON_EDICTOS}
-    assert faq["¿Me van a avisar de cada movimiento que tenga el expediente?"].endswith(
-        "como las resoluciones del juez. En Telegram escribís MENOS, y MAS para volver a recibir todo; por correo, lo elegís en "
-        "«Tus expedientes», el enlace que viene al pie de cada correo.")
-    assert faq[textos.PREGUNTA_AUDIENCIAS].endswith(
-        "En Telegram, las que encontramos las ves con /audiencias; por correo, en «Tus expedientes», el enlace al pie de cada correo.")
-    assert faq["¿Cómo sé si el seguimiento ya quedó activo?"].startswith(
-        "En Telegram, el bot te lo confirma en el momento, en el mismo chat:")
-
-
-@pytest.mark.usefixtures("textos_apagados")
-def test_con_el_bot_sin_anunciar_no_queda_ningun_comando():
-    """Sin bot público no hay chat donde escribir MENOS ni /audiencias: la oración no sale, y la respuesta no queda
-    cortada."""
-    import textos as t
-    for nombre, pares in (("con edictos", t.FAQ_CON_EDICTOS), ("publicada", t.FAQ)):
-        for p, r in pares:
-            if p == "¿Cómo me doy de baja y borro todos mis datos?":
-                continue  # un derecho no se tapa nunca (B214); su camino sin bot es de otra fila
-            assert not _SE_ESCRIBE_EN_EL_BOT.search(r), f"{nombre}: {p!r}"
-            assert "chat" not in r, f"{nombre}: {p!r}"
-    faq = dict(t.FAQ_CON_EDICTOS)
-    assert " ".join(faq["¿Me van a avisar de cada movimiento que tenga el expediente?"].split()).endswith(
-        "muchos son simples pases internos entre oficinas del mismo juzgado.")
-    assert " ".join(faq[t.PREGUNTA_AUDIENCIAS].split()).endswith(
-        "no de la consulta de audiencias del Poder Judicial.")
-
-
 class _Texto(HTMLParser):
     """El texto que se ve de los `<details class="faq">`, todo junto."""
 
@@ -82,17 +51,3 @@ class _Texto(HTMLParser):
     def handle_data(self, data):
         if self._hondo:
             self.texto.append(data)
-
-
-def test_en_la_pagina_ninguna_respuesta_dice_el_chat_sin_telegram(montar):
-    cliente, _ = montar(fila())
-    for ruta in ("/faqs", "/v/tok/faqs"):
-        r = cliente.get(ruta)
-        assert r.status_code == 200, ruta
-        p = _Texto()
-        p.feed(r.get_data(as_text=True))
-        visto = "".join(p.texto)
-        assert "En Telegram escribís MENOS" in " ".join(visto.split()), ruta
-        malas = [o for bloque in visto.split("\n") for o in _oraciones(bloque)
-                 if (_SE_ESCRIBE_EN_EL_BOT.search(o) or "chat" in o) and "Telegram" not in o]
-        assert not malas, f"{ruta}: {malas}"

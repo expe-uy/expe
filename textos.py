@@ -20,6 +20,7 @@ Lo que NO puede aparecer en ningún texto de este módulo:
 
 import re
 import unicodedata
+from datetime import date
 
 import direcciones
 import fechas
@@ -84,6 +85,7 @@ BAJA = "Para dejar de seguir este expediente:\n{link_baja}"
 CORREO_SI_EL_BOTON_NO_FUNCIONA = "Si el botón no funciona, copiá este enlace:"
 CORREO_BOTON_POR_DEFECTO = "Abrir el enlace"
 CORREO_ENLACE_CUENTA = "Tus expedientes"
+CORREO_ENLACE_ENTRAR = "Entrar a expe"
 CORREO_ENLACE_BAJA = "Dejar de seguir este expediente"
 # Los botones secundarios, cortos
 CORREO_BOTON_VER_MOVIMIENTOS = "Ver movimientos"
@@ -94,6 +96,7 @@ CORREO_ENLACE_ERRONEO = "Edicto erróneo"
 CORREO_ENLACE_BORRAR = "Borrar todos mis datos"
 # (Frase que precede al enlace, texto del botón): la clave es una expresión sobre
 # la frase, sin mayúsculas ni tildes.
+CONFIRMAR_NOMBRE_BOTON = "Sí, seguir buscando"
 CORREO_BOTONES = (
     (r"confirma tu direccion", "Confirmar dirección de correo"),
     (r"^si, avisame", "Sí, avisame"),  # «Primero el detalle»
@@ -114,6 +117,8 @@ CORREO_BOTONES = (
     (r"para verlo", "Ver el edicto"),
     (r"probar con otro nombre", "Probar con otro nombre"),
     (r"^ver el edicto", "Ver el edicto"),
+    (r"^seguir buscando", CONFIRMAR_NOMBRE_BOTON),
+    (r"enlace de acceso", "Entrar a expe"),
 )
 
 
@@ -257,6 +262,10 @@ def desaparecido_desde(cuando):
     return DESAPARECIDO_DESDE.format(fecha=fechas.corta(cuando.astimezone(politicas.TZ)))
 BOT_VISTO_HOY_PEGADO = ", consultado hoy {hora}"
 BOT_VISTO_ANTES_PEGADO = ", consultado el {fecha} {hora}"
+# La marca del aviso de movimiento, en su propio renglón debajo de la línea de ubicación y más tenue (en el correo, gris;
+# en Telegram, cursiva). Pegada a la línea, con la explicación de cada oficina en la frase, quedaba un párrafo sin
+# punto que mezclaba el movimiento con la consulta. Con la fecha escrita siempre.
+AVISO_VISTO = "Consultamos el listado del juzgado el {fecha} a las {hora}."
 
 
 # Lo que ve la persona si entra mientras el poder judicial no responde.
@@ -321,7 +330,7 @@ def pegar_visto(linea, marca):
     return recortada + marca
 
 
-def visto(cuando, ahora=None, relativo=True, pegado=False, ficha=False, ultimos=False):
+def visto(cuando, ahora=None, relativo=True, pegado=False, ficha=False, ultimos=False, aviso=False):
     """Cuándo consultamos este expediente por última vez, o VACÍO si no consta.
 
     `relativo=False` escribe siempre la fecha, nunca "hoy": un aviso se lee
@@ -341,6 +350,9 @@ def visto(cuando, ahora=None, relativo=True, pegado=False, ficha=False, ultimos=
     import politicas
     ahora = ahora or datetime.now(politicas.TZ)
     local = cuando.astimezone(politicas.TZ)
+    if aviso:
+        # El renglón propio del aviso de movimiento: siempre con la fecha, también si es hoy.
+        return AVISO_VISTO.format(fecha=fechas.corta(local), hora=f"{local:%H:%M}")
     if ultimos:
         # La forma de `/ultimos`, también acá: dos lugares que deciden «hoy» se desfasan.
         hoy, antes = BOT_ULTIMOS_CONSULTADO_HOY, BOT_ULTIMOS_CONSULTADO
@@ -479,13 +491,9 @@ Judicial el {fecha}.
 Lo seguís como «{alias}».
 {expediente}
 
-No quiere decir que el juicio haya terminado. Lo más común es que haya pasado
-a otro sistema del Poder Judicial que todavía no podemos consultar, o bien es
-una falla técnica. También puede haber pasado a ser reservado.
+Puede haber pasado a otro sistema que todavía no podemos consultar, haber pasado a ser reservado, o ser una falla técnica. No quiere decir que el juicio haya terminado.
 
-No lo damos de baja: lo seguimos consultando, y si vuelve a aparecer y se
-mueve te avisamos como siempre. Si querés saber qué pasó, en el juzgado o a
-través de un abogado te lo pueden decir.
+No lo damos de baja: si vuelve a aparecer, seguimos avisándote. Para saber qué pasó, consultá en el juzgado o preguntale a un abogado.
 
 {audiencias}
 
@@ -519,7 +527,7 @@ No lo damos de baja: si vuelve a estar disponible, retomamos los avisos.
 
 # Un expediente quieto es algo del juicio, no solo de la suscripción: los dos
 # párrafos los llevan los cuatro cuerpos de inactividad (el de Archivo, solo el
-# segundo, porque ya niega que haya terminado). No hablan de qué pasa si sigue
+# segundo: ese dice solo el pase por Archivo). No hablan de qué pasa si sigue
 # quieto: eso es un efecto procesal y espera al responsable. El número para
 # preguntar está más arriba, en el renglón del expediente.
 INACTIVIDAD_QUIETO = ("A veces es normal: el expediente puede estar esperando una pericia, un informe o que "
@@ -533,7 +541,7 @@ INACTIVIDAD_QUE_HACER = ("Si tenés abogado, preguntale si el caso está esperan
 # La fecha de la baja va en el primer párrafo de los dos avisos, y el segundo empieza diciendo que es el segundo
 # (`{segundo}`, que el sender pasa siempre: vacío en el primero, `INACTIVIDAD_SEGUNDO` en el otro). La primera línea
 # sigue sin decir qué expediente es (R1).
-INACTIVIDAD_SEGUNDO = "Es el segundo aviso que te mandamos. "
+INACTIVIDAD_SEGUNDO = "Es el segundo aviso que te enviamos. "
 
 CUERPO_INACTIVIDAD = """\
 {segundo}Hace {meses} meses que no hay movimientos registrados en un expediente
@@ -549,11 +557,9 @@ Lo seguís como «{alias}». El último movimiento que registramos es del {fecha
 Si querés que lo sigamos, entrá acá:
 {link_seguir}"""
 
-# El mismo aviso cuando el último día que guardamos es un pase por Archivo. «No
-# registra movimientos» sería cierto y engañoso: en castellano común «archivo»
-# dice que algo terminó, así que el texto niega esa lectura (Archivo es una
-# oficina; el cierre lo resuelve el juez por escrito). Dice «el último día que
-# registramos» porque el web service no da hora y el orden del día no es nuestro.
+# El mismo aviso cuando el último día que guardamos es un pase por Archivo. Dice
+# solo eso, sin explicar qué quiere decir, igual en los dos canales. Dice «el último día que registramos» porque el web service no
+# da hora y el orden del día no es nuestro.
 CUERPO_INACTIVIDAD_ARCHIVO = """\
 {segundo}Hace {meses} meses que no hay movimientos registrados en un expediente
 que seguís. Si no hacés nada, el {fecha_baja} dejaremos de seguirlo.
@@ -561,9 +567,7 @@ que seguís. Si no hacés nada, el {fecha_baja} dejaremos de seguirlo.
 Lo seguís como «{alias}».
 {expediente}
 
-El último día que registramos, el {fecha_ultimo}, el expediente pasó por la oficina de Archivo.
-Eso no quiere decir que el juicio haya terminado: es una oficina por la que
-pasan los expedientes, y el cierre lo resuelve el juez en una resolución.
+El {fecha_ultimo}, el último día que registramos, pasó por la oficina de Archivo.
 
 """ + INACTIVIDAD_QUE_HACER + """
 
@@ -591,14 +595,12 @@ Este enlace dura """ + f"{politicas.TOKEN_VISTA_DIAS} días."
 # atado: abre el expediente, que es lo que expe tiene para dar desde el primer día.
 # «No te escribimos» a secas contradiría los avisos de inactividad (`CUERPO_INACTIVIDAD`), que sí escriben sin
 # novedades. La misma frase en los dos canales.
-BIENVENIDA_SIN_NOVEDADES = ("Si no hay novedades, no te escribimos, salvo para preguntarte, si pasan meses sin "
-                            "movimiento, si querés seguir.")
 CUERPO_BIENVENIDA = """\
 Listo: ya estás siguiendo un expediente, bajo el nombre «{alias}».
 
 {expediente}
 
-Te vamos a escribir cuando haya algún movimiento nuevo. """ + BIENVENIDA_SIN_NOVEDADES + """
+Te escribimos cuando haya un movimiento nuevo en el expediente.
 
 Para ver cómo está hoy, entrá acá:
 {link}"""
@@ -650,7 +652,7 @@ El expediente «{alias}» dejó de aparecer en la consulta pública del Poder Ju
 
 {expediente}
 
-Puede haber pasado a otro sistema que todavía no podemos consultar, haber pasado a ser reservado, o ser una falla técnica. Que no aparezca no quiere decir que el juicio haya terminado. No lo damos de baja: si vuelve a aparecer, seguimos avisándote.
+Puede haber cambiado de sistema, haber pasado a ser reservado o ser una falla. Si vuelve a aparecer, te escribiremos cuando tenga un movimiento nuevo.
 
 Para saber qué pasó, consultá en el juzgado.
 
@@ -705,7 +707,7 @@ CUERPO_INACTIVIDAD_ARCHIVO_CORREO = """\
 
 {expediente}
 
-El {fecha_ultimo}, el último día que registramos, pasó por la oficina de Archivo: eso no quiere decir que el juicio haya terminado, lo resuelve el juez.
+El {fecha_ultimo}, el último día que registramos, pasó por la oficina de Archivo.
 
 """ + INACTIVIDAD_QUE_HACER + """
 
@@ -729,8 +731,7 @@ CUERPO_BORRAR_CORREO = """\
 Recibimos un pedido para borrar todos tus datos.
 
 Se borran los expedientes que seguís con este correo, tu dirección y el nombre
-que buscamos en los edictos si pediste esa búsqueda. Dejarás de recibir avisos,
-y no se puede deshacer. Tu juicio sigue igual.
+que buscamos en los edictos si pediste esa búsqueda. Vas a dejar de recibir nuestros avisos.
 
 Para confirmarlo:
 {link}
@@ -780,7 +781,7 @@ Listo: ya estás siguiendo tu expediente.
 Lo seguís como «{alias}».
 {expediente}
 
-Te escribiremos cuando haya un movimiento nuevo. """ + BIENVENIDA_SIN_NOVEDADES + """
+Te escribimos cuando haya un movimiento nuevo en el expediente.
 
 Para ver cómo está hoy, entrá acá:
 {link}"""
@@ -798,22 +799,22 @@ BOTON_DEL_MOTIVO = {DESAPARICION: BOTON_VER_ULTIMO_REGISTRO, INACTIVIDAD: BOTON_
 # Token de vista vencido. No es un error, es un trámite.
 LINK_VENCIDO_TITULO = "Este enlace ya venció"
 LINK_VENCIDO = f"""\
-Los enlaces de los avisos duran {politicas.TOKEN_VISTA_DIAS} días. Podemos mandarte uno nuevo por el mismo
+Los enlaces de los avisos duran {politicas.TOKEN_VISTA_DIAS} días. Podemos enviarte uno nuevo por el mismo
 canal donde lo recibiste."""
-LINK_VENCIDO_BOTON = "Mandame un enlace nuevo"
+LINK_VENCIDO_BOTON = "Enviame un enlace nuevo"
 
 # El enlace nuevo sale
 # por el destino de la cuenta, que puede ser Telegram, como el de edictos (`EDICTOS_ENLACE_NUEVO`).
-RENOVACION_PEDIDA_TITULO = "Listo, te lo mandamos"
+RENOVACION_PEDIDA_TITULO = "Listo, te lo enviamos"
 RENOVACION_PEDIDA = """\
-Te mandamos un enlace nuevo por el mismo canal donde recibís los avisos. Puede
+Te enviamos un enlace nuevo por el mismo canal donde recibís los avisos. Puede
 demorar unos minutos."""
 
 # Dice dónde buscar en los dos canales aunque el alta por correo esté cerrada: no ofrece elegir el correo, le dice
 # dónde mirar a quien ya recibe avisos por ahí.
-RENOVACION_TOPE_TITULO = "Ya te mandamos varios enlaces para este aviso"
+RENOVACION_TOPE_TITULO = "Ya te enviamos varios enlaces para este aviso"
 RENOVACION_TOPE = """\
-Buscá el último mensaje que te mandamos: en Telegram, en el chat con el bot;
+Buscá el último mensaje que te enviamos: en Telegram, en el chat con el bot;
 por correo, en tu casilla y también en la carpeta de spam. Si no lo encontrás,
 dejá de seguir el expediente y volvé a anotarlo, por el mismo camino que la
 primera vez."""
@@ -824,29 +825,33 @@ VER_ESTADO_ACTUAL = "Ver estado actual del expediente"
 # La salida nuestra, al pie y como único botón lleno. `VER_ESTADO_ACTUAL` queda
 # para la página de decretos, que lo usa para volver cuando no hay aviso.
 VER_EXPEDIENTE_COMPLETO = "Ver el expediente completo"
-# El desplegable del juzgado es corto: comparte renglón con su nombre.
-JUZGADO_MAS_INFO = "Datos del juzgado"
+# El desplegable del juzgado va en su propio renglón, debajo del nombre. El «+» no se le lee al lector de
+# pantalla: su nombre accesible es `JUZGADO_MAS_INFO_NOMBRE`.
+JUZGADO_MAS_INFO = "+ datos del Juzgado"
+JUZGADO_MAS_INFO_NOMBRE = "Más datos del Juzgado"
 # La página del expediente: arriba «Lo nuevo», una tarjeta por resolución y un solo recorrido de oficinas.
-LO_NUEVO_TITULO = "Lo nuevo"
-LO_NUEVO_RESOLUCION = "Resolución del {fecha}"
-LO_NUEVO_EDICTO = "Edicto del {fecha}"
+LO_NUEVO_TITULO = "Lo último"
+LO_NUEVO_RESOLUCION = "Resolución:"
+LO_NUEVO_FECHA = "del {fecha}"
+LO_NUEVO_EDICTO = "Edicto:"
 LO_NUEVO_AUDIENCIA = "Audiencia:"
-LO_NUEVO_ESTA_EN = "Está en:"
-RESOLUCION_ENCABEZADO = "Resolución nº {numero} del {fecha}"
-RESOLUCION_LEER_ENTERA = "Leer la resolución entera"
+LO_NUEVO_ESTA_EN = "Actualmente el expediente se encuentra en:"
+RESOLUCION_ENCABEZADO = "Resolución {numero} del {fecha}"
+# El mismo botón dice «Mostrar más» y después «Mostrar menos», abajo a la derecha del texto.
+RESOLUCION_LEER_ENTERA = "Mostrar más"
 RESOLUCION_LEER_MENOS = "Mostrar menos"
-RECORRIDO_TITULO = "Por dónde pasó"
+RECORRIDO_TITULO = "Por dónde pasó el expediente:"
 # El botón «Copiar». Los `NOMBRE` son el nombre accesible y empiezan con lo que se ve; los `TITULO` son la primera
 # línea de lo copiado, que dice qué es. Ninguno lleva el número del expediente.
 COPIAR_BOTON = "Copiar"
 COPIAR_LISTO = "Copiado"
 COPIAR_A_MANO = "Seleccionado: copialo a mano"
-COPIAR_NOMBRE_RESOLUCION = "Copiar la resolución nº {numero}"
+COPIAR_NOMBRE_RESOLUCION = "Copiar la resolución {numero}"
 COPIAR_NOMBRE_RESOLUCION_SIN_NUMERO = "Copiar la resolución del {fecha}"
-COPIAR_TITULO_RESOLUCION_SIN_FECHA = "Resolución nº {numero}"
-COPIAR_NOMBRE_EXPLICACION = "Copiar la explicación de la resolución nº {numero}"
-COPIAR_TITULO_EXPLICACION = "Explicación de la resolución nº {numero} del {fecha}"
-COPIAR_TITULO_EXPLICACION_SIN_FECHA = "Explicación de la resolución nº {numero}"
+COPIAR_TITULO_RESOLUCION_SIN_FECHA = "Resolución {numero}"
+COPIAR_NOMBRE_EXPLICACION = "Copiar la explicación de la resolución {numero}"
+COPIAR_TITULO_EXPLICACION = "Explicación de la resolución {numero} del {fecha}"
+COPIAR_TITULO_EXPLICACION_SIN_FECHA = "Explicación de la resolución {numero}"
 COPIAR_NOMBRE_EDICTO = "Copiar el edicto"
 COPIAR_NOMBRE_EDICTO_N = "Copiar el edicto {n}"
 COPIAR_TITULO_EDICTO = "Edicto del sitio de edictos del Poder Judicial"
@@ -857,7 +862,7 @@ COPIAR_TITULO_JUZGADO = "Datos del juzgado"
 COPIAR_NOMBRE_RECORRIDO = "Copiar por dónde pasó"
 COPIAR_TITULO_RECORRIDO = "Por dónde pasó el expediente"
 AUDIENCIA_CORTA_CON_HORA = "{fecha} a las {hora}"
-CONSULTADO_AL_PIE = "Datos del Poder Judicial consultados el {fecha} a las {hora}."
+CONSULTADO_AL_PIE = "Información actualizada al {fecha}, {hora}"
 SIN_CONSULTAR_DESDE = ("No pudimos consultar el Poder Judicial desde el {fecha} a las {hora}: lo que ves puede estar "
                        "desactualizado.")
 # Solo con la suscripción activa: de lo que la persona dejó de seguir el worker no consulta nada.
@@ -878,7 +883,7 @@ def consultado_al_pie(cuando):
         return ""
     import politicas
     local = cuando.astimezone(politicas.TZ)
-    return CONSULTADO_AL_PIE.format(fecha=fechas.dia_y_mes(local), hora=f"{local:%H:%M}")
+    return CONSULTADO_AL_PIE.format(fecha=fechas.corta(local), hora=f"{local:%H:%M}")
 
 
 def sin_consultar_desde(cuando, siguiendo):
@@ -916,17 +921,6 @@ VOLVER_AL_AVISO = "Volver al aviso"
 # Una salida al final de cada página que no es el expediente: quien llegó
 # buscando ayuda no puede quedar en una pantalla sin salida.
 VOLVER_AL_EXPEDIENTE = "Volver al expediente"
-# Debajo de la carátula, solo si trae «C/» (la abreviatura de «contra» que usa el Poder Judicial entre las partes):
-# quien llega por primera vez no la entiende. La carátula no se toca: es tal como la da el Poder Judicial.
-CARATULA_CONTRA = "«C/» quiere decir «contra»."
-_RE_CONTRA = re.compile(r"(?<![A-Za-zÁÉÍÓÚÑáéíóúñ/])C/(?!/)", re.IGNORECASE)
-
-
-def ayuda_caratula(caratula):
-    """`CARATULA_CONTRA` si la carátula trae «C/» suelto (no dentro de otra palabra ni de una dirección), y si no vacío."""
-    return CARATULA_CONTRA if caratula and _RE_CONTRA.search(caratula) else ""
-
-
 # Desde la confirmación de un recordatorio de audiencia: el enlace vuelve a la página del enlace, que puede ser una
 # resolución y no el expediente entero («Volver al expediente» llevaba a otra cosa).
 VOLVER = "Volver"
@@ -940,10 +934,10 @@ LINK_INVALIDO_TITULO = "No encontramos este enlace"
 # eso no dice «abrilo de nuevo desde el mensaje» (lo acaba de abrir de ahí y
 # asusta) y dice dónde está lo de hoy.
 LINK_INVALIDO = """\
-Puede ser que la dirección haya quedado cortada, o que hayas borrado tus datos:
-al borrarlos, sus enlaces dejan de funcionar. Lo que seguís hoy está en el
-último aviso que te mandamos; en Telegram, también con /expedientes. Si la
-dirección quedó cortada, probá de nuevo copiándola entera."""
+Si la dirección quedó cortada, probá de nuevo copiándola entera.
+
+Si borraste tus datos, sus enlaces dejan de funcionar. Lo que seguís hoy está
+en el último aviso que te enviamos; en Telegram, también con /expedientes."""
 # `/borrar/<token>`: quien llega acá quería borrar sus datos, y lo que
 # necesita saber es si se borraron. El token de borrar solo se va con
 # `borrar_todo` (el POST de esta misma ruta, o `/borrar_todo` en Telegram), así
@@ -951,7 +945,7 @@ dirección quedó cortada, probá de nuevo copiándola entera."""
 # baja de cualquier correo no vence y ofrece borrar todo.
 BORRAR_ENLACE_INVALIDO = """\
 Este enlace ya no sirve. Si lo usaste para borrar tus datos, ya están
-borrados. Si no, abrí el último correo que te mandamos: al final trae el enlace
+borrados. Si no, abrí el último correo que te enviamos: al final trae el enlace
 para dejar de recibir avisos, y desde ahí podés borrar todo."""
 # El del alta tiene su propio texto: el pedido pudo haberse confirmado,
 # descartado o vencido, y hoy no se distingue; también sirve para el doble toque.
@@ -988,7 +982,6 @@ PJ_BUSCADOR = "https://expedientes.poderjudicial.gub.uy/Consulta.php"
 # La dirección de un decreto en el sistema del PJ. A diferencia del buscador,
 # recibe el decreto y la IUE por la dirección, así que el botón lleva al decreto.
 PJ_DECRETO = "https://expedientes.poderjudicial.gub.uy/VerDecreto.php"
-PJ_VER_DECRETO = "Ver esta resolución en el Poder Judicial"
 # El enlace al Poder Judicial es de texto: un solo botón lleno por página, el
 # nuestro. Es un `form` porque el buscador del PJ es POST: con un `<a>` la
 # persona caería en la portada y tendría que tipear el número de nuevo. No dice
@@ -1018,11 +1011,10 @@ VER_MAS_DIAS = "Ver movimientos anteriores"
 # «Posteriores» lleva a la página anterior en el orden de lectura, la más
 # reciente: el nombre habla de los movimientos, no de la página.
 VER_DIAS_POSTERIORES = "Ver movimientos posteriores"
-# De la segunda página en adelante, arriba de los días, qué tramo se está viendo y un salto a lo más reciente.
-# Sin esto, en el teléfono la página del medio empieza igual que la primera y «posteriores» vuelve de a diez días.
+# De la segunda página en adelante, arriba de los días, qué tramo se está viendo.
+# Sin esto, en el teléfono la página del medio empieza igual que la primera.
 TRAMO_HISTORIA = "Estás viendo los movimientos del {desde} al {hasta}, del más nuevo al más viejo."
 TRAMO_HISTORIA_UN_DIA = "Estás viendo los movimientos del {fecha}."
-VER_LO_MAS_RECIENTE = "Ir a los movimientos más recientes"
 
 
 def tramo_historia(mas_viejo, mas_nuevo):
@@ -1036,6 +1028,13 @@ def tramo_historia(mas_viejo, mas_nuevo):
 GLOSARIO_TITULO = "¿Qué significan las palabras subrayadas?"
 # El botón de la definición que se abre debajo de la palabra.
 GLOSARIO_CERRAR = "Cerrar"
+# Debajo del glosario, en la página del expediente, con su misma forma: cada pregunta lleva a un lugar.
+PREGUNTA_SIN_ABOGADO = "¿Todavía no tenés abogado o no sabés qué paso seguir?"
+PREGUNTA_VER_EN_PJ = "¿Querés ver el expediente directamente en el Poder Judicial?"
+# En la página de una resolución sola, el enlace va a esa resolución.
+PREGUNTA_VER_RESOLUCION_EN_PJ = "¿Querés ver esta resolución directamente en el Poder Judicial?"
+# El primero de los tres enlaces del pie de esa página; lleva a la portada.
+PIE_INICIO_ENLACE = "expe"
 
 # --- Baja -------------------------------------------------------------------
 # Dos pasos. El GET del link del cuerpo solo muestra el botón y no ejecuta
@@ -1054,15 +1053,19 @@ BAJA_BOTON = "Sí, dejá de seguirlo"
 BAJA_NO = "No, dejalo como está"
 
 BAJA_HECHA_TITULO = "Listo, dejamos de seguirlo"
+BAJA_HECHA_EXPEDIENTE = "Dejamos de seguir el expediente {iue}."
+BAJA_VOLVER_BOTON = "Volver a seguirlo"
+BAJA_VOLVER_HECHO = "Listo, volviste a seguir el expediente {iue}."
+BAJA_VOLVER_NO = "No pudimos volver a seguirlo: ya seguís el máximo de expedientes, o este ya no se puede volver a seguir."
 # La vuelta, por canal. Con el alta por correo cerrada, solo la mitad de
 # Telegram: la web todavía no da de alta, y la página no puede mandar a hacer lo que no se puede.
 BAJA_HECHA = """\
 Ya no te llegarán avisos de este expediente. Los otros que sigas quedan
 igual.
 
-""" + ("Si más adelante querés volver a seguirlo: en Telegram, mandale el número al bot; por correo, cargalo en "
+""" + ("Si más adelante querés volver a seguirlo: en Telegram, enviale el número al bot; por correo, cargalo en "
        "expe.com.uy." if politicas.ALTA_WEB_ACTIVA else
-       "Si más adelante querés volver a seguirlo, en Telegram mandale el número al bot.")
+       "Si más adelante querés volver a seguirlo, en Telegram enviale el número al bot.")
 
 # La misma página para una cuenta sin Telegram: solo su camino de vuelta (ningún Telegram en una pantalla de correo).
 BAJA_HECHA_CORREO = (BAJA_HECHA.split("\n\n")[0] + "\n\nSi más adelante querés volver a seguirlo, cargalo en expe.com.uy.")
@@ -1073,25 +1076,19 @@ BAJA_HECHA_CORREO = (BAJA_HECHA.split("\n\n")[0] + "\n\nSi más adelante querés
 BORRAR_OFERTA_TITULO = "¿Querés que borremos todos tus datos?"
 BORRAR_OFERTA = """\
 Dejar de seguir este expediente no borra tu dirección ni los otros expedientes
-que seguís. Si querés que borremos todo, te mandaremos un correo para que lo
-confirmes."""
+que seguís."""
 BORRAR_OFERTA_BOTON = "Quiero borrar todo"
 
-BORRAR_PEDIDO_TITULO = "Revisá tu correo"
-BORRAR_PEDIDO = """\
-Te llegará un correo con un enlace para confirmar, a la misma dirección donde
-recibís los avisos. Puede demorar unos minutos. Hasta que lo confirmes, no se
-borra nada."""
-BORRAR_TOPE_TITULO = "Ya te mandamos varios correos para confirmar"
+BORRAR_TOPE_TITULO = "Ya te enviamos varios correos para confirmar"
 BORRAR_TOPE = f"""\
-Buscá el último en tu casilla. Mandamos
+Buscá el último en tu casilla. Enviamos
 hasta {politicas.MAX_PEDIDOS_BORRAR_DIA} por día; si no te llegó ninguno, probá
 mañana."""
 # Sin una dirección de correo verificada no hay dónde confirmar: puede estar
 # rebotando. Lo único que queda, si usa Telegram, es el comando.
-BORRAR_SIN_CORREO_TITULO = "No podemos mandarte el correo para confirmar"
+BORRAR_SIN_CORREO_TITULO = "No podemos enviarte el correo para confirmar"
 BORRAR_SIN_CORREO = """\
-No tenemos una dirección de correo que funcione para mandarte la
+No tenemos una dirección de correo que funcione para enviarte la
 confirmación. Si usás expe por Telegram, ahí podés borrar todo con
 /borrar_todo."""
 
@@ -1106,8 +1103,12 @@ BORRAR_EL_JUICIO_SIGUE = "No se puede deshacer. Tu juicio sigue igual: solo dej�
 # confirmación de borrar todo no repite el párrafo: lo nombra con un enlace a esa página (`BORRAR_TUS_DERECHOS`).
 DERECHOS_LEY_DATOS = ("La Ley 18.331 de protección de datos personales te da derecho a saber qué datos tenemos tuyos, a corregirlos, "
                       "a actualizarlos y a pedir que los borremos. No cobramos nada por ninguno de estos pedidos.")
-DERECHOS_RECLAMO_URCDP = ("Si no te contestamos o no estás de acuerdo con la respuesta, podés reclamar ante la Unidad Reguladora "
-                          "y de Control de Datos Personales (URCDP), el organismo del Estado que controla esto.")
+# El trámite de denuncias en gub.uy.
+URCDP_RECLAMO_URL = "https://www.gub.uy/tramites/denuncias-unidad-reguladora-control-datos-personales-urcdp"
+DERECHOS_RECLAMO_URCDP = ("Si no te contestamos o no estás de acuerdo con la respuesta, podés [reclamar ante la Unidad Reguladora "
+                          "y de Control de Datos Personales (URCDP)]"
+                          "(" + URCDP_RECLAMO_URL + "), "
+                          "el organismo del Estado que controla esto.")
 # Una sola línea en la confirmación de borrar todo (web y Telegram), con el enlace a /privacidad, donde está el párrafo
 # entero. El rótulo es el enlace; sin URL base va sin enlace y dice dónde está.
 BORRAR_TUS_DERECHOS = "Tus derechos sobre tus datos"
@@ -1135,28 +1136,7 @@ def borrar_audiencias(filas):
 
 
 BORRAR_TITULO = "¿Borramos todos tus datos?"
-# La misma verdad que en /borrar_todo, del otro lado.
-BORRAR_ESTA_CUENTA = """\
-Esto borra lo que anotaste con este correo. Si también usás expe por
-Telegram, eso es otra cuenta: se borra allá, con /borrar_todo."""
-# Lo mismo que dice /borrar_todo en Telegram, sin la lista por expediente: acá
-# la persona entró desde un correo y no hace falta nombrarlos para confirmar.
-BORRAR_CUERPO = """\
-Borraremos los expedientes que seguís con este correo, tu dirección de correo
-y el nombre que buscamos en los edictos si pediste esa búsqueda. Los enlaces de
-los correos que ya recibiste dejarán de funcionar.
-
-""" + BORRAR_ESTA_CUENTA + """
-
-""" + BORRAR_EL_JUICIO_SIGUE
-# Los expedientes con su número, antes del botón, para que la persona se los
-# guarde: después de borrar no hay dónde verlos, y sin el número no puede
-# preguntar en el juzgado. La página cuelga del token del correo, así que la IUE
-# sí va (y la carátula nunca: no la guardamos).
-BORRAR_EXPEDIENTES_TITULO = "Antes de borrar, anotá el número de tus expedientes"
-BORRAR_EXPEDIENTES_POR_QUE = ("Con ese número y tu cédula podés preguntar en el juzgado cómo sigue tu juicio. "
-                              "Después de borrar no te lo podemos mostrar.")
-BORRAR_EXPEDIENTE_ITEM = "«{alias}»: {iue}"
+BORRAR_CUERPO = "Borramos los expedientes que seguís dentro de expe, tu correo y los nombres que buscás."
 BORRAR_BOTON = "Sí, borrá todo"
 # Al lado, la salida que no borra nada. En esta página la salida va llena y el botón que borra solo con borde: es lo
 # único que no tiene vuelta, y no puede verse igual que cualquier otro paso.
@@ -1187,8 +1167,8 @@ SEGUIR_VENCIDO = """\
 Como ya pasó la fecha límite que te avisamos, dejamos de seguir este expediente.
 
 """ + ("Si querés volver a seguirlo, anotalo de nuevo por el mismo camino que la primera vez: en Telegram, "
-       "mandándole el número al bot; por correo, desde expe.com.uy." if politicas.ALTA_WEB_ACTIVA else
-       "Si querés volver a seguirlo, anotalo de nuevo: en Telegram, mandándole el número al bot.")
+       "enviándole el número al bot; por correo, desde expe.com.uy." if politicas.ALTA_WEB_ACTIVA else
+       "Si querés volver a seguirlo, anotalo de nuevo: en Telegram, enviándole el número al bot.")
 
 
 # ---------------------------------------------------------------------------
@@ -1311,8 +1291,7 @@ EDICTO_BOTON_SEGUIR = "Seguir este expediente"
 # La línea junto al botón dice qué recibe quien lo toca, sin la IUE (R1) y sin
 # prometer más que el aviso de lo que se ve en el listado. «Medio» y no «canal»:
 # «canal» es vocabulario nuestro.
-EDICTO_SEGUIR_EXPLICA = ("Si lo seguís, te avisamos cada vez que se mueva, "
-                         "por el mismo medio que este aviso.")
+EDICTO_SEGUIR_EXPLICA = "Si lo seguís, te avisaremos cada vez que haya un movimiento, por este mismo medio."
 # Lo que `destinos.optin_texto` guarda de un primer mensaje que no es `/start`:
 # una constante, nunca lo que la persona escribió (podía ser una cédula).
 OPTIN_TELEGRAM_PRIMER_MENSAJE = "primer mensaje al bot"
@@ -1353,7 +1332,7 @@ EDICTOS_AVISO_NUEVO = ("Encontramos algo nuevo que conviene que mires. Lo ves "
 EDICTOS_AVISO_NUEVO_NOMBRE = ("Apareció un edicto con un nombre que seguís.\n\n"
                               "En los avisos aparece como «{alias}». Puede ser de otra persona que se llama igual: "
                               "con el botón de abajo ves de qué juicio es y qué juzgado lo publicó.")
-EDICTOS_NOMBRE_ALIAS = "Es el nombre que vigilás como «{alias}»."
+EDICTOS_NOMBRE_ALIAS = "Es el nombre que buscás como «{alias}»."
 # El aviso de una búsqueda de una sola vez no lleva línea propia: no dice «vigilás» ni el alias automático, y la
 # invitación a vigilar va en el botón.
 EDICTOS_BOTON_VER = "Ver lo que encontramos"
@@ -1448,30 +1427,31 @@ EDICTOS_CORREO_NUEVO_IUE = "Apareció un edicto en el expediente «{alias}», qu
 # audiencia (`juzgados.bloque_aviso`); el de un nombre no (R8: el juzgado de ese edicto está en la página, que lo
 # consulta, y el correo ya dice que puede ser otra persona).
 EDICTOS_CORREO_SI_ES_PARA_VOS = "Si puede ser para vos, consultá en el juzgado cuanto antes."
-EDICTOS_CORREO_NUEVO_NOMBRE = "Encontramos un edicto con el nombre «{alias}» que vigilás."
+EDICTOS_CORREO_SI_ES_PARA_VOS_NOMBRE = "Si puede ser para vos, abrí el enlace: ahí ves a qué juzgado corresponde y qué número de expediente llevar."
+EDICTOS_CORREO_NUEVO_NOMBRE = "Encontramos un edicto con el nombre «{alias}» que buscás."
 
 # La salida desde el correo: sin ella, quien recibe avisos por correo tendría que
 # instalar Telegram para apagarlos. La redacción es la del bot, porque es la misma
 # operación; lo único propio es el título.
-EDICTOS_APAGAR_WEB_TITULO = "¿Dejamos de vigilar el nombre que nos diste?"
-EDICTOS_APAGAR_WEB_BOTON = "Sí, dejar de vigilar"
-EDICTOS_APAGADO_WEB_TITULO = "Listo, dejamos de vigilarlo"
+EDICTOS_APAGAR_WEB_TITULO = "¿Dejamos de buscar el nombre que nos diste?"
+EDICTOS_APAGAR_WEB_BOTON = "Sí, dejar de buscar"
+EDICTOS_APAGADO_WEB_TITULO = "Listo, dejamos de buscarlo"
 # Debajo de ese título, sin repetirlo. El segundo párrafo es por dónde pedir que se borre todo lo demás: quien
 # solo vigila un nombre no tiene el botón.
 EDICTOS_APAGADO_WEB = ("Borramos el nombre.\n\n"
                        "Si además querés que borremos todos tus datos, escribinos desde "
                        "[expe.com.uy/contacto](https://expe.com.uy/contacto).")
 # La salida que no borra nada, y lo que se pierde dicho en la página.
-EDICTOS_APAGAR_WEB_NO = "No, seguir vigilándolo"
+EDICTOS_APAGAR_WEB_NO = "No, seguir buscándolo"
 EDICTOS_BORRAR_BUSCADO_NO = "No, no borrarlo"
 EDICTOS_APAGAR_WEB_BUSCAR_DE_NUEVO = "Si después querés volver a buscar este nombre, cuenta como una búsqueda nueva."
 # Un aviso que no es de ningún nombre vigilado: el enlace de apagar viaja en todo
 # correo de edictos, también en el de un expediente, y «dejamos de vigilarlo»
 # afirmaría una acción que no hicimos.
-EDICTOS_APAGAR_SIN_NOMBRE_TITULO = "Este aviso no viene de un nombre vigilado"
+EDICTOS_APAGAR_SIN_NOMBRE_TITULO = "Este aviso no viene de un nombre buscado"
 EDICTOS_APAGAR_SIN_NOMBRE = """\
-Este aviso no es de un nombre que estemos vigilando, así que desde este
-enlace no hay nada para dejar de vigilar. No borramos nada."""
+Este aviso no es de un nombre que estemos buscando, así que desde este
+enlace no hay nada para dejar de buscar. No borramos nada."""
 
 # «EDICTO ERRÓNEO»: quien recibe el aviso de un edicto por nombre lo marca como que no es suyo y no se le
 # vuelve a avisar de ese edicto; si el nombre se vigila, sigue (`_UNA_VEZ`: búsqueda sin vigilar). Solo qué hacemos nosotros.
@@ -1479,7 +1459,7 @@ EDICTOS_ERRONEO = "Edicto erróneo"
 EDICTOS_ERRONEO_CORREO = "Si este edicto no es sobre vos, marcalo y no te avisamos más de él:"
 EDICTOS_ERRONEO_WEB_TITULO = "¿Este edicto no es tuyo?"
 EDICTOS_ERRONEO_WEB_CUERPO = """\
-Si lo marcás, no te volveremos a avisar de este edicto. Seguimos vigilando tu nombre
+Si lo marcás, no te volveremos a avisar de este edicto. Seguimos buscando tu nombre
 y te avisamos de los edictos nuevos."""
 EDICTOS_ERRONEO_WEB_CUERPO_UNA_VEZ = "Si lo marcás, no te volveremos a avisar de este edicto."
 EDICTOS_ERRONEO_LISTO_TITULO = "Listo, edicto marcado"
@@ -1487,7 +1467,7 @@ EDICTOS_ERRONEO_LISTO = "Listo, no te volveremos a avisar de este edicto. Seguim
 EDICTOS_ERRONEO_LISTO_UNA_VEZ = "Listo, no te volveremos a avisar de este edicto."
 EDICTOS_ERRONEO_SIN_MARCA_TITULO = "Este aviso no se puede marcar"
 EDICTOS_ERRONEO_SIN_MARCA = """\
-Este aviso no es de un nombre vigilado, o es de antes de que existiera este botón, así que desde este
+Este aviso no es de un nombre buscado, o es de antes de que existiera este botón, así que desde este
 enlace no hay un edicto para marcar. No cambiamos nada."""
 
 EDICTOS_PAGINA_TITULO = "Resultados de la búsqueda de edictos"
@@ -1519,8 +1499,8 @@ entera."""
 # es una línea: el reflow del bot solo junta renglones de 60 caracteres o más
 # (un test recorre todas las constantes de edictos).
 EDICTOS_ENLACE_VENCIDO = f"""\
-Los enlaces de los resultados duran {politicas.TOKEN_VISTA_DIAS} días. Si lo necesitás, te mandamos uno nuevo con el botón de abajo."""
-EDICTOS_ENLACE_VENCIDO_BOTON = "Mandame un enlace nuevo"
+Los enlaces de los resultados duran {politicas.TOKEN_VISTA_DIAS} días. Si lo necesitás, te enviamos uno nuevo con el botón de abajo."""
+EDICTOS_ENLACE_VENCIDO_BOTON = "Enviame un enlace nuevo"
 # El reenvío no repite el aviso del rastreo («terminó la búsqueda» sería falso
 # una semana después): dice que va de nuevo el enlace, sin cuántas veces quedan.
 EDICTOS_AVISO_REENVIO = "Acá va de nuevo el enlace con lo que encontramos."
@@ -1528,9 +1508,9 @@ EDICTOS_AVISO_REENVIO = "Acá va de nuevo el enlace con lo que encontramos."
 # «Encontramos un edicto», para que en el chat no se lea como un edicto nuevo.
 EDICTOS_AVISO_REENVIO_IUE = ("Acá tenés el enlace nuevo del edicto que te avisamos "
                              "de «{alias}». Lo ves con el botón de abajo.")
-EDICTOS_ENLACE_NUEVO_TITULO = "Listo, te lo mandamos"
+EDICTOS_ENLACE_NUEVO_TITULO = "Listo, te lo enviamos"
 EDICTOS_ENLACE_NUEVO = """\
-Te mandamos un enlace nuevo por el mismo canal donde recibiste el aviso. Si no
+Te enviamos un enlace nuevo por el mismo canal donde recibiste el aviso. Si no
 te llega en unos minutos, escribinos."""
 # El aviso ya está en camino (el botón se tocó dos veces, o el sender lo está
 # despachando). Dice el hecho y qué hacer, sin nombrar la cola ni el sender.
@@ -1540,9 +1520,9 @@ El enlace ya está saliendo por el mismo canal donde recibís los avisos. Mirá 
 en unos minutos."""
 # Cuando ya no queda ninguno. No dice cuántos eran: el número no le sirve a quien
 # lo lee, y lo que necesita saber es que el juzgado tiene el edicto igual.
-EDICTOS_ENLACE_NUEVO_TOPE_TITULO = "Ya te mandamos varios"
+EDICTOS_ENLACE_NUEVO_TOPE_TITULO = "Ya te enviamos varios"
 EDICTOS_ENLACE_NUEVO_TOPE = """\
-Ya te mandamos este enlace varias veces, así que por ahora no podemos mandarte
+Ya te enviamos este enlace varias veces, así que por ahora no podemos enviarte
 otro. Buscá el último mensaje que te llegó. También podés ver el edicto en la
 consulta de Edictos del Poder Judicial."""
 # El enlace que no existe: con la fila borrada no se distinguen las causas, así
@@ -1710,7 +1690,6 @@ EDICTOS_TIPO_EXPLICA = {
 # Lo que vale para cualquier edicto, una vez por página y después de los edictos. Qué es, la frase que más se
 # repite traducida, a quién llama (que en el caso de un familiar puede no ser la persona que la persona conoce), qué
 # llevar y qué no creer. Sin plazos ni efectos: el plazo «que dice el edicto» es el del propio texto.
-EDICTOS_QUE_ES_TITULO = "Qué es un edicto"
 EDICTOS_QUE_ES = """\
 Un edicto es un aviso que el juzgado publica cuando necesita llamar a alguien y no lo puede ubicar. También lo publica
 cuando tiene que avisarle a cualquiera que pueda tener interés en un juicio.
@@ -1899,13 +1878,37 @@ def homonimos(un_solo_apellido):
 # el nombre de otra persona. Que la búsqueda es una por cuenta (R8) lo dice
 # `BUSCAR_EDICTOS_YA_USADA`. {busqueda} es uno de los dos párrafos que arma `sesion`.
 EDICTOS_CONFIRMAR = """\
-Vigilaremos en los edictos: {nombre}.
+Buscaremos en los edictos: {nombre}.
 
 {busqueda}
 
 {homonimos}
 
-¿Lo vigilamos?"""
+¿Lo buscamos?"""
+# La pregunta anual de un nombre vigilado. Ni el asunto ni el texto dicen el nombre buscado: dicen el apodo (R1, R8).
+CONFIRMAR_NOMBRE_ASUNTO = "¿Seguimos buscando los edictos?"
+CONFIRMAR_NOMBRE_ASUNTO_ULTIMO = "Último aviso: el {fecha} dejamos de buscar los edictos"
+CONFIRMAR_NOMBRE_ASUNTO_FIN = "Dejamos de buscar un nombre en los edictos"
+CONFIRMAR_NOMBRE_PRIMERA = f"""\
+Hace un año nos pediste que buscáramos «{{alias}}» en los edictos. ¿Querés que sigamos?
+
+Seguir buscando:
+{{link}}
+
+Si no nos respondés, te lo volvemos a preguntar en {politicas.DIAS_HASTA_BAJA} días. Si no recibimos respuesta, dejamos de buscarlo y borramos la búsqueda."""
+CONFIRMAR_NOMBRE_SEGUNDA = """\
+El {fecha} dejamos de buscar «{alias}» en los edictos y borramos la búsqueda. Si querés que sigamos, tocá el botón.
+
+Seguir buscando:
+{link}"""
+CONFIRMAR_NOMBRE_FIN = "Dejamos de buscar «{alias}» en los edictos y borramos la búsqueda. Si querés volver a buscarlo, cargalo de nuevo."
+# Lo que se ve al abrir el enlace.
+CONFIRMAR_NOMBRE_TITULO = "¿Seguimos buscando?"
+CONFIRMAR_NOMBRE_CUERPO = "Vamos a seguir buscando «{alias}» en los edictos."
+CONFIRMAR_NOMBRE_NO = "No, ahora no"
+CONFIRMAR_NOMBRE_HECHO_TITULO = "Listo, seguimos buscando"
+CONFIRMAR_NOMBRE_HECHO = "Te lo vamos a volver a preguntar dentro de un año."
+
 # La ventana es la del nombre (`MESES_NOMBRE_EDICTOS`).
 EDICTOS_BUSQUEDA_HACIA_ATRAS = f"""\
 Revisamos las publicaciones {de_la_ventana(politicas.MESES_NOMBRE_EDICTOS)} y después las nuevas. Te avisamos cuando termine la primera búsqueda, aunque no encontremos nada."""
@@ -1974,13 +1977,13 @@ EDICTOS_CUPO_QUEDAN = "Te quedan {n} búsquedas por nombre."
 # el enlace puede volver a ver lo que ya le dimos. Va pegada a los textos de
 # arriba y solo cuando hay un resultado que mandar; no es una búsqueda nueva.
 BUSCAR_EDICTOS_VOLVER_A_VER = """\
-Y si perdiste el enlace de la información que ya encontramos, te lo mandamos
+Y si perdiste el enlace de la información que ya encontramos, te lo enviamos
 de nuevo."""
 BOTON_EDICTOS_VER_DE_NUEVO = "Ver de nuevo lo que encontramos"
 # Lo que contesta el botón. El enlace sale por el despacho de siempre, que crea
 # el token (R8, medida 2: el resultado llega por el canal verificado). No promete
 # un plazo: lo despacha el sender (`despliegue/systemd/expe-sender.timer`).
-EDICTOS_REENVIADO = "Listo, te mandamos el enlace de nuevo por acá."
+EDICTOS_REENVIADO = "Listo, te enviamos el enlace de nuevo por acá."
 # Los textos de «otra búsqueda», acotados por el cupo. No hay botón para pedir
 # otra: con cupo, escribir /buscar_edictos ya es pedirla. Lo que se pierde se dice
 # antes del «sí»: el enlace de la búsqueda anterior deja de andar, y con el
@@ -1991,7 +1994,7 @@ no lo seguiremos."""
 EDICTOS_OTRA_ENLACE_ANTERIOR = "El enlace de la búsqueda anterior deja de funcionar."
 EDICTOS_OTRA_PEDIDA = """\
 Listo. Búsqueda en marcha con tu nuevo nombre. Suele demorar menos de un
-minuto: te mandamos un mensaje por acá apenas termine, aunque no haya
+minuto: te enviamos un mensaje por acá apenas termine, aunque no haya
 resultados."""
 # Un botón es un mensaje congelado en el tiempo: los de búsquedas anteriores no
 # tienen a qué contestar, y esto dice qué pasó.
@@ -2010,7 +2013,7 @@ en una publicación nueva: {nombre}."""
 EDICTOS_SEGUIR_OFRECER = """\
 ¿Querés que te avisemos cuando este nombre aparezca en una publicación nueva?
 {nombre}"""
-BOTON_EDICTOS_SEGUIR_ACTIVAR = "Vigilar este nombre"
+BOTON_EDICTOS_SEGUIR_ACTIVAR = "Buscar este nombre"
 BOTON_EDICTOS_USAR_OTRO = "Usar otro nombre"
 # Los dos estados de la búsqueda pierden cosas distintas: sin resolver, la
 # búsqueda que todavía no hicimos; resuelta, el enlace con lo que encontramos.
@@ -2024,9 +2027,9 @@ BOTON_EDICTOS_USAR_OTRO = "Usar otro nombre"
 BORRAR_NOMBRE_CONFIRMAR = """\
 Borraremos este nombre: {nombre}.
 
-Si estabas vigilando ese nombre, dejamos de hacerlo: no miramos más las
+Si estabas buscando ese nombre, dejamos de hacerlo: no miramos más las
 publicaciones nuevas. Tus expedientes no se tocan."""
-BORRAR_NOMBRE_ENLACES = ("Los enlaces que te mandamos con lo que encontramos dejan de "
+BORRAR_NOMBRE_ENLACES = ("Los enlaces que te enviamos con lo que encontramos dejan de "
                          "abrir. Si querés guardar algo, abrilo y descargalo antes.")
 # La búsqueda pendiente que se pierde al borrar el nombre.
 BUSCAR_EDICTOS_BORRAR_PENDIENTE = """\
@@ -2050,7 +2053,7 @@ EDICTOS_SOBRE_BUSQUEDA_ACTIVADO = ("Listo. Te avisaremos por acá cuando ese nom
 # Solo con la búsqueda todavía pendiente: su resultado sale en otro mensaje.
 EDICTOS_SOBRE_BUSQUEDA_APARTE = "El resultado de la búsqueda que pediste te llega aparte."
 # Para un «no» escrito sobre esa pantalla, que no tiene botón para eso.
-EDICTOS_SOBRE_BUSQUEDA_NO = "Listo, no lo vigilamos."
+EDICTOS_SOBRE_BUSQUEDA_NO = "Listo, no lo buscamos."
 # `EDICTO_QUE_ES` está arriba, antes de `CUERPO_EDICTOS_YA_ESTABAS`, que la usa.
 # Qué es un edicto y por qué le importa a quien lo lee: abre la página web de edictos. Es la misma afirmación, al
 # nivel del «puede», que `FRASE_DEL_EDICTO` de `tests/test_textos.py` con otra redacción: si una se endurece o se suaviza, las
@@ -2086,10 +2089,10 @@ Con un solo apellido aparecerán más personas que se llamen igual o similar.
 # **La salida va en un párrafo aparte**: pegada a una primera línea de 77
 # caracteres, el reflow las junta en una. **Y es una constante para los cuatro
 # mensajes de después del sí**: quien cae en cualquiera tiene que saber cómo parar.
-EDICTOS_PARA_DEJAR = "Para dejar de vigilarlo: /vigilar."
+EDICTOS_PARA_DEJAR = "Para dejar de buscarlo: /buscar."
 # Una sola promesa, y que avisamos también si no encontramos nada. La salida va
 # en párrafo aparte (el reflow pega renglones largos).
-EDICTOS_ACTIVADO = ("Listo, vigilamos ese nombre. Te avisamos cuando termine la "
+EDICTOS_ACTIVADO = ("Listo, buscamos ese nombre. Te avisamos cuando termine la "
                     "primera búsqueda, aunque no encontremos nada.\n\n"
                     + EDICTOS_PARA_DEJAR)
 # Con el archivo sin cubrir la ventana, la búsqueda no arranca: la tanda deja el
@@ -2098,7 +2101,7 @@ EDICTOS_ACTIVADO = ("Listo, vigilamos ese nombre. Te avisamos cuando termine la 
 # queda quieto, la alerta de rastreos trabados del resumen nos avisa. Nombra el
 # período que falta, que es el del nombre.
 EDICTOS_ACTIVADO_SIN_ARCHIVO = f"""\
-Listo, vigilamos ese nombre.
+Listo, buscamos ese nombre.
 
 Todavía no tenemos las publicaciones {de_la_ventana(politicas.MESES_NOMBRE_EDICTOS)}; cuando las tengamos, revisamos y te avisamos. Después, cada publicación nueva.
 
@@ -2107,33 +2110,33 @@ Todavía no tenemos las publicaciones {de_la_ventana(politicas.MESES_NOMBRE_EDIC
 # cuándo; que los avisos de publicaciones nuevas salen se mantiene, porque no
 # depende del rastreo. Un párrafo es una línea (el reflow, con test).
 EDICTOS_ACTIVADO_DEMORADO = f"""\
-Listo, vigilamos ese nombre. Si aparece en una publicación nueva, te escribimos acá.
+Listo, buscamos ese nombre. Si aparece en una publicación nueva, te escribimos acá.
 
 La búsqueda en las publicaciones {de_la_ventana(politicas.MESES_NOMBRE_EDICTOS)} puede demorar: ahora mismo hay búsquedas esperando desde hace horas. Tu pedido queda anotado y te escribimos acá en cuanto la hagamos.
 
 {EDICTOS_PARA_DEJAR}"""
 # Activado con el rastreo ya usado no hay búsqueda que terminar. «El nombre que
 # nos diste» y no «tu nombre»: no sabemos si es de quien lo declaró (R8).
-EDICTOS_ACTIVADO_SOLO_NUEVAS = ("Listo, vigilamos ese nombre. Si aparece en una "
+EDICTOS_ACTIVADO_SOLO_NUEVAS = ("Listo, buscamos ese nombre. Si aparece en una "
                                 "publicación nueva, te escribimos acá.\n\n"
                                 + EDICTOS_PARA_DEJAR)
 # Nada se guarda hasta el "Sí", así que es cierto.
-EDICTOS_NO_ACTIVADO = "Listo, no lo vigilamos y no guardamos el nombre."
+EDICTOS_NO_ACTIVADO = "Listo, no lo buscamos y no guardamos el nombre."
 # Varios nombres por cuenta, hasta `EDICTOS_CAMBIO_CONFIRMAR`: lista, tocar uno,
 # ficha con sus acciones, como `/expedientes`. El renglón de la lista lleva solo
 # el alias y nunca el nombre (R8).
-EDICTOS_LISTA = "Los nombres que vigilás"
+EDICTOS_LISTA = "Los nombres que buscás"
 # La ficha muestra el nombre sin tocar R1: es una pantalla que la persona abrió
 # a propósito, y es donde ve a qué nombre corresponde el alias de los avisos.
 EDICTOS_FICHA = """\
-Vigilamos este nombre: {nombre}.
+Buscamos este nombre: {nombre}.
 
 Miramos cada publicación nueva y te avisamos si aparece."""
 # Solo con la búsqueda hacia atrás sin resolver: su resultado llega en otro
 # mensaje, y decirlo evita que lo espere en esta pantalla.
 EDICTOS_FICHA_BUSQUEDA_APARTE = ("La búsqueda en las publicaciones {ventana} te "
                                  "llega aparte.")
-BOTON_EDICTOS_VIGILAR_OTRO = "Vigilar otro nombre"
+BOTON_EDICTOS_VIGILAR_OTRO = "Buscar otro nombre"
 # «Corregir» es el caso legítimo de cambiar el nombre: el rastreo todavía no
 # corrió, así que reemplazarlo no gasta ninguna búsqueda. Corrido el rastreo,
 # este botón no sale.
@@ -2141,11 +2144,11 @@ BOTON_EDICTOS_CORREGIR = "Corregir el nombre"
 # Solo en la pantalla de una búsqueda suelta: ocupa uno de los lugares hasta que
 # se borra.
 BOTON_EDICTOS_BORRAR_NOMBRE = "Borrar el nombre"
-BOTON_EDICTOS_DEJAR = "Dejar de vigilar"
+BOTON_EDICTOS_DEJAR = "Dejar de buscar"
 # El tope de nombres vigilados; el número sale de `politicas.MAX_NOMBRES_VIGILADOS`
 # en palabras.
-EDICTOS_TOPE_NOMBRES = ("Podés vigilar hasta {n} a la vez. Para agregar otro, "
-                        "dejá de vigilar uno.")
+EDICTOS_TOPE_NOMBRES = ("Podés buscar hasta {n} a la vez. Para agregar otro, "
+                        "dejá de buscar uno.")
 # El alias se pide en el alta, como el del expediente: es lo que el aviso puede
 # decir sin decir el nombre. No dice «una palabra» (con test): el alias admite
 # espacios. Un alias que no sirve se contesta con los textos del alias de un
@@ -2156,7 +2159,7 @@ EDICTOS_PREGUNTA_ALIAS = f"""\
 ¿Cómo querés que lo llamemos en los avisos? {EDICTOS_ALIAS_CONSEJO}"""
 # Un nombre que ya se vigila no es un fallo nuestro: se contesta antes de pedir
 # el alias, en vez de dejar que salte el unique de la base.
-EDICTOS_YA_VIGILADO = "Ese nombre ya lo vigilás. Lo ves en /edictos."
+EDICTOS_YA_VIGILADO = "Ese nombre ya lo buscás. Lo ves en /edictos."
 EDICTOS_ALIAS_REPETIDO = "Ya estás usando ese nombre corto. Probá con otro."
 # Cambiar el alias no es «Corregir el nombre»: ese cambia a quién se busca (con
 # los límites de R8) y esto cómo lo llamamos en los avisos, así que el botón sale
@@ -2211,7 +2214,7 @@ de hoy.
 {advertencia}
 ¿Confirmamos el cambio?"""
 EDICTOS_CAMBIADO = "Listo, cambiamos el nombre."
-EDICTOS_CAMBIO_CANCELADO = "Listo, vigilamos el nombre de antes."
+EDICTOS_CAMBIO_CANCELADO = "Listo, buscamos el nombre de antes."
 # «Usar otro nombre» desde /vigilar con una búsqueda, cuando no hay seguimiento.
 EDICTOS_CAMBIO_CANCELADO_SIN_SEGUIMIENTO = "Listo, no cambiamos nada."
 # Un párrafo es una línea: el reflow del bot solo junta renglones de 60
@@ -2219,11 +2222,11 @@ EDICTOS_CAMBIO_CANCELADO_SIN_SEGUIMIENTO = "Listo, no cambiamos nada."
 EDICTOS_TOPE_CAMBIOS = f"""\
 Ya cambiaste el nombre {politicas.MAX_CAMBIOS_NOMBRE_EDICTOS} veces en los últimos {politicas.DIAS_VENTANA_CAMBIOS_NOMBRE} días. Por ahora no podemos cambiarlo de nuevo. Podrás cambiarlo a partir del {{fecha}}."""
 EDICTOS_APAGAR_CONFIRMAR = """\
-Si dejamos de vigilar ese nombre, lo borramos y ya no podrás abrir los
-edictos que te mandamos. Si necesitás guardar alguno, abrilo y descargalo antes."""
-EDICTOS_APAGADO = "Listo, dejamos de vigilarlo y borramos el nombre."
+Si dejamos de buscar ese nombre, lo borramos y ya no podrás abrir los
+edictos que te enviamos. Si necesitás guardar alguno, abrilo y descargalo antes."""
+EDICTOS_APAGADO = "Listo, dejamos de buscarlo y borramos el nombre."
 EDICTOS_APAGAR_CANCELADO = "Listo, sigue activo y no borramos nada."
-BOTON_EDICTOS_ACTIVAR = "Sí, vigilalo"
+BOTON_EDICTOS_ACTIVAR = "Sí, buscalo"
 BOTON_EDICTOS_CAMBIAR_SI = "Sí, cambialo"
 BOTON_EDICTOS_NO = "No, cancelar"
 
@@ -2301,35 +2304,43 @@ QUE_ES_TITULO = "Preguntas frecuentes"
 # a esta página se llega desde el pie de una resolución.
 # La pregunta a la que enlaza el pie de la página de detalle, constante para que
 # el enlace y la pregunta digan lo mismo.
-# El botón del resumen en lenguaje llano y la oración de /faqs que dice a dónde va el texto cuando se aprieta.
-# Acá y no con los demás textos del botón porque la FAQ de abajo los usa; con la llave apagada la oración no se publica.
+# El botón del resumen en lenguaje llano. Acá y no con los demás textos del botón porque la FAQ lo usa.
 EXPLICACION_BOTON_IA = "Explicar esta resolución"
-LLANO_IA_FAQ = (f"Si apretás «{EXPLICACION_BOTON_IA}» en una resolución, le mandamos el texto de esa resolución "
-                "a un proveedor de inteligencia artificial para que la explique. La explicación no se guarda.")
-PREGUNTA_NO_ENTIENDO ='Me llegó un aviso pero no entiendo qué significa, ¿qué hago?'
+PREGUNTA_NO_ENTIENDO = 'No entiendo los textos de las resoluciones, ¿qué hago?'
 # La del tope, constante porque la usan la lista, los grupos y el lugar donde
 # entra la de límites con edictos.
-PREGUNTA_TOPE = '¿Cuántos expedientes puedo seguir al mismo tiempo?'
-PREGUNTA_AUDIENCIAS = '¿Dónde veo las audiencias de mi expediente?'
-# Para quien busca «consulta audiencias poder judicial». No enlaza la consulta, que no respondía al probarla; en ella
-# se busca por materia, sede y fechas, no por número de expediente. La oferta del calendario existe hoy
-# (PREGUNTA_AUDIENCIAS).
-PREGUNTA_CONSULTA_AUDIENCIAS = '¿Cómo consulto las audiencias en el Poder Judicial?'
-# El paréntesis sobre «Seguir por Telegram» en las preguntas frecuentes: nombra Telegram, así que solo sale cuando el bot es público
-# (`test_ninguna_tapada_se_publica_con_el_bot_apagado`); con el bot sin anunciar no hay «Seguir por Telegram» que lo justifique.
-SALVO_MINUTOS_TELEGRAM = " (salvo unos minutos, si seguís por Telegram)" if politicas.BOT_PUBLICO else ""
+PREGUNTA_TOPE = '¿Me avisan de cada movimiento?'
 PREGUNTA_ATAQUES = '¿Guardan mi dirección IP cuando busco en la web?'
 
 # El bot, por su dirección. Lo enlazan el alta, la portada y «¿Tengo que crear
 # una cuenta?».
 # El otro nombre del sitio para los buscadores: el dominio, que no coincide con el nombre.
 SITIO_NOMBRE_ALTERNATIVO = "expe.com.uy"
+# La frase que dice qué es expe. Sale en la portada, `/sobre-expe`, el manifiesto, el bot y la
+# primera pregunta frecuente; donde hay tope de largo va solo la primera oración.
+_QUE_ES_UNO = ("expe es una aplicación para seguir expedientes judiciales de todo Uruguay, pensada para quien no es abogado "
+               "y necesita agilidad y claridad sobre su proceso judicial. Te avisa cuando tu expediente se mueve dentro del "
+               "juzgado, te explica qué pasó en castellano llano y te ayuda a recordar las fechas de tus audiencias.")
+_QUE_ES_EDICTOS = ("También te permite buscar un nombre en los edictos publicados en los últimos "
+                   f"{politicas.MESES_ARCHIVO_PRODUCCION} meses, y seguir buscándolo en los que se publiquen.")
+_QUE_ES_CIERRE = ("expe no tiene costo, no cedemos tus datos y no guardamos los nombres de las partes ni el texto de las "
+                  "resoluciones.")
+# Con edictos, la frase se acota para no contradecir a la página de edictos, que guarda las publicaciones tal como salen.
+_QUE_ES_CIERRE_EDICTOS = ("expe no tiene costo, no cedemos tus datos y, de los expedientes, no guardamos los nombres de las "
+                          "partes ni el texto de las resoluciones. Los edictos los guardamos tal como los publica el Poder Judicial.")
+QUE_ES_EXPE = "\n\n".join((_QUE_ES_UNO, _QUE_ES_EDICTOS, _QUE_ES_CIERRE_EDICTOS))
+QUE_ES_EXPE_SIN_EDICTOS = "\n\n".join((_QUE_ES_UNO, _QUE_ES_CIERRE))
+# La versión de una línea: donde no entran los tres párrafos (Google, el bot, el pie de los correos).
+LINEA_EXPE = ("Avisos y explicaciones en castellano llano de expedientes y edictos judiciales de Uruguay, "
+              "para quien no es abogado.")
+# Sin edictos prendidos no se nombran: la presentación del /start sigue la llave.
+LINEA_EXPE_SIN_EDICTOS = ("Avisos y explicaciones en castellano llano de expedientes judiciales de Uruguay, "
+                          "para quien no es abogado.")
 # Lo que Telegram muestra del bot antes de tocar «Iniciar»: la corta en la página de `t.me/<bot>` (no «Somos
 # expe.com.uy»), la larga en el chat vacío. Las publica el arranque del bot (`api.publicar_descripciones`), así que
 # cambian con el despliegue y no a mano en BotFather. Topes de Telegram: 120 y 512 caracteres.
-BOT_DESCRIPCION_CORTA = "Te avisamos cuando se mueve tu expediente judicial o aparece un edicto con tu nombre. Gratis."
-BOT_DESCRIPCION = ("expe sigue tus expedientes en el Poder Judicial de Uruguay y te escribe por acá cuando hay novedades, "
-                   "en palabras claras. También te avisa si sale un edicto con tu nombre. Tocá Iniciar para empezar.")
+BOT_DESCRIPCION_CORTA = LINEA_EXPE
+BOT_DESCRIPCION = LINEA_EXPE
 BOT_TELEGRAM_URL = f"https://t.me/{politicas.BOT_USUARIO}"  # En el banco, el bot de prueba
 
 
@@ -2350,14 +2361,17 @@ EXPE_MAS_URL = "https://www.expe.edu.uy"
 # La tesis de Miller Genta en Colibrí, el repositorio de la Universidad de la República. La pregunta que la nombra
 # sale solo con `politicas.TESIS_EN_FAQ`; el texto va tal cual.
 TESIS_URL = "https://www.colibri.udelar.edu.uy/items/50d2b82e-c3b1-440e-8694-864efae53151"
-ENLACES_DE_AFUERA_EXACTOS = (EXPE_MAS_URL, TESIS_URL)
+# El texto oficial en español de la licencia del código, en el sitio de la Comisión Europea.
+EUPL_URL = "https://interoperable-europe.ec.europa.eu/es/collection/eupl/texto-de-la-eupl-eupl-12"
+# La página propia de la licencia: adonde llevan los enlaces «licencia EUPL». El texto oficial de afuera va al final de ella.
+LICENCIA_URL = "https://expe.com.uy/licencia"
+ENLACES_DE_AFUERA_EXACTOS = (EXPE_MAS_URL, TESIS_URL, URCDP_RECLAMO_URL, EUPL_URL,
+                            *((politicas.CODIGO_URL,) if politicas.CODIGO_URL else ()))
 PREGUNTA_TESIS = "¿Por qué expe explica con palabras simples?"
 RESPUESTA_TESIS = ("Porque entender lo que pasa en tu juicio no debería depender de saber Derecho. Escribimos siguiendo "
                    "las pautas de lenguaje claro, inspirados en la tesis «[El derecho a comprender](" + TESIS_URL + ")», de María Emilia Miller Genta (Universidad de la República, 2025).")
-PREGUNTA_EXPE_MAS = "¿expe es lo mismo que Expe+?"
-PREGUNTA_CORREO = "¿Puedo recibir los avisos por correo?"
-PREGUNTA_EXPEDIENTE_POR_NOMBRE = "¿Se puede consultar un expediente por nombre y apellido?"
-ENLACE_EN_TEXTO = re.compile(r"\[([^\]\n]+)\]\((https://[^)\s]+)\)")
+PREGUNTA_EXPEDIENTE_POR_NOMBRE = '¿Puedo buscar un expediente por nombre y apellido?'
+ENLACE_EN_TEXTO = re.compile(r"\[([^\]\n]+)\]\(((?:https://|mailto:)[^)\s]+)\)")
 
 
 def enlace(texto, url):
@@ -2376,17 +2390,16 @@ AYUDA_GRATUITA_RESPUESTA = (f"Si no tenés abogado, {DEFENSORIA}. Atienden segú
 # Con la fecha de `recursos.copiado_el`. Sin fecha va la segunda forma, que no inventa ninguna.
 # Dicho como instrucción. No dice «la página oficial»: varias fuentes son de otro (la guía de oficinas del Poder
 # Judicial, ADEPU, la Intendencia), y la página de cada uno nombra la suya.
-AYUDA_GRATUITA_DE_DONDE = ("Estos datos los copiamos el {fecha} de la página que figura como fuente en cada uno, y "
-                           "pueden haber cambiado: antes de ir, llamá para confirmar.")
-AYUDA_GRATUITA_DE_DONDE_SIN_FECHA = ("Estos datos los copiamos de la página que figura como fuente en cada uno, y "
-                                     "pueden haber cambiado: antes de ir, llamá para confirmar.")
+AYUDA_GRATUITA_DE_DONDE = "Información actualizada al {fecha}."
 AYUDA_GRATUITA_GRUPOS = {
     "defensoria": "Defensoría Pública",
     "consultorios": "Consultorios jurídicos gratuitos",
     "mediacion": "Centros de mediación del Poder Judicial",
     "otros": "Otros servicios sin costo",
 }
-AYUDA_GRATUITA_FUENTE = "Fuente"
+AYUDA_GRATUITA_FUENTE = "Fuentes"
+AYUDA_GRATUITA_DEPARTAMENTO = "Departamento"
+AYUDA_GRATUITA_VER = "Ver"
 AYUDA_GRATUITA_SEDES = "Dónde atiende"
 # Sin directorio (el archivo no está o no se lee) la página lo dice y manda a la fuente oficial, en vez de quedar vacía.
 AYUDA_GRATUITA_SIN_DATOS = ("Ahora no podemos mostrar la lista. Las defensorías de todo el país están en la guía de "
@@ -2395,7 +2408,8 @@ AYUDA_GRATUITA_SIN_DATOS_ENLACE = ("Guía de oficinas del Poder Judicial", "http
 
 
 def sin_enlaces(texto):
-    return ENLACE_EN_TEXTO.sub(r"\1: \2", texto)
+    # Un `mailto:` cuyo texto ya es la dirección queda como la dirección sola.
+    return ENLACE_EN_TEXTO.sub(lambda m: m.group(1) if m.group(2) == f"mailto:{m.group(1)}" else f"{m.group(1)}: {m.group(2)}", texto)
 
 
 # Lo que dicen los textos sobre el código: ninguno lo da por publicado hasta que lo
@@ -2404,25 +2418,19 @@ def sin_enlaces(texto):
 def _textos_codigo(url):
     if url:
         return {
-            "frase": f"El código de expe es software libre (licencia EUPL) y está publicado en {url}, "
-                     "para que cualquiera pueda ver cómo funciona y revisarlo.",
+            "frase": "El código de expe es software libre (" + enlace("licencia EUPL", LICENCIA_URL) + ") y está "
+                     + enlace("publicado en GitHub", url)
+                     + ", para que cualquiera pueda ver cómo funciona y revisarlo.",
             "pagina": "El código de expe es software libre (licencia EUPL), y "
                       + enlace("está publicado", url) + " para que cualquiera pueda ver cómo funciona y revisarlo.",
-            "punto_titulo": "Proyecto abierto, independiente y sin fines de lucro",
-            "punto": "Con código libre (licencia EUPL).",
-            "pie": "expe · no es una página del Poder Judicial: es independiente y de código abierto",
         }
     return {
         "frase": "Estamos preparando la publicación del código de expe, para que cualquiera pueda ver cómo funciona y revisarlo.",
         "pagina": "Estamos preparando la publicación del código de expe, para que cualquiera pueda ver cómo funciona y revisarlo.",
-        "punto_titulo": "Proyecto independiente y sin fines de lucro",
-        "punto": "Estamos preparando la publicación de su código.",
-        "pie": "expe · no es una página del Poder Judicial: es independiente",
     }
 
 
 _CODIGO = _textos_codigo(politicas.CODIGO_URL)
-CODIGO_FRASE = _CODIGO["frase"]
 
 
 # Las preguntas frecuentes. Los números salen de `politicas` (el tope de
@@ -2462,10 +2470,10 @@ def _contacto_de_quienes_somos():
     """El medio del último párrafo de «¿Quiénes están detrás…?»: con la
     dirección, la invitación a escribir; sin ella, solo lo que no hacemos."""
     if not _HAY_HOLA:
-        return "\n\nTampoco hacemos"
+        return "\n\nNo respondemos"
     return (f"\n\nSi tenés sugerencias o encontraste un error, escribinos a "
             f"{direcciones.HOLA.direccion}. Leemos todo, aunque a veces "
-            f"tardamos en responder. Pero por esa vía no hacemos")
+            f"tardamos en responder. Pero es importante saber que por esa vía no respondemos")
 
 
 # El correo como canal: estos textos dependen del mismo interruptor que el alta
@@ -2491,611 +2499,206 @@ EDICTO_CITADO_FRASE = ("Si un juzgado te cita por edicto y vence el plazo sin "
 PRIVACIDAD_FRASE = ("No guardamos los nombres de las partes ni el texto de las resoluciones. Solo si una conexión choca con los límites de búsqueda, "
                     f"guardamos cifrado lo que buscó, por {politicas.ATAQUES_DIAS_DE_VIDA} días y para frenar abusos.")
 
+# La excepción de las búsquedas, la misma en la pregunta frecuente y en `/edictos`.
+EXCEPCION_BUSQUEDAS = ("Hay una excepción: si una conexión llega a los límites de la búsqueda, guardamos cifrado lo que escribió "
+                       "para evitar abusos de uso del sistema. Está explicado en la "
+                       + enlace("página de privacidad", "https://expe.com.uy/privacidad") + ".")
+
 # Los números y las direcciones salen de `politicas` y `direcciones`. La versión
 # publicada es la con edictos (`_FAQ`); la sin edictos (`FAQ_SIN_EDICTOS`) saca el
 # grupo de edictos y reescribe con `_SIN_EDICTOS` las pocas preguntas que los
 # nombran (R8: con el seguimiento apagado, la página no ofrece lo que el sistema no
 # hace). El canario ata cada base derivada a la versión de la que sale.
 # El orden es el de la página: grupo, pregunta, respuesta.
+AYUDA_EN_FAQ = enlace("asesoramiento legal gratuito", AYUDA_GRATUITA_URL)
+DEJAR_DE_VIGILAR = (("en Telegram escribí /borrar_nombre" + ("; por correo, " if _CON_CORREO else ".")) if _CON_BOT else
+                     "por correo, " if _CON_CORREO else "enviá /borrar_nombre en el chat.")
+if _CON_CORREO:
+    DEJAR_DE_VIGILAR += "tocá el enlace para dejar de buscarlo que viene en cada aviso de edictos."
+
+_QUE_ES_FAQ_EDICTOS = QUE_ES_EXPE
+_ABRIR_EL_ENLACE = (f"""\
+Abrí el enlace y apretá «{EXPLICACION_BOTON_IA}». Te cuenta lo que dice el texto,
+no qué hacer.""" if politicas.LLANO_IA_ACTIVO else """\
+Abrí el enlace del aviso. Ahí ves qué pasó, con una explicación de las palabras
+difíciles. No te decimos qué hacer.""")
+_V = de_la_ventana(politicas.MESES_NOMBRE_EDICTOS)
+_EN_LA_VENTANA = _V[3:] if _V.startswith("de ") else "el " + _V.removeprefix("del ")
+_EDICTOS_EN_WEB = enlace("página de edictos", "https://expe.com.uy/edictos/alta")
+_DONDE_EDICTOS = " y ".join(filter(None, (
+    f"en la {_EDICTOS_EN_WEB}" if _CON_CORREO else "",
+    "en Telegram, con /buscar_edictos y /buscar" if _CON_BOT else ""))).replace(" y en Telegram", " o en Telegram")
+
+
+def _como_recibo():
+    canales = " o ".join(filter(None, ("por Telegram" if _CON_BOT else "", "por correo" if _CON_CORREO else "")))
+    partes = [f"{canales[:1].upper()}{canales[1:]}, sin usuario ni contraseña."]
+    if _CON_BOT:
+        partes.append("Para Telegram, tenés que instalarlo y escribirle a nuestro bot.")
+    if _CON_CORREO:
+        partes.append("Por correo, escribís tu dirección y la confirmás con el enlace que te enviamos.")
+    if _CON_BOT:
+        partes.append("\nPor WhatsApp no avisamos, porque es una plataforma propietaria que cobra por cada mensaje enviado.")
+    return "\n".join(partes)
+
+
+def _menos_avisos():
+    como = "; ".join(filter(None, (
+        "en Telegram escribí MENOS" if _CON_BOT else "",
+        "por correo, elegilo en «" + CORREO_ENLACE_CUENTA + "»" if _CON_CORREO else "")))
+    return "Si son demasiados, podés pedir que te enviemos solo los más importantes" + (f": {como}." if como else ".")
+
+
+def _baja():
+    partes = ["Para dejar de seguir un expediente, tocá el enlace de baja de cualquier aviso."]
+    if _CON_BOT:
+        partes.append("Para borrar todo en Telegram, escribí /borrar_todo.")
+    if _CON_CORREO:
+        partes.append("Por correo, en la página de baja tocá «" + BORRAR_OFERTA_BOTON + "».")
+    if _CON_BOT and _CON_CORREO:
+        partes.append("\nTelegram y correo son cuentas separadas.")
+    return ("\n".join(partes) + "\n\nEncontrás más detalle en nuestras páginas de "
+            + enlace("privacidad", "https://expe.com.uy/privacidad") + " y "
+            + enlace("términos de uso", "https://expe.com.uy/terminos") + ".")
+
+
+_CORREO_DE_CONTACTO = enlace(direcciones.HOLA.direccion, "mailto:" + direcciones.HOLA.direccion) if _HAY_HOLA else ""
+
 _FAQ = (
-    ('Empezá por acá',
-     '¿Qué es expe y para qué sirve?',
+    ('Qué es expe', '¿Qué es expe y para qué sirve?', _QUE_ES_FAQ_EDICTOS),
+
+    ('Qué es expe', '¿Reemplaza a un abogado?',
      """\
-expe es una herramienta gratuita para que cualquier persona pueda seguir su
-propio trámite judicial en Uruguay, sin depender de que alguien más le
-avise. Hacemos dos cosas, y cada una se activa por separado:
+No. expe te ayuda a saber en qué estado se encuentra tu expediente, pero no te
+aconseja ni reemplaza a un abogado.
 
-- Seguimos expedientes: te avisamos cada vez que hay un movimiento y te
-mostramos qué pasó, con una explicación de las palabras difíciles.
+Si no podés pagar uno, mirá dónde hay
+""" + AYUDA_EN_FAQ + """. expe tampoco es una herramienta para estudios de abogados
+ni para llevar carteras de clientes."""),
 
-- Buscamos y vigilamos edictos: revisamos si un nombre aparece en los avisos
-que publican los juzgados.
+    ('Qué es expe', '¿Son parte del Poder Judicial?',
+     """\
+No. Somos un proyecto independiente que lee la información pública del Poder
+Judicial, la que puede mirar cualquiera, y la presenta de una forma más ágil,
+amigable y accesible."""),
 
-Tomamos los datos del sistema de consulta pública del Poder Judicial. Somos
-un proyecto independiente y sin fines de lucro."""),
+    ('Qué es expe', '¿Un aviso de expe es una notificación judicial?',
+     """\
+No. Es solo para que te enteres y no tiene valor legal. Las notificaciones
+oficiales llegan por las vías que dispone el juzgado."""),
 
-    # Para quien llega buscando Expe+, con el texto aprobado tal cual. No nombra el organismo que maneja Expe+,
-    # porque no está verificado.
-    ('Empezá por acá',
-     PREGUNTA_EXPE_MAS,
+    ('Qué es expe', '¿expe es lo mismo que Expe+?',
      f"""\
-No. expe sigue expedientes judiciales del Poder Judicial de Uruguay y avisa
-cuando se mueven. Si buscás Expe+, está en {enlace('expe.edu.uy', EXPE_MAS_URL)}."""),
+No. Si buscás Expe+, está en {enlace('expe.edu.uy', EXPE_MAS_URL)}."""),
 
-    ('Empezá por acá',
-     '¿Puedo tener expe como una aplicación en el celular?',
-     """\
-Sí. No hace falta bajarla de ninguna tienda: se instala desde el navegador y
-queda con su ícono en la pantalla.
-
-En Android: abrí expe.com.uy en Chrome, tocá ⋮ arriba a la derecha y elegí
-«Añadir app a la pantalla de inicio» (en algunas versiones dice «Instalar
-aplicación»).
-
-En iPhone: abrí expe.com.uy en Safari, tocá ⬆ Compartir abajo y elegí
-«Agregar a pantalla de inicio»."""),
-
-    ('Empezá por acá',
-     '¿Sirve para juzgados de todo el país o solo de Montevideo?',
-     """\
-Sirve para todo el Uruguay. Cualquier expediente que esté en la consulta
-pública del Poder Judicial, de Montevideo o del interior, lo podemos seguir.
-Si el tuyo no aparece ahí, nosotros tampoco podemos verlo."""),
-
-    ('Empezá por acá',
-     '¿Dónde encuentro el número de expediente (IUE)?',
+    ('Para empezar', '¿Dónde encuentro el número de expediente (IUE)?',
      f"""\
-Está en la citación que recibiste o en cualquier escrito del juicio. El
-número figura con la sigla IUE (Identificación Única de Expedientes) y tiene
-este formato: {EJEMPLO_IUE}. Si tenés abogado o defensor, también se lo
-podés pedir.
+En la citación o en cualquier escrito del juicio. Tiene esta forma:
+{EJEMPLO_IUE}. También se lo podés pedir a tu abogado o preguntar en el juzgado."""),
 
-Si sabés en qué juzgado está el trámite, podés consultarlo en esa sede. Y si
-no tenés ni el número ni el juzgado, probá buscando el nombre en los edictos""" + (
-         " en la " + enlace("página de edictos", "https://expe.com.uy/edictos/alta")
-         + (" o, en Telegram, escribiendo /buscar_edictos" if _CON_BOT else "") if _CON_CORREO else
-         " (en Telegram, escribí /buscar_edictos)" if _CON_BOT else "") + """: si salió uno, ahí figura
-el número del expediente."""),
-
-    ('Empezá por acá',
-     '¿Tengo que crear una cuenta o registrarme con contraseña?',
-     ("""\
-No. No hay usuario ni contraseña. En Telegram alcanza con escribirle al bot; por
-correo, con escribir tu dirección y tocar el enlace que te mandamos para
-confirmarla.
-
-Para darte de baja tampoco hay que entrar a ningún panel: cada aviso trae un
-enlace para dejar de seguir ese expediente. Para borrar todo, en Telegram
-mandás /borrar_todo; por correo, lo pedís desde el enlace para dejar de recibir
-avisos que viene al final de cualquier correo.""" if _CON_CORREO else """\
-No. No hay usuario ni contraseña: alcanza con escribirle al bot en Telegram.
-Para darte de baja tampoco hay que entrar a ningún panel: cada aviso trae un
-enlace para dejar de seguir ese expediente, y si en Telegram escribís
-/borrar_todo, se borra todo en el acto.""")),
-
-    # Solo con el correo prendido: con el correo cerrado no se ofrece lo que no se puede.
-    # La segunda mitad nombra Telegram solo con el bot público.
-    *((('Empezá por acá',
-        PREGUNTA_CORREO,
-        """\
-Sí. En la página para seguir un expediente elegís el correo, escribís tu
-dirección y te mandamos un enlace para confirmarla. Desde ahí, los avisos te
-llegan por correo, y al pie de cada uno está «Tus expedientes», donde ves lo
-que seguís, le ponés nombre a cada uno y elegís si querés todos los avisos o
-solo los más importantes.""" + ("""
-
-Si también usás Telegram, son dos cuentas separadas, cada una con sus
-expedientes.""" if _CON_BOT else "")),) if _CON_CORREO else ()),
-
-    ('Empezá por acá',
-     '¿Por qué usan Telegram en vez de WhatsApp?',
+    # Nombra los edictos (R8): la versión sin edictos no la lleva.
+    ('Para empezar', '¿Puedo buscar un expediente por nombre y apellido?',
      """\
-Porque WhatsApp cobra por cada mensaje automático y obliga a pasar por un
-intermediario comercial. Como expe es gratuito e independiente, usamos
-Telegram, que nos deja avisarte sin costo, varias veces al día.""" + (
-         "" if _CON_CORREO else
-         " Por ahora expe funciona por Telegram; el aviso por correo está en "
-         "preparación.")),
+No. El Poder Judicial solo permite consultarlos por número. Por nombre sí se
+pueden buscar los edictos, que se publican para que cualquiera los lea."""),
 
-    ('Empezá por acá',
-     '¿Cómo sé si el seguimiento ya quedó activo?',
-     ("""\
-En Telegram, el bot te lo confirma en el momento, en el mismo chat: busca el
-expediente, te pregunta si es el tuyo y te muestra en qué estado está.""" + (
-         " Por correo, queda activo cuando tocás el enlace del correo de confirmación, y la página que se abre te lo dice."
-         if _CON_CORREO else ""))),
+    ('Para empezar', '¿Cómo recibo los avisos?', _como_recibo()),
 
-    ('Empezá por acá',
-     '¿Puedo seguir el expediente de un familiar o de otra persona?',
+    ('Para empezar', '¿Puedo tener expe como una aplicación en el celular?',
      """\
-Sí, siempre que tengas el número de expediente (IUE). En Uruguay la consulta
-de movimientos judiciales es pública. Los avisos te llegan solo a vos.
+Sí, y no necesitás descargarla de ninguna tienda de aplicaciones.
 
-Ni esa persona, ni los abogados, ni el juzgado reciben ningún aviso de que
-lo estás siguiendo."""),
+En Android: abrí expe.com.uy en Chrome, tocá ⋮ y elegí «Añadir app a la
+pantalla de inicio».
 
-    ('Empezá por acá',
-     'Me llegó un aviso pero no entiendo qué significa, ¿qué hago?',
+En iPhone: abrí expe.com.uy en Safari, tocá «Compartir» y elegí «Agregar a
+pantalla de inicio»."""),
+
+    ('Para empezar', '¿Puedo seguir el expediente de un familiar?',
      """\
-Entrá al enlace del aviso. Ahí te mostramos el recorrido del expediente y el
-texto de la resolución tal como lo escribió el juzgado, con una explicación
-de las palabras difíciles más comunes. Lo que no hacemos es interpretar qué
-significa para tu caso ni decirte qué hacer: no conocemos el expediente
-completo y una suposición nuestra te podría perjudicar.
+Sí, si tenés el número. Los avisos te llegan solo a vos, y nadie se entera de
+que lo estás siguiendo."""),
 
-Si el texto menciona una audiencia, una intimación, una fecha o un plazo, no
-lo dejes pasar: consultá enseguida con un abogado o acercate a la ventanilla
-del juzgado. Si no podés pagar un abogado, la Defensoría Pública y los
-consultorios jurídicos gratuitos (como el de la Facultad de Derecho de la
-Udelar) asesoran sin costo según tus ingresos.""" + (f"\n\n{LLANO_IA_FAQ}" if politicas.LLANO_IA_ACTIVO else "")),
-
-    ('Qué te avisamos y qué no',
-     '¿Me van a avisar de cada movimiento que tenga el expediente?',
-     """\
-Por defecto sí: te avisamos cada vez que el sistema del Poder Judicial
-registra un movimiento. Tené en cuenta que muchos son simples pases internos
-entre oficinas del mismo juzgado.""" + (
-         """
-
-Si sentís que son demasiados mensajes, podés pedir solo lo más
-importante, como las resoluciones del juez. En
-Telegram escribís MENOS, y MAS para volver a recibir todo""" + (
-             "; por correo, lo elegís en «" + CORREO_ENLACE_CUENTA + "», el enlace que viene al pie de cada correo."
-             if _CON_CORREO else ".") if _CON_BOT else "")),
-
-    ('Qué te avisamos y qué no',
-     '¿Con qué frecuencia revisan si mi expediente se movió?',
-     """\
-Revisamos el sistema del Poder Judicial varias veces al día, de lunes a viernes, y una vez el sábado a la mañana.
-Tené en cuenta que los juzgados no siempre cargan la información en el
-momento: un movimiento puede tener fecha de ayer y aparecer en la consulta
-pública recién hoy."""),
-
-    ('Qué te avisamos y qué no',
-     PREGUNTA_AUDIENCIAS,
-     """\
-Cuando abrís una resolución del expediente que seguís y esa resolución cita
-una audiencia con día y hora, te ofrecemos agregarla a tu calendario. También
-podés pedir que te la recordemos una semana, un día o una hora antes.
-
-El aviso
-de un movimiento no la trae: está en la resolución. Si pediste que te la
-recordemos, el recordatorio sí trae el día, la hora y el juzgado.
-
-La fecha sale de la propia resolución, no de la consulta de audiencias del
-Poder Judicial.""" + (
-         (" En Telegram, las que encontramos las ves con /audiencias"
-          + ("; por correo, en «" + CORREO_ENLACE_CUENTA + "», el enlace al pie de cada correo." if _CON_CORREO else "."))
-         if _CON_BOT else "")),
-
-    ('Qué te avisamos y qué no',
-     PREGUNTA_CONSULTA_AUDIENCIAS,
-     """\
-El Poder Judicial tiene una consulta pública de audiencias, donde se elige la
-materia, la sede y un rango de fechas. expe no la usa para avisarte: si una
-resolución del expediente que seguís cita una audiencia, te ofrecemos
-agregarla a tu calendario."""),
-
-    ('Qué te avisamos y qué no',
-     '¿Alcanza con los avisos de expe para enterarme de todo lo importante?',
-     """\
-No siempre. Muchas veces la consulta pública del Poder Judicial solo anota
-por qué oficina pasó el expediente, sin decir qué se decidió. Cuando el
-juzgado publica el texto de la resolución, te lo mostramos completo en el
-enlace del aviso.
-
-Ahí adentro es donde pueden aparecer citaciones a audiencias o medidas
-importantes."""),
-
-    ('Qué te avisamos y qué no',
-     'Puse mi número de expediente y no muestra nada o dice que es reservado, ¿por qué?',
-     """\
-En los trámites sensibles, como familia, violencia doméstica, niñez y
-adolescencia o causas penales, el juzgado limita el acceso público para
-proteger la intimidad de las personas. Si tu expediente es reservado, la
-consulta pública del Poder Judicial no entrega la información (o muestra lo
-mínimo, sin los textos de las resoluciones). En esos casos expe tampoco
-puede ver qué pasó, y tendrás que consultar con tu abogado o en el mostrador
-del juzgado."""),
-
-    ('Qué te avisamos y qué no',
-     '¿Puedo seguir una denuncia penal en Fiscalía o un trámite en un ministerio?',
-     """\
-No. expe funciona únicamente con expedientes del Poder Judicial, los que
-tienen número IUE. Las denuncias penales que lleva la Fiscalía usan otro
-sistema que no es de consulta pública.
-
-Tampoco seguimos expedientes administrativos de ministerios, BPS
-(Banco de Previsión Social), intendencias ni audiencias de conciliación en
-el Ministerio de Trabajo."""),
-
-    ('Qué te avisamos y qué no',
-     '¿Me avisan cuándo vence un plazo para presentar algo?',
-     """\
-No. Cuando un expediente queda esperando que venza un plazo, el sistema del
-Poder Judicial no dice a quién le corre. Puede ser para vos, para la otra
-parte o para el juzgado.
-
-Te mostramos el texto de la resolución por si menciona una fecha o una
-cantidad de días, pero no calculamos vencimientos, porque el dato no está en
-la fuente. Los plazos judiciales son estrictos: confirmalos siempre con un
-abogado o en la sede."""),
-
-    ('Qué te avisamos y qué no',
-     '¿Un aviso de expe tiene valor de notificación judicial?',
-     """\
-No. Nuestros mensajes son únicamente informativos y no tienen valor legal.
-Las notificaciones oficiales llegan por las vías que dispone el juzgado:
-cédula en tu domicilio, notificación electrónica a tu abogado o publicación
-de edictos."""),
-
-    ('Qué te avisamos y qué no',
-     'Si no me llega ningún aviso, ¿puedo quedarme tranquilo de que no pasó nada?',
-     """\
-No. Que no te llegue un aviso no garantiza que el expediente esté quieto.
-Puede haber actuaciones que todavía no se cargaron en la consulta pública, o
-una falla nuestra al leerla."""),
-
-    ('Qué te avisamos y qué no',
-     'Hace semanas que no recibo avisos, ¿por qué demora tanto?',
-     """\
-Hay etapas en las que parece que
-no pasa nada: cuando el expediente está «al despacho» esperando que el juez
-firme, o mientras corren plazos. Además, en Uruguay los juzgados entran en
-receso durante las ferias judiciales: la mayor, entre fines de diciembre y
-fines de enero, y la menor, dos semanas en julio.
-
-En esas fechas solo avanzan los asuntos urgentes; el resto queda en pausa."""),
-
-    ('Qué te avisamos y qué no',
-     '¿Cuántos expedientes puedo seguir al mismo tiempo?',
+    ('Los avisos', '¿Me avisan de cada movimiento?',
      f"""\
-Hasta {politicas.TOPE_EXPEDIENTES} a la vez por cuenta. Si te anotaste por dos canales,
-cada uno es una cuenta aparte, con su propio tope.
+Sí. Muchos movimientos son solo pases internos entre oficinas del juzgado.
+{_menos_avisos()}
 
-expe está hecho para personas
-que siguen sus propios trámites o ayudan a alguien cercano, no para llevar
-la cartera de un estudio. Con ese tope también evitamos hacerle consultas de
-más al Poder Judicial.
+Podés seguir hasta {politicas.TOPE_EXPEDIENTES} expedientes al mismo tiempo."""),
 
-Si llegaste al límite y necesitás seguir otro, primero dejá de seguir
-alguno."""),
-
-    ('Edictos',
-     '¿Qué es un edicto judicial y por qué me sirve buscarlo?',
+    ('Los avisos', '¿Me avisan de las audiencias?',
      """\
-Un edicto es un aviso oficial que publica un juzgado. Sirve para hacer
-público un trámite, como una sucesión, un remate o una prescripción, o para citar
-a una persona cuyo domicilio no conoce. Te sirve porque casi nadie lee los
-edictos, pero tienen efectos legales.
+Si una resolución del juez cita una audiencia con día y hora, al abrirla podés
+agendarla o pedir que te la recordemos una semana, un día o una hora antes. Para
+ver los datos de la audiencia, siempre tenés que abrir la resolución."""),
 
-""" + EDICTO_CITADO_FRASE + "."),
-
-    ('Edictos',
-     '¿Cómo funcionan la búsqueda y la vigilancia de edictos?',
-     (f"""\
-Son dos cosas distintas:
-
-- Búsqueda: revisa en el momento las publicaciones
-{de_la_ventana(politicas.MESES_NOMBRE_EDICTOS)} y te dice si ese nombre
-apareció.
-
-- Vigilancia: mira cada publicación nueva de acá en adelante y te avisa si
-aparece el nombre que anotaste.
-
-En la web, las dos se piden desde la """
-      + enlace("página de edictos", "https://expe.com.uy/edictos/alta")
-      + "." + (" En Telegram, escribí /buscar_edictos para buscar y /vigilar para vigilar." if _CON_BOT else "")
-      if _CON_CORREO else
-      f"""\
-Son dos cosas distintas:
-
-- Búsqueda: revisa en el momento las publicaciones
-{de_la_ventana(politicas.MESES_NOMBRE_EDICTOS)} y te dice si ese nombre
-apareció.
-
-- Vigilancia: mira cada publicación nueva de acá en adelante y te
-avisa si aparece el nombre que anotaste.""" + (
-          "\n\nEn Telegram, escribí /buscar_edictos para buscar y /vigilar para vigilar." if _CON_BOT else ""))),
-
-    ('Edictos',
-     'Apareció un edicto con el nombre que busqué, ¿qué hago ahora?',
+    ('Los avisos', '¿Me avisan cuándo vence un plazo?',
      """\
-Primero, tené en cuenta que puede ser un homónimo: otra persona que se llama
-exactamente igual. Para salir de dudas, fijate el juzgado y el número de
-expediente (IUE) que figuran en el edicto. Acercate o llamá a esa sede para
-confirmar si se trata de vos o de tu familiar.
+No. El Poder Judicial no informa a quién le corren los plazos, así que nosotros
+tampoco podemos hacerlo. Confirmalos con un abogado o en el juzgado."""),
 
-Con ese número también podés dar de alta el seguimiento del expediente en
-expe. Si el trámite es tuyo, actuá rápido: la publicación del edicto cuenta
-como notificación legal y los plazos corren aunque recién te enteres."""),
+    ('Los avisos', 'No entiendo los textos de las resoluciones, ¿qué hago?',
+     _ABRIR_EL_ENLACE + """
 
-    ('Edictos',
-     '¿Qué hacen con el nombre que ingreso para buscar edictos?',
+Si menciona una audiencia, una intimación o un plazo,
+consultá enseguida con un abogado."""),
+
+    ('Los avisos', 'Si no me llega nada, ¿es que no pasó nada?',
      """\
-Solo te pedimos un nombre si usás la búsqueda o la vigilancia de edictos, y
-lo usamos solo para cruzarlo con las publicaciones. Cuando lo borrás""" + (
-         " (en\nTelegram, escribiendo /borrar_nombre o /borrar_todo" + (
-             "; por correo, desde el enlace para dejar de recibir avisos que viene al final de cualquier correo)"
-             if _CON_CORREO else ")") if _CON_BOT else
-         " (por correo, desde el enlace para dejar de recibir avisos que viene al final de cualquier correo)"
-         if _CON_CORREO else "") + """ desaparece de nuestra base. No armamos
-listas ni perfiles con los nombres que aparecen en los edictos.
+No necesariamente. El juzgado puede cargar tarde la información, y nosotros,
+como cualquier sistema, también podemos fallar.
 
-Hay una excepción: si una conexión llega a los límites de la búsqueda,
-guardamos cifrado lo que escribió. Está explicado en la pregunta de la
-dirección IP."""),
+Además, durante las ferias
+judiciales casi todo se detiene: la mayor va del 25 de diciembre al 31 de enero,
+y la menor dura dos semanas en julio. Si hay algo importante, confirmalo en el
+juzgado o con tu abogado."""),
 
-    ('Edictos',
-     '¿Puedo buscar en los edictos el nombre de un familiar fallecido o de otra persona?',
+    ('Los avisos', 'Puse el número y no aparece, ¿por qué?',
      """\
-Sí. Los edictos son públicos. En una sucesión, por ejemplo, el edicto sale a
-nombre de la persona fallecida.
+Puede estar mal escrito, o la consulta del Poder Judicial puede estar caída.
+Puede ser un expediente reservado (por ejemplo de familia, violencia doméstica o
+penal), que no podemos ver.
 
-Ese es el nombre que tenés que cargar para enterarte si alguien abrió el
-trámite. Lo que encontremos te llega solo a vos. Esto busca nombres en
-edictos publicados; no busca expedientes por nombre, porque el Poder
-Judicial solo permite consultarlos por número."""),
+Las denuncias en Fiscalía y los trámites en
+ministerios tampoco están."""
+     + (f" Si ves algo mal, escribinos a {_CORREO_DE_CONTACTO}." if _HAY_HOLA else "")),
 
-    # Con las palabras de la búsqueda «consulta de expedientes por nombre y apellido», y el texto aprobado tal cual
-    # (partido en dos párrafos, sin cambiarle una palabra). Va en el grupo de edictos, así que la versión sin edictos
-    # no la lleva.
-    ('Edictos',
-     PREGUNTA_EXPEDIENTE_POR_NOMBRE,
+    ('Edictos', '¿Qué es un edicto y cómo lo busco?',
      f"""\
-No. El Poder Judicial no tiene una consulta pública de expedientes por
-nombre: hay que tener el número (IUE). expe tampoco la tiene, y es a
-propósito: unir el nombre de una persona con sus juicios es justo lo que no
-queremos guardar.
+Es un aviso que publica un juzgado, por ejemplo por una sucesión o un remate, o
+para citar a alguien que no ubica. Podés buscar un nombre en {_EN_LA_VENTANA}, o
+pedir que te avisemos cuando aparezca.
 
-Lo que sí se puede buscar por nombre son los edictos,
-porque son publicaciones hechas para que cualquiera las lea. expe busca tu
-nombre en ellos, con sus reglas: {enlace('cómo funciona', 'https://expe.com.uy/edictos')}."""),
+Podés pedir que te avisemos por hasta
+{nombres_en_palabras(politicas.MAX_NOMBRES_VIGILADOS)} nombres al mismo tiempo. Se hace {_DONDE_EDICTOS}."""),
 
-    ('Edictos',
-     '¿Por qué para los edictos sí se usa el nombre y para los expedientes no?',
+    ('Edictos', 'Apareció un edicto con mi nombre, ¿qué hago?',
      """\
-Porque son dos cosas distintas. Para consultar un expediente, el Poder
-Judicial exige el número (IUE); no existe un buscador público por nombre de
-las partes, y nosotros tampoco lo hacemos. Los edictos, en cambio, son
-textos publicados para que cualquiera los lea, y la única forma de saber si
-hay uno con tu nombre es buscarlo en el texto."""),
+Verificá que realmente sea para vos, porque puede ser de otra persona que se
+llama igual o parecido. Llamá o andá al juzgado que figura en el edicto, con el
+número de expediente. Hacelo pronto: el edicto puede valer como notificación y
+los plazos pueden estar corriendo."""),
 
-    ('Edictos',
-     '¿Cuántos nombres puedo dejar en vigilancia?',
-     f"""\
-Hasta {nombres_en_palabras(politicas.MAX_NOMBRES_VIGILADOS)} por cuenta.
-Conviene escribir el nombre y los apellidos tal como figuran en la cédula de
-identidad, porque así es como los escriben los juzgados. El nombre se puede
-cambiar{(' en Telegram, escribiendo /vigilar' + (' o por correo, desde la ' + enlace('página de edictos', 'https://expe.com.uy/edictos/alta') if _CON_CORREO else '') + ',') if _CON_BOT else (' por correo, desde la ' + enlace('página de edictos', 'https://expe.com.uy/edictos/alta') + ',' if _CON_CORREO else '')} hasta {_VECES_EN_PALABRAS[politicas.MAX_CAMBIOS_NOMBRE_EDICTOS]}
-cada {politicas.DIAS_VENTANA_CAMBIOS_NOMBRE} días."""),
-
-    ('Edictos',
-     '¿Qué pasa si en el edicto escribieron mi nombre con errores o incompleto?',
+    ('Edictos', '¿Y si escribieron mal mi nombre?',
      """\
-Detectamos el edicto si en un mismo aviso están todos los apellidos que nos
-diste y tu primer nombre. No importan las mayúsculas, las tildes, el orden
-ni partículas como «de» o «del». Pero si el juzgado lo publicó con un error
-de tipeo, abreviado o con un solo apellido cuando vos cargaste dos, no lo
-encontraremos."""),
+Lo encontramos si están tu primer nombre y todos los apellidos que nos diste,
+sin importar tildes ni mayúsculas. Con un error de tipeo, abreviado o con un
+apellido menos, no."""),
 
-    ('Edictos',
-     'Si aparece un edicto en la búsqueda, ¿significa que todavía estoy a tiempo?',
-     f"""\
-No lo sabemos. Buscamos en las publicaciones
-{de_la_ventana(politicas.MESES_NOMBRE_EDICTOS)} y te mostramos lo que
-apareció (si hay muchos, los {politicas.MAX_RESULTADOS_EDICTOS} más nuevos y
-cuántos son).
+    ('Tus datos y contacto', '¿Cómo me doy de baja y borro todo?', _baja()),
 
-Eso lo confirmás en el juzgado que figura en el aviso o con un abogado."""),
-
-    ('Tus datos',
-     '¿La otra parte, los abogados o el juzgado se enteran de que estoy siguiendo el expediente?',
+    ('Tus datos y contacto', '¿Quiénes están detrás de expe?',
      """\
-No, nadie se entera. Ni el juez, ni los funcionarios, ni los abogados, ni la
-otra parte reciben ningún aviso de que usás expe: las consultas las hace
-nuestro sistema, no vos. Además, por tu privacidad, los avisos no muestran
-los nombres de las partes, y el número de expediente va adentro, no en el
-asunto ni en la primera línea.
+Es un proyecto independiente y sin fines de lucro, hecho en Uruguay, con código
+libre""" + (f" ({enlace('el código está en GitHub', politicas.CODIGO_URL)})" if politicas.CODIGO_URL else "")
+     + "." + (f" Para sugerencias o errores escribinos a {_CORREO_DE_CONTACTO}." if _HAY_HOLA
+             else " Para sugerencias o errores usá el formulario de Contacto.")
+     + " No respondemos consultas jurídicas."),
 
-Eso sí: cuidá el enlace que viene en cada aviso, porque cualquiera a quien
-se lo reenvíes podrá abrir esa página."""),
-
-    ('Tus datos',
-     '¿Hay personas leyendo mi expediente o guardando mis datos?',
-     f"""\
-No hay nadie leyendo tu caso: el chequeo lo hace un programa, de forma
-automática. Guardamos lo mínimo para avisarte: el número de expediente, por
-qué oficinas pasó y en qué fechas, y tu forma de contacto.
-
-{PRIVACIDAD_FRASE}
-
-Si abrís una resolución que cita una audiencia, guardamos su día y su hora hasta
-que pase, y los recordatorios que pidas. De lo que buscás en la web guardamos
-solo tu dirección IP durante {politicas.HORAS_REGISTRO_BUSQUEDAS} horas (mirá la pregunta de la dirección IP).
-
-Cuando abrís el enlace, el texto de las resoluciones lo traemos del Poder
-Judicial en ese momento y no lo guardamos.
-
-La lista completa, con cada plazo, está en la {enlace('página de privacidad', 'https://expe.com.uy/privacidad')}.
-Cómo se usa expe y qué no hace está en los {enlace('términos de uso', 'https://expe.com.uy/terminos')}."""),
-
-    ('Tus datos',
-     PREGUNTA_ATAQUES,
-     f"""\
-Sí. Cuando buscás un expediente o un nombre en los edictos desde la web,
-guardamos tu dirección IP, la hora y el navegador que usás. La dirección IP es
-el número que identifica tu conexión a internet.
-
-No guardamos el número de expediente ni el nombre que escribiste{SALVO_MINUTOS_TELEGRAM}. La dirección
-IP, la hora y el navegador los borramos a las {politicas.HORAS_REGISTRO_BUSQUEDAS} horas. Sirve para detectar abusos, por ejemplo alguien que prueba
-cientos de nombres.
-
-Hay dos casos en que se guarda más.
-
-Primero: si en un día hubo muchas búsquedas en total, o una conexión o una red
-pasó los límites, conservamos {politicas.ATAQUES_DIAS_DE_VIDA} días lo de las últimas
-{politicas.HORAS_REGISTRO_BUSQUEDAS} horas. Eso incluye tu dirección IP aunque tu búsqueda haya sido normal.
-
-Segundo: si tu conexión llega al límite de búsquedas por nombre, aunque sea una
-sola vez, la marcamos. Pasa lo mismo si manda varias veces una búsqueda que el
-navegador no preparó bien, por ejemplo con JavaScript bloqueado.
-
-Desde ese momento, y hasta {politicas.ATAQUES_MARCA_HORAS} horas después de su último intento, guardamos
-también lo que escribió cada pedido que choca contra un límite, nombres
-incluidos. Lo conservamos {politicas.ATAQUES_DIAS_DE_VIDA} días. Si hace falta para una
-denuncia, se conserva hasta que esta termine.
-
-Eso queda cifrado: el servidor no puede leerlo y solo lo abre quien está a cargo
-del proyecto, con una clave que el servidor no tiene.
-
-El límite lo comparten todas las personas que usan tu misma conexión, como una
-casa, una oficina o una red de celular. Si no llegás a esos límites, tu nombre
-no se guarda."""),
-
-    ('Tus datos',
-     'Si alguien me busca en Google, ¿aparece mi expediente o mi edicto en expe?',
-     """\
-No. Las páginas que abrís desde nuestros enlaces están marcadas para que los
-buscadores no las indexen, y solo puede verlas quien tenga el enlace exacto
-que te mandamos."""),
-
-    ('Tus datos',
-     '¿Por qué cualquier persona puede ver mi expediente en internet?',
-     """\
-Porque así funciona la consulta pública del Poder Judicial. Cualquiera que
-tenga el número exacto puede ver el recorrido del expediente y sus
-resoluciones, salvo en los casos que el juzgado declara reservados. expe no
-publica nada nuevo: te facilita la lectura de lo que ya es público."""),
-
-    ('Tus datos',
-     '¿Cómo me doy de baja y borro todos mis datos?',
-     """\
-Para dejar de seguir un expediente, tocá el enlace de baja que viene en
-cualquiera de nuestros avisos. Para borrar absolutamente todo de una vez
-(expedientes, nombres vigilados y tu cuenta), """ + (
-         "en Telegram escribí /borrar_todo" if _CON_BOT else "mandá /borrar_todo en el chat") + """:
-se elimina en el acto.""" + ("\n\nSi te anotaste por correo, el enlace de baja de cualquier aviso abre una página que abajo dice «"
-       + BORRAR_OFERTA_BOTON + "»: te mandamos un correo para confirmarlo."
-       "\n\nTelegram y el correo son cuentas separadas: borrar una no borra la otra." if _CON_CORREO else "")),
-
-    ('Si algo falla',
-     '¿Puede fallar el sistema o atrasarse un aviso?',
-     f"""\
-Sí. A veces el sistema del Poder Judicial no responde, o una falla nuestra
-hace que un aviso llegue tarde o no salga. Por eso expe es una ayuda, no tu
-única fuente.
-
-Si estás pendiente de una fecha o de una resolución importante, confirmalo
-en la consulta oficial, en el juzgado o con tu abogado.{_si_ves_algo_mal()}"""),
-
-    ('Si algo falla',
-     '¿Qué pasa si algún día expe deja de funcionar?',
-     """\
-Puede pasar. Somos un proyecto ciudadano, independiente y gratuito, que
-además depende de que la consulta pública del Poder Judicial siga accesible.
-Si algún día tenemos que apagar el servicio, te avisaremos por el mismo
-canal en el que estás registrado, para que no te quedes esperando."""),
-
-    ('Quiénes somos',
-     '¿Tienen alguna relación con el Poder Judicial o el Estado?',
-     """\
-No. No somos parte del Poder Judicial ni de ningún organismo del Estado, ni
-tenemos convenios con ellos. Somos una iniciativa independiente que lee la
-consulta pública, que puede mirar cualquier persona."""),
-
-    ('Quiénes somos',
-     '¿Tiene algún costo usar expe?',
-     """\
-No. Seguir expedientes, leer sus resoluciones y buscar o vigilar edictos es
-gratis."""),
-
-    ('Quiénes somos',
-     '¿Usar expe reemplaza tener un abogado?',
-     """\
-No. En Uruguay la mayoría de los trámites judiciales requieren la firma de
-un abogado (patrocinio letrado). expe te ayuda a estar informado y a
-entender en qué está tu expediente, pero no reemplaza el consejo ni el
-trabajo de un profesional.
-
-Si no podés costear uno, acercate a la Defensoría Pública o a los
-consultorios jurídicos gratuitos (como el de la Facultad de Derecho)."""),
-
-    ('Quiénes somos',
-     'Soy abogado o tengo un estudio, ¿puedo usar expe para mi cartera de clientes?',
-     f"""\
-No. expe está hecho para la persona de a pie que quiere saber qué pasa con
-su trámite personal o familiar. No ofrecemos planes comerciales ni servicios
-para estudios o empresas.
-
-Por eso mantenemos el tope de {politicas.TOPE_EXPEDIENTES} expedientes por
-cuenta."""),
-
-    ('Quiénes somos',
-     '¿Quiénes están detrás de expe y cómo me puedo comunicar?',
-     ('expe es un proyecto independiente y sin fines de lucro, hecho en Uruguay. Nació de una experiencia concreta: la de no poder enterarse de qué estaba pasando en un expediente propio. ' + CODIGO_FRASE
-      + _contacto_de_quienes_somos()
-      + ' consultas jurídicas ni revisamos casos: no somos abogados ni tenemos más información que la que muestra la consulta pública.')),
-
-) + ((('Quiénes somos', PREGUNTA_TESIS, RESPUESTA_TESIS),) if politicas.TESIS_EN_FAQ else ())
+) + ((('Tus datos y contacto', PREGUNTA_TESIS, RESPUESTA_TESIS),) if politicas.TESIS_EN_FAQ else ())
 
 _SIN_EDICTOS = {
-    PREGUNTA_ATAQUES:
-        (PREGUNTA_ATAQUES,
-         f"""\
-Sí. Cuando buscás un expediente en la web, guardamos tu dirección IP, la hora y
-el navegador que usás. La dirección IP es el número que identifica tu conexión
-a internet.
-
-No guardamos el número de expediente que escribiste{SALVO_MINUTOS_TELEGRAM}. Lo borramos a las
-{politicas.HORAS_REGISTRO_BUSQUEDAS} horas. Sirve para detectar abusos, por ejemplo alguien que prueba cientos
-de números.
-
-Si en un día hubo muchas búsquedas en total, conservamos {politicas.ATAQUES_DIAS_DE_VIDA} días lo de las
-últimas {politicas.HORAS_REGISTRO_BUSQUEDAS} horas. Eso incluye tu dirección IP aunque tu búsqueda haya sido
-normal."""),
-    '¿Qué es expe y para qué sirve?':
-        ('¿Qué es expe y para qué sirve?',
-         """\
-expe es una herramienta gratuita para que cualquier persona pueda seguir su
-propio trámite judicial en Uruguay, sin depender de que alguien más le
-avise. Seguimos expedientes: te avisamos cada vez que hay un movimiento y te
-mostramos qué pasó, con una explicación de las palabras difíciles.
-
-Tomamos los datos del sistema de consulta pública del Poder Judicial. Somos
-un proyecto independiente y sin fines de lucro."""),
-    '¿Dónde encuentro el número de expediente (IUE)?':
-        ('¿Dónde encuentro el número de expediente (IUE)?',
-         f"""\
-Está en la citación que recibiste o en cualquier escrito del juicio. El
-número figura con la sigla IUE (Identificación Única de Expedientes) y tiene
-este formato: {EJEMPLO_IUE}. Si tenés abogado o defensor, también se lo
-podés pedir.
-
-Si sabés en qué juzgado está el trámite, podés consultarlo en esa sede."""),
-    '¿Un aviso de expe tiene valor de notificación judicial?':
-        ('¿Un aviso de expe tiene valor de notificación judicial?',
-         """\
-No. Nuestros mensajes son únicamente informativos y no tienen valor legal.
-Las notificaciones oficiales llegan por las vías que dispone el juzgado:
-cédula en tu domicilio o notificación electrónica a tu abogado."""),
-    'Si alguien me busca en Google, ¿aparece mi expediente o mi edicto en expe?':
-        ('Si alguien me busca en Google, ¿aparece mi expediente en expe?',
-         dict((p, r) for _, p, r in _FAQ)['Si alguien me busca en Google, ¿aparece mi expediente o mi edicto en expe?']),
-    '¿Cómo me doy de baja y borro todos mis datos?':
-        ('¿Cómo me doy de baja y borro todos mis datos?',
-         """\
-Para dejar de seguir un expediente, tocá el enlace de baja que viene en
-cualquiera de nuestros avisos. Para borrar absolutamente todo de una vez
-(expedientes y tu cuenta), """ + (
-         "en Telegram escribí /borrar_todo" if _CON_BOT else "mandá /borrar_todo en el chat") + """: se elimina en el
-acto.""" + ("\n\nSi te anotaste por correo, el enlace de baja de cualquier aviso abre una página que abajo dice «"
-       + BORRAR_OFERTA_BOTON + "»: te mandamos un correo para confirmarlo."
-       "\n\nTelegram y el correo son cuentas separadas: borrar una no borra la otra." if _CON_CORREO else "")),
-    '¿Tiene algún costo usar expe?':
-        ('¿Tiene algún costo usar expe?',
-         """\
-No. Seguir expedientes y leer sus resoluciones es gratis."""),
+    '¿Qué es expe y para qué sirve?': ('¿Qué es expe y para qué sirve?', QUE_ES_EXPE_SIN_EDICTOS),
 }
 
 GRUPO_EDICTOS = "Edictos"
@@ -3105,11 +2708,7 @@ GRUPO_EDICTOS = "Edictos"
 # interruptor que el botón (`BOT_PUBLICO`). Las que cargan un derecho (borrar
 # todo, cuidar los datos) no se tapan nunca: un derecho necesita un lugar donde
 # ejercerse.
-_TAPADAS_SIN_BOT = (
-    '¿Tengo que crear una cuenta o registrarme con contraseña?',
-    '¿Por qué usan Telegram en vez de WhatsApp?',
-    '¿Cómo sé si el seguimiento ya quedó activo?',
-)
+_TAPADAS_SIN_BOT = ()
 
 
 def _sin_las_del_bot(pares):
@@ -3132,7 +2731,7 @@ def tapadas_y_retitulos():
 
 _CON_EDICTOS_PLANA = tuple((p, r) for _, p, r in _FAQ)
 FAQ_SIN_EDICTOS = tuple(_SIN_EDICTOS.get(p, (p, r))
-                        for g, p, r in _FAQ if g != GRUPO_EDICTOS)
+                        for g, p, r in _FAQ if g != GRUPO_EDICTOS and p != PREGUNTA_EXPEDIENTE_POR_NOMBRE)
 
 
 def _armar_grupos():
@@ -3234,84 +2833,174 @@ ANCLAS_ANTERIORES = {
 # dentro de la que lo reemplaza (`anclas_anteriores`). El de «cuántas veces puedo
 # buscar» lleva a la de búsqueda y vigilancia, que es lo más cercano.
 TITULOS_ANTERIORES = {
+    'Puse mi número de expediente y no muestra nada o dice que es reservado, ¿por qué?':
+        'Puse el número y no aparece, ¿por qué?',
     '¿Qué es expe?':
         '¿Qué es expe y para qué sirve?',
     '¿Cómo consigo el número de mi expediente?':
         '¿Dónde encuentro el número de expediente (IUE)?',
     '¿Tengo que crear una cuenta?':
-        '¿Tengo que crear una cuenta o registrarme con contraseña?',
+        '¿Cómo recibo los avisos?',
     '¿Cómo sé si quedé registrado?':
-        '¿Cómo sé si el seguimiento ya quedó activo?',
+        '¿Cómo recibo los avisos?',
     '¿Puedo seguir el expediente de otra persona?':
-        '¿Puedo seguir el expediente de un familiar o de otra persona?',
+        '¿Puedo seguir el expediente de un familiar?',
     '¿Me avisan de todo lo que pasa en mi expediente?':
-        '¿Me van a avisar de cada movimiento que tenga el expediente?',
+        '¿Me avisan de cada movimiento?',
     '¿Me entero de todo lo importante de mi caso a través de los avisos?':
-        '¿Alcanza con los avisos de expe para enterarme de todo lo importante?',
+        'Si no me llega nada, ¿es que no pasó nada?',
     '¿Me avisan cuándo vence un plazo?':
-        '¿Me avisan cuándo vence un plazo para presentar algo?',
+        '¿Me avisan cuándo vence un plazo?',
     '¿Nuestros avisos cuentan como una notificación judicial?':
-        '¿Un aviso de expe tiene valor de notificación judicial?',
+        '¿Un aviso de expe es una notificación judicial?',
     '¿Si no recibo avisos, significa que mi expediente no se movió?':
-        'Si no me llega ningún aviso, ¿puedo quedarme tranquilo de que no pasó nada?',
+        'Si no me llega nada, ¿es que no pasó nada?',
     '¿Qué es un edicto y por qué me avisarían de uno?':
-        '¿Qué es un edicto judicial y por qué me sirve buscarlo?',
+        '¿Qué es un edicto y cómo lo busco?',
     '¿Cómo funciona el seguimiento de edictos?':
-        '¿Cómo funcionan la búsqueda y la vigilancia de edictos?',
+        '¿Qué es un edicto y cómo lo busco?',
     '¿Cómo funciona la vigilancia de edictos?':
-        '¿Cómo funcionan la búsqueda y la vigilancia de edictos?',
+        '¿Qué es un edicto y cómo lo busco?',
     '¿Cuántas veces puedo buscar un nombre en los edictos?':
-        '¿Cómo funcionan la búsqueda y la vigilancia de edictos?',
+        '¿Qué es un edicto y cómo lo busco?',
     '¿Qué hago si aparece un edicto con mi nombre?':
-        'Apareció un edicto con el nombre que busqué, ¿qué hago ahora?',
+        'Apareció un edicto con mi nombre, ¿qué hago?',
     '¿Guardan mi nombre?':
-        '¿Qué hacen con el nombre que ingreso para buscar edictos?',
+        '¿Cómo me doy de baja y borro todo?',
     '¿Pueden buscar el nombre de otra persona?':
-        '¿Puedo buscar en los edictos el nombre de un familiar fallecido o de otra persona?',
+        '¿Qué es un edicto y cómo lo busco?',
     '¿Por qué me piden el nombre si no buscan por nombre?':
-        '¿Por qué para los edictos sí se usa el nombre y para los expedientes no?',
+        '¿Puedo buscar un expediente por nombre y apellido?',
     '¿Puedo buscar más de un nombre?':
-        '¿Cuántos nombres puedo dejar en vigilancia?',
+        '¿Qué es un edicto y cómo lo busco?',
     '¿Qué pasa si mi nombre está escrito distinto en el edicto?':
-        '¿Qué pasa si en el edicto escribieron mi nombre con errores o incompleto?',
+        '¿Y si escribieron mal mi nombre?',
     '¿Los edictos que me muestran siguen vigentes?':
-        'Si aparece un edicto en la búsqueda, ¿significa que todavía estoy a tiempo?',
+        'Apareció un edicto con mi nombre, ¿qué hago?',
     '¿Por qué mi expediente se puede consultar por internet?':
-        '¿Por qué cualquier persona puede ver mi expediente en internet?',
+        '¿Puedo buscar un expediente por nombre y apellido?',
     '¿Cómo cuidan mis datos?':
-        '¿Hay personas leyendo mi expediente o guardando mis datos?',
+        '¿Cómo me doy de baja y borro todo?',
     '¿Cómo borro todo?':
-        '¿Cómo me doy de baja y borro todos mis datos?',
+        '¿Cómo me doy de baja y borro todo?',
     '¿Cómo dejo de seguir un expediente?':
-        '¿Cómo me doy de baja y borro todos mis datos?',
+        '¿Cómo me doy de baja y borro todo?',
     '¿Quién puede ver los expedientes que sigo?':
-        '¿La otra parte, los abogados o el juzgado se enteran de que estoy siguiendo el expediente?',
+        '¿Puedo seguir el expediente de un familiar?',
     '¿Quién puede ver los expedientes o edictos que sigo?':
-        '¿La otra parte, los abogados o el juzgado se enteran de que estoy siguiendo el expediente?',
+        '¿Puedo seguir el expediente de un familiar?',
     '¿Ustedes leen los expedientes que sigo?':
-        '¿Hay personas leyendo mi expediente o guardando mis datos?',
+        '¿Cómo me doy de baja y borro todo?',
     '¿Ustedes leen los expedientes o edictos que sigo?':
-        '¿Hay personas leyendo mi expediente o guardando mis datos?',
+        '¿Cómo me doy de baja y borro todo?',
     '¿Qué pasa si se equivocan?':
-        '¿Puede fallar el sistema o atrasarse un aviso?',
+        'Si no me llega nada, ¿es que no pasó nada?',
     '¿Pueden dejar de funcionar?':
-        '¿Qué pasa si algún día expe deja de funcionar?',
+        '¿Quiénes están detrás de expe?',
     '¿Quién está detrás de expe?':
-        '¿Quiénes están detrás de expe y cómo me puedo comunicar?',
+        '¿Quiénes están detrás de expe?',
     '¿Tienen algún vínculo con el Poder Judicial o pertenecen a un estudio de abogados?':
-        '¿Tienen alguna relación con el Poder Judicial o el Estado?',
+        '¿Son parte del Poder Judicial?',
     '¿El servicio tiene algún costo?':
-        '¿Tiene algún costo usar expe?',
+        '¿Qué es expe y para qué sirve?',
     '¿expe reemplaza la necesidad de tener un abogado?':
-        '¿Usar expe reemplaza tener un abogado?',
+        '¿Reemplaza a un abogado?',
     '¿Se puede conectar expe con otro sistema?':
-        'Soy abogado o tengo un estudio, ¿puedo usar expe para mi cartera de clientes?',
+        '¿Reemplaza a un abogado?',
     '¿Cómo los contacto?':
-        '¿Quiénes están detrás de expe y cómo me puedo comunicar?',
+        '¿Quiénes están detrás de expe?',
     '¿Cuántos expedientes se pueden seguir?':
-        '¿Cuántos expedientes puedo seguir al mismo tiempo?',
+        '¿Me avisan de cada movimiento?',
     '¿Qué hago si recibo un aviso y no lo entiendo?':
-        'Me llegó un aviso pero no entiendo qué significa, ¿qué hago?',
+        'No entiendo los textos de las resoluciones, ¿qué hago?',
+    '¿Tiene algún costo usar expe?':
+        '¿Qué es expe y para qué sirve?',
+    '¿Usar expe reemplaza tener un abogado?':
+        '¿Reemplaza a un abogado?',
+    '¿Se puede consultar un expediente por nombre y apellido?':
+        '¿Puedo buscar un expediente por nombre y apellido?',
+    '¿Tienen alguna relación con el Poder Judicial o el Estado?':
+        '¿Son parte del Poder Judicial?',
+    'Me llegó un aviso pero no entiendo qué significa, ¿qué hago?':
+        'No entiendo los textos de las resoluciones, ¿qué hago?',
+    '¿Sirve para juzgados de todo el país o solo de Montevideo?':
+        '¿Qué es expe y para qué sirve?',
+    '¿Tengo que crear una cuenta o registrarme con contraseña?':
+        '¿Cómo recibo los avisos?',
+    '¿Puedo recibir los avisos por correo?':
+        '¿Cómo recibo los avisos?',
+    '¿Por qué usan Telegram en vez de WhatsApp?':
+        '¿Cómo recibo los avisos?',
+    '¿Cómo sé si el seguimiento ya quedó activo?':
+        '¿Cómo recibo los avisos?',
+    '¿Puedo seguir el expediente de un familiar o de otra persona?':
+        '¿Puedo seguir el expediente de un familiar?',
+    '¿Me van a avisar de cada movimiento que tenga el expediente?':
+        '¿Me avisan de cada movimiento?',
+    '¿Con qué frecuencia revisan si mi expediente se movió?':
+        'Si no me llega nada, ¿es que no pasó nada?',
+    '¿Dónde veo las audiencias de mi expediente?':
+        '¿Me avisan de las audiencias?',
+    '¿Cómo consulto las audiencias en el Poder Judicial?':
+        '¿Me avisan de las audiencias?',
+    '¿Alcanza con los avisos de expe para enterarme de todo lo importante?':
+        'Si no me llega nada, ¿es que no pasó nada?',
+    'Puse mi número y no aparece nada, ¿por qué?':
+        'Puse el número y no aparece, ¿por qué?',
+    '¿Qué pasa si mi expediente es reservado?':
+        'Puse el número y no aparece, ¿por qué?',
+    '¿Puedo seguir una denuncia penal en Fiscalía o un trámite en un ministerio?':
+        'Puse el número y no aparece, ¿por qué?',
+    '¿Me avisan cuándo vence un plazo para presentar algo?':
+        '¿Me avisan cuándo vence un plazo?',
+    '¿Un aviso de expe tiene valor de notificación judicial?':
+        '¿Un aviso de expe es una notificación judicial?',
+    'Si no me llega ningún aviso, ¿puedo quedarme tranquilo de que no pasó nada?':
+        'Si no me llega nada, ¿es que no pasó nada?',
+    'Hace semanas que no recibo avisos, ¿por qué demora tanto?':
+        'Si no me llega nada, ¿es que no pasó nada?',
+    '¿Cuántos expedientes puedo seguir al mismo tiempo?':
+        '¿Me avisan de cada movimiento?',
+    '¿Qué es un edicto judicial y por qué me sirve buscarlo?':
+        '¿Qué es un edicto y cómo lo busco?',
+    '¿Cómo funcionan la búsqueda y la vigilancia de edictos?':
+        '¿Qué es un edicto y cómo lo busco?',
+    'Apareció un edicto con el nombre que busqué, ¿qué hago ahora?':
+        'Apareció un edicto con mi nombre, ¿qué hago?',
+    '¿Qué hacen con el nombre que ingreso para buscar edictos?':
+        '¿Cómo me doy de baja y borro todo?',
+    '¿Puedo buscar en los edictos el nombre de un familiar fallecido o de otra persona?':
+        '¿Qué es un edicto y cómo lo busco?',
+    '¿Por qué para los edictos sí se usa el nombre y para los expedientes no?':
+        '¿Puedo buscar un expediente por nombre y apellido?',
+    '¿Cuántos nombres puedo dejar en vigilancia?':
+        '¿Qué es un edicto y cómo lo busco?',
+    '¿Qué pasa si en el edicto escribieron mi nombre con errores o incompleto?':
+        '¿Y si escribieron mal mi nombre?',
+    'Si aparece un edicto en la búsqueda, ¿significa que todavía estoy a tiempo?':
+        'Apareció un edicto con mi nombre, ¿qué hago?',
+    '¿La otra parte, los abogados o el juzgado se enteran de que estoy siguiendo el expediente?':
+        '¿Puedo seguir el expediente de un familiar?',
+    '¿Hay personas leyendo mi expediente o guardando mis datos?':
+        '¿Cómo me doy de baja y borro todo?',
+    '¿Guardan mi dirección IP cuando busco en la web?':
+        '¿Cómo me doy de baja y borro todo?',
+    'Si alguien me busca en Google, ¿aparece mi expediente o mi edicto en expe?':
+        '¿Cómo me doy de baja y borro todo?',
+    'Si alguien me busca en Google, ¿aparece mi expediente en expe?':
+        '¿Cómo me doy de baja y borro todo?',
+    '¿Por qué cualquier persona puede ver mi expediente en internet?':
+        '¿Puedo buscar un expediente por nombre y apellido?',
+    '¿Cómo me doy de baja y borro todos mis datos?':
+        '¿Cómo me doy de baja y borro todo?',
+    '¿Puede fallar el sistema o atrasarse un aviso?':
+        'Si no me llega nada, ¿es que no pasó nada?',
+    '¿Qué pasa si algún día expe deja de funcionar?':
+        '¿Quiénes están detrás de expe?',
+    'Soy abogado o tengo un estudio, ¿puedo usar expe para mi cartera de clientes?':
+        '¿Reemplaza a un abogado?',
+    '¿Quiénes están detrás de expe y cómo me puedo comunicar?':
+        '¿Quiénes están detrás de expe?',
 }
 
 
@@ -3358,7 +3047,6 @@ PENDIENTE_REVISION = frozenset({"FAQ", "FAQ_CON_EDICTOS"})
 # «Te mostramos la resolución» y no «te la explicamos»: explicarla es el resumen
 # de R3, que no existe. Nombra el edicto solo con el seguimiento prendido (R8),
 # y no dice que un edicto «se mueve»: aparece en la publicación diaria.
-# La primera oración sola es la línea de la ayuda (`BOT_AYUDA_QUE_ES`).
 PRESENTACION_CORTA = ("Te avisamos cada vez que se mueve tu expediente judicial y te mostramos "
                       "la resolución.")
 PRESENTACION = (
@@ -3386,7 +3074,7 @@ SALUDO = "Hola, somos expe."
 BOT_AYUDA = "¿Qué querés hacer?"
 # Antes de la pregunta va una línea de qué es expe. «Borrar todo» no va en los botones: al lado de los otros tres se
 # lee como una opción más. Está en /borrar_todo, que el menú de Telegram nombra (`BOT_COMANDOS`).
-BOT_AYUDA_QUE_ES = f"{SALUDO} {PRESENTACION_CORTA}"
+BOT_AYUDA_QUE_ES = f"{SALUDO} {LINEA_EXPE}"
 BOTON_AYUDA_SEGUIR = "Seguir un expediente"
 BOTON_AYUDA_EXPEDIENTES = "Mis expedientes"
 BOTON_AYUDA_EDICTOS = "Edictos con mi nombre"
@@ -3419,7 +3107,7 @@ if politicas.EDICTOS_ACTIVO:
     BOT_COMANDOS = BOT_COMANDOS.replace(
         "\n/borrar_todo - ",
         "\n/buscar_edictos - buscar un nombre en los edictos ya publicados\n"
-        "/vigilar - que te avisemos si ese nombre aparece en una "
+        "/buscar - que te avisemos si ese nombre aparece en una "
         "publicación nueva\n"
         "/borrar_nombre - borrar el nombre que buscamos en los edictos\n"
         # Sin /edictos_expediente: los edictos de un expediente van con
@@ -3526,7 +3214,7 @@ BOT_ALTA_SIN_NUMERO = (f"Ingresá el número del expediente, por ejemplo: {EJEMP
 # La respuesta a «hola, tengo un juicio y no sé qué pasa», el mensaje más
 # probable de quien llega solo: no se conversa, se repite el camino principal. El
 # `?` sigue en el parser como atajo de /ayuda; el texto no lo nombra.
-BOT_NO_ENTENDI = (f"No entendimos. Si querés seguir un expediente, mandanos el número "
+BOT_NO_ENTENDI = (f"No entendimos. Si querés seguir un expediente, envianos el número "
                   f"(por ejemplo: {EJEMPLO_IUE}). Con /ayuda o ? ves todo lo que podés hacer.")
 
 # Confundirnos con el Poder Judicial es el malentendido caro del producto, así
@@ -3537,7 +3225,7 @@ BOT_NO_SOMOS_PJ = "No somos el Poder Judicial: leemos su sistema público de con
 # «Ingresá» y no «Pasanos» (la regla del tono), y con el seguimiento de edictos prendido la
 # presentación nombra el edicto: va su definición (`EDICTO_QUE_ES`) para que no quede una palabra sin explicar.
 BOT_PEDIR_IUE = f"""\
-{SALUDO} {PRESENTACION}{' ' + EDICTO_QUE_ES if politicas.EDICTOS_ACTIVO else ''}
+{SALUDO} {LINEA_EXPE if politicas.EDICTOS_ACTIVO else LINEA_EXPE_SIN_EDICTOS}{' ' + EDICTO_QUE_ES if politicas.EDICTOS_ACTIVO else ''}
 
 {BOT_NO_SOMOS_PJ}{{link}}
 
@@ -3551,7 +3239,7 @@ BOT_HOLA_DE_NUEVO = "Hola de nuevo. Elegí un expediente para ver cómo está."
 # Lo que llega mientras pedimos el número y no es un número: decimos qué esperamos y seguimos esperando.
 BOT_ESPERAMOS_EL_NUMERO = (f"Esperamos el número del expediente que querés seguir, con este formato: {EJEMPLO_IUE}. "
                            "Si no querés sumar ninguno, tocá «Cancelar» o escribí /expedientes.")
-BOT_ALTA_CANCELADA = "Listo, no sumamos ningún expediente. Cuando quieras seguir otro, mandanos su número."
+BOT_ALTA_CANCELADA = "Listo, no sumamos ningún expediente. Cuando quieras seguir otro, envianos su número."
 
 
 def pedir_iue(base_url=""):
@@ -3569,7 +3257,7 @@ def pedir_iue(base_url=""):
     return marcado.armar(BOT_PEDIR_IUE, link=link)
 
 BOT_IUE_AMBIGUA = """\
-Encontramos varios números en tu mensaje. Mandanos un solo número de
+Encontramos varios números en tu mensaje. Envianos un solo número de
 expediente a la vez."""
 
 # La web dice de qué partes se arma el número, porque ahí se escribe de un papel; el bot sigue con el suyo.
@@ -3662,27 +3350,14 @@ No encontramos ese expediente.
 Revisá el número, y si está bien, verificalo en el sistema del Poder Judicial,
 en https://expedientes.poderjudicial.gub.uy"""
 
-# El encabezado de la audiencia en la página de la resolución, para quien salta
-# por encabezados.
-AUDIENCIA_ENCABEZADO = "Audiencia"
-# Rótulo del juzgado en la caja y título de lo plegado: lo que no es la fecha ni agendar.
-AUDIENCIA_JUZGADO_ROTULO = "El juzgado donde está el expediente:"
-AUDIENCIA_MAS = "Qué llevar y cómo confirmar"
-# Arriba de la ficha del juzgado, en la caja de la audiencia. No dice si es presencial o por videoconferencia, porque no
-# lo sabemos: dice a quién preguntarlo. El juzgado es la sede del último movimiento, y por eso «donde está el expediente».
-AUDIENCIA_DONDE = ("Para confirmar dónde es y si es en la sede o por videoconferencia, consultá en el juzgado donde "
-                   "está el expediente:")
-# Qué llevar y llegar con tiempo. Es un consejo práctico y no afirma qué pide el juzgado ni qué pasa sin eso. Va
-# condicionado a «si es en la sede» porque la modalidad no la sabemos. La misma frase va en la caja de la
-# audiencia y en el recordatorio, así que es una sola; la caja suma los papeles, que están en el texto de la resolución.
-AUDIENCIA_QUE_LLEVAR = ("Si es en la sede, llevá tu cédula de identidad y el número del expediente anotado, y llegá unos "
-                        "{minutos} minutos antes para encontrar la sala.").format(minutos=politicas.MINUTOS_ANTES_DE_LA_AUDIENCIA)
-AUDIENCIA_PAPELES = "Llevá también los papeles que pida la resolución."
-# Cuando la caja ya dijo `AUDIENCIA_EN_PERSONA`, preguntar «si es en la sede o por videoconferencia» y «si es en la
-# sede, llevá…» la contradice. Las dos frases pierden la condición y nada más; sin `en_persona` quedan las de arriba.
-AUDIENCIA_DONDE_EN_PERSONA = "Para confirmar dónde es, consultá en el juzgado donde está el expediente:"
-AUDIENCIA_QUE_LLEVAR_EN_PERSONA = ("Llevá tu cédula de identidad y el número del expediente anotado, y llegá unos "
-                                   "{minutos} minutos antes para encontrar la sala.").format(minutos=politicas.MINUTOS_ANTES_DE_LA_AUDIENCIA)
+# La caja de la audiencia en la página de la resolución: el título, para quien salta por encabezados, y los rótulos de los
+# tres renglones.
+AUDIENCIA_ENCABEZADO = "Importante"
+AUDIENCIA_FECHA_ROTULO = "Fecha:"
+AUDIENCIA_HORA_ROTULO = "Horario:"
+AUDIENCIA_LUGAR_ROTULO = "Lugar:"
+AUDIENCIA_HORA = "{hora} horas"
+AUDIENCIA_HORA_SIN_LEER = "No pudimos leer la hora: fijate en el texto de arriba, y si no figura, consultá en el juzgado."
 # Literal aprobado. Va en la caja solo cuando la resolución les pide a las partes ir
 # personalmente (`audiencia_decreto.pide_ir_en_persona`); el sujeto es la resolución, no nosotros.
 AUDIENCIA_EN_PERSONA = "La resolución dice que tenés que ir en persona."
@@ -4000,26 +3675,41 @@ LLANO_ENTENDIO_NO = "No"
 LLANO_ENTENDIO_GRACIAS = "Gracias por responder."
 # Cuando no hay resumen, por el motivo que sea, una sola frase: la persona no necesita el motivo. Sin «Por el
 # momento», porque no se reintenta solo.
+# El mismo botón y las mismas dos líneas para un edicto: lo que cambia es la palabra.
+EDICTO_LLANO_BOTON = "Explicar este edicto"
+EDICTO_LLANO_SIN_RESUMEN = ("No pudimos explicar este edicto sin riesgo de equivocarnos. "
+                            "Leé el texto o consultá con tu abogado.")
+EDICTO_LLANO_FALLO = ("No pudimos explicar este edicto ahora. Probá de nuevo en un rato, o leé el texto o consultá "
+                      "con tu abogado.")
+EDICTO_LLANO_TITULO = "Este edicto"
+EDICTO_LLANO_VOLVER = "Volver al edicto"
 LLANO_IA_SIN_RESUMEN = ("No pudimos explicar esta resolución sin riesgo de equivocarnos. "
                         "Leé el texto o consultá con tu abogado.")
+# Cuando el que falló es el servicio (la API sin crédito, con el límite o sin red), no el contenido: decir «sin riesgo
+# de equivocarnos» sería mentira. No se guarda nada, así que la próxima vez se vuelve a pedir.
+LLANO_IA_FALLO = ("No pudimos explicar esta resolución ahora. Probá de nuevo en un rato, o leé el texto o consultá "
+                  "con tu abogado.")
 def llano_punto_sin_explicar(numero):
     """El renglón que ocupa, en un resumen por puntos, el punto que no pasó la verificación."""
     return (f"El punto {numero} no lo pudimos explicar sin riesgo de equivocarnos: leelo en el texto de la "
             "resolución.")
 
 
-# Las frases de sentido fijo no pasan por la IA. Cada una con su versión validada, que
+# Las frases de sentido fijo no pasan por la IA. Cada una con su versión validada, entera, que
 # usan la caja (`llano_fija`) y el prompt (`llano_ia.PROMPT`). Las formas en que las escribe el juzgado están en
-# `llano_ia.VARIANTES_FIJAS`, con las mismas claves.
+# `llano_ia.VARIANTES_FIJAS`, con las mismas claves. «Estése a lo dispuesto» dice lo mismo que la caja de frases y el
+# glosario.
+ESTESE_A_LO_DISPUESTO = ("El juzgado se remite a lo que ya había decidido sobre ese tema. Eso sigue valiendo y no hay "
+                         "una decisión nueva.")
 LLANO_FIJAS = {
-    "Estése a lo dispuesto": "sigue valiendo lo que ya se había ordenado",
-    "Estése al señalamiento de autos": "se mantiene la audiencia que ya estaba fijada",
+    "Estése a lo dispuesto": ESTESE_A_LO_DISPUESTO,
+    "Estése al señalamiento de autos": "El juzgado dice que se mantiene la audiencia que ya estaba fijada.",
 }
 
 
-def llano_fija(clausulas):
-    """La explicación de una resolución que solo trae frases de sentido fijo: «El juzgado dice que …»."""
-    return "El juzgado dice que " + " y que ".join(clausulas) + "."
+def llano_fija(explicaciones):
+    """La explicación de una resolución que solo trae frases de sentido fijo: sus versiones, una tras otra."""
+    return " ".join(explicaciones)
 
 EXPLICACION_ANOTADA_TITULO = "Anotado"
 EXPLICACION_ANOTADA_CUERPO = (
@@ -4037,7 +3727,7 @@ BOT_BOTON_VIEJO = ("Ese botón es de una pregunta que ya no está abierta. "
                    "Con /ayuda o ? ves qué podés hacer.")
 # El botón de la última pregunta, tocado cuando ya venció: dice el comando para
 # repetirla. Una confirmación de alta vale `politicas.MINUTOS_CONFIRMACION_ALTA`.
-BOT_PREGUNTA_VENCIDA = "Esta pregunta venció. Mandá {comando} de nuevo."
+BOT_PREGUNTA_VENCIDA = "Esta pregunta venció. Enviá {comando} de nuevo."
 # El botón dice lo que hace, porque el «Sí» da de alta y su texto es lo que se
 # guarda como opt-in. El verbo del expediente es seguir: un botón no usa
 # «avisar» como verbo (`test_ningun_boton_usa_avisar_como_verbo`).
@@ -4095,10 +3785,10 @@ ALTA_TELEGRAM_BOTON = "Abrir expe en Telegram"
 # La página de acción pregunta por dónde se quiere recibir el aviso, con los dos
 # medios iguales («canal» es vocabulario nuestro). Con un solo medio prendido no
 # pregunta. El título es `TITULO_ALTA` o `EDICTOS_WEB_TITULO`.
-ALTA_LINEA = "Te avisamos cada vez que se mueva. ¿Por dónde querés los avisos?"
+ALTA_LINEA = "Te avisamos cada vez que se mueva el expediente en el Juzgado. ¿Por dónde querés que te avisemos?"
 ALTA_OPCION_TELEGRAM = "Por Telegram"
 ALTA_BOTON_ABRIR_TELEGRAM = "Abrir Telegram"   # La acción, debajo de la elección
-ALTA_PREGUNTA_MEDIOS = "¿Por dónde querés los avisos?"
+ALTA_PREGUNTA_MEDIOS = "¿Por dónde querés que te avisemos?"
 ALTA_OPCION_CORREO = "Por correo"
 # Telegram abre la página del bot con un botón «Iniciar» («Start» en inglés) que nadie le explicaba a la persona: cada
 # línea debajo de un botón que abre Telegram dice ese paso.
@@ -4107,10 +3797,10 @@ ALTA_AYUDA_TELEGRAM = f"Se abre Telegram. {TOCA_INICIAR[0].upper()}{TOCA_INICIAR
 # La línea dice las dos cosas en el orden en que pasan, y la ventana sale de la misma constante que la búsqueda.
 EDICTOS_ALTA_LINEA_RP = (f"Buscamos en los edictos {de_la_ventana(politicas.MESES_NOMBRE_EDICTOS)} y te avisamos si "
                          "tu nombre aparece en uno nuevo.")
-EDICTOS_ALTA_LINEA = EDICTOS_ALTA_LINEA_RP + " ¿Por dónde querés los avisos?"
+EDICTOS_ALTA_LINEA = EDICTOS_ALTA_LINEA_RP + " ¿Por dónde querés que te avisemos?"
 # Con `ALTA_RESULTADO_PRIMERO` prendido el paso 1 es el formulario de búsqueda y
 # no ofrece nada para elegir, así que la línea no dice «Elegí cómo:».
-ALTA_LINEA_RP = "Te avisamos cuando se mueva."
+ALTA_LINEA_RP = "Te avisamos cada vez que se mueva el expediente en el Juzgado."
 # El bot pregunta primero qué hacer con los edictos y después pide el nombre.
 EDICTOS_ALTA_AYUDA_MEDIOS = f"Con Telegram, {TOCA_INICIAR} y te pedimos el nombre ahí. Con correo, lo completás acá."
 EDICTOS_ALTA_AYUDA_TELEGRAM = (f"Se abre Telegram. {TOCA_INICIAR[0].upper()}{TOCA_INICIAR[1:]} y te pedimos tu nombre "
@@ -4128,7 +3818,7 @@ ALTA_INSTALAR_IPHONE = "iPhone"
 # sufijo « · expe» que `base.html` pega en las demás páginas, y es también
 # `og:title` y el `name` del `WebSite` de schema.org. La descripción (meta,
 # `og:description`, `og:image:alt`, JSON-LD) solo repite lo que la portada afirma.
-TITULO_PORTADA = "expe: Seguí tus expedientes judiciales y edictos"
+TITULO_PORTADA = "expe: Seguí tus expedientes judiciales y edictos en Uruguay"
 # `llms.txt`: lo que lee un asistente de IA sobre expe. Cada frase dice lo mismo que una respuesta de las preguntas
 # frecuentes, más corto; si una cambia, la otra también.
 LLMS_QUE_HACE = ("expe avisa cuando se mueve un expediente judicial que la persona sigue, por su número (IUE), y explica "
@@ -4143,8 +3833,7 @@ LLMS_QUE_NO = (
     "Sus avisos no son notificaciones judiciales: las notificaciones llegan por las vías que dispone el juzgado.",
     "No tiene relación con el Poder Judicial ni con el Estado.",
 )
-PORTADA_DESCRIPCION = ("Seguí tus expedientes judiciales y los edictos del Poder Judicial de Uruguay, explicados sin jerga. "
-                       "Proyecto abierto, independiente y sin fines de lucro.")
+PORTADA_DESCRIPCION = LINEA_EXPE
 # La bajada, el párrafo de la portada; la `meta description` y Open Graph salen
 # de `PORTADA_DESCRIPCION`, que es otra constante. Trae «seguimiento de edictos», que
 # `test_seguir_no_lleva_un_nombre_como_objeto` prohíbe en todo texto de usuario:
@@ -4155,19 +3844,92 @@ PORTADA_BAJADA = ("Seguimiento de edictos y expedientes judiciales para "
 # La página de la cuenta, el índice de quien entra por correo: solo el alias que
 # la persona eligió, sin IUE ni carátula (R1).
 TITULO_CUENTA = "Tus expedientes"
-CUENTA_INTRO = "Tocá uno para ver cómo está."
 CUENTA_VACIA = "Todavía no seguís ningún expediente con esta cuenta."
 # La salida de la cuenta vacía: qué dato hace falta, y el botón al alta con el mismo texto que la puerta de la portada (sale
 # con el mismo interruptor que esa puerta).
 CUENTA_VACIA_COMO = "Para seguir uno necesitás su número, por ejemplo 1-12345/2025."
 # Lo mismo que el bot ofrece con /menos, /mas y /alias, en la página de la cuenta: quien entra por correo no tiene otro lugar.
 # El estado nombra lo que MENOS avisa desde la tabla de niveles, igual que el recibo.
-CUENTA_NIVEL_ESTADO_MAS = "Te avisamos de todos los movimientos."
 CUENTA_NIVEL_ESTADO_MENOS = "Te avisamos solo {avisa}."
 CUENTA_BOTON_MENOS = "Menos avisos"
 CUENTA_BOTON_MAS = "Más avisos"
 CUENTA_ALIAS_ETIQUETA = "Nombre del expediente"
-CUENTA_ALIAS_BOTON = "Cambiar el nombre"
+CUENTA_ALIAS_BOTON = "Cambiar nombre"
+CUENTA_ALIAS_GUARDAR = "Guardar"
+CUENTA_EDICTOS_VACIO = "Todavía no buscás ningún nombre en los edictos."
+CUENTA_SOLAPAS = "Secciones de tu cuenta"
+CUENTA_SOLAPA_EXPEDIENTES = "Tus expedientes"
+CUENTA_SOLAPA_EDICTOS = "Tus edictos"
+CUENTA_SOLAPA_CONFIG = "Configuración"
+CUENTA_TITULO_EDICTOS = "Tus edictos"
+CUENTA_TITULO_CONFIG = "Configuración"
+CUENTA_BORRAR_TITULO = "Borrar todo"
+CUENTA_BORRAR_AYUDA = "Si querés que borremos todos tus datos, te mandamos un correo para confirmarlo."
+CUENTA_BORRAR_BOTON = "Borrar todo"
+# Quien solo vigila nombres no tiene el correo de confirmación: confirma acá mismo.
+CUENTA_BORRAR_NOMBRES_AYUDA = "Si querés que borremos tus nombres y todos tus datos, tocá el botón y confirmá."
+CUENTA_BORRAR_NOMBRES_PREGUNTA = "¿Borrás todo? No se puede deshacer."
+CUENTA_BORRAR_NOMBRES_CONFIRMAR = "Sí, borrá todo"
+CUENTA_SALIR = "Salir de expe"
+CUENTA_VOLVER_A_MI_CUENTA = "Volver a mi cuenta"
+# El enlace para entrar, para quien no sigue expedientes (el de quien sí sigue es el correo de renovación).
+ASUNTO_ENTRAR = "Tu enlace de acceso"
+CUERPO_ENTRAR = """\
+Este es tu enlace de acceso a expe:
+{link}
+
+Nota: Si no lo solicitaste, puede ser que alguien esté intentando entrar a tu cuenta con tu correo. No te preocupes: sin este enlace no puede acceder, y no hace falta que hagas nada."""
+# Va dentro del correo de confirmación cuando la dirección ya tiene cuenta: la pantalla no lo dice, solo lo lee su dueño.
+CUERPO_VERIFICACION_YA_TENES_CUENTA = """\
+Ya usás expe con este correo. Para ver tu cuenta, entrá acá:
+{link}
+
+No compartas ese enlace: quien lo tenga puede ver tu cuenta."""
+CUENTA_EDICTO_HALLADO = "Apareció un edicto con este nombre. Lo encontramos el {fecha}."
+CUENTA_EDICTO_NADA = "No lo encontramos en los edictos de los últimos {dias} días."
+CUENTA_EDICTO_NADA_DESDE = "No lo encontramos en los edictos desde el {fecha}."
+CUENTA_EDICTO_HOY = "Lo buscamos desde hoy."
+CUENTA_EDICTO_HACE_UNO = "Lo buscamos desde ayer."
+CUENTA_EDICTO_HACE = "Lo buscamos hace {dias} días."
+CUENTA_EDICTO_VER = "Ver edicto"
+CUENTA_EDICTO_BUSQUEDA = "Lo buscamos una vez, sin avisos."
+CUENTA_EDICTO_ETIQUETA = "Nombre corto"
+CUENTA_EDICTO_DEJAR = "Dejar de buscar"
+CUENTA_EDICTO_BAJA_PREGUNTA = "¿Dejás de buscar este nombre? Lo borramos y ya no te avisamos de edictos."
+CUENTA_EDICTO_BAJA_CONFIRMAR = "Sí, dejar de buscar"
+CUENTA_EDICTO_BAJA_HECHA = "Listo, dejaste de buscar ese nombre."
+CUENTA_EDICTOS_VIGILAR = "Buscar nuevo nombre"
+CUENTA_EDICTOS_HALLADOS = "Edictos encontrados"
+CUENTA_EDICTOS_HALLADOS_NO = "Todavía no encontramos ningún edicto."
+CUENTA_EDICTOS_NOMBRES = "Nombres que buscás"
+CUENTA_VER = "Ver expediente"
+# En la caja de la cuenta, más corto que `LO_NUEVO_ESTA_EN` (la página del expediente sigue con el largo).
+CUENTA_ESTA_EN = "Está en:"
+CUENTA_VOLVER = "Volver a tus expedientes"
+CUENTA_SEGUIR_OTRO = "Seguir otro expediente"
+CUENTA_MAXIMO = "Ya seguís {n}, el máximo. Para agregar otro, dejá de seguir uno de los de arriba."
+MIS_EXPEDIENTES_TITULO = "Entrar a tu cuenta"
+MIS_EXPEDIENTES_INTRO = ("Escribí el correo con el que seguís expedientes o buscás edictos y te enviamos el enlace para entrar.")
+MIS_EXPEDIENTES_CORREO = "Correo electrónico"
+MIS_EXPEDIENTES_BOTON = "Enviar"
+MIS_EXPEDIENTES_ERROR = "Escribí tu dirección de correo completa, por ejemplo nombre@ejemplo.com."
+MIS_EXPEDIENTES_ENLACE = "¿Ya usás expe? Entrá a tu cuenta"
+CUENTA_BAJA_BOTON = "Dejar de seguir"
+CUENTA_BAJA_PREGUNTA = "¿Dejás de seguir este expediente? Ya no te vamos a avisar de sus movimientos."
+CUENTA_BAJA_CONFIRMAR = "Sí, dejar de seguir"
+CUENTA_BAJA_HECHA = "Listo, dejaste de seguir «{alias}»."
+CUENTA_DEJADOS_TITULO = "Dejaste de seguir"
+CUENTA_VOLVER_A_SEGUIR = "Volver a seguir"
+CUENTA_VOLVER_A_SEGUIR_NOMBRE = "Volver a seguir «{alias}»"
+CUENTA_VOLVER_HECHO = "Listo, volviste a seguir «{alias}»."
+CUENTA_ENLACE_TITULO = "Tu enlace"
+CUENTA_ENLACE_AYUDA = ("Si compartiste el enlace de tu expediente o edicto con alguien y querés dejar de compartir esa información, "
+                       "generá un enlace nuevo:")
+CUENTA_ENLACE_NUEVO_BOTON = "Generar enlace nuevo"
+CUENTA_ENLACE_NUEVO_HECHO = "Listo. El enlace de antes ya no funciona."
+CUENTA_ENLACE_NUEVO_ES = "Tu enlace nuevo:"
+CUENTA_ENLACE_NUEVO_CORREO = "Ya te lo enviamos también por correo."
+CUENTA_ENLACE_NUEVO_GUARDALO = "Guardalo en favoritos para volver a entrar."
 CUENTA_ALIAS_HECHO = "Listo, ahora se llama «{alias}»."
 CUENTA_AUDIENCIAS_TITULO = "Audiencias"
 # La línea del pie de cada correo de aviso, a la página de la cuenta. En
@@ -4180,10 +3942,10 @@ CUENTA_VENCIDA_TITULO = "Este enlace ya no sirve"
 CUENTA_VENCIDA = ("Este enlace venció. Abrí el enlace de cualquiera de tus avisos para seguir mirando tus "
                   "expedientes.")
 # Lo que se suma al enlace de cuenta vencido. El botón es `LINK_VENCIDO_BOTON`, el mismo del expediente.
-CUENTA_VENCIDA_NUEVO = ("Si no tenés ningún aviso a mano, te mandamos un enlace nuevo a la dirección donde recibís los "
+CUENTA_VENCIDA_NUEVO = ("Si no tenés ningún aviso a mano, te enviamos un enlace nuevo a la dirección donde recibís los "
                         "avisos.")
 CUENTA_VENCIDA_TELEGRAM = "Si usás Telegram, escribile /expedientes al bot."
-CUENTA_NUEVO_TOPE_TITULO = "Ya te mandamos varios enlaces hoy"
+CUENTA_NUEVO_TOPE_TITULO = "Ya te enviamos varios enlaces hoy"
 # La descripción de cada página indexable, una por página. La de la portada es
 # la bajada.
 FAQS_DESCRIPCION = ("Qué hace expe, qué no puede hacer y cómo se cuidan tus "
@@ -4203,6 +3965,12 @@ FUENTE_CGP_127 = ("Código General del Proceso, artículo 127",
 FUENTE_CONSULTA_PJ = ("Consulta de expedientes del Poder Judicial", PJ_BUSCADOR)
 FUENTE_EDICTOS_PJ = ("Edictos del Poder Judicial",
                      "https://edictos.poderjudicial.gub.uy")
+FUENTE_PUBLICACIONES_EDICTOS = ("Publicaciones de edictos del Poder Judicial", FUENTE_EDICTOS_PJ[1])
+FUENTE_GUIA_OFICINAS = AYUDA_GRATUITA_SIN_DATOS_ENLACE
+FUENTE_CGP = ("Código General del Proceso (IMPO)", FUENTE_CGP_127[1].rsplit("/", 1)[0])
+FUENTE_CONSULTA_AUDIENCIAS = ("Consulta de audiencias del Poder Judicial",
+                              "https://consultaaudiencias.poderjudicial.gub.uy/consultaaudiencias/servlet/"
+                              "uy.gub.poderjudicial.consultaaudiencias.consultaaudiencias")
 
 PAGINA_VER_TITULO = "Cómo ver un expediente judicial en Uruguay"
 PAGINA_VER_SECCION_NUMERO = "¿Cómo saber el número de expediente?"
@@ -4263,49 +4031,40 @@ PAGINA_EDICTOS_SECCIONES = (
          "Estamos preparando la búsqueda de edictos por nombre. Todavía no está "
          "disponible.")),
     ("El límite que nos pusimos",
-     "Es para buscar tu nombre, o el de un familiar que falleció. No armamos "
+     "Es para buscar tu nombre o el de un familiar. No armamos "
      "ninguna lista de nombres. Guardamos las publicaciones de edictos "
      f"{meses_en_palabras(politicas.MESES_ARCHIVO_EDICTOS)}, como las publica el Poder Judicial, "
      "y solo buscamos en ellas el nombre que vos nos pedís.\n\n"
-     "Hay una excepción: si una conexión llega a los límites de la búsqueda, guardamos cifrado lo que escribió. "
-     "Está explicado en la " + enlace("página de privacidad", "https://expe.com.uy/privacidad") + "."),
+     + EXCEPCION_BUSQUEDAS),
 )
 PAGINA_EDICTOS_FUENTES = (FUENTE_EDICTOS_PJ, FUENTE_CGP_127)
 
-PAGINA_SOBRE_TITULO = "Sobre expe: por qué existe y de dónde salen los datos"
+PAGINA_SOBRE_TITULO = "Sobre expe"
 PAGINA_SOBRE_DESCRIPCION = ("expe es un proyecto independiente y sin fines de "
                             "lucro, hecho en Uruguay. De dónde salen sus datos "
                             "y qué pasa con su código.")
 # Lo de edictos va con
 # `EDICTOS_ACTIVO`, como en `LLMS_QUE_HACE`: la página no ofrece lo que el bot no
 # hace. La fuente de los edictos es `consulta_edictos.URL`, del Poder Judicial.
-PAGINA_SOBRE_RESPUESTA = (("expe es un proyecto independiente y sin fines de "
-                           "lucro, hecho en Uruguay. Avisa cuando se mueve un "
-                           "expediente judicial y explica qué pasó en castellano "
-                           "llano. También busca si aparece tu nombre en un "
-                           "edicto y te avisa si sale uno nuevo. Los datos salen "
-                           "de la consulta pública del Poder Judicial y de las "
-                           "publicaciones de edictos que hace el Poder Judicial.")
-                          if politicas.EDICTOS_ACTIVO else
-                          ("expe es un proyecto independiente y sin fines de "
-                           "lucro, hecho en Uruguay. Avisa cuando se mueve un "
-                           "expediente judicial y explica qué pasó en castellano "
-                           "llano. Los datos salen de la consulta pública del "
-                           "Poder Judicial."))
+PAGINA_SOBRE_RESPUESTA = QUE_ES_EXPE if politicas.EDICTOS_ACTIVO else QUE_ES_EXPE_SIN_EDICTOS
+PAGINA_SOBRE_REVISADA_EL = ""
 PAGINA_SOBRE_SECCIONES = (
     ("¿Por qué existe?",
-     "expe nació de una experiencia concreta: la de no poder enterarse de qué "
-     "estaba pasando en un expediente propio."),
+     "expe nació de una experiencia concreta: no poder enterarse con facilidad de qué pasaba en un expediente propio, "
+     "y lo difícil y tedioso que es buscar un nombre en los edictos."),
     ("¿De dónde salen los datos?",
-     "Salen de la consulta pública del Poder Judicial, la que puede usar "
-     "cualquiera con el número de expediente. No tenemos acceso a nada más. "
-     "Los edictos salen del sitio de edictos del Poder Judicial, que también "
-     "es público."),
-    ("¿Qué no guardamos?",
-     "Lo que guardamos y lo que no está explicado en la " + enlace("página de privacidad", "https://expe.com.uy/privacidad") + "."),
-    ("El código", _CODIGO["pagina"]),
+     ("De la consulta pública de expedientes y del sitio de edictos del Poder Judicial."
+      if politicas.EDICTOS_ACTIVO else "De la consulta pública de expedientes del Poder Judicial.")
+     + " No tenemos acceso a nada más."),
+    ("¿Qué información guardamos?",
+     "Está explicada en la " + enlace("página de privacidad", "https://expe.com.uy/privacidad") + "."),
+    ("El código",
+     (f"expe es software libre: {enlace('licencia EUPL', LICENCIA_URL)}.\n\nEl código está en "
+      f"{enlace('GitHub', politicas.CODIGO_URL)}.") if politicas.CODIGO_URL else _CODIGO["pagina"]),
 )
-PAGINA_SOBRE_FUENTES = (FUENTE_CONSULTA_PJ,)
+PAGINA_SOBRE_FUENTES = (FUENTE_CONSULTA_PJ,
+                        *((FUENTE_PUBLICACIONES_EDICTOS,) if politicas.EDICTOS_ACTIVO else ()),
+                        FUENTE_GUIA_OFICINAS, FUENTE_CGP, FUENTE_CONSULTA_AUDIENCIAS)
 
 # La página /privacidad: cada plazo sale de su constante, y un test lo compara
 # con su origen. El responsable de la base es una persona física, y su nombre y
@@ -4314,94 +4073,108 @@ PAGINA_SOBRE_FUENTES = (FUENTE_CONSULTA_PJ,)
 # párrafo (str) o una lista (tuple de str).
 FUENTE_LEY_18331_ART_14 = ("Ley 18.331, artículo 14: derecho de acceso", "https://www.impo.com.uy/bases/leyes/18331-2008/14")
 FUENTE_LEY_18331_ART_15 = ("Ley 18.331, artículo 15: rectificación, actualización, inclusión o supresión", "https://www.impo.com.uy/bases/leyes/18331-2008/15")
+NO_ENCONTRADA_TITULO = "No encontramos esta página"
+NO_ENCONTRADA_TEXTO = "Puede que la dirección esté mal escrita o que la página ya no exista. Tus expedientes y tus avisos siguen igual."
+NO_ENCONTRADA_INICIO = "Ir al inicio"
 PRIVACIDAD_ENLACE = "Privacidad"
 # El enlace al repositorio del pie de la portada: sale solo con `politicas.CODIGO_URL`.
 CODIGO_ENLACE = "Código libre (licencia EUPL)"
-PAGINA_PRIVACIDAD_TITULO = "Privacidad: qué datos guarda expe y cómo los borrás"
+
+# /licencia: qué es el código abierto, dicho para quien no sabe de computadoras, y después el texto oficial de la licencia.
+LICENCIA_TITULO = "Licencia de código abierto"
+LICENCIA_RESPUESTA = ("El código de expe es abierto: cualquiera puede verlo, usarlo y mejorarlo." if politicas.CODIGO_URL
+                      else "Estamos preparando la publicación del código de expe.")
+LICENCIA_QUE_ES_TITULO = "Qué es el código abierto"
+LICENCIA_QUE_ES = ("El código son las instrucciones que sigue la computadora para que expe funcione. Cuando el código es "
+                   "abierto, esas instrucciones están a la vista.")
+LICENCIA_GANAS_TITULO = "Qué ganás vos"
+LICENCIA_GANAS = (
+    ("Se puede controlar.", " Una persona que sepa programar puede revisar cómo funciona expe."),
+    ("Se puede mejorar.", " Cualquiera puede avisar un error o proponer un cambio."),
+    ("No depende de una sola persona.", " Si expe deja de funcionar, otras personas pueden continuarlo."),
+    ("Sigue abierto.", " Quien lo cambie y lo ofrezca a otros tiene que compartir sus cambios de la misma forma."),
+)
+LICENCIA_DATOS = "Tus datos no son parte del código: que sea abierto no los publica."
+LICENCIA_GITHUB = "Ver el código en GitHub"
+LICENCIA_TEXTO_TITULO = "El texto de la licencia"
+LICENCIA_TEXTO_ENTRADA = "expe usa la EUPL, la licencia de código abierto de la Unión Europea. Este es su texto oficial en español."
+LICENCIA_OFICIAL = "Ver la licencia en el sitio de la Comisión Europea"
+PAGINA_PRIVACIDAD_TITULO = "Privacidad"
 PAGINA_PRIVACIDAD_DESCRIPCION = ("Qué datos guarda expe, para qué, con quién se comparten, cuánto tiempo quedan y cómo los borrás.")
-PAGINA_PRIVACIDAD_RESPUESTA = ("expe te avisa cuando se mueve un expediente judicial que seguís. Para eso guarda algunos datos. Acá se cuenta cuáles, para qué, "
-                               "con quién se comparten, cuánto tiempo quedan y cómo los borrás.")
 # El aviso de cambios, el mismo en privacidad y en términos.
-CAMBIOS_DE_ESTA_PAGINA = ("Si en algún momento cambiamos algo de esta información, lo actualizaremos en esta página y te "
-                          "avisaremos por el mismo canal donde recibís los avisos antes de que el cambio empiece a regir.")
-# Con la llave del resumen prendida la página suma `LLANO_IA_PRIVACIDAD`, y la fecha es la de esa frase.
-PRIVACIDAD_ACTUALIZADA = ("Última actualización: 28 de noviembre de 2026." if politicas.LLANO_IA_ACTIVO
-                          else "Última actualización: 26 de noviembre de 2026.")
-_PRIVACIDAD_CONTACTO = (f"Para cualquier tema de tus datos personales, escribinos a {direcciones.HOLA.direccion}." if _HAY_HOLA
-                        else "Para cualquier tema de tus datos personales, usá el formulario de Contacto de esta web.")
-_PRIVACIDAD_CORREO_GOOGLE = ((f"ImprovMX y Google, solo si escribís a {direcciones.HOLA.direccion}: ImprovMX reenvía el correo a la casilla del equipo.",)
-                             if _HAY_HOLA else ())
+CAMBIOS_DE_ESTA_PAGINA = "Los cambios se publican en esta página, con la fecha de la última actualización."
+# El día del último cambio de los textos de privacidad y términos.
+PRIVACIDAD_ACTUALIZADA = "Última actualización: 14 de diciembre de 2026."
+_PRIVACIDAD_CONTACTO = (f"Para cualquier tema de tus datos, escribinos a {direcciones.HOLA.direccion}." if _HAY_HOLA
+                        else "Para cualquier tema de tus datos, usá el formulario de Contacto de esta web.")
 _DIAS_HABILES_EN_PALABRAS = {5: "cinco"}[politicas.DIAS_HABILES_RESPUESTA_DATOS]
 # Con la llave prendida, /privacidad y /faqs dicen que el texto de la resolución va a un proveedor de IA
 # cuando la persona aprieta el botón; apagada no hay botón, y la frase no se publica (una página que ofrece lo que el
-# sistema no hace engaña). No afirma nada de lo que guarda el proveedor: «no se guarda» es de expe.
-LLANO_IA_PRIVACIDAD = (f"Anthropic, un proveedor de inteligencia artificial, solo si en una resolución apretás "
-                       f"«{EXPLICACION_BOTON_IA}»: le mandamos el texto de esa resolución para que la explique. "
-                       "No guardamos ni el texto ni la explicación.")
-_LLANO_IA_CON_QUIEN = (LLANO_IA_PRIVACIDAD,) if politicas.LLANO_IA_ACTIVO else ()
+# sistema no hace engaña). «No guardamos» es de expe; lo del entrenamiento es lo que dicen las condiciones comerciales
+# de Anthropic, sección B.
+LLANO_IA_PRIVACIDAD = (f"Si apretás «{EXPLICACION_BOTON_IA}», el texto pasa por Anthropic, que según sus condiciones no lo "
+                       "usa para entrenar sus modelos.")
 PAGINA_PRIVACIDAD_SECCIONES = (
-    ("Quién es responsable de tus datos",
-     ("expe es un proyecto independiente y sin fines de lucro, de una persona física. La identidad y el domicilio de esa persona (no los tuyos) se entregan si la justicia los pide. "
-      + _PRIVACIDAD_CONTACTO,)),
-    ("Qué guardamos y para qué",
-     ("Para poder avisarte:",
-      ("Tu forma de contacto: en Telegram, el número interno de tu chat, que Telegram nos da cuando tocás «Iniciar» (Telegram no nos da tu número de teléfono); "
-       "si te anotás por correo, tu dirección.",
-       "Los números de expediente que seguís y el nombre corto que les pusiste.",
-       "Qué avisos querés recibir, cuándo te anotaste y el texto que aceptaste al anotarte.",
-       "Un registro de los avisos enviados: cuál, cuándo y si llegó."),
-      "De cada expediente guardamos el número, la oficina donde está, su estado, y la fecha y el tipo de cada movimiento. Son los mismos para todas las personas que lo siguen.",
-      "Solo si lo pedís:",
-      ("Si pedís que vigilemos un nombre en los edictos, ese nombre, para avisarte.",
-       "Si abrís una resolución que cita una audiencia, su día y su hora hasta que pase, y los recordatorios que pidas."),
-      "Para cuidar el servicio:",
-      (f"Cuántas consultas hiciste en las últimas horas, para frenar abusos. Se borra solo a las {politicas.HORAS_RETENCION_TOPES} horas.",
-       f"De toda búsqueda en la web, la dirección de red desde la que se hizo, por {politicas.HORAS_REGISTRO_BUSQUEDAS} horas y sin el nombre buscado (salvo unos minutos, si seguís por Telegram)."))),
+    ("De dónde sale la información",
+     ("Los datos de expedientes, edictos y audiencias son públicos y los consultamos en el Poder Judicial.",)),
+    ("Qué información guardamos",
+     (("Tu forma de contacto: el número interno que nos da Telegram (no tu teléfono ni tu usuario) o tu dirección de correo.",
+       "Los números de los expedientes que seguís y el nombre corto que les pusiste.",
+       "Qué avisos querés recibir y el registro de los que te enviamos.",
+       "Los nombres que nos pediste buscar en los edictos, mientras dure la búsqueda.",
+       "Las audiencias que agendaste y los recordatorios que nos solicitaste.",
+       "Datos técnicos de conexión, por un tiempo limitado, para proteger el servicio de abusos."),)),
     ("Qué no guardamos",
-     (("El nombre de las partes ni la carátula del expediente. Para que confirmes que es tu expediente te mostramos "
-       "la carátula, sin guardarla.",
-       "El texto de las resoluciones: cuando abrís un enlace lo traemos del Poder Judicial en ese momento y no queda escrito en ningún lado.",
-       "Lo que escribís en el formulario de contacto: no se guarda en nuestra base, llega por correo.",
-       "Tu número de teléfono ni tu cédula.",
-       "No usamos cookies de seguimiento, publicidad ni herramientas de medición de terceros.",
-       "No armamos listas ni perfiles con los nombres que aparecen en los edictos."),
-      f"Una sola excepción: si una conexión choca con los límites de búsqueda, guardamos cifrado lo que buscó, por {politicas.ATAQUES_DIAS_DE_VIDA} días y para frenar abusos.")),
-    ("Datos de otras personas que pasan por expe",
-     (f"Para poder buscar un nombre en los edictos guardamos las publicaciones de edictos que difunde el Poder Judicial, durante {meses_en_palabras(politicas.MESES_ARCHIVO_EDICTOS)}. "
-      "Son públicas y traen nombres de personas que no usan expe. Las usamos solo para encontrar el nombre que alguien pidió buscar, "
-      "y no se pueden recorrer ni consultar por fuera de esa búsqueda.",)),
-    ("Con quién se comparten",
-     ("No vendemos ni cedemos tus datos. Para funcionar usamos estos servicios, que reciben solo lo necesario:",
-      ("Telegram, por donde llegan los avisos. Telegram ve los mensajes, igual que cualquier conversación en su aplicación.",
-       "Amazon Web Services, donde está nuestro servidor, en São Paulo (Brasil).",
-       *_PRIVACIDAD_CORREO_GOOGLE, *_LLANO_IA_CON_QUIEN),)),
-    ("Cuánto tiempo quedan",
-     (("Mientras sigas usando expe.",
-       f"Si un expediente no tiene movimientos durante {politicas.MESES_INACTIVIDAD} meses, te preguntamos si querés seguirlo. Si no contestás en {politicas.DIAS_HASTA_BAJA} días, te lo preguntamos otra vez, y si tampoco contestás esa en {politicas.DIAS_HASTA_BAJA} días, dejás de recibir "
-       "avisos de ese expediente: queda en tu cuenta como inactivo hasta que lo borres.",
-       "Si mandás /borrar_todo en el bot, se borra en el acto todo lo tuyo: tu cuenta, los expedientes que seguías, los nombres que nos diste y el registro de avisos.",
-       f"Las copias de seguridad del servidor guardan la base completa durante {politicas.DIAS_COPIAS_SEGURIDAD} días. Lo que borrás desaparece de ellas cuando vence ese plazo.",
-       f"Los registros del servidor guardan el número de expediente y se borran a los {politicas.DIAS_REGISTROS_SERVIDOR} días.",
-       "Los datos de cada expediente (número, movimientos) quedan aunque borres tu cuenta, porque no están unidos a vos y pueden ser de otra persona que lo sigue."),)),
-    ("Tus derechos y cómo usarlos",
-     (DERECHOS_LEY_DATOS,
-      ("Borrar todo: mandá /borrar_todo en el bot. Es inmediato.",
-       "Dejar de seguir un expediente: tocá el enlace de baja de cualquier aviso.",
-       f"Saber qué tenemos tuyo, o cualquier otro pedido: escribinos. Te contestamos dentro de los {_DIAS_HABILES_EN_PALABRAS} días hábiles que fija la ley (artículos 14 y 15)."),
-      DERECHOS_RECLAMO_URCDP)),
-    ("Cómo cuidamos tus datos",
-     (("Las páginas que abrís desde un aviso solo las puede ver quien tiene ese enlace exacto, y están marcadas para que los buscadores no las muestren.",
-       "Los avisos no llevan el nombre de las partes, y lo que se ve sin abrirlos (el asunto del correo y la primera línea) no dice qué expediente es. Adentro llevan el nombre corto que vos elegiste o, si no elegiste ninguno, uno que pone expe («Expediente 1»), el número de expediente y el juzgado.",
-       "La conexión con expe va cifrada."),
-      "Cuidá los enlaces de los avisos: si se los reenviás a alguien, esa persona puede abrir la página.")),
+     (("La carátula ni el nombre de las partes.",
+       "El texto de las resoluciones: lo traemos del Poder Judicial cuando lo abrís.",
+       "Tu teléfono ni tu cédula.",
+       "Los mensajes que nos enviás desde el formulario de Contacto: nos llegan por correo y no quedan guardados en expe.",
+       "No usamos cookies de seguimiento ni de publicidad, ni armamos perfiles con los nombres de los edictos."),)),
+    ("Sobre los edictos",
+     (f"Guardamos por {politicas.MESES_ARCHIVO_EDICTOS} meses los edictos diarios que publica el Poder Judicial. Esos edictos "
+      "traen nombres de personas y sociedades, y los usamos para encontrar el nombre que alguien pidió buscar. Es información "
+      "pública, pero en expe no se puede recorrer por fuera de esa búsqueda.",)),
+    ("Cómo cuidamos tu información",
+     (("No vendemos ni cedemos tus datos.",
+       "Proveedores: Telegram, Amazon Web Services, ImprovMX y Google."
+       + (" " + LLANO_IA_PRIVACIDAD if politicas.LLANO_IA_ACTIVO else ""),
+       "Las páginas que abrís desde un aviso solo se ven con ese enlace exacto y no aparecen en buscadores. Si reenviás "
+       "el enlace, quien lo reciba puede abrirlas.",
+       "«Tus expedientes» es una página personal con un enlace que no vence. Quien "
+       "tenga ese enlace ve el nombre, el número y el juzgado de tus expedientes. Podés anularlo cuando quieras, "
+       "generando uno nuevo desde la misma página.",
+       "La notificación que te llega al celular o al correo no dice qué expediente es, para mantener la confidencialidad. "
+       "Eso lo ves al abrir el aviso.",
+       "La conexión entre tu navegador y nuestro servidor está cifrada y es segura."),)),
+    ("Cuánto tiempo quedan tus datos",
+     (("Mientras uses expe. Si borrás todo, se borra en el momento.",
+       f"Si un expediente que seguís pasa {politicas.MESES_INACTIVIDAD} meses sin movimientos, te preguntamos si querés "
+       "seguir recibiendo avisos. Si no nos respondés, te lo volvemos a preguntar. Si tampoco respondés, dejamos de "
+       "avisarte de ese expediente. Queda en tu cuenta hasta que lo borres.",
+       "Si nos pediste buscar un nombre en los edictos, una vez por año te preguntamos si querés seguir buscándolo. Si "
+       "no nos respondés, te lo volvemos a preguntar. Si tampoco respondés, dejamos de buscarlo y borramos la búsqueda.",
+       "Hacemos copias de seguridad de toda la información para no perderla si falla el servidor. Cada copia se borra a "
+       f"los {politicas.DIAS_COPIAS_SEGURIDAD} días, así que lo que borrás desaparece también de las copias en ese plazo.",
+       "El servidor anota, para detectar fallas, qué expediente consultó. Esas anotaciones se borran a los "
+       f"{politicas.DIAS_REGISTROS_SERVIDOR} días.",
+       "Borrar tus datos de expe no borra lo que publica el Poder Judicial."),)),
+    ("Tus derechos",
+     ("La Ley 18.331 te da derecho a saber qué datos tenemos tuyos, a corregirlos, a actualizarlos y a pedir que los "
+      "borremos, sin costo.",
+      ("Borrar todo: en Telegram, /borrar_todo. Por correo, desde el enlace al final de cualquier aviso.",
+       "Dejar de seguir un expediente: el enlace de baja del aviso, o «Dejar de seguir» en «Tus expedientes».",
+       "Cualquier otro pedido: " + (enlace(direcciones.HOLA.direccion, "mailto:" + direcciones.HOLA.direccion)
+                                    if _HAY_HOLA else "el formulario de Contacto de esta web")
+       + f". Contestamos en {_DIAS_HABILES_EN_PALABRAS} días hábiles.",
+       DERECHOS_RECLAMO_URCDP))),
     ("Si esto cambia",
      (CAMBIOS_DE_ESTA_PAGINA,)),
 )
 PAGINA_PRIVACIDAD_FUENTES = (FUENTE_LEY_18331_ART_14, FUENTE_LEY_18331_ART_15)
 # Al final de /privacidad, el enlace a los términos de uso.
-PRIVACIDAD_VER_TERMINOS = "Cómo se usa expe y qué no hace está en los " + enlace("términos de uso", "https://expe.com.uy/terminos") + "."
+PRIVACIDAD_VER_TERMINOS = "Cómo se usa expe está en los " + enlace("términos de uso", "https://expe.com.uy/terminos") + "."
 # Auxiliares de armado: no son textos que nadie emita (`test_no_hay_textos_que_nadie_use`).
-del _PRIVACIDAD_CONTACTO, _PRIVACIDAD_CORREO_GOOGLE, _DIAS_HABILES_EN_PALABRAS, _LLANO_IA_CON_QUIEN
+del _PRIVACIDAD_CONTACTO, _DIAS_HABILES_EN_PALABRAS
 
 # La página /terminos: el texto aprobado, tal cual.
 # Cada sección es (título, bloques). Un bloque es un párrafo (str, que puede llevar
@@ -4412,8 +4185,10 @@ del _PRIVACIDAD_CONTACTO, _PRIVACIDAD_CORREO_GOOGLE, _DIAS_HABILES_EN_PALABRAS, 
 TERMINOS_ENLACE = "Términos de uso"
 PAGINA_TERMINOS_TITULO = "Términos de uso"
 PAGINA_TERMINOS_DESCRIPCION = "Qué podés esperar de expe, qué no hace, cómo se usa bien y qué no está permitido."
-TERMINOS_ACTUALIZADA = "Última actualización: 26 de noviembre de 2026."
-_TERMINOS_ESCRIBINOS = (f"escribinos a {direcciones.HOLA.direccion}" if _HAY_HOLA
+TERMINOS_ACTUALIZADA = "Última actualización: 14 de diciembre de 2026."
+# La misma fecha, para compararla con la del cambio de redacción: la página muestra la más nueva de las dos.
+TERMINOS_ACTUALIZADA_EL = date(2026, 12, 14)
+_TERMINOS_ESCRIBINOS = (f"escribinos a {_CORREO_DE_CONTACTO}" if _HAY_HOLA
                         else "escribinos desde el formulario de Contacto de esta web")
 PAGINA_TERMINOS_RESPUESTA = ("Estos términos dicen qué podés esperar de expe y qué esperamos de vos. Usar expe es aceptarlos. "
                              f"Si algo no se entiende, {_TERMINOS_ESCRIBINOS}.")
@@ -4448,8 +4223,7 @@ def _secciones_terminos(url_codigo, nuevos=False):
             " en su consulta pública, y te avisa cuando aparece algo nuevo. Si el Poder Judicial tarda en cargar un "
             "movimiento, nosotros también nos enteramos tarde."),
            ("Un aviso de expe no es una notificación judicial.",
-            " No reemplaza las notificaciones del juzgado ni cambia los plazos. Los plazos corren según lo que dice la "
-            "ley, no según cuándo te llegó nuestro aviso."),
+            " No reemplaza las notificaciones del juzgado ni cambia los plazos."),
            ("expe no da asesoramiento legal.",
             " Las explicaciones son para ayudarte a entender qué pasó, no para decirte qué hacer. Para decidir algo "
             "sobre tu caso, consultá con un abogado o con la Defensoría."),
@@ -4465,7 +4239,7 @@ def _secciones_terminos(url_codigo, nuevos=False):
         ("Qué no está permitido",
          (("Usar programas o scripts para consultar expe de forma automática.",
            "Intentar saltear los topes, entrar a datos de otras cuentas o atacar el servicio.",
-           "Usar expe para vigilar o perseguir a una persona."),
+           "Usar expe para acosar a una persona."),
           "Si vemos un uso así, podemos frenar las consultas de esa conexión o cerrar la cuenta. Lo que guardamos "
           "cuando detectamos un ataque está explicado en " + enlace("Privacidad", "https://expe.com.uy/privacidad") + ".")),
         ("Gratis y sin publicidad",
@@ -4480,14 +4254,14 @@ def _secciones_terminos(url_codigo, nuevos=False):
           "que vengan de un aviso que no llegó, llegó tarde o se entendió mal.",)),
         ("Tus datos",
          ("Qué guardamos, para qué y cómo lo borrás está en " + enlace("Privacidad", "https://expe.com.uy/privacidad") + ". Podés borrar todo en "
-          "cualquier momento con /borrar_todo en el bot.",)),
+          "cualquier momento: cómo se hace está en Privacidad.",)),
         *codigo,
         ("Si estos términos cambian",
          (CAMBIOS_DE_ESTA_PAGINA,)),
         ("Ley aplicable",
          ("Estos términos se rigen por la ley de Uruguay.",)),
         ("Contacto",
-         ((direcciones.HOLA.direccion if _HAY_HOLA else "El formulario de Contacto de esta web."),)),
+         ((_CORREO_DE_CONTACTO if _HAY_HOLA else "El formulario de Contacto de esta web."),)),
     )
 
 
@@ -4539,28 +4313,27 @@ del _TERMINOS_ESCRIBINOS
 PORTADA_POR_AHORA = ("Por ahora, expe funciona por Telegram. El aviso por "
                      "correo está en preparación.")
 # Con el alta por correo prendida (`ALTA_WEB_ACTIVA`) la portada dice esto en su lugar.
-PORTADA_POR_AHORA_CON_CORREO = "Te avisamos por Telegram o por correo, como prefieras."
+PORTADA_POR_AHORA_CON_CORREO = "Te avisamos por Telegram o por correo electrónico."
 # El título de los puntos es un `<h2>` bajo el `<h1>` del isologo.
 PORTADA_PORQUE = "¿Por qué expe?"
-# Los puntos de la portada: rótulo en negrita y una frase. Los meses salen de la
-# constante del archivo de edictos. El aviso es «automático» porque el worker
-# corre en `politicas.DIAS_WORKER`. Son cuatro: los canales y la accesibilidad
-# están en el paso 2 de «Cómo funciona», y la privacidad en `PORTADA_PRIVACIDAD`
-# debajo de los botones (`PRIVACIDAD_FRASE` sigue en la pregunta frecuente); un
-# punto para cada uno los repetiría. `con_correo` queda por la firma: los dos
-# son iguales.
+# Los puntos de la portada: rótulo en negrita y una frase. La accesibilidad se nombra como objetivo («se construye siguiendo»), nunca como
+# cumplida. «Proyecto abierto» y el código libre se afirman solo con el código publicado (`politicas.CODIGO_URL`). `con_correo` queda por la firma.
 def _portada_puntos(con_correo):
     return (
-        ("Te avisamos solos",
-         f"Miramos por vos si se mueve tu expediente y si aparece en un edicto el nombre que nos pidas, en las "
-         f"publicaciones de los últimos {politicas.MESES_ARCHIVO_PRODUCCION} meses."),
-        ("Cero jerga técnica",
-         "Explicamos el recorrido de los expedientes y los términos de las oficinas judiciales en un lenguaje "
-         "directo y sin vueltas."),
+        ("Te avisamos sin que tengas que entrar a mirar",
+         "Te avisamos cuando se mueve tu expediente y cuando sale un edicto nuevo con el nombre que nos pidas."),
+        ("En lenguaje llano, cero jerga técnica",
+         "Explicamos el recorrido de los expedientes, los términos de las oficinas judiciales, las palabras y las "
+         "resoluciones en un lenguaje llano, directo y sin vueltas."),
         ("Audiencias y calendario",
-         "Cuando abrís una resolución que cita una audiencia con día y hora, te ofrecemos agregarla a tu calendario "
-         "y, si lo pedís, recordártela."),
-        (_CODIGO["punto_titulo"], _CODIGO["punto"]),
+         "Cuando abrís una resolución que cita una audiencia con día y hora, te ofrecemos agregarla a tu calendario y, si lo "
+         "pedís, recordártela."),
+        ("Sin costo y sin rastreo",
+         "No cobramos, no vendemos tu información y no usamos cookies de seguimiento ni de publicidad."),
+        ("Accesible", "La web se construye siguiendo las pautas de accesibilidad WCAG 2.2 nivel AA."),
+        ("Proyecto abierto, independiente y sin fines de lucro",
+         "Con código libre (" + enlace("licencia EUPL", LICENCIA_URL) + ").") if politicas.CODIGO_URL else
+        ("Proyecto independiente y sin fines de lucro", ""),
     )
 
 
@@ -4595,7 +4368,7 @@ PORTADA_PUERTA_EDICTOS = "Buscar un edicto"
 # decreto se muestra tal cual (R3 no existe). El tope va en la pregunta frecuente
 # y no en la portada (`test_el_tope_esta_en_la_pregunta_frecuente_y_no_en_la_portada`).
 PORTADA_ETIQUETA = "Sin costo alguno"
-PORTADA_TITULAR = "Enterate cuando se mueve tu expediente."
+PORTADA_TITULAR = "Enterate cuándo y cómo se mueve tu expediente o edicto judicial."
 PORTADA_BAJADA_EXTRA = "Te explicamos las palabras raras."
 # Sin la segunda mitad, la página que después muestra la carátula y la resolución se lee como si la contradijera
 # («¿de dónde salen?»). Cierto por R1 y R2: la carátula se trae en vivo y el decreto no se persiste.
@@ -4606,9 +4379,12 @@ PORTADA_NAV_COMO = "Cómo funciona"
 # la casilla que se publica es la de `direcciones.py`.
 BARRA_SOBRE = "Sobre expe"
 BARRA_CONTACTO = "Contacto"
+BARRA_ENTRAR = "Entrar"
+BARRA_MI_CUENTA = "Mi cuenta"  # el mismo lugar del menú, ya dentro de la cuenta
+BARRA_MENU_CERRAR = "Cerrar el menú"
 BARRA_MENU = "Menú"  # El nombre del botón ☰ del celular
-PREGUNTA_CONTACTO = "¿Quiénes están detrás de expe y cómo me puedo comunicar?"
-ANCLA_CONTACTO = "quienes-estan-detras-de-expe-y-como-me-puedo-comunicar"  # = `ancla_faq(PREGUNTA_CONTACTO)`; un test lo cruza
+PREGUNTA_CONTACTO = '¿Quiénes están detrás de expe?'
+ANCLA_CONTACTO = "quienes-estan-detras-de-expe"  # = `ancla_faq(PREGUNTA_CONTACTO)`; un test lo cruza
 # El formulario de contacto (`/contacto`).
 CONTACTO_TITULO = "Contacto"
 # Invita, dice que también se pide lo de los datos propios y en qué plazo se contesta, y dice lo que
@@ -4632,22 +4408,22 @@ CONTACTO_E_NOMBRE_LARGO = "Escribí un nombre más corto."
 CONTACTO_E_CORREO_LARGO = "Escribí una dirección de correo más corta."
 CONTACTO_E_CELULAR = "Ese celular no parece correcto. Escribí solo números, espacios, guiones y el signo +."
 CONTACTO_E_COMENTARIO = "Escribí tu comentario."
-CONTACTO_E_COMENTARIO_LARGO = "Escribí un comentario más corto, o mandalo en dos partes."
+CONTACTO_E_COMENTARIO_LARGO = "Escribí un comentario más corto, o envialo en dos partes."
 CONTACTO_E_SUMA_FALTA = "Escribí el resultado de la suma."
 CONTACTO_E_SUMA_MAL = "La suma no da eso. Probá con esta otra."
 CONTACTO_E_SUMA_VENCIDA = "Pasó mucho tiempo desde que abriste esta página. Probá con esta suma."
 CONTACTO_E_SUMA_INVALIDA = "No pudimos comprobar la suma. Probá con esta otra."
-CONTACTO_FRENADA = "No pudimos tomar el mensaje. Revisá los datos y volvé a mandarlo."
+CONTACTO_FRENADA = "No pudimos tomar el mensaje. Revisá los datos y volvé a enviarlo."
 CONTACTO_PT_ESPERA = "Preparando el envío…"
 CONTACTO_PT_ERROR = "No pudimos preparar el envío. Probá de nuevo."
 CONTACTO_PT_SIN_SOPORTE = "Este navegador no puede preparar el envío. Probá con otro."
 CONTACTO_PT_SIN_JS_PREVIO = """\
-Para mandar el mensaje hace falta que el navegador permita JavaScript: antes de enviar hace un cálculo corto.
+Para enviar el mensaje hace falta que el navegador permita JavaScript: antes de enviar hace un cálculo corto.
 
 Permitilo en la configuración del navegador."""
-CONTACTO_PT_SIN_JS = CONTACTO_PT_SIN_JS_PREVIO + " Después volvé a mandar el mensaje."
-CONTACTO_PT_VENCIDA = "Pasó mucho tiempo desde que abriste esta página. Volvé a mandar el mensaje."
-CONTACTO_PT_INVALIDA = "No pudimos preparar el envío. Volvé a mandar el mensaje."
+CONTACTO_PT_SIN_JS = CONTACTO_PT_SIN_JS_PREVIO + " Después volvé a enviar el mensaje."
+CONTACTO_PT_VENCIDA = "Pasó mucho tiempo desde que abriste esta página. Volvé a enviar el mensaje."
+CONTACTO_PT_INVALIDA = "No pudimos preparar el envío. Volvé a enviar el mensaje."
 CONTACTO_TOPE_TITULO = "Ahora no podemos recibir mensajes"
 CONTACTO_TOPE_IP = "Ya recibimos mensajes desde esta conexión hoy. Probá de nuevo mañana."
 CONTACTO_TOPE_DIA = "Hoy recibimos muchos mensajes y no podemos tomar más. Probá de nuevo mañana."
@@ -4666,44 +4442,62 @@ CONTACTO_SIN_CELULAR = "no lo dejó"
 # Las páginas públicas, dentro de las preguntas donde corresponden: pregunta ->
 # endpoint de `paginas_publicas`, en una línea al final de la respuesta.
 FAQ_MAS_DETALLE = {
-    "¿Dónde encuentro el número de expediente (IUE)?": "como_ver_un_expediente",
-    "¿Qué es un edicto judicial y por qué me sirve buscarlo?": "edictos_info",
+    '¿Dónde encuentro el número de expediente (IUE)?': "como_ver_un_expediente",
+    '¿Qué es un edicto y cómo lo busco?': "edictos_info",
 }
 FAQ_MAS_DETALLE_ROTULO = "Más detalle en:"
 PORTADA_NAV_ARIA = "Principal"
 PORTADA_INICIO_ARIA = "expe, inicio"
 SALTAR_AL_CONTENIDO = "Saltar al contenido"
-PORTADA_EJEMPLO_ROTULO = "Ejemplo de aviso"
-PORTADA_EJEMPLO_ALT = "Ejemplo de cómo llega un aviso de expe en Telegram."
-PORTADA_EJEMPLO_ALIAS = "Juicio de la casa"
-PORTADA_EJEMPLO_DECRETO = "El 28/10 el juzgado dictó una resolución."
-PORTADA_EJEMPLO_BOTON = "Ver la resolución"
-PORTADA_EJEMPLO_HORA = "09:41"
+# LA DEMOSTRACIÓN DE LA PORTADA: dos pantallas de teléfono fijas, con datos inventados enteros (R5).
+PORTADA_DEMO_ALT = "Así se ven un aviso, un recordatorio de audiencia y un expediente en expe, con datos inventados."
+PORTADA_DEMO_AVISO_TITULO = "El juzgado escribió algo en un expediente que seguís"
+PORTADA_DEMO_AVISO_BOTON = "Ver movimientos"
+PORTADA_DEMO_JUZGADO = "Juzgado Letrado en lo Civil de 2º turno"
+PORTADA_DEMO_AVISOS = "Los avisos que llegan, uno por vez"
+PORTADA_DEMO_OTRO_AVISO = "Avisos"
+PORTADA_DEMO_PAUSAR = "Pausar"
+PORTADA_DEMO_SEGUIR = "Seguir"
+PORTADA_DEMO_PANTALLA = "El expediente, pantalla completa"
+PORTADA_DEMO_NUMERO = "1-12345/2025"
+PORTADA_DEMO_CARATULA = "PÉREZ, ANA C/ PROPIEDADES HORNERO S.A. Daños y perjuicios."
+PORTADA_DEMO_NUEVO = "Lo último"
+PORTADA_DEMO_RESOLUCION_NUMERO = "4204/26"
+PORTADA_DEMO_NUEVA_FECHA = "05/02/26"
+PORTADA_DEMO_AUDIENCIA = (("Fecha", "jueves 12 de febrero"), ("Horario", "10:00"), ("Lugar", PORTADA_DEMO_JUZGADO))
+PORTADA_DEMO_TEXTO = ("«Del informe del perito, vista a las partes por el término de seis días. Convócase a audiencia complementaria "
+                      "el día 12 de febrero a la hora 10:00, a la que las partes deberán comparecer personalmente, bajo los "
+                      "apercibimientos legales. Notifíquese a domicilio.»")
+PORTADA_DEMO_LLANO = ("El informe del perito ya está en el expediente, y las dos partes tienen seis días para leerlo y decir qué "
+                      "opinan. Además, el 12 de febrero a las 10 hay una audiencia: hay que ir en persona, y faltar puede "
+                      "tener consecuencias en el juicio.")
+# El resto del expediente que recorre el segundo teléfono: lo mismo que la página real, con datos inventados.
+PORTADA_DEMO_ALIAS = "Daños"
+PORTADA_DEMO_UBICACION = "Mesa de giro"
+PORTADA_DEMO_AUDIENCIA_DIA = "jueves 12 de febrero"
+PORTADA_DEMO_AUDIENCIA_CUANDO = f"{PORTADA_DEMO_AUDIENCIA_DIA} a las 10:00"
+PORTADA_DEMO_AUDIENCIA_FRASE = "Esta resolución convoca a una audiencia."
+PORTADA_DEMO_AUDIENCIA_DIRECCION = "Calle Inventada 123, Villa Inventada"
+PORTADA_DEMO_AUDIENCIA_EN_PERSONA = "La resolución dice que tenés que ir en persona."
+PORTADA_DEMO_RECORRIDO = (("08/02/26", ("Mesa de giro",)),
+                          ("05/02/26", ("Despacho", "Mesa de giro")),
+                          ("21/01/26", ("Mesa de giro", "Despacho")),
+                          ("12/12/25", ("Ingreso", "Mesa de giro")))
+PORTADA_DEMO_DIAS_MAS = 21
+PORTADA_DEMO_CONSULTADO = CONSULTADO_AL_PIE.format(fecha="09/02/26", hora="10:00")
 PORTADA_COMO_TITULO = "Cómo funciona"
-PORTADA_CIERRE_TITULO = "Dejá de entrar todos los días a ver si pasó algo."
-PORTADA_PIE_TEXTO = _CODIGO["pie"]
+PORTADA_CIERRE_TITULO = "Enterate de los movimientos de tu expediente o de los edictos, como tu abogado."
 
 
 def portada_pasos(con_correo):
     """Los tres pasos de «Cómo funciona». El correo se nombra solo con el interruptor que lo prende."""
     medios = "Telegram, correo electrónico, vía web" if con_correo else "Telegram, vía web"
-    # La accesibilidad se nombra como objetivo («se construye siguiendo las pautas»), nunca como cumplida. Va
-    # en este paso, que es el de los canales, y no en un punto de «¿Por qué expe?», que lo repetiría.
     return (
-        ("Decinos qué seguir", "El número de tu expediente, o tu nombre si querés saber si salió un edicto."),
-        ("Elegí por dónde", f"{medios} o instalalo en tu celular. La web se construye siguiendo pautas de "
-                            "accesibilidad (WCAG 2.2 nivel AA)."),
+        ("Decinos qué seguir", "El número de tu expediente, o un nombre si querés saber si salió en un edicto."),
+        ("Elegí por dónde", f"{medios} o instalalo en tu celular."),
         ("Te avisamos", "Cuando hay un movimiento, te llega un aviso con lo que pasó y las palabras explicadas."),
     )
 
-
-def portada_ejemplo_aviso():
-    """Las líneas del ejemplo, armadas con el cuerpo real del aviso (`cuerpo_movimiento`) y datos inventados enteros (R5):
-    el alias entre comillas, sin corchetes. Si el aviso cambia, la portada cambia con él. Sin el renglón del número y el
-    juzgado: sumarlo cambia la maqueta del teléfono, y eso se aprueba mirándola, no leyendo."""
-    cuerpo = CUERPO_MOVIMIENTO.format(alias=PORTADA_EJEMPLO_ALIAS, ubicacion="", lista=PORTADA_EJEMPLO_DECRETO,
-                                      limite="", cta="", link="", expediente="")
-    return tuple(linea.strip() for linea in cuerpo.split("\n") if linea.strip())
 
 # El enlace de la cabecera de la portada, a la página que explica los límites:
 # es lo que alguien quiere leer antes de dar sus datos.
@@ -4733,7 +4527,7 @@ ALTA_CAMPO_IUE = "Número de expediente"
 # Lo mismo que dice el bot al pedir el número (`BOT_PEDIR_IUE`), y la salida para quien no tiene ningún papel: el
 # abogado o el juzgado.
 ALTA_AYUDA_IUE = (f"Está en la citación o en el escrito, con este formato: {EJEMPLO_IUE}. A veces el número figura como «IUE». "
-                  "Si no lo tenés, te lo da tu abogado o el juzgado.")
+                  "Si no lo tenés, pedíselo a tu abogado o en el juzgado.")
 # No dice "buscar": la búsqueda va después del mail verificado, y un botón que
 # promete buscar hace que el "no lo encontramos" se lea como una falla nuestra.
 # Debajo, un texto dice qué manda y para qué.
@@ -4741,12 +4535,7 @@ ALTA_BOTON_PEDIR = "Enviar"
 # Debajo del botón: por qué pedimos confirmar antes de buscar, y qué pasa
 # después. Sin cadencia: un aviso por día es el tope de la base, no cada cuánto
 # miramos.
-ALTA_DESPUES_DEL_BOTON = """\
-Te enviaremos un correo para verificar tu dirección, con un enlace para buscar
-el expediente y poder seguirlo.
-
-Después te llega un aviso por día como mucho, y solo los días que se mueva.
-Cada aviso trae un enlace para dejar de recibirlos."""
+ALTA_DESPUES_DEL_BOTON = "Como máximo, un aviso por día."
 
 # El error del correo dice qué falta (`web.alta.error_del_correo` elige cuál).
 ALTA_EMAIL_VACIO = ("Falta la dirección de correo. Escribila entera: tu nombre de usuario, una @ (arroba) y el "
@@ -4781,8 +4570,7 @@ ALTA_NO_RECONOCE = """\
 En el sistema del Poder Judicial podés ver la carátula completa de ese
 expediente y confirmar si es el tuyo.
 
-Si es el tuyo, seguí desde acá. Si te equivocaste de número, cargá otro y te
-mandamos un correo nuevo."""
+Si es el tuyo, seguí desde acá. Si te equivocaste de número, cargá otro."""
 # Vuelve al formulario para cargar otro número; el alta desde esta pantalla usa el
 # mismo `ALTA_CONFIRMAR_BOTON` que la otra.
 ALTA_BOTON_OTRO_NUMERO = "Buscar otro expediente"
@@ -4796,24 +4584,22 @@ ALTA_CONFIRMAR_DESTINO = (
 # `ALTA_CONFIRMAR_BOTON` se guarda LITERAL como opt-in (`web/alta.py`): si se
 # cambia, lo que registramos que la persona aceptó cambia con él.
 ALTA_CONFIRMAR_BOTON = "Sí, avisame de este expediente"
-ALTA_CONFIRMAR_DESPUES = "Al confirmar te mandaremos un correo para verificar que la dirección es tuya."
 # En el paso 1, abajo de los dos botones: donde la persona todavía no sabe si
 # el expediente es el suyo.
 # El nombre del expediente, en el mismo formulario del «sí». Opcional: vacío, va el automático.
 ALTA_ALIAS_ETIQUETA = "¿Cómo lo querés llamar? (opcional)"
 ALTA_ALIAS_AYUDA = "Por ejemplo, «El de la casa». Es el nombre que llevan los avisos. Si lo dejás vacío, le ponemos «Expediente» y un número."
-# Arriba de los días del expediente en la página a la que lleva el enlace del correo: lo que expe muestra de él.
-ALTA_DIAS_TITULO = "Lo último que pasó"
 
 # El tope en la web, sin el número de nadie: para decir «seguís 2 de 3» habría
 # que buscar al usuario por su dirección, y esta pantalla la puede disparar
 # cualquiera con la dirección de otro. Sería un oráculo de qué direcciones están
 # registradas.
 ALTA_TOPE_TITULO = "Ya estás siguiendo el máximo"
+ALTA_TOPE_VER = "Ver tus expedientes"
 ALTA_TOPE = f"""\
 Con este correo ya seguís {politicas.TOPE_EXPEDIENTES} expedientes, que es el máximo. Para sumar otro,
 dejá de seguir uno con el enlace que viene en cualquiera de los avisos que te
-mandamos."""
+enviamos."""
 
 # Cuando algo falla, se dice: un error honesto deja volver a intentar, y una
 # promesa falsa deja a la persona esperando avisos de una suscripción que no existe.
@@ -4833,7 +4619,7 @@ ALTA_FALLO = _alta_fallo(_HAY_HOLA)
 # esperar uno que nunca llega es indistinguible de uno en spam. El pendiente se
 # borra acá, al revés que en `ALTA_FALLO`: el link no llegó a ninguna parte, y una
 # fila viva le bloquearía reintentar hasta que venza, por un fallo nuestro.
-ALTA_NO_SALIO_TITULO = "No pudimos mandarte el correo"
+ALTA_NO_SALIO_TITULO = "No pudimos enviarte el correo"
 ALTA_NO_SALIO = """\
 El pedido no quedó registrado y no te llegará el correo. Es un problema
 técnico de nuestro lado.
@@ -4844,35 +4630,37 @@ Probá de nuevo en unos minutos. También podés usar expe por Telegram."""
 # número y la dirección que ya se escribieron.
 ALTA_NO_SALIO_REINTENTAR = "Probar de nuevo"
 
-ALTA_PEDIDA_TITULO = "Revisá tu correo"
-# La dirección a la vista y la salida: quien la tipeó mal se entera acá y no al
-# vencer el enlace. Cargarla de nuevo funciona, porque el pendiente bloquea la
-# dirección que se escribió, no la correcta.
-ALTA_PEDIDA = f"""\
-Te mandamos un correo a {{email}} para confirmar que la dirección es tuya.
-Todavía no empezamos a buscar el expediente: lo haremos recién cuando
-entres al enlace que te enviamos.
+# La pantalla después de pedir el correo, para las dos altas. El botón reenvía el mismo enlace.
+ALTA_PEDIDA_TITULO = "Correo de confirmación enviado"
+SI_NO_LLEGA ="Si no te llegó, revisá la carpeta de spam."
+ALTA_PEDIDA_A = "Te mandamos el correo a {email}. Si no es tu dirección, volvé atrás y escribila de nuevo."
+ALTA_PEDIDA = f"Revisá tu correo y entrá desde el enlace que te enviamos para confirmar tu pedido.\n\n{SI_NO_LLEGA}"
+# El «enlace nuevo» de quien recibe los avisos solo por correo: no confirma nada, así que no lo dice.
+ENLACE_POR_CORREO = f"Revisá tu correo y entrá desde el enlace que te enviamos.\n\n{SI_NO_LLEGA}"
+# El correo que confirma borrar todo: la misma pantalla, y lo que no se puede dejar de decir.
+BORRAR_PEDIDO_TITULO = ALTA_PEDIDA_TITULO
+BORRAR_PEDIDO = ALTA_PEDIDA
+ALTA_REENVIAR_BOTON = "Volver a enviar correo"
+# La pantalla de «Entrar»: igual haya o no cuenta con ese correo (no se dice cuál).
+ENTRAR_ENVIADO_TITULO = "Te enviamos el correo"
+ENTRAR_ENVIADO = """\
+Revisá tu correo (puede estar en la carpeta de spam) y entrá desde el enlace.
 
-El enlace sirve por {politicas.HORAS_VERIFICACION_ALTA} horas. Si no te llega en unos minutos, fijate en la
-carpeta de spam. Si ves que la dirección de correo está mal escrita, volvé a
-cargarla desde el principio y te mandamos uno nuevo."""
-
-ALTA_YA_PEDIDA_TITULO = "Ya te mandamos un correo de confirmación"
-# El plazo es el que el sistema aplica (de `politicas.py`): el pendiente bloquea
-# la dirección hasta que vence su enlace.
-ALTA_YA_PEDIDA = f"""\
-Ya hay un pedido pendiente de confirmación para esa dirección. Por favor,
-revisá tu correo (incluyendo la carpeta de spam) y entrá desde el enlace que te
-mandamos.
-
-Si no te llegó, podrás pedir uno nuevo recién cuando ese enlace venza,
-{politicas.HORAS_VERIFICACION_ALTA} horas después de haberlo solicitado."""
+Si tu correo no está registrado, no vas a recibir ningún mensaje."""
+ENTRAR_PRIMERA_VEZ = "¿Primera vez? Empezá por"
+ENTRAR_PRIMERA_VEZ_O = "o"
+ALTA_REENVIADO = "Listo, te lo enviamos de nuevo."
+ALTA_REENVIO_PRONTO = (f"Te lo enviamos hace un momento. Esperá {politicas.MINUTOS_ENTRE_REENVIOS} minutos "
+                       "antes de pedirlo otra vez.")
+ALTA_REENVIO_DIA = "Ya te lo enviamos varias veces hoy. Revisá la carpeta de spam o probá mañana."
+ALTA_SIN_PEDIDO_TITULO = "Ese pedido ya no está"
+ALTA_SIN_PEDIDO = "El enlace venció o ya se usó. Si querés seguir, cargá el pedido de nuevo."
 
 # --- El mail de verificación ------------------------------------------------
 # El alta de edictos por web, detrás de `ALTA_WEB_ACTIVA` y `EDICTOS_ACTIVO`. La
 # salida va en la misma pantalla que el alta: quien se da de alta por web no
 # tiene un bot donde preguntar.
-ASUNTO_VERIFICACION_EDICTOS = "Confirmá tu dirección para vigilar edictos"
+ASUNTO_VERIFICACION_EDICTOS = "Confirmá tu dirección para buscar edictos"
 # La misma forma que `CUERPO_VERIFICACION`: quién lo manda, primero (un «alguien
 # pidió» con un enlace tiene forma de phishing). Sin el nombre buscado: el correo
 # puede llegar a una dirección que escribió otra persona (R8); el nombre va
@@ -4882,10 +4670,10 @@ Hola, somos expe.
 
 Te ayudamos a buscar tu nombre (o el que escribiste) en los edictos que publica el Poder Judicial y avisamos por correo si aparece alguno.
 
-Confirmá tu dirección acá:
+Para empezar a recibir nuestros avisos, confirmá tu dirección acá:
 {link}
 
-Si vos no iniciaste la solicitud, ignorá este mensaje.
+Si no lo pediste, ignorá este correo.
 
 Muchas gracias,
 """ + FIRMA_CORREO_RESTO
@@ -4906,22 +4694,22 @@ Necesitamos los apellidos y los nombres, como figuran en la cédula."""
 
 # Esta pantalla es el alta de `/vigilar`. Una palabra por
 # concepto: buscar es la búsqueda de una sola vez, vigilar es lo que queda prendido.
-EDICTOS_WEB_CONFIRMAR_TITULO = "¿Vigilamos este nombre?"
+EDICTOS_WEB_CONFIRMAR_TITULO = "¿Buscamos este nombre?"
 # El nombre a la vista antes de guardar nada frena el error de tipeo: la
 # búsqueda hacia atrás es una por cuenta (R8). Va en su propia línea con una
 # salida para corregirlo; la pregunta va en el título.
 EDICTOS_WEB_CONFIRMAR_RESTO = """\
 {homonimos}
 
-Si lo vigilamos, te vamos a avisar por correo cada vez que aparezca un edicto con
+Si lo buscamos, te vamos a avisar por correo cada vez que aparezca un edicto con
 un nombre que coincida. Cuando quieras podés pedirnos que dejemos, con el
 enlace que va en cada aviso."""
 # La salida va en cada estado: quien confirma tiene que saber cómo parar.
 # El camino de Telegram también, solo para quien recibe los avisos ahí,
 # porque la cuenta de correo es otra y su /vigilar no ve este nombre.
 EDICTOS_WEB_VIGILAR_PARA_DEJAR = (
-    "Para dejar de vigilarlo, volvé a esta página desde el enlace de tu expediente"
-    + ("; si los avisos te llegan por Telegram, también podés escribirle /vigilar al bot."
+    "Para dejar de buscarlo, volvé a esta página desde el enlace de tu expediente"
+    + ("; si los avisos te llegan por Telegram, también podés escribirle /buscar al bot."
        if politicas.BOT_PUBLICO else "."))
 # La confirmación de la cuenta dice por qué canal se avisa (`canal_de_aviso`) y
 # una sola forma de dejar de vigilar. El alta por correo sigue con
@@ -4929,7 +4717,7 @@ EDICTOS_WEB_VIGILAR_PARA_DEJAR = (
 EDICTOS_WEB_CONFIRMAR_CUENTA_RESTO = """\
 {homonimos}
 
-Si lo vigilamos, te vamos a avisar {canal} cada vez que aparezca un edicto con
+Si lo buscamos, te vamos a avisar {canal} cada vez que aparezca un edicto con
 un nombre que coincida. """ + EDICTOS_WEB_VIGILAR_PARA_DEJAR
 EDICTOS_WEB_CONFIRMAR = "{nombre}\n\n" + EDICTOS_WEB_CONFIRMAR_CUENTA_RESTO
 CANAL_TELEGRAM = "por Telegram"
@@ -4950,14 +4738,15 @@ def canal_de_aviso(tipos):
 EDICTOS_WEB_CORREGIR = "El nombre está mal escrito: buscar de nuevo"
 # El mismo rótulo que en Telegram: una sola constante para los dos canales.
 EDICTOS_WEB_CONFIRMAR_BOTON = BOTON_EDICTOS_ACTIVAR
+EDICTOS_WEB_CONFIRMAR_NO = "No, volver"
 # El tope de nombres en la puerta web usa el texto del bot; lo propio es el título.
 EDICTOS_WEB_TOPE_TITULO = "No podemos agregar otro nombre"
 # Lo que el alta hace es vigilar el nombre, no buscarlo una vez.
-EDICTOS_WEB_LISTO_TITULO = "Listo, lo vigilamos"
+EDICTOS_WEB_LISTO_TITULO = "Listo, lo buscamos"
 EDICTOS_WEB_LISTO = """\
-Vigilamos «{nombre}». Cuando terminemos la búsqueda te vamos a escribir a {email}.
+Buscamos «{nombre}». Cuando terminemos la búsqueda te vamos a escribir a {email}.
 
-Cada aviso lleva un enlace para dejar de vigilarlo."""
+Cada aviso lleva un enlace para dejar de buscarlo."""
 
 # --- Cuando un mensaje falla de nuestro lado ---
 # Un mensaje que revienta no puede dejar a la persona sin respuesta. Es general
@@ -4968,10 +4757,10 @@ BOT_ALGO_FALLO = "Algo falló de nuestro lado. Probá de nuevo en un rato."
 # Quien ya sigue un expediente puede vigilar un nombre desde su enlace sin pasar
 # por el correo: el token ya probó el canal. Las preguntas son las del alta web y
 # los avisos los del bot; lo propio es cómo termina cada estado, sin «acá».
-VIGILAR_NOMBRE_TITULO = "Vigilar un nombre en los edictos"
-EDICTOS_WEB_VIGILAR_LISTO_TITULO = "Listo, lo vigilamos"
+VIGILAR_NOMBRE_TITULO = "Buscar un nombre en los edictos"
+EDICTOS_WEB_VIGILAR_LISTO_TITULO = "Listo, lo buscamos"
 EDICTOS_WEB_VIGILAR_LISTO = """\
-Listo, lo vigilamos: {nombre}.
+Listo, lo buscamos: {nombre}.
 
 {busqueda}
 
@@ -4983,10 +4772,9 @@ La búsqueda en las publicaciones {de_la_ventana(politicas.MESES_NOMBRE_EDICTOS)
 # La lista de los nombres que vigila muestra el alias y nunca el nombre (R8):
 # `nombres_vigilados` no devuelve el nombre, para que ninguna pantalla lo muestre
 # por descuido. Los botones son las constantes del bot.
-EDICTOS_WEB_LISTA_TITULO = "Los nombres que vigilás en los edictos"
+EDICTOS_WEB_LISTA_TITULO = "Nombres que buscás"
 EDICTOS_WEB_LISTA = """\
-Te avisamos si alguno de estos nombres aparece en un edicto. Acá los nombramos
-por su alias; el nombre completo lo guardamos sin mostrarlo en esta lista."""
+Te avisamos si alguno de estos nombres aparece en un edicto."""
 # La pregunta del alias es la del bot (`EDICTOS_PREGUNTA_ALIAS`); esto es solo la
 # etiqueta del campo.
 EDICTOS_WEB_ALIAS = "Nombre corto para los avisos"
@@ -5001,10 +4789,10 @@ ASUNTO_VERIFICACION = "Confirmá tu dirección para recibir nuestros avisos"
 CUERPO_VERIFICACION = """\
 Hola, somos expe.
 
-Confirmá tu dirección acá:
+Para empezar a recibir nuestros avisos, confirmá tu dirección acá:
 {link}
 
-Si vos no iniciaste la solicitud, ignorá este mensaje.
+Si no lo pediste, ignorá este correo.
 
 Muchas gracias,
 """ + FIRMA_CORREO_RESTO
@@ -5027,7 +4815,7 @@ VERIFICAR_VENCIDO_TITULO = "Este enlace ya venció"
 VERIFICAR_VENCIDO = f"""\
 Los enlaces de confirmación vencen a las {politicas.HORAS_VERIFICACION_ALTA} horas. Pedí uno nuevo para este
 expediente con el botón de abajo."""
-VERIFICAR_VENCIDO_BOTON = "Mandame un correo nuevo"
+VERIFICAR_VENCIDO_BOTON = "Enviame un correo nuevo"
 
 # Usado o vencido no se distinguen (el pedido se borra al confirmar), así que se
 # dicen juntos, con lo que es cierto en cada caso. Y cómo saber cuál fue, que la
@@ -5037,8 +4825,14 @@ Este enlace ya se usó o venció, y ya no tenemos guardado el pedido original.
 Si ya tocaste «Sí», ya quedó hecho: en tu correo hay uno nuestro con el asunto
 «{ASUNTOS[BIENVENIDA]}».
 
-Si no, volvé a cargar el número de expediente acá abajo y te mandamos un
-correo nuevo para confirmarlo."""
+Si no, volvé a cargar el número de expediente acá abajo."""
+
+# El mismo caso en el pedido de edictos: abajo se pide el nombre y no un número, y confirmar no manda un correo con asunto.
+VERIFICAR_VENCIDO_SIN_DATOS_EDICTOS = """\
+Este enlace ya se usó o venció, y ya no tenemos guardado el pedido original.
+Si ya lo confirmaste, quedó hecho y no tenés que hacer nada más.
+
+Si no, escribí de nuevo el nombre y tu correo acá abajo."""
 
 # Después del clic, lo que puede salir de la búsqueda: el mail ya avisó que no
 # habíamos buscado, así que «no lo encontramos» se lee como resultado. Con el
@@ -5052,7 +4846,28 @@ ALTA_NO_ENCONTRADO_AVISO = ("No encontramos el expediente {iue}. Puede haber un 
                             "en el [sistema del Poder Judicial](https://expedientes.poderjudicial.gub.uy).")
 # La pantalla web del resultado; el bot usa `BOT_ENCONTRADO_TITULO`.
 WEB_ENCONTRADO_TITULO = "Encontramos el expediente"
+WEB_ENCONTRADO_NO_ES = "No es este expediente, volver"
 WEB_FICHA_NUMERO = "Número de expediente"
+WEB_FICHA_CARATULA = "Carátula"
+WEB_FICHA_TIPO = "Tipo de juicio"
+
+
+def caratula_tapada(caratula):
+    """Para reconocer el expediente antes de dar el correo: los nombres de las partes tapados, con las
+    dos primeras letras de cada palabra, y el tipo de juicio cuando la carátula lo trae después de « - ». Entera, recién con el
+    correo verificado. Devuelve (partes, tipo); `tipo` es "" cuando no se puede separar con seguridad."""
+    c = " ".join((caratula or "").split())
+    partes, _, tipo = c.partition(" - ")
+
+    def tapar(palabra):
+        # «c/» se lee «contra»: un lector de pantalla dice «ce barra», y a quien no es abogado no le dice nada.
+        if palabra.lower() == "c/":
+            return "contra"
+        # Los conectores y siglas («S.A.», «de») quedan: no identifican a nadie.
+        if len(palabra) <= 2 or "/" in palabra or "." in palabra:
+            return palabra
+        return palabra[:2] + "···" + ("," if palabra.endswith(",") else "")
+    return " ".join(tapar(p) for p in partes.split()), tipo.strip().rstrip(".")
 WEB_FICHA_JUZGADO = "Juzgado"
 WEB_FICHA_SEDE = "Sede"
 WEB_FICHA_ULTIMO = "Último movimiento"
@@ -5066,12 +4881,10 @@ ALTA_RESERVA_TITULO = "Ese expediente no se puede seguir"
 # verificada serviría para consultar número tras número, que es lo que poner la
 # consulta detrás del correo cierra. El camino es otro pedido, con otro correo.
 ALTA_BUSCAR_OTRO = """\
-Para buscar otro expediente, ingresalo acá abajo y te enviamos un correo nuevo."""
+Para buscar otro expediente, ingresalo acá abajo."""
 # Cuál número no apareció: un dígito de más se ve en un segundo si está escrito.
 ALTA_NUMERO_BUSCADO = "Buscamos el expediente {iue}."
-ALTA_OTRO_NUMERO = """\
-Cargá de nuevo el número de expediente. Te mandaremos otro correo para
-confirmar."""
+ALTA_OTRO_NUMERO = "Cargá de nuevo el número de expediente."
 ALTA_CONSULTAS_TOPE_TITULO = "Ahora no podemos buscar el expediente"
 ALTA_CONSULTAS_TOPE = """\
 En este momento no podemos buscar expedientes porque estamos recibiendo muchas
@@ -5082,7 +4895,7 @@ del correo."""
 ALTA_RP_BOTON_BUSCAR = "Buscar"
 # «Resultado primero» en el alta de expedientes. Dice lo que la persona vino a hacer: «Buscar» se leía como otra cosa
 # («yo quería que me avisen, no buscar»). El correo se pide en la pantalla siguiente.
-ALTA_RP_BOTON_SEGUIR = "Seguir este expediente"
+ALTA_RP_BOTON_SEGUIR = "Buscar expediente"
 # Lo que se anuncia mientras se consulta al PJ, y los títulos de pestaña que
 # distinguen el resultado del error, para que el lector de pantalla oiga la diferencia.
 ALTA_RP_BUSCANDO = "Buscando el expediente. Puede tardar unos segundos."
@@ -5090,15 +4903,8 @@ TITULO_CORREGIR = "Hay que corregir algo"
 EDICTOS_RP_TITULO_HAY = "Encontramos al menos un edicto con este nombre"
 EDICTOS_RP_TITULO_NINGUNO = "No encontramos ese nombre en los edictos"
 EDICTOS_RP_TITULO_INCOMPLETO = "Resultado incompleto de la búsqueda de edictos"
-ALTA_RP_AVISAME_TITULO = "¿Te avisamos cuando se mueva?"
-ALTA_RP_AVISAME_BOTON = "Avisarme"
-# Sin el correo no se escribe lo que se buscó (test); la dirección IP sí, en el
-# registro corto (`politicas.HORAS_REGISTRO_BUSQUEDAS`). Es lo primero que se
-# pregunta quien escribe un número antes de dar su dirección.
-# El mismo dato que antes, dicho como lo que es (una medida de seguridad) y no como una sospecha sobre quien busca.
-ALTA_RP_NADA_GUARDADO = (f"Por seguridad guardamos desde dónde se hizo la búsqueda (la dirección IP) y la hora, durante "
-                         f"{politicas.HORAS_REGISTRO_BUSQUEDAS} horas. Si no dejás tu correo, no guardamos lo que "
-                         f"buscaste. Más en las preguntas frecuentes.")
+ALTA_RP_AVISAME_TITULO = ALTA_LINEA_RP
+ALTA_RP_AVISAME_BOTON = "Enviar"
 # La excepción de Telegram, aparte: sale solo en los dos resultados, adentro de lo de Telegram, para que quien
 # eligió el correo no lea nada de Telegram.
 ALTA_RP_TELEGRAM_GUARDA = "Si seguís por Telegram, guardamos unos minutos lo que buscaste."
@@ -5111,7 +4917,8 @@ Llegaste al límite de búsquedas por nombre, o hay muchas búsquedas en este mo
 
 Cuando se llega a un límite guardamos tu dirección IP y lo que escribiste. Más en las preguntas frecuentes."""
 # La búsqueda de un expediente no guarda lo que se escribió: solo la dirección IP del registro corto.
-ALTA_RP_TOPE_EXPEDIENTE = (f"Llegaste al límite de búsquedas de expedientes, o hay muchas búsquedas en este momento. Probá más tarde, o mañana.\n\n"
+# Los dos topes que la cortan, el de la IP y el global, son por hora: «en una hora» es lo que hay que esperar.
+ALTA_RP_TOPE_EXPEDIENTE = (f"Llegaste al límite de búsquedas de expedientes, o hay muchas búsquedas en este momento. Probá en una hora.\n\n"
                            f"Guardamos tu dirección IP durante {politicas.HORAS_REGISTRO_BUSQUEDAS} horas, pero no el número que escribiste. "
                            f"Más en las preguntas frecuentes.")
 ALTA_RP_PJ_SIN_RESPUESTA = """\
@@ -5148,64 +4955,66 @@ EDICTOS_PT_SIN_JS_PREVIO = """\
 Para buscar por nombre hace falta que el navegador permita JavaScript: antes de buscar hace un cálculo corto.
 
 Permitilo en la configuración del navegador."""
-EDICTOS_PT_SIN_JS = EDICTOS_PT_SIN_JS_PREVIO + """ Después volvé a mandar la búsqueda.
+EDICTOS_PT_SIN_JS = EDICTOS_PT_SIN_JS_PREVIO + """ Después volvé a enviar la búsqueda.
 
 Si lo intentás muchas veces seguidas sin permitirlo, guardamos tu dirección IP y lo que escribiste."""
 EDICTOS_PT_VENCIDA = """\
-Pasó mucho tiempo desde que abriste esta página. Volvé a mandar la búsqueda."""
+Pasó mucho tiempo desde que abriste esta página. Volvé a enviar la búsqueda."""
 EDICTOS_PT_INVALIDA = """\
-No pudimos preparar la búsqueda. Volvé a mandarla."""
+No pudimos preparar la búsqueda. Volvé a enviarla."""
 
 # ---------------------------------------------------------------------------------------------------------------------
+# La misma prueba, en los dos pedidos que mandan un correo. Quien no la puede hacer tiene que saber
+# por qué no salió, para no creer que la página no funciona.
+ALTA_PT_ESPERA = "Preparando el envío…"
+ALTA_PT_ERROR = "No pudimos preparar el envío. Probá de nuevo."
+ALTA_PT_SIN_SOPORTE = "Este navegador no puede preparar el envío. Probá con otro."
+ALTA_PT_SIN_JS_PREVIO = """\
+Para que te enviemos el correo hace falta que el navegador permita JavaScript: antes de enviar hace un cálculo corto.
+
+Permitilo en la configuración del navegador."""
+ALTA_PT_SIN_JS = ALTA_PT_SIN_JS_PREVIO + " Después volvé a enviar el pedido."
+ALTA_PT_VENCIDA = "Pasó mucho tiempo desde que abriste esta página. Volvé a enviar el pedido."
+ALTA_PT_INVALIDA = "No pudimos preparar el envío. Volvé a enviar el pedido."
+
 # Los textos del alta con «resultado primero». Con `ALTA_RESULTADO_PRIMERO` prendido la persona YA VIO el expediente (o el
 # nombre) cuando deja el correo, así que no se le puede decir «todavía no buscamos». Estas variantes `_RP` salen SOLO con la
 # llave prendida (`web/alta.py` elige por `_t`). El correo de edictos sigue SIN el nombre buscado (R8).
 # ---------------------------------------------------------------------------------------------------------------------
-# Dos frases: a dónde se mandó y qué hacer. Los plazos, el spam y la dirección mal escrita no van acá.
-ALTA_PEDIDA_RP = """\
-Te mandamos un correo a {email}.
-
-Tocá el enlace del correo para confirmar tu dirección."""
-ALTA_PEDIDA_EDICTOS_RP = ALTA_PEDIDA_RP
-# La línea chica debajo de las dos frases: qué hacer si el correo no llega. No ofrece reenviar a la misma dirección,
-# porque el pendiente la bloquea hasta que vence el enlace (`ALTA_YA_PEDIDA`); empezar de nuevo con otra dirección sí
-# funciona. Sin horas, igual que las dos frases.
-ALTA_PEDIDA_NO_LLEGA = "¿No te llegó? Fijate en la carpeta de spam. Si la dirección está mal escrita:"
-ALTA_PEDIDA_OTRA_DIRECCION = "Empezar de nuevo con otra dirección"
 CUERPO_VERIFICACION_RP = CUERPO_VERIFICACION  # El mismo correo, con o sin el resultado primero
 # El correo de edictos en la misma forma, sin el nombre buscado (R8).
 CUERPO_VERIFICACION_EDICTOS_RP = CUERPO_VERIFICACION_EDICTOS  # Ídem
 ALTA_RECONOCER_TITULO_RP = "¿Es tu expediente?"
-EDICTOS_WEB_LISTO_TITULO_RP = "Listo, lo vigilamos"
+EDICTOS_WEB_LISTO_TITULO_RP = "Listo, lo buscamos"
 EDICTOS_WEB_LISTO_RP = """\
-Vigilamos «{nombre}». Hasta hoy no apareció. Te escribimos si aparece uno.
+Buscamos «{nombre}». Hasta hoy no apareció. Te escribimos si aparece uno.
 
-Cada aviso lleva un enlace para dejar de vigilarlo."""
+Cada aviso lleva un enlace para dejar de buscarlo."""
 # El mismo «listo» sin las publicaciones de la ventana enteras: ahí no se sabe si apareció.
-EDICTOS_WEB_LISTO_SIN_ARCHIVO_RP = ("Vigilamos «{nombre}».\n\n" + f"Todavía no tenemos las publicaciones {de_la_ventana(politicas.MESES_NOMBRE_EDICTOS)}. "
-                                  "Cuando las tengamos, te escribimos a {email}.\n\nCada aviso lleva un enlace para dejar de vigilarlo.")
+EDICTOS_WEB_LISTO_SIN_ARCHIVO_RP = ("Buscamos «{nombre}».\n\n" + f"Todavía no tenemos las publicaciones {de_la_ventana(politicas.MESES_NOMBRE_EDICTOS)}. "
+                                  "Cuando las tengamos, te escribimos a {email}.\n\nCada aviso lleva un enlace para dejar de buscarlo.")
 # «PRIMERO EL DETALLE»: con un edicto encontrado, confirmar la dirección manda el edicto y NO vigila nada;
 # recién en ese correo y en la página del edicto va la pregunta de si quiere avisos, y sin el «sí» no se vigila. Sin el nombre
 # buscado en ningún correo (R8).
-EDICTOS_DETALLE_PASO_TITULO = "¿Te mandamos el edicto que encontramos?"
-EDICTOS_DETALLE_PASO_BOTON = "Mandarme el edicto"
-EDICTOS_DETALLE_ASUNTO = "Confirmá tu dirección y te mandamos el edicto"
+EDICTOS_DETALLE_PASO_TITULO = "¿Te enviamos el edicto que encontramos?"
+EDICTOS_DETALLE_PASO_BOTON = "Enviarme el edicto"
+EDICTOS_DETALLE_ASUNTO = "Confirmá tu dirección y te enviamos el edicto"
 CUERPO_VERIFICACION_EDICTOS_DETALLE = """\
 Hola, somos expe.
 
-Confirmá tu dirección y te mandamos el edicto que encontramos:
+Confirmá tu dirección y te enviamos el edicto que encontramos:
 {link}
 
-Si vos no iniciaste la solicitud, ignorá este mensaje.
+Si no lo pediste, ignorá este correo.
 
 Muchas gracias,
 """ + FIRMA_CORREO_RESTO
-EDICTOS_DETALLE_CONFIRMAR_TITULO = "Confirmá y te mandamos el edicto"
+EDICTOS_DETALLE_CONFIRMAR_TITULO = "Confirmá y te enviamos el edicto"
 EDICTOS_DETALLE_CONFIRMAR_RESTO = """\
 {homonimos}
 
-Te mandamos por correo el edicto que encontramos. Con esto no vigilamos el nombre: en ese correo podés pedirlo."""
-EDICTOS_DETALLE_CONFIRMAR_BOTON = "Mandame el edicto"
+Te enviamos por correo el edicto que encontramos. Con esto no buscamos el nombre: en ese correo podés pedirlo."""
+EDICTOS_DETALLE_CONFIRMAR_BOTON = "Enviame el edicto"
 EDICTOS_DETALLE_LISTO_TITULO = "Listo, confirmaste tu dirección"
 EDICTOS_DETALLE_LISTO = "En unos minutos te llega un correo a {email} con el edicto que encontramos."
 EDICTOS_DETALLE_SIN_ARCHIVO = (f"Todavía no tenemos las publicaciones {de_la_ventana(politicas.MESES_NOMBRE_EDICTOS)}. "
@@ -5213,7 +5022,7 @@ EDICTOS_DETALLE_SIN_ARCHIVO = (f"Todavía no tenemos las publicaciones {de_la_ve
 EDICTOS_DETALLE_DEMORADO = ("La búsqueda puede demorar: hay otras esperando desde hace horas. "
                             "Cuando la terminemos, te escribimos a {email}.")
 EDICTOS_DETALLE_YA_HECHO = "Ya quedó hecho: el edicto va al correo que confirmaste."
-EDICTOS_DETALLE_YA_VIGILADO_TITULO = "Ese nombre ya lo vigilamos"
+EDICTOS_DETALLE_YA_VIGILADO_TITULO = "Ese nombre ya lo buscamos"
 EDICTOS_DETALLE_YA_VIGILADO = "Te avisamos por correo a {email} cada vez que aparezca un edicto con ese nombre."
 EDICTOS_DETALLE_SIN_CUPO_TITULO = "Ahora no podemos buscar ese nombre"
 EDICTOS_DETALLE_SIN_CUPO = "Ya hiciste las búsquedas que se pueden por ahora. Podés buscar de nuevo desde el {fecha}."
@@ -5221,19 +5030,16 @@ EDICTOS_DETALLE_SIN_CUPO = "Ya hiciste las búsquedas que se pueden por ahora. P
 EDICTOS_OTRO_PREGUNTA = "¿Querés que te avisemos si aparece otro edicto con este nombre?"
 EDICTOS_OTRO_BOTON = "Sí, avisame"
 EDICTOS_OTRO_LISTO = ("Con tu sí, te avisamos por correo cada vez que aparezca un edicto con ese nombre. "
-                      "Cada aviso lleva un enlace para dejar de vigilarlo.")
+                      "Cada aviso lleva un enlace para dejar de buscarlo.")
 # La salida cuando solo se buscó: no hay avisos que apagar, hay un nombre guardado que se puede borrar.
 EDICTOS_CORREO_BORRAR_NOMBRE = "Borrar el nombre que buscaste:"
 CORREO_ENLACE_BORRAR_NOMBRE = "Borrar el nombre que buscaste"
 EDICTOS_BORRAR_BUSCADO_TITULO = "¿Borramos el nombre que buscaste?"
 EDICTOS_BORRAR_BUSCADO = """\
-Si lo borramos, ya no podrás abrir los edictos que te mandamos. Si necesitás guardar alguno, abrilo y descargalo antes."""
+Si lo borramos, ya no podrás abrir los edictos que te enviamos. Si necesitás guardar alguno, abrilo y descargalo antes."""
 EDICTOS_BORRAR_BUSCADO_BOTON = "Sí, borrarlo"
 EDICTOS_BORRADO_BUSCADO_TITULO = "Listo, lo borramos"
 EDICTOS_BORRADO_BUSCADO = "Borramos el nombre que buscaste."
-
-# Debajo de «Avisarme»: qué pasa después, antes de la línea de privacidad.
-ALTA_RP_CORREO_CONFIRMA = "Te mandamos un correo para confirmar la dirección."
 
 ALTA_PJ_SIN_RESPUESTA = """\
 En este momento no logramos comunicarnos con el sistema del Poder Judicial. Por favor, volvé a probar en unos minutos,
@@ -5243,14 +5049,14 @@ desde el mismo enlace del correo."""
 # quien llenó rápido de verdad, o a quien el navegador le completó el campo
 # escondido, tiene que saber que el pedido no salió.
 ALTA_FRENADA = """\
-No pudimos tomar el pedido. Revisá los datos y volvé a mandarlo."""
+No pudimos tomar el pedido. Revisá los datos y volvé a enviarlo."""
 ALTA_TRAMPA_ETIQUETA = "Dejá este campo vacío"
 
 # Los topes globales de mails por hora, sin el número: es nuestro.
-ALTA_MAILS_TOPE_TITULO = "Ahora no podemos mandarte el correo"
+ALTA_MAILS_TOPE_TITULO = "Ahora no podemos enviarte el correo"
 ALTA_MAILS_TOPE = """\
 Estamos recibiendo muchos pedidos juntos. Probá de nuevo en un rato."""
-RENOVACION_TOPE_GLOBAL_TITULO = "Ahora no podemos mandarte un enlace nuevo"
+RENOVACION_TOPE_GLOBAL_TITULO = "Ahora no podemos enviarte un enlace nuevo"
 RENOVACION_TOPE_GLOBAL = """\
 Estamos recibiendo muchos pedidos juntos. Probá de nuevo en un rato con este
 mismo enlace."""
@@ -5267,8 +5073,8 @@ mismo enlace."""
 DIA_RESOLVIO = "Resolución del juzgado."
 # En la página, por fecha y después el número, con plural si hay dos el mismo
 # día. Una sola palabra, «resolución», en todo lo que ve la persona.
-DIA_RESOLVIO_PAGINA_FECHA = "Resolución del {fecha} · nº {numeros}"
-DIA_RESOLVIO_PAGINA_FECHA_VARIOS = "Resoluciones del {fecha} · nº {numeros}"
+DIA_RESOLVIO_PAGINA_FECHA = "Resolución del {fecha} · {numeros}"
+DIA_RESOLVIO_PAGINA_FECHA_VARIOS = "Resoluciones del {fecha} · {numeros}"
 DIA_RESOLVIO_PAGINA_FECHA_SIN_NUMERO = "Resolución del {fecha}"
 
 # La audiencia que un decreto convoca. La fecha es la del decreto, no la de
@@ -5280,15 +5086,9 @@ MESES = fechas.MESES
 DIAS_DE_LA_SEMANA = fechas.DIAS_DE_LA_SEMANA
 AUDIENCIA_ANIO_INFERIDO = " (la resolución no indica el año; tomamos el próximo {dia_mes})"
 AUDIENCIA_MAS_INFO = "Para más información, consultá con tu abogado o en el juzgado."
-AUDIENCIA_CON_HORA = ("Esta resolución convoca a una audiencia el {fecha} a las {hora}{inferido}. Verificá la fecha y la hora en la resolución. "
-                      + AUDIENCIA_MAS_INFO)
-AUDIENCIA_SIN_HORA = "Esta resolución convoca a una audiencia el {fecha}{inferido}. No pudimos leer la hora: fijate en el texto de arriba, y si no figura, consultá en el juzgado."
-# Una resolución que prorroga la audiencia ya tomada la reemplaza, y se dice con
-# las dos fechas y la de la resolución.
-AUDIENCIA_PASADA_CON_HORA = ("La audiencia del {anterior} se pasó al {fecha} a las {hora}{inferido}, según la resolución del {resolucion_fecha}. "
-                             "Verificá la fecha y la hora en la resolución. " + AUDIENCIA_MAS_INFO)
-AUDIENCIA_PASADA_SIN_HORA = ("La audiencia del {anterior} se pasó al {fecha}{inferido}, según la resolución del {resolucion_fecha}. "
-                             "No pudimos leer la hora: fijate en el texto de arriba, y si no figura, consultá en el juzgado.")
+AUDIENCIA_CONVOCA = "Esta resolución convoca a una audiencia:"   # sola lleva dos puntos: debajo van fecha, horario y lugar
+# Una resolución que prorroga la audiencia ya tomada la reemplaza, y se dice con la fecha vieja y la de la resolución.
+AUDIENCIA_PASADA = "La audiencia del {anterior} se pasó a esta fecha, según la resolución del {resolucion_fecha}."
 # El recordatorio (`sender/recordatorios.py`, por el canal del aviso) lleva la
 # fecha de la resolución que la citó, que es lo que la persona verifica, y el
 # enlace. Nunca la IUE, la carátula ni el texto.
@@ -5320,7 +5120,7 @@ def audiencia_recordatorio_asunto(antes, hora):
     if hora is not None and antes != "semana":
         asunto += AUDIENCIA_RECORDATORIO_ASUNTO_A_LAS.format(hora=hora.strftime("%H:%M"))
     return asunto
-AUDIENCIA_CALENDARIO = "Agregá la audiencia a tu calendario"
+AUDIENCIA_CALENDARIO = "O agregala a tu calendario"
 # El `.ics` solo se descarga y Google Calendar web no lo toma. Tres botones iguales en una fila bajo `AUDIENCIA_CALENDARIO`,
 # cortos para que entren en una fila: a la vista solo el servicio; el nombre
 # accesible lleva delante `AUDIENCIA_CALENDARIO_AGREGAR_A` y, en los dos que abren otra pestaña, `AUDIENCIA_PESTANA_NUEVA`,
@@ -5330,13 +5130,14 @@ AUDIENCIA_CALENDARIO_GOOGLE = "Google Calendar"
 AUDIENCIA_CALENDARIO_OUTLOOK = "Outlook"
 AUDIENCIA_CALENDARIO_ICS = "Otros"
 AUDIENCIA_CALENDARIO_ICS_LECTOR = " calendarios (se descarga el evento)"
-AUDIENCIA_CALENDARIO_ICS_NOTA = "Con «Otros» se descarga el evento; abrilo para agregarlo."
 AUDIENCIA_PESTANA_NUEVA = "(se abre en otra pestaña)"
-# El recordatorio se explica con su título y su leyenda, el botón no repite el título, y con avisos guardados la caja dice
-# cuáles en vez de mostrar el formulario vacío.
-AUDIENCIA_AVISOS_TITULO = "Te avisamos antes de la audiencia"
-AUDIENCIA_AVISOS_EXPLICA = "Te mandamos un mensaje {canal} antes de la audiencia. Elegí cuándo:"
-AUDIENCIA_AVISOS_GUARDAR = "Guardar los avisos"
+# Los avisos son una opción: la leyenda de las tres casillas. Cada casilla se guarda al tocarla (`audiencia.js`); «Guardar»
+# es solo para quien no tiene JavaScript.
+AUDIENCIA_AVISOS_TITULO = "Si querés, expe te recuerda la audiencia:"
+AUDIENCIA_AVISOS_GUARDAR = "Guardar"
+AUDIENCIA_AVISO_PUESTO = "Listo, te avisamos {cual}"
+AUDIENCIA_AVISO_SACADO = "Listo, ya no te avisamos {cual}"
+AUDIENCIA_AVISO_NO_SE_GUARDO = "No se pudo guardar. Probá de nuevo."
 AUDIENCIA_ANTES = {"semana": "Una semana antes", "dia": "Un día antes", "hora": "Una hora antes"}
 # La confirmación dice solo que el aviso quedó registrado: «Listo», qué avisos quedaron y, si alguno de los elegidos no
 # llega a tiempo, cuál. Sin más párrafo.
@@ -5346,7 +5147,7 @@ AUDIENCIA_RECORDATORIOS_TARDE_UNO = "El de {cuales} ya no llega a tiempo."
 AUDIENCIA_RECORDATORIOS_TARDE_VARIOS = "Los de {cuales} ya no llegan a tiempo."
 AUDIENCIA_RECORDATORIOS_ERROR_TITULO = "Los avisos de la audiencia"
 AUDIENCIA_RECORDATORIOS_NINGUNO = "No marcaste ningún aviso. Volvé a la resolución para elegir."
-AUDIENCIA_RECORDATORIOS_VENCIDOS = "Ya pasó el momento de los avisos que elegiste, así que no te los podemos mandar. Volvé a la resolución y mirá la fecha."
+AUDIENCIA_RECORDATORIOS_VENCIDOS = "Ya pasó el momento de los avisos que elegiste, así que no te los podemos enviar. Volvé a la resolución y mirá la fecha."
 AUDIENCIAS_VACIO = ("Todavía no encontramos ninguna audiencia en tus expedientes. Las buscamos en las resoluciones que se abren, cuando dicen el día y la hora. "
                     "Si no abriste una resolución, puede haber una audiencia que no encontramos: confirmalo en la consulta del Poder Judicial o en el juzgado.")
 AUDIENCIAS_TITULO = "Audiencias que encontramos:"
@@ -5375,20 +5176,30 @@ def audiencia_avisos_listos(pedidos, tarde=()):
 
 
 def audiencia_frase(aud):
-    """La frase de la audiencia que un decreto convoca. `aud` trae fecha, hora y anio_inferido; nunca IUE ni texto."""
+    """Lo que dice la caja sobre la audiencia que un decreto convoca, sin la fecha ni la hora, que van en sus renglones."""
+    if aud.get("fecha_anterior") is None:
+        return AUDIENCIA_CONVOCA
+    # La prórroga: la fecha vieja va sin año, es la que se deja.
+    return AUDIENCIA_CONVOCA.rstrip(":") + ". " + AUDIENCIA_PASADA.format(anterior=fechas.dia_de_mes(aud["fecha_anterior"]),
+                                                             resolucion_fecha=fechas.corta(aud["decreto_fecha"]))
+
+
+def audiencia_renglones(aud):
+    """Los renglones «Fecha:» y «Horario:» de la caja: `fecha_texto` y `hora_texto`."""
     f = aud["fecha"]
     inferido = AUDIENCIA_ANIO_INFERIDO.format(dia_mes=fechas.dia_de_mes(f)) if aud["anio_inferido"] else ""
-    ant = aud.get("fecha_anterior")
-    if ant is not None:
-        # La prórroga: la fecha vieja, la nueva y la resolución que la pasó. La vieja va sin año: es la que se deja.
-        datos = dict(anterior=fechas.dia_de_mes(ant), fecha=fechas.larga(f), inferido=inferido,
-                     resolucion_fecha=fechas.corta(aud["decreto_fecha"]))
-        if aud["hora"] is None:
-            return AUDIENCIA_PASADA_SIN_HORA.format(**datos)
-        return AUDIENCIA_PASADA_CON_HORA.format(hora=aud["hora"].strftime("%H:%M"), **datos)
-    if aud["hora"] is None:
-        return AUDIENCIA_SIN_HORA.format(fecha=fechas.larga(f), inferido=inferido)
-    return AUDIENCIA_CON_HORA.format(fecha=fechas.larga(f), hora=aud["hora"].strftime("%H:%M"), inferido=inferido)
+    hora = AUDIENCIA_HORA.format(hora=aud["hora"].strftime("%H:%M")) if aud["hora"] is not None else AUDIENCIA_HORA_SIN_LEER
+    return {"fecha_texto": fechas.larga(f) + inferido, "hora_texto": hora}
+
+
+def audiencia_aviso_cambiado(cual, puesto):
+    """Lo que dice la caja al marcar o desmarcar la casilla `cual` de `AUDIENCIA_ANTES`."""
+    frase = AUDIENCIA_AVISO_PUESTO if puesto else AUDIENCIA_AVISO_SACADO
+    return frase.format(cual=_antes_en_frase([cual]))
+
+
+def audiencia_aviso_tarde(cual):
+    return AUDIENCIA_RECORDATORIOS_TARDE_UNO.format(cuales=_antes_en_frase([cual]))
 
 
 # La línea del aviso de movimiento cuando una resolución del aviso cita a una audiencia. Sale de la fecha y la hora
@@ -5515,8 +5326,7 @@ FORMULAS_LLANO = {
         "para ese escrito.",
     "Agréguese y téngase presente":
         "Lo que se presentó quedó agregado al expediente. Todavía no se decidió nada sobre eso.",
-    "Estése a lo dispuesto":
-        "El juzgado se remite a lo que ya resolvió antes sobre lo mismo. No hay una decisión nueva.",
+    "Estése a lo dispuesto": ESTESE_A_LO_DISPUESTO,
     "Vista al Ministerio Público":
         "El juzgado le pasa el expediente al fiscal para que dé su opinión antes de resolver.",
     "Pasen los autos a despacho":
@@ -5595,5 +5405,4 @@ EMOJIS_PERMITIDOS = {
 # «Tocá ⬆ Compartir» nombra el botón tal como se ve en Safari; se declara aparte
 # para no abrirle la puerta a un tono en `EMOJIS_PERMITIDOS`.
 SIMBOLOS_DE_MENU = {
-    "⬆": "el botón Compartir de Safari en iPhone, citado en las instrucciones de instalar",
 }

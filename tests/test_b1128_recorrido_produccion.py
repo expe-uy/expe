@@ -67,7 +67,7 @@ def test_b1130b_el_resultado_llega_con_el_correo_ya_elegido(montar, puerta, arch
     assert 'aria-pressed="true"' not in sin_elegir and '<div id="formulario-correo" class="formulario-correo" hidden>' in sin_elegir
 
 
-@pytest.mark.parametrize("solo,no", [(None, "No, seguir vigilándolo"), (True, "No, no borrarlo")])
+@pytest.mark.parametrize("solo,no", [(None, "No, seguir buscándolo"), (True, "No, no borrarlo")])
 def test_b1130c_la_baja_se_entiende_y_tiene_como_volver(cliente_apagar, solo, no):
     c, repo = cliente_apagar()
     repo.rastreo_edictos_hecho = lambda conn, seg_id: True
@@ -82,4 +82,4 @@ def test_b1130d_la_baja_hecha_no_repite_el_titulo(cliente_apagar):
     c, _ = cliente_apagar()
     html = c.post("/e/tok/apagar").get_data(as_text=True)
     assert "<p>Borramos el nombre.</p>" in html
-    assert html.split("<main", 1)[1].count("dejamos de vigilarlo") == 1, "solo el título"
+    assert html.split("<main", 1)[1].count("dejamos de buscarlo") == 1, "solo el título"

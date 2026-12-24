@@ -71,15 +71,12 @@
 {% endblock %}
 
 <main id="contenido" tabindex="-1">{% block contenido %}{% endblock %}</main>
-{# El pie de la página. El enlace a las preguntas frecuentes queda SOLO en la barra de arriba
-   así que ninguna página lo lleva al pie, `edicto.html` incluida (que no define `faqs_href`). Acá queda el texto del pie
-   y, en las páginas con token, la línea «Página generada…». La portada lo vacía: lleva el suyo. #}
-{% block pie_sitio %}<footer class="pie-sitio">
+{# El pie con los enlaces queda SOLO en la portada. Acá queda la línea «Página generada…» de las páginas que la traen; sin ella no hay pie.
+   La portada reemplaza el bloque entero por el suyo. #}
+{% block pie_sitio %}{% set generada %}{% block pie_generada %}{% endblock %}{% endset %}{% if generada | trim %}<footer class="pie-sitio">
   {# «Página generada el…» va ADENTRO del pie: afuera quedaría entre `</main>` y el pie, sin landmark (axe `region`). #}
-  <span class="pie-sitio__texto">{{ textos.PORTADA_PIE_TEXTO }}</span>
-  {% block pie_generada %}{% endblock %}
-  <span class="pie-sitio__nav"><a href="/privacidad">{{ textos.PRIVACIDAD_ENLACE }}</a> · <a href="/terminos">{{ textos.TERMINOS_ENLACE }}</a></span>
-</footer>{% endblock %}
+  {{ generada }}
+</footer>{% endif %}{% endblock %}
 <script src="{{ estatico('menu.js') }}" defer></script>
 </body>
 </html>

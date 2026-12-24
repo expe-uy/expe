@@ -20,8 +20,9 @@ from tests.test_alta_resultado_primero import BUSCAR, _con_base_compartida
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 AYUDA = "Se abre Telegram. Tocá Iniciar (abajo de todo, o Start si tu Telegram está en inglés) y seguimos ahí."
-PREGUNTA = "¿Por dónde querés los avisos?"
-PAGINAS = [("alta-paso-1", "expediente"), ("alta", "expediente"), ("edictos", "edictos")]
+PREGUNTA = "¿Por dónde querés que te avisemos?"
+# «alta-paso-1» (GET /alta) ya no pregunta el canal: va directo el número; la elección es en el resultado.
+PAGINAS = [("alta", "expediente"), ("edictos", "edictos")]
 
 
 @pytest.fixture
@@ -130,8 +131,9 @@ def test_en_un_navegador_al_elegir_sale_lo_del_elegido_y_nada_mas(monkeypatch, c
     from werkzeug.serving import make_server
 
     from scripts import axe_paginas
-    for llave in ("ALTA_WEB_ACTIVA", "ALTA_RESULTADO_PRIMERO", "BOT_PUBLICO"):
+    for llave in ("ALTA_WEB_ACTIVA", "BOT_PUBLICO"):
         monkeypatch.setattr(politicas, llave, True)
+    monkeypatch.setattr(politicas, "ALTA_RESULTADO_PRIMERO", False)  # con «resultado primero» /alta ya no pregunta el canal
     srv = make_server("127.0.0.1", 0, axe_paginas._montar_alta(monkeypatch), threaded=True)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:

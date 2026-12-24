@@ -11,7 +11,7 @@
   <h1>{{ textos.TITULO_ALTA }}</h1>
 
   {# UNA LÍNEA, y las dos opciones dicen qué pasa si se eligen. #}
-  <p class="entrada">{{ textos.ALTA_LINEA_RP if (resultado_primero and medios is defined and medios.modo != "ambos") else textos.ALTA_LINEA }}</p>
+  <p class="entrada">{{ textos.ALTA_LINEA_RP if resultado_primero else textos.ALTA_LINEA }}</p>
 
   {# El error va dentro de la tarjeta, justo arriba del campo que falló, y el campo se marca (borde) y recibe el foco al volver. Conserva el
      `role="alert"` y el `aria-describedby`. Un error que no es de un campo (el filtro contra programas) sale arriba del primero. El título del error
@@ -55,7 +55,7 @@ cuando el formulario vuelve después de un número que no se encontró, sigue ad
   {% endset %}
   {% else %}
   {% set formulario %}
-  <form method="post" action="/alta" class="ficha alta__form" novalidate>
+  <form method="post" action="/alta" class="ficha alta__form" novalidate data-prueba-de-trabajo>
     {{ error_del("iue") }}
     <div class="campo">
       <label for="iue">{{ textos.ALTA_CAMPO_IUE }}</label>
@@ -81,11 +81,18 @@ cuando el formulario vuelve después de un número que no se encontró, sigue ad
     </div>
     {# La explicación va arriba del botón, no debajo: quien toca «Enviar» ya sabe qué va a pasar #}
     <p class="tenue" id="despues-del-boton">{{ textos.ALTA_DESPUES_DEL_BOTON }}</p>
+    {% include "_prueba_envio.html" %}
     <button type="submit" class="boton-accion" aria-describedby="despues-del-boton">{{ textos.ALTA_BOTON_PEDIR }}</button>
   </form>
+  <script src="{{ estatico('prueba_de_trabajo.js') }}" defer></script>
   {% endset %}
   {% endif %}
+  {# En «resultado primero» la elección de canal se hace una sola vez, después de mostrar el expediente: acá va directo el número. #}
+  {% if resultado_primero %}{{ formulario }}{% else %}
   {% with formulario=formulario, elegir_primero=true, ayuda_telegram=textos.ALTA_AYUDA_TELEGRAM %}{% include "_medios.html" %}{% endwith %}
+  {% endif %}
+
+  <p class="tenue"><a href="/mis-expedientes">{{ textos.MIS_EXPEDIENTES_ENLACE }}</a></p>
 
   {# El tope no va acá: está en la pregunta frecuente de cuántos
      expedientes se pueden seguir. #}

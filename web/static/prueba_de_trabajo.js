@@ -3,9 +3,9 @@
    del servidor, dentro del propio formulario. Nada de afuera, nada que se guarde, ningún pedido: es un cálculo local de uno o dos segundos.
    Sin JavaScript o sin `crypto.subtle` el formulario se manda sin solución y el servidor lo dice con un texto claro. */
 (function () {
-  var form = document.querySelector("form[data-prueba-de-trabajo]");
-  if (!form) { return; }
-  var estado = document.getElementById("estado-busqueda");
+  // Una página puede tener más de un formulario con prueba: cada uno con su desafío, su botón y su renglón de estado.
+  Array.prototype.forEach.call(document.querySelectorAll("form[data-prueba-de-trabajo]"), function (form) {
+  var estado = form.querySelector("[data-pt-estado]") || document.getElementById("estado-busqueda");
   var boton = form.querySelector("button[type=submit]");
   // UN NAVEGADOR QUE NO PUEDE HACER EL CÁLCULO (sin `crypto.subtle`: una página sin HTTPS o un teléfono muy viejo) NO es un navegador sin JavaScript: el
   // servidor le diría «permití JavaScript» y no tendría cómo arreglarlo. Se dice acá, con su propio texto, y no se manda.
@@ -71,5 +71,6 @@
       boton.removeAttribute("aria-disabled");
       estado.textContent = estado.getAttribute("data-error");
     });
+  });
   });
 })();

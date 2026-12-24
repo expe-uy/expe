@@ -92,7 +92,7 @@ PLAZOS = [
     # B473: «los últimos 12 meses» de la portada (T3) es la ventana del archivo y de la búsqueda por nombre de edictos.
     (r"(\d+) meses", {politicas.MESES_INACTIVIDAD, politicas.MESES_ARCHIVO_EDICTOS,
                       politicas.MESES_NOMBRE_EDICTOS}),
-    (r"(\d+) minutos", {politicas.MINUTOS_CONFIRMACION, politicas.MINUTOS_ANTES_DE_LA_AUDIENCIA}),
+    (r"(\d+) minutos", {politicas.MINUTOS_CONFIRMACION, politicas.MINUTOS_ENTRE_REENVIOS}),
 ]
 
 
@@ -137,5 +137,4 @@ def test_los_plazos_de_los_textos_salen_de_politicas():
     """
     assert f"{politicas.TOKEN_VISTA_DIAS} días" in textos.CUERPO_RENOVACION
     assert f"{politicas.TOKEN_VISTA_DIAS} días" in textos.LINK_VENCIDO
-    assert f"{politicas.HORAS_VERIFICACION_ALTA} horas" in textos.ALTA_PEDIDA
     assert f"{politicas.HORAS_VERIFICACION_ALTA} horas" in textos.VERIFICAR_VENCIDO

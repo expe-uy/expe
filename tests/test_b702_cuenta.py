@@ -22,7 +22,7 @@ def test_menos_y_mas_avisos_cambian_el_nivel_con_el_recibo_del_bot(cliente):
     uid, sid = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
     html = http.get(f"/m/{token}").get_data(as_text=True)
-    assert textos.CUENTA_BOTON_MENOS in html and textos.CUENTA_NIVEL_ESTADO_MAS in html
+    assert textos.CUENTA_BOTON_MENOS in html
     r = http.post(f"/m/{token}/nivel", data={"expediente": sid, "nivel": reglas.MENOS})
     assert r.status_code == 200 and _nivel(conn, sid) == reglas.MENOS
     html = r.get_data(as_text=True)
@@ -76,7 +76,9 @@ def test_la_pagina_muestra_las_audiencias_de_todos_los_expedientes(cliente):
     http, conn = cliente
     uid, sid = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
-    assert textos.AUDIENCIAS_VACIO in http.get(f"/m/{token}").get_data(as_text=True)
+    # sin audiencias no hay sección que lo diga.
+    sin = http.get(f"/m/{token}").get_data(as_text=True)
+    assert textos.AUDIENCIAS_VACIO not in sin and textos.CUENTA_AUDIENCIAS_TITULO not in sin
     exp = conn.execute("select expediente_id from suscripciones where id = %s", (sid,)).fetchone()[0]
     dia = date.today() + timedelta(days=20)
     conn.execute("insert into audiencias (expediente_id, fecha, hora, decreto_fecha, uid) values (%s, %s, %s, %s, %s)",

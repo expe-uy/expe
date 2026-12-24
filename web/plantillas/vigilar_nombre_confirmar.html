@@ -18,7 +18,7 @@
      vigilados el aviso los distingue por él. La pregunta es la misma constante
      que el bot; lo propio de la página es la etiqueta del campo, porque
      un párrafo no es una etiqueta. #}
-  <form method="post" action="/v/{{ token }}/vigilar/confirmar" class="ficha alta__form" novalidate>
+  <form method="post" action="/v/{{ token }}/buscar-nombre/confirmar" class="ficha alta__form" novalidate>
     {% if error_alias %}
       <div class="destacado error-campo" id="error-alta" role="alert" tabindex="-1" data-foco>{{ error_alias|parrafos }}</div>
     {% endif %}
@@ -31,6 +31,8 @@
              aria-required="true" maxlength="{{ max_alias }}" spellcheck="false"{% if error_alias %} aria-invalid="true" aria-describedby="error-alta"{% endif %}>
     </div>
     <button type="submit" class="boton-accion">{{ textos.EDICTOS_WEB_CONFIRMAR_BOTON }}</button>
+    {# La salida: quien se equivocó de nombre, o no quiere, vuelve a donde lo escribió sin guardar nada. #}
+    <a class="boton secundario boton-accion" href="/v/{{ token }}/buscar-nombre">{{ textos.EDICTOS_WEB_CONFIRMAR_NO }}</a>
   </form>
   <script src="{{ estatico('foco.js') }}" defer></script>
 {% endblock %}

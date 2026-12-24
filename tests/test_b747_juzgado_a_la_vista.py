@@ -19,8 +19,7 @@ from worker import reglas
 SEDE = {"nombre": "Jdo.Ldo. Ejemplo 2ºT", "direccion": "Calle Inventada 123", "localidad": "Villa Inventada",
         "telefono": "1907 Int. 9901", "mail": "jinventado@poderjudicial.gub.uy",
         "tipo_juzgado": "Juzgado Letrado de Familia", "suprimida": False}
-# B1134: a la vista va el rótulo del juzgado; dónde confirmar va plegado y termina en punto.
-DONDE = textos.AUDIENCIA_DONDE.rstrip(":")
+# B1329: en la caja de la audiencia van «Lugar:», el nombre y la dirección; teléfono y correo quedan en la ficha.
 
 
 @pytest.fixture
@@ -49,24 +48,23 @@ def _resolucion(montar, texto):
 
 
 @pytest.mark.parametrize("texto", [CON_HORA, SIN_HORA])
-def test_la_caja_de_la_audiencia_trae_la_direccion_el_mapa_y_el_telefono(montar, falsas, con_sede, texto):
+def test_la_caja_de_la_audiencia_trae_el_lugar_la_direccion_y_el_mapa_sin_telefono_ni_correo(montar, falsas, con_sede, texto):
     caja = _caja(_resolucion(montar, texto), "audiencia")
     plano = _plano(caja)
-    assert textos.AUDIENCIA_JUZGADO_ROTULO in plano and f"{DONDE}." in plano
-    assert juzgados.nombre_legible(SEDE["nombre"]) in plano
+    assert textos.AUDIENCIA_LUGAR_ROTULO in plano and juzgados.nombre_legible(SEDE["nombre"]) in plano
+    assert 'href="/v/tok#juzgado-datos"' in caja
     assert "Calle Inventada 123, Villa Inventada" in plano
     assert f'href="{juzgados.enlace_mapa("Calle Inventada 123, Villa Inventada")}"' in caja.replace("&amp;", "&")
-    assert 'href="tel:1907"' in caja and "9901" in plano
-    assert "jinventado@poderjudicial.gub.uy" in plano
-    # A dónde ir va antes que el calendario y el recordatorio: es lo que la persona necesita para decidir.
+    assert "tel:" not in caja and "9901" not in plano and "jinventado" not in caja
     if texto is CON_HORA:
         assert caja.index("Calle Inventada 123") < caja.index(textos.AUDIENCIA_CALENDARIO)
 
 
 def test_sin_datos_de_la_sede_la_caja_nombra_el_juzgado_y_no_anuncia_que_falta(montar, falsas, sin_sede):
-    plano = _plano(_caja(_resolucion(montar, CON_HORA), "audiencia"))
-    assert f"{DONDE}." in plano and juzgados.nombre_legible(SEDE["nombre"]) in plano
-    assert "Tel:" not in plano and "mapa" not in plano.lower()
+    caja = _caja(_resolucion(montar, CON_HORA), "audiencia")
+    plano = _plano(caja)
+    assert textos.AUDIENCIA_LUGAR_ROTULO in plano and juzgados.nombre_legible(SEDE["nombre"]) in plano
+    assert "#juzgado-datos" not in caja and "mapa" not in plano.lower()
     assert "No tenemos" not in plano
 
 
@@ -74,13 +72,13 @@ def test_sin_sede_la_caja_no_dice_a_donde_ir(montar, falsas, con_sede):
     cliente, _ = montar(fila(nivel="MAS", sede=None), [mov("Decreto", "3031/2026")], decretos=DECRETOS,
                         decreto_texto=CON_HORA)
     plano = _plano(_caja(cliente.get("/v/tok/decreto/3031/2026").get_data(as_text=True), "audiencia"))
-    assert DONDE not in plano and textos.AUDIENCIA_JUZGADO_ROTULO not in plano
+    assert textos.AUDIENCIA_LUGAR_ROTULO not in plano
     assert "convoca a una audiencia" in plano, "la caja sale igual"
 
 
 def test_una_resolucion_sin_audiencia_no_cambia(montar, falsas, con_sede):
     html = _resolucion(montar, SIN_AUDIENCIA)
-    assert DONDE not in _plano(html)
+    assert textos.AUDIENCIA_LUGAR_ROTULO not in _plano(html)
     assert "juzgado-a-la-vista" not in html
 
 
@@ -90,7 +88,7 @@ def test_la_caja_de_la_audiencia_en_la_pagina_del_expediente_tambien(montar, fal
     if 'class="limite audiencia"' not in html:
         pytest.fail("la página del expediente no trae la caja de la audiencia: el test no prueba nada")
     plano = _plano(_caja(html, "audiencia"))
-    assert f"{DONDE}." in plano and "Calle Inventada 123, Villa Inventada" in plano
+    assert textos.AUDIENCIA_LUGAR_ROTULO in plano and "Calle Inventada 123, Villa Inventada" in plano
 
 
 def _desaparecido(montar):

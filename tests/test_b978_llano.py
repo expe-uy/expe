@@ -17,7 +17,7 @@ EMPLAZAMIENTO = ("Emplácese a la parte demandada para que comparezca a estar a 
 
 
 def test_el_prompt_b959_5_pide_decir_la_consecuencia_que_el_texto_nombra():
-    assert llano_ia.VERSION_PROMPT.startswith(("b959-5", "b959-6", "b959-7", "b959-8", "b959-9", "b959-10", "b959-11", "b959-13"))  # b959-6 y b959-7 conservan lo de b959-5
+    assert llano_ia.VERSION_PROMPT.startswith(("b959-5", "b959-6", "b959-7", "b959-8", "b959-9", "b959-10", "b959-11", "b959-13", "b959-14", "b959-15", "b959-16"))  # b959-6 y b959-7 conservan lo de b959-5
     p = llano_ia.PROMPT
     assert "cuando el texto nombra esa consecuencia, decila" in p
     assert "nunca la cambies por una consecuencia sin nombre" in p
@@ -55,13 +55,16 @@ def test_el_resumen_con_la_frase_del_responsable_pasa_la_verificacion():
 
 # --- (2) las frases de sentido fijo --------------------------------------------------------------------------
 
-ESTESE = "El juzgado dice que sigue valiendo lo que ya se había ordenado."
+# (B1265): la misma versión en la caja, el glosario y la frase fija.
+ESTESE = ("El juzgado se remite a lo que ya había decidido sobre ese tema. Eso sigue valiendo y no hay una decisión "
+          "nueva.")
 SENALAMIENTO = "El juzgado dice que se mantiene la audiencia que ya estaba fijada."
 
 
 def test_las_versiones_validadas():
-    assert textos.llano_fija([textos.LLANO_FIJAS["Estése a lo dispuesto"]]) == ESTESE
-    assert textos.llano_fija([textos.LLANO_FIJAS["Estése al señalamiento de autos"]]) == SENALAMIENTO
+    assert textos.LLANO_FIJAS["Estése a lo dispuesto"] == ESTESE
+    assert textos.LLANO_FIJAS["Estése al señalamiento de autos"] == SENALAMIENTO
+    assert textos.llano_fija([ESTESE]) == ESTESE
     assert set(textos.LLANO_FIJAS) == set(llano_ia.VARIANTES_FIJAS), "las mismas claves en los dos lados (14.4)"
 
 
@@ -75,8 +78,7 @@ def test_las_versiones_validadas():
     ("Estése al señalamiento efectuado a fs. 30.", SENALAMIENTO),
     ("Estése a lo dispuesto y al señalamiento de autos.", None),   # «y al» no es la frase: va al modelo
     ("Estése a lo dispuesto. Estese al señalamiento de autos.",
-     "El juzgado dice que sigue valiendo lo que ya se había ordenado y que se mantiene la audiencia que ya estaba "
-     "fijada."),
+     ESTESE + " " + SENALAMIENTO),
 ])
 def test_una_resolucion_que_solo_trae_frases_fijas_tiene_su_version(texto, esperado):
     assert llano_ia.frase_fija(texto) == esperado
@@ -108,8 +110,8 @@ def test_una_resolucion_con_mas_que_la_frase_va_al_modelo_con_las_versiones_en_e
     llano_ia.explicar(texto, m)
     assert m.pedidos == [llano_ia.PROMPT + texto]
     # El prompt lee las versiones del mismo lugar que la caja (14.4).
-    for frase, clausula in textos.LLANO_FIJAS.items():
-        assert f"«{frase}» es que {clausula}" in m.pedidos[0]
+    for frase, version in textos.LLANO_FIJAS.items():
+        assert f"«{frase}» se explica así: {version}" in m.pedidos[0]
 
 
 def test_la_pagina_muestra_la_version_fija(montar, con_modelo):
@@ -129,7 +131,7 @@ SIGLA_INVENTADA = "Solicítese informe al QRX sobre la situación del hogar, en 
 
 
 def test_b959_6_deja_la_sigla_que_no_esta_en_la_lista():
-    assert llano_ia.VERSION_PROMPT.startswith(("b959-6", "b959-7", "b959-8", "b959-9", "b959-10", "b959-11", "b959-13"))  # b959-7 conserva lo de b959-6
+    assert llano_ia.VERSION_PROMPT.startswith(("b959-6", "b959-7", "b959-8", "b959-9", "b959-10", "b959-11", "b959-13", "b959-14", "b959-15", "b959-16"))  # b959-7 conserva lo de b959-6
     assert "QRX" not in dict(llano_ia.SIGLAS) and "QRX" not in llano_ia.SIGLAS_DE_GIROS
     p = llano_ia.PROMPT
     assert ("Una sigla que no está en esa lista se deja como está escrita: no la expliques, no adivines qué quiere "

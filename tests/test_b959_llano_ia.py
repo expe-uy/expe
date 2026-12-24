@@ -189,7 +189,7 @@ def test_el_prompt_pide_traducir_la_jerga_y_ser_breve():
 
 def test_el_prompt_b959_3_pide_tercera_persona_no_queda_clara_y_nada_de_tramites():
     """Lo de b959-3 sigue en b959-4 (B970)."""
-    assert llano_ia.VERSION_PROMPT.startswith(("b959-4", "b959-5", "b959-6", "b959-7", "b959-8", "b959-9", "b959-10", "b959-11", "b959-13"))  # B978: b959-5 a b959-7 conservan lo de b959-4
+    assert llano_ia.VERSION_PROMPT.startswith(("b959-4", "b959-5", "b959-6", "b959-7", "b959-8", "b959-9", "b959-10", "b959-11", "b959-13", "b959-14", "b959-15", "b959-16"))  # B978: b959-5 a b959-7 conservan lo de b959-4
     p = llano_ia.PROMPT
     assert "tercera persona" in p and "nunca le hables a ella" in p and "«ustedes»" in p
     assert "tuteando" not in p and "Escribile a la persona" not in p, "b959-2 pedía hablarle a la persona"
@@ -406,7 +406,7 @@ def test_abrir_la_pagina_no_llama_al_modelo(montar, con_modelo):
     assert 'name="numero" value="3031/2026"' in html
 
 
-def test_el_boton_pone_en_llano_debajo_de_la_cita_y_saca_la_caja(montar, con_modelo):
+def test_el_boton_pone_en_llano_arriba_de_la_cita_y_saca_la_caja(montar, con_modelo):
     m = con_modelo(Modelo())
     # Con una fórmula de la caja («Cumplido archívese»): sin ella la caja no aparece nunca y el test no prueba nada.
     cliente, _ = montar(fila(), decretos=DECRETOS, decreto_texto=CORTA + " Cumplido archívese.")
@@ -417,7 +417,7 @@ def test_el_boton_pone_en_llano_debajo_de_la_cita_y_saca_la_caja(montar, con_mod
     assert textos.LLANO_IA_TITULO not in antes
     html = _plano(cliente.post("/v/tok/explicacion", data={"numero": "3031/2026"}).get_data(as_text=True))
     assert len(m.pedidos) == 1
-    assert html.index('class="resolucion"') < html.index(textos.LLANO_IA_TITULO) < html.index(RESUMEN)
+    assert html.index(textos.LLANO_IA_TITULO) < html.index(RESUMEN) < html.index('class="resolucion"')
     # B967 (el responsable 22:54): sin la nota «Si algo no coincide con el texto de arriba, vale lo que dice el juzgado».
     assert not hasattr(textos, "LLANO_IA_NOTA") and "vale lo que dice el juzgado" not in html
     assert textos.FORMULAS_LLANO_ENCABEZADO not in html and textos.FORMULAS_LLANO_NOTA not in html

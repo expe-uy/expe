@@ -244,6 +244,12 @@ def _destacada(ficha):
     return (ficha["nivel"] == ALTA or ficha.get("destacar")) and ficha["clave"] not in SIN_ENFASIS
 
 
+def numero_para_leer(numero):
+    """El número de una resolución como se escribe en pantalla: sin el punto final que a veces trae el dato del Poder
+    Judicial, que se leía «Resolución: 59/2026.» antes de la fecha. Para mostrar; el que se pide al Poder Judicial no se toca."""
+    return (numero or "").strip().rstrip(". ")
+
+
 def _armar_dia(fecha, movs, clave_actual=None):
     decretos = [m["decreto"].strip() for m in movs if _es_decreto(m)]
     fichas = [(m, clasificar(m["tipo"])) for m in movs]
@@ -335,6 +341,21 @@ def explicaciones_del_aviso(nombres, ya_explicadas=frozenset()):
     return salida
 
 
+def explicacion_en_la_frase(explicacion):
+    """Lo que va entre paréntesis después del nombre de la oficina en la línea de ubicación del aviso, o None si la
+    explicación no entra ahí y va en su propio renglón («Nombre: explicación»).
+
+    Entra la que empieza con «Es …», que dice qué es el lugar: va su primera oración sin el «Es» y sin el punto
+    («Oficina actuaria (la oficina administrativa del juzgado)»). Lo que sigue a esa oración queda en la página. Las
+    demás («El juzgado escribió…», «Por el nombre, probablemente…», «Un oficio es…») no se leen bien entre paréntesis."""
+    texto = " ".join((explicacion or "").split())
+    if not texto.startswith("Es "):
+        return None
+    primera = re.split(r"(?<=\.)\s", texto, maxsplit=1)[0].rstrip(".").strip()
+    resto = primera[3:].strip()
+    return resto or None
+
+
 def claves_explicadas_en_el_correo(dia, sin_titulo=False):
     """Las claves de las oficinas cuyo detalle `render_mail` ya escribe ese día, con la misma definición de renglones
     (`_renglones_aviso`): la línea de ubicación no las repite."""
@@ -402,7 +423,7 @@ def _titulo_pagina(dia):
         # Por fecha y después el número: la historia se ordena por fecha, y
         # una tarjeta que encabezara con otra cosa obligaría a leer el cuerpo
         # para ubicarla en el tiempo.
-        numeros = [n for n in dia.decretos if n]
+        numeros = [numero_para_leer(n) for n in dia.decretos if n]
         fecha = fechas.corta(dia.fecha)
         if not numeros:
             return textos.DIA_RESOLVIO_PAGINA_FECHA_SIN_NUMERO.format(fecha=fecha)

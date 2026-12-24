@@ -19,7 +19,8 @@ Las condiciones para mandar el texto de una resolución a un modelo (R3), y el p
    numerados se verifica punto por punto (`armar`): el que no pasa, o falta, se dice en su lugar y no tira abajo los
    demás.
    Antes, `claridad` mira el largo de las oraciones; si falla, se pide una sola vez más diciendo qué falló, y la
-   veracidad corre al final sobre lo que se va a mostrar.
+   veracidad corre al final sobre lo que se va a mostrar. Un punto que la veracidad descarta se vuelve a pedir
+   solo (`_reintentar_puntos`).
 10. El prompt es una constante versionada (`PROMPT`, `VERSION_PROMPT`): cada versión se revisa con muestras antes de
    usarse; la revisión legal puede venir después y no frena.
 
@@ -28,6 +29,7 @@ Nunca lanza hacia la página: `explicar` devuelve un `Resultado` con su estado.
 import logging
 import os
 import re
+import time
 import unicodedata
 from dataclasses import dataclass
 
@@ -52,6 +54,11 @@ LARGO_ERROR = 300
 # El largo que un resumen de una resolución corta puede tener sin descartarse: cuatro oraciones de 25 palabras.
 PISO_PALABRAS = 100
 TOPE_SEGUNDOS = 25       # lo que la persona espera con la página cargando; pasado eso, la página sigue sin resumen
+# Un punto descartado se vuelve a pedir solo, hasta `REINTENTOS_POR_PUNTO` veces y con un tope por resolución
+# (el costo). No se empieza un reintento pasados `TOPE_SEGUNDOS`: con lo que puede durar ese pedido, queda dentro de
+# los 60 s en que gunicorn corta.
+REINTENTOS_POR_PUNTO = 3
+REINTENTOS_POR_RESOLUCION = 6
 
 # Condición 9, la mitad que evita el caso: con menos palabras que esto no se le pide nada al modelo («Agréguese.
 # Cúmplase.» no tiene más para explicar que el glosario, y un modelo con una línea inventa o se queja).
@@ -65,8 +72,12 @@ _MARCAS = re.compile(r"\b(RESUELVO|RESUELVE|SE RESUELVE|FALLO|FALLA|DISPONGO|SE 
 NO_SE_ENTIENDE = "NO_SE_ENTIENDE"
 # Cada regla del prompt responde a una forma de fallar del modelo:
 # - no agrega de quién es algo: una condición de salud que el texto nombra sin decir de quién no se le atribuye a una parte;
-# - dice «lo que se acaba de resolver», explica «apelar» y ETEC y sigue los puntos numerados.
-VERSION_PROMPT = "b959-13 (08/12/2026)"
+# - dice «lo que se acaba de resolver», explica «apelar» y ETEC y sigue los puntos numerados;
+# - cada frase fija va con su versión validada entera, la misma de la caja y del glosario.
+VERSION_PROMPT = "b959-16 (13/12/2026)"
+# La b959-16 es la b959-15 y las fechas y las horas copiadas como están escritas.
+# La b959-15 es la b959-14 y, si la resolución nombra un artículo del glosario junto al CGP, su versión en llano
+# aprobada (`prompt_de`).
 # Además:
 # - tercera persona siempre (quien lee puede ser cualquiera de las partes) y nada de cómo se hace un trámite, que es
 #   donde inventa; lo que no se entiende se dice con `NO_QUEDA_CLARA` en vez de adivinarlo, y solo para una parte
@@ -122,7 +133,7 @@ _RELLENO_FIJAS = frozenset("a y fs fjs f foja fojas notifiquese".split())
 
 def _lista_de_fijas():
     import textos
-    return "; ".join(f"«{frase}» es que {textos.LLANO_FIJAS[frase]}" for frase in VARIANTES_FIJAS) + "."
+    return " ".join(f"«{frase}» se explica así: {textos.LLANO_FIJAS[frase]}" for frase in VARIANTES_FIJAS)
 
 
 def frase_fija(texto):
@@ -171,6 +182,8 @@ llano del Río de la Plata.
 Reglas:
 - Decí solo lo que el texto dice. No agregues plazos, fechas, números, efectos, derechos ni consecuencias que el texto \
 no nombre. Si el texto da un número de hojas o una fecha, podés repetirlo tal cual.
+- Las fechas y las horas se copian tal como están escritas en la resolución («2/2/2027», «9:30»): no pases el mes a \
+letras ni la hora a palabras, y no les agregues el día de la semana.
 - No expliques cómo se hace un trámite (cómo se notifica, cómo se publica, quién lo lleva, dónde) ni qué va a hacer el \
 juzgado después: solo lo que el texto ordena. Si el texto nombra la forma de un trámite y no sabés decirla en palabras \
 de todos los días sin agregar nada, decí que el juzgado ordena ese trámite y no lo describas.
@@ -221,8 +234,74 @@ El juzgado toma nota de lo que se le informó y deja que las partes lo vean en p
 El juzgado acepta el cambio de abogado: el nuevo reemplaza al anterior, y al anterior se le avisa en su domicilio. \
 También anota el nuevo domicilio electrónico para las notificaciones, que reemplaza al que había.
 
-La resolución:
 """
+_COLA_DEL_PROMPT = "La resolución:\n"
+PROMPT = PROMPT + _COLA_DEL_PROMPT
+
+# Los artículos del CGP que una resolución nombra como fórmula («la representación del 44 del CGP») y no
+# explica. El prompt prohíbe agregar efectos que el texto no nombre, así que sin esto el modelo no tiene qué decir; con
+# esto explica desde la versión en llano aprobada del glosario, no desde lo que recuerda. Entra al prompt solo el artículo
+# que la resolución nombra, y solo si lo nombra junto al CGP: «art. 44» suelto puede ser de otra ley (el CNA tiene uno).
+ARCHIVO_ARTICULOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "datos", "lenguaje", "articulos_cgp.txt")
+# «art.», «arts.», «artículo(s)», o «del»/«el» pegado al número. Una entrada sin numeral («[44]») cuenta sin numeral o
+# con el 1 («44.1»): su versión en llano es la del numeral 1. Una entrada con numeral («[44.4]») cuenta solo con ese
+# numeral. Así «44.4» trae la del 44.4 y nunca la del 44, que dice otra cosa.
+_ART_ANTES = r"(?:\barts?\b\.?|\barticulos?\b|\bdel\b|\bel\b|\by\b|,)\s*"
+_DEL_CGP = r"(?:\s*(?:y|,)\s*\d+(?:\.\d+)?)*\s*(?:\bdel\b|\bdel codigo\b|,)?\s*(?:c\.?\s?g\.?\s?p\b\.?|codigo general del proceso)"
+
+
+def articulos_del_glosario(ruta=None):
+    """{número: versión en llano} del glosario de artículos. Un archivo que falta o una entrada sin «llano:» no
+    agregan nada: el prompt queda como sin glosario, que es lo de antes."""
+    entradas, actual = {}, None
+    try:
+        with open(ruta or ARCHIVO_ARTICULOS, encoding="utf-8") as f:
+            renglones = f.read().splitlines()
+    except FileNotFoundError:
+        log.warning("llano: no está el glosario de artículos")
+        return {}
+    for r in renglones:
+        r = r.strip()
+        m = re.fullmatch(r"\[(\d+(?:\.\d+)?)\]", r)
+        if m:
+            actual = m.group(1)
+        elif actual and r.startswith("llano:"):
+            entradas[actual] = r[len("llano:"):].strip()
+    return entradas
+
+
+def _orden_articulo(numero):
+    """«44» antes que «44.4», y «44.4» antes que «45»."""
+    return tuple(int(parte) for parte in numero.split("."))
+
+
+def articulos_citados(texto, glosario=None):
+    """[(número, versión en llano)] de los artículos del glosario que el texto nombra junto al CGP, en orden de número.
+    Una entrada sin numeral cuenta sin numeral o con el numeral 1; con otro numeral («44.4») cuenta solo la entrada de
+    ese numeral, si está. Lee el texto en memoria y no lo guarda (R2)."""
+    glosario = articulos_del_glosario() if glosario is None else glosario
+    n = _normal(texto or "")
+    citados = []
+    for numero in sorted(glosario, key=_orden_articulo):
+        # El número, con lo que lo nombra antes, y el CGP después (pasando por otros números de la misma lista:
+        # «arts. 43 y 44 del CGP»).
+        cual = re.escape(numero) if "." in numero else numero + r"(?:\.1)?"
+        if re.search(_ART_ANTES + r"(?:\d+(?:\.\d+)?\s*(?:y|,)\s*)*" + cual + r"(?!\.?\d)" + _DEL_CGP, n):
+            citados.append((numero, glosario[numero]))
+    return citados
+
+
+def prompt_de(parte, glosario=None):
+    """El prompt entero para esta parte resolutiva: el de siempre y, si nombra artículos del glosario, su versión en
+    llano antes de la resolución."""
+    citados = articulos_citados(parte, glosario)
+    if not citados:
+        return PROMPT + parte
+    lista = " ".join(f"Artículo {n} del CGP: {llano}" for n, llano in citados)
+    return (PROMPT[:-len(_COLA_DEL_PROMPT)]
+            + "La resolución nombra artículos del CGP. Cuando los nombra sin explicarlos, decí lo que significan con "
+            + "estas palabras, que son las únicas que podés usar para eso, y no agregues nada sobre el artículo que no "
+            + f"esté acá. {lista}\n\n" + _COLA_DEL_PROMPT + parte)
 
 # Los estados de un pedido. Solo OK y NO_SE_ENTIENDE muestran algo; el resto deja la página como estaba.
 OK, NO_ENTENDIBLE, SIN_PEDIDO, DESCARTADO, FALLO = "ok", "no_se_entiende", "sin_pedido", "descartado", "fallo"
@@ -240,6 +319,20 @@ class Resultado:
     entrada: int = 0         # tokens, para medir el costo
     salida: int = 0
     sin_explicar: int = 0    # en un resumen por puntos, cuántos quedaron dichos como no explicados
+    cuenta: str = ""         # en FALLO, si la API rechazó por la cuenta (`CREDITO`, `CLAVE`, `LIMITE`); lo mira el vigía
+
+
+# Las fallas de la API que no son de un pedido sino de la cuenta: se repiten en todos hasta que alguien la arregla, y
+# por eso el vigía le avisa al operador. Cualquier otra falla (red, 5xx, un 400 por otra cosa) queda en "".
+CREDITO, CLAVE, LIMITE = "credito", "clave", "limite"
+
+
+def falla_de_cuenta(error):
+    """`CREDITO`, `CLAVE`, `LIMITE` o "" para un `ErrorAPI`. El crédito llega como 400 `invalid_request_error`, así que
+    se reconoce por el mensaje y no por el estado."""
+    if "credit balance is too low" in (error.mensaje or "").lower():
+        return CREDITO
+    return {401: CLAVE, 429: LIMITE}.get(error.estado, "")
 
 
 def habilitado(entorno=None):
@@ -479,11 +572,17 @@ def _tramos(texto):
     return [re.findall(r"\w+", t) for t in re.split(r"[.,;:()«»!?¿¡]+", _normal(texto))]
 
 
+# Las palabras del juzgado que el resumen traduce y nombran la misma cosa: «su letrado patrocinante» en el texto y «su
+# abogado» en el resumen tienen el mismo dueño.
+_MISMA_COSA = {"letrado": "abogado", "letrada": "abogada"}
+
+
 def _raiz(palabra):
     m = _SENSIBLE.match(palabra)
     if m:
         return m.group(1)
-    return palabra[:-1] if len(palabra) > 3 and palabra.endswith("s") else palabra
+    raiz = palabra[:-1] if len(palabra) > 3 and palabra.endswith("s") else palabra
+    return _MISMA_COSA.get(raiz, raiz)
 
 
 def _rol(tramo, i):
@@ -626,6 +725,35 @@ def agrega_de_mas(ns, no):
     return ""
 
 
+# La red por si el modelo igual escribe una fecha numérica con el mes en letras, o le agrega «horas» a una hora.
+# Solo vale para lo que el texto ya dice: la fecha tiene que coincidir en día, mes y (si se dice) año.
+_FECHA_NUMERICA = re.compile(r"(?<![\d/.-])(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})(?![\d/-])")
+_NOMBRES_DE_MES = {"enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
+                   "setiembre": 9, "septiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12}
+_FECHA_CON_MES = re.compile(r"\b(\d{1,2})(?:ro\b|[°º])? de (" + "|".join(_NOMBRES_DE_MES) +
+                            r")\b(?: (?:de|del) (\d{4})\b)?")
+_HORA_CON_HORAS = re.compile(r"\b(\d{1,2}[:.]\d{2}) (?:horas|hs)\b")
+
+
+def _como_en_el_texto(resumen_normal, original_normal):
+    """El resumen normalizado con cada fecha en letras que el texto dice en número vuelta a número, y sin el «horas»
+    de una hora que el texto dice."""
+    fechas = [(int(d), int(m), int(a) + (2000 if len(a) == 2 else 0))
+              for d, _, m, a in _FECHA_NUMERICA.findall(original_normal)]
+
+    def fecha(x):
+        dia, mes, anio = int(x[1]), _NOMBRES_DE_MES[x[2]], x[3]
+        for d, m, a in fechas:
+            if (d, m) == (dia, mes) and (not anio or int(anio) == a):
+                return f"{d}/{m}/{a}" if anio else f"{d}/{m}"
+        return x[0]
+
+    def hora(x):
+        return x[1] if re.search(rf"(?<!\d){re.escape(x[1])}(?!\d)", original_normal) else x[0]
+
+    return _HORA_CON_HORAS.sub(hora, _FECHA_CON_MES.sub(fecha, resumen_normal))
+
+
 def verificar(salida, original):
     """El motivo para descartar la salida, o "" si se puede mostrar (condiciones 8 y 9). Lee los dos textos en memoria."""
     s = (salida or "").strip()
@@ -637,6 +765,7 @@ def verificar(salida, original):
     if _SEGUNDA_PERSONA.search(ns):
         return "le habla a quien lee"
     palabras_o = {_SINONIMOS.get(w, w) for w in _palabras(no)}
+    ns = _como_en_el_texto(ns, no)
     if not _cantidades(ns, todas=False) <= _cantidades(no, todas=True):
         return "numero que el texto no dice"
     for w in _palabras(ns):
@@ -748,10 +877,59 @@ OTRA_VEZ_ORACION_LARGA = ("Una versión anterior tuvo una oración de más de {t
                           "las mismas reglas y con cada oración de {tope} palabras o menos.")
 
 
-def claridad(salida):
-    """El motivo de claridad que pide un reintento, o "" si la salida lo pasa. Nunca descarta: lo decide `explicar`."""
+def claridad(salida, aprobadas=()):
+    """El motivo de claridad que pide un reintento, o "" si la salida lo pasa. Nunca descarta: lo decide `explicar`.
+    Las versiones en llano aprobadas que la salida copia (`aprobadas`) no cuentan: la del 44 tiene una oración de más
+    de `claridad.MAX_PALABRAS`, y el reintento le pediría al modelo que la reescriba, y la frase está aprobada palabra por palabra."""
     import claridad as cl
-    return "oracion larga" if cl.oraciones_largas((salida or "").strip()) else ""
+    s = (salida or "").strip()
+    for frase in aprobadas:
+        s = s.replace(frase, " ")
+    return "oracion larga" if cl.oraciones_largas(s.strip()) else ""
+
+
+OTRA_VEZ_EL_PUNTO = ("Una versión anterior del punto {k} no sirvió, por esto: «{motivo}». Escribí solo el punto {k}, "
+                     "en un renglón que empiece con «{k}. », con las mismas reglas y sin eso.")
+# Lo que se le dice al modelo en lugar de un motivo que solo se entiende leyendo el código.
+_MOTIVO_AL_MODELO = {"vacia": "faltaba ese punto"}
+
+
+def _reintentar_puntos(salida, parte, pedido, cliente, aprobadas, empezo):
+    """(salida, tokens de entrada, tokens de salida) con cada punto que no pasa `verificar` pedido de nuevo, solo ese,
+    hasta que una versión pase. La que no pasa nunca reemplaza a nada. Con una numeración que no se puede seguir, no hay
+    punto que pedir y queda como está. Se loguea el número y el motivo, nunca una letra (R2)."""
+    n = puntos_del_texto(parte)
+    antes, puntos = _por_puntos(salida)
+    numeros = [k for k, _ in puntos]
+    if not n or not puntos or numeros != sorted(set(numeros)) or numeros[0] < 1 or numeros[-1] > n:
+        return salida, 0, 0
+    dichos, ent, sal, quedan, cambio = dict(puntos), 0, 0, REINTENTOS_POR_RESOLUCION, False
+    for k in range(1, n + 1):
+        motivo = verificar(dichos.get(k, ""), parte)
+        for _ in range(REINTENTOS_POR_PUNTO):
+            if not motivo or not quedan or time.monotonic() - empezo >= TOPE_SEGUNDOS:
+                break
+            log.info("llano: reintento del punto %d (%s)", k, motivo)
+            quedan -= 1
+            otra = _pedir(cliente, pedido + "\n\n" +
+                          OTRA_VEZ_EL_PUNTO.format(k=k, motivo=_MOTIVO_AL_MODELO.get(motivo, motivo)))
+            if isinstance(otra, Resultado):     # la API no contestó: no se insiste
+                quedan = 0
+                break
+            s2, e2, o2, p2 = otra
+            ent, sal = ent + e2, sal + o2
+            nuevo = dict(_por_puntos((s2 or "").strip())[1]).get(k, "")
+            if p2 == "max_tokens" or not nuevo:
+                continue
+            motivo = verificar(nuevo, parte) or claridad(nuevo, aprobadas)
+            if not motivo:
+                dichos[k], cambio = nuevo, True
+        if motivo:
+            log.info("llano: punto %d sin explicar (%s)", k, motivo)
+    if not cambio:
+        return salida, ent, sal
+    renglones = [antes] if antes else []
+    return "\n".join(renglones + [f"{k}. {dichos[k]}" for k in sorted(dichos)]), ent, sal
 
 
 def aviso_de_reintento(motivo):
@@ -845,7 +1023,9 @@ def explicar(texto, cliente):
     if parte is None:
         log.info("llano: sin pedido (texto corto o largo sin marca)")
         return Resultado(SIN_PEDIDO, motivo="sin parte resolutiva separable")
-    primera = _pedir(cliente, PROMPT + parte)
+    pedido = prompt_de(parte)
+    empezo = time.monotonic()
+    primera = _pedir(cliente, pedido)
     if isinstance(primera, Resultado):
         return primera
     salida, ent, sal, parada = primera
@@ -859,23 +1039,32 @@ def explicar(texto, cliente):
     # Primero la claridad. Si falla, un solo reintento con lo que falló dicho al modelo. La veracidad va al
     # final y sobre lo que se va a mostrar: el reintento si pasó la claridad, es veraz y no deja más puntos sin
     # explicar que la primera; si no, la primera.
-    texto, sin_explicar, motivo = armar(salida, parte)
-    falla = claridad(salida)
+    aprobadas = [llano for _, llano in articulos_citados(parte)]
+    elegida = salida
+    falla = claridad(salida, aprobadas)
     if falla:
         log.info("llano: reintento por claridad (%s)", falla)
-        otra = _pedir(cliente, PROMPT + parte + "\n\n" + aviso_de_reintento(falla))
+        otra = _pedir(cliente, pedido + "\n\n" + aviso_de_reintento(falla))
         if not isinstance(otra, Resultado):
             s2, e2, o2, p2 = otra
             ent, sal = ent + e2, sal + o2
             s2 = (s2 or "").strip()
-            if p2 != "max_tokens" and s2 != NO_SE_ENTIENDE and not claridad(s2):
-                texto2, sin2, motivo2 = armar(s2, parte)
-                if not motivo2 and (motivo or sin2 <= sin_explicar):
+            # El reintento que perdió una versión aprobada que la primera traía entera la reescribió: no sirve.
+            enteras = all(f in s2 for f in aprobadas if f in salida)
+            if p2 != "max_tokens" and s2 != NO_SE_ENTIENDE and enteras and not claridad(s2, aprobadas):
+                _, sin1, motivo1 = armar(salida, parte)
+                _, sin2, motivo2 = armar(s2, parte)
+                if not motivo2 and (motivo1 or sin2 <= sin1):
                     log.info("llano: el reintento pasó la claridad")
-                    return _mostrable(texto2, sin2, ent, sal)
-                log.info("llano: el reintento no sirve (%s), queda la primera", motivo2 or "mas puntos sin explicar")
+                    elegida = s2
+                else:
+                    log.info("llano: el reintento no sirve (%s), queda la primera", motivo2 or "mas puntos sin explicar")
             else:
                 log.info("llano: el reintento no pasó, queda la primera")
+    elegida, e3, o3 = _reintentar_puntos(elegida, parte, pedido, cliente, aprobadas, empezo)
+    ent, sal = ent + e3, sal + o3
+    # La veracidad corre al final, sobre lo que se va a mostrar.
+    texto, sin_explicar, motivo = armar(elegida, parte)
     if motivo:
         log.info("llano: descartado (%s)", motivo)
         return Resultado(DESCARTADO, motivo=motivo, entrada=ent, salida=sal)
@@ -895,7 +1084,7 @@ def _pedir(cliente, prompt):
     except ErrorAPI as e:
         # El tipo y el mensaje de la API, que `_error_de_la_api` ya limpió de la clave y del texto.
         log.warning("llano: la API contestó con error: %s", e)
-        return Resultado(FALLO, motivo=str(e))
+        return Resultado(FALLO, motivo=str(e), cuenta=falla_de_cuenta(e))
     except Exception as e:
         # Solo la clase: el mensaje de otra excepción (de `requests`, por ejemplo) puede traer la URL o el cuerpo.
         log.warning("llano: el modelo no contestó: %s", type(e).__name__)

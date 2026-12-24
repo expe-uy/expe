@@ -2,8 +2,7 @@
 
 - El calendario: «Agregá la audiencia a tu calendario» y tres botones IGUALES en una fila, «Google Calendar», «Outlook» y
   «Otros»; el nombre accesible dice «Agregar a…» (y «se abre en otra pestaña» en los dos que la abren), oculto a la vista.
-- Los avisos: «Te avisamos antes de la audiencia», una línea que dice por qué canal, y el botón «Guardar los avisos». Con
-  avisos guardados, la caja dice cuáles en vez del formulario.
+- Los avisos, cambiados por B1329 (13/12/2026): una opción con tres casillas que se ven siempre, con lo guardado.
 - La confirmación: «Listo», los avisos que quedaron, cuál ya no llega a tiempo, y «Volver al expediente». Nada más.
 
 El envío no cambia: `recordar` recibe lo mismo que antes (el control de la fila). Datos inventados enteros (R5)."""
@@ -56,40 +55,14 @@ def test_los_tres_botones_del_calendario_son_iguales_cortos_y_dicen_que_hacen_al
                                                "Agregar a Outlook (se abre en otra pestaña)",
                                                "Agregar a Otros calendarios (se descarga el evento)"]
     visible = _visible(caja)
-    assert textos.AUDIENCIA_CALENDARIO == "Agregá la audiencia a tu calendario" and textos.AUDIENCIA_CALENDARIO in visible
-    assert textos.AUDIENCIA_CALENDARIO_ICS_NOTA in visible and "Agregar a" not in visible
+    assert textos.AUDIENCIA_CALENDARIO == "O agregala a tu calendario" and textos.AUDIENCIA_CALENDARIO in visible
+    assert "se descarga el evento; abrilo" not in caja and "Agregar a" not in visible
 
 
 def test_la_fila_de_botones_se_parte_sola_y_no_va_en_columna():
     css = _base_css.leer(pathlib.Path(__file__).resolve().parents[1] / "web/plantillas/base.html")
     regla = re.search(r"\.audiencia__calendarios \{([^}]*)\}", css).group(1)
     assert "flex-direction: row" in regla and "flex-wrap: wrap" in regla and "column" not in regla
-
-
-@pytest.mark.parametrize("ruta", RUTAS)
-def test_los_avisos_se_explican_con_el_canal_y_el_boton_no_repite_el_titulo(montar, falsas, ruta):
-    caja = _caja(_cliente(montar), ruta)
-    plano = _plano(caja)
-    assert "Te avisamos antes de la audiencia" in plano
-    assert "<legend>Te mandamos un mensaje por Telegram antes de la audiencia. Elegí cuándo:</legend>" in caja
-    assert '<button type="submit" class="boton-accion secundario">Guardar los avisos</button>' in caja
-    assert "Recordármela" not in plano
-
-
-def test_sin_cuenta_conocida_no_inventa_el_canal(montar, falsas):
-    cliente, _ = montar(fila(nivel="MAS"), [mov("Decreto", "3031/2026")], decretos=DECRETOS, decreto_texto=CON_HORA)
-    assert "Te mandamos un mensaje por el medio que elegiste al empezar antes" in _plano(_caja(cliente, RUTAS[0]))
-
-
-@pytest.mark.parametrize("ruta", RUTAS)
-def test_con_avisos_guardados_la_caja_dice_cuales_en_vez_del_formulario(montar, falsas, ruta):
-    cliente = _cliente(montar)
-    _caja(cliente, ruta)  # Abre la página: la audiencia queda guardada
-    cliente.post(f"/v/tok/audiencia/{UID}/recordar", data={"antes": ["dia", "semana"]})
-    caja = _caja(cliente, ruta)
-    assert "Te vamos a avisar una semana antes y un día antes de la audiencia." in _plano(caja)
-    assert "/recordar" not in caja and "<fieldset" not in caja
-    assert "Te avisamos antes de la audiencia" in _plano(caja), "el título sigue: la persona sabe de qué es la línea"
 
 
 def test_la_confirmacion_es_listo_los_avisos_y_volver_nada_mas(montar, falsas):

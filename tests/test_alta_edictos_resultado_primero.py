@@ -116,7 +116,7 @@ def test_el_resultado_dice_solo_hay_o_no_hay_y_NO_el_detalle_ni_el_texto_ni_la_i
     assert "publicado el" not in plano and not re.search(r"edicto \d+", plano) and not re.search(r"aparece en \d+ edicto", plano)
     assert fechas.corta(fecha) not in cuerpo and "sucesión" not in plano
     assert "buscamos «ana inventado ejemplo»." in plano, "el nombre, en texto común y no en el chip"
-    assert plano.index("encontramos al menos un edicto") < plano.index("¿te mandamos el edicto que encontramos?")
+    assert plano.index("encontramos al menos un edicto") < plano.index("¿te enviamos el edicto que encontramos?")
     # el aviso, antes de cualquier resultado
     # B653: en UNA línea, arriba del resultado
     assert plano.index("puede ser otra persona con el mismo nombre: buscamos por nombre, no por cédula.") < plano.index("encontramos al menos un edicto")
@@ -125,7 +125,7 @@ def test_el_resultado_dice_solo_hay_o_no_hay_y_NO_el_detalle_ni_el_texto_ni_la_i
     # el paso siguiente es el correo, hacia el alta de siempre, con el nombre oculto
     assert 'action="/edictos/alta"' in cuerpo and f'name="apellidos" value="{APELLIDOS}"' in cuerpo
     # B1123 («primero el detalle»): con un edicto encontrado se ofrece mandarlo, no vigilar
-    assert ">Mandarme el edicto<" in cuerpo and "¿Te mandamos el edicto que encontramos?" in cuerpo and 'name="hay" value="1"' in cuerpo
+    assert ">Enviarme el edicto<" in cuerpo and "¿Te enviamos el edicto que encontramos?" in cuerpo and 'name="hay" value="1"' in cuerpo
 
 
 def test_si_no_deja_el_correo_NO_SE_GUARDA_NADA_de_lo_buscado(montar, puerta, archivo_con, caplog):
@@ -189,7 +189,7 @@ def test_B516_sin_coincidencias_el_formulario_conserva_su_titulo_de_hoy(montar, 
     archivo_con(OTRA, completa=True)
     cliente, *_ = montar()
     cuerpo = cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True)
-    assert "¿Te avisamos si aparece más adelante?" in cuerpo and "¿Te mandamos el detalle" not in cuerpo   # B653
+    assert "¿Te avisamos si aparece más adelante?" in cuerpo and "¿Te enviamos el detalle" not in cuerpo   # B653
 
 
 def test_sin_resultado_con_la_ventana_completa_dice_que_no_aparece(montar, puerta, archivo_con):
@@ -415,13 +415,13 @@ def test_B577_una_prueba_vencida_se_dice_y_el_formulario_trae_una_nueva(montar, 
     assert nuevo and nuevo != viejo
 
 
-def test_B577_el_formulario_trae_el_desafio_el_estado_de_espera_y_el_aviso_sin_javascript(montar, puerta, monkeypatch):
+def test_B577_el_formulario_trae_el_desafio_y_el_estado_de_espera_sin_aviso_por_adelantado(montar, puerta, monkeypatch):
     cliente, repo, *_ = montar()
     _con_base_compartida(repo, monkeypatch)
     a = cliente.get("/edictos/alta").get_data(as_text=True)
     b = cliente.get("/edictos/alta").get_data(as_text=True)
     assert "data-prueba-de-trabajo" in a and 'name="solucion"' in a and "/static/prueba_de_trabajo.js" in a
-    assert 'role="status"' in a and 'id="estado-busqueda"' in a and "<noscript>" in a
+    assert 'role="status"' in a and 'id="estado-busqueda"' in a and "<noscript>" not in a
     d1 = a.split('name="desafio" value="')[1].split('"')[0]
     d2 = b.split('name="desafio" value="')[1].split('"')[0]
     assert d1.startswith("v1.") and d1 != d2
@@ -473,7 +473,7 @@ def test_B577_el_paso_siguiente_lleva_al_bot_sin_el_nombre_en_ninguna_direccion(
         for dato in (APELLIDOS.split()[0].lower(), "ana", "999-99999"):
             assert dato not in e.lower(), f"{dato!r} en la dirección {e}"
     plano = _plano(cuerpo)
-    assert "se abre telegram. tocá iniciar (abajo de todo, o start si tu telegram está en inglés) y seguimos ahí." in plano   # B653 rehecha: una sola línea de ayuda; el porqué de no mandar el nombre en el enlace va en las preguntas frecuentes
+    assert "se abre telegram. tocá iniciar (abajo de todo, o start si tu telegram está en inglés) y seguimos ahí." in plano   # B653 rehecha: una sola línea de ayuda; el porqué de no enviar el nombre en el enlace va en las preguntas frecuentes
 
 
 def test_B577_sin_coincidencias_el_paso_siguiente_es_el_de_siempre(montar, puerta, archivo_con, monkeypatch):

@@ -59,7 +59,7 @@ def test_los_espacios_son_los_de_una_escala_de_8_16_24_32_y_48():
 
 def test_el_boton_es_el_unico_de_la_web_y_no_se_redefine_en_las_pantallas_del_alta():
     """B653 REHECHA y B765 (el responsable, bandeja 25/11/2026 13:17): el botón de 42 px, esquinas de 8 px y letra de 16 px vive UNA vez, en `button, .boton` de la hoja general, y `.pantalla-paso` no lo toca (ni una regla de botón propia ni una píldora)."""
-    assert "--radio-chico: 0.5rem" in BASE and "--btn-alto: 2.625rem" in BASE
+    assert "--radio-chico: 0.5rem" in BASE and "--btn-alto: 2.75rem" in BASE
     sin_comentarios = re.sub(r"/\*.*?\*/", "", B653, flags=re.S)
     assert ".boton-accion" not in sin_comentarios and "button" not in sin_comentarios, "ningún estilo de botón propio dentro de `.pantalla-paso`"
     assert "999" not in B653 and "pastilla" not in B653, "ninguna píldora"
@@ -133,7 +133,7 @@ def test_el_resultado_es_una_sola_ficha_con_tres_datos_y_el_numero_sin_codigo(mo
     assert "<code" not in cuerpo
     main = cuerpo[cuerpo.index("<main"):cuerpo.index("</main>")]
     assert "ficha--compacta" not in main and 'class="iue"' not in main, "el número ya no va en una ficha ámbar ni en letra fija"
-    assert "¿Te avisamos cuando se mueva?" in cuerpo
+    assert "Te avisamos cada vez que se mueva el expediente en el Juzgado." in cuerpo and "¿Te avisamos" not in cuerpo
 
 
 # --- el resultado de edictos ----------------------------------------------------------------------------------------------------

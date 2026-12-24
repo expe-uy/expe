@@ -201,15 +201,15 @@ _PARA_VOLVER = {
     "menos": ("recibir menos avisos de un expediente", "menos"),
     "borrar": ("borrar todo", "borrar_todo"),
     PIDIENDO_IUE: ("seguir un expediente", "alta"),
-    EDICTOS_APELLIDOS: ("activar el seguimiento de edictos", "vigilar"),
-    EDICTOS_NOMBRES: ("activar el seguimiento de edictos", "vigilar"),
-    EDICTOS_ALIAS: ("activar el seguimiento de edictos", "vigilar"),
-    EDICTOS_CONFIRMAR: ("activar el seguimiento de edictos", "vigilar"),
-    EDICTOS_APAGAR: ("apagar el seguimiento de edictos", "vigilar"),
+    EDICTOS_APELLIDOS: ("activar el seguimiento de edictos", "buscar"),
+    EDICTOS_NOMBRES: ("activar el seguimiento de edictos", "buscar"),
+    EDICTOS_ALIAS: ("activar el seguimiento de edictos", "buscar"),
+    EDICTOS_CONFIRMAR: ("activar el seguimiento de edictos", "buscar"),
+    EDICTOS_APAGAR: ("apagar el seguimiento de edictos", "buscar"),
     # El cambio de alias vuelve a `/vigilar`, igual que el resto de la ficha
     # es desde donde se llega a este paso.
-    NOMBRE_ALIAS: ("cambiar el nombre corto de un nombre que vigilás", "vigilar"),
-    EDICTOS_SOBRE_BUSQUEDA: ("activar el seguimiento de edictos", "vigilar"),
+    NOMBRE_ALIAS: ("cambiar el nombre corto de un nombre que vigilás", "buscar"),
+    EDICTOS_SOBRE_BUSQUEDA: ("activar el seguimiento de edictos", "buscar"),
     EDICTOS_CUAL: ("hacer algo con los edictos", "edictos"),
 }
 # Los tres pasos que comparten las dos entradas: con `modo` en "buscar", lo que
@@ -389,10 +389,21 @@ def pregunta_vencida(estado, marca):
     sello = estado.get("actualizado_at")
     if sello is None or not marca or marca != str(int(sello.timestamp())):
         return None
-    if pregunta_vigente(estado):
+    return alta_vencida(estado)
+
+
+def alta_vencida(estado):
+    """El comando con que volver a empezar, si la pregunta guardada es de alta y
+    venció; None si sigue abierta o si no es de alta.
+
+    Lo usan el botón (con su marca, en `pregunta_vencida`) y el «sí» escrito:
+    sin esto, un «sí» escrito pasado el plazo contestaba «no tenés nada
+    pendiente», que la persona lee como que su respuesta se perdió.
+    """
+    if estado.get("actualizado_at") is None or pregunta_vigente(estado):
         return None
     if estado.get("eligiendo") == EDICTOS_CONFIRMAR:
-        return "/buscar_edictos" if edictos_modo(estado) == "buscar" else "/vigilar"
+        return "/buscar_edictos" if edictos_modo(estado) == "buscar" else "/buscar"
     if estado.get("iue_pendiente") or estado.get("eligiendo") == RECONOCE:
         return "/alta"
     return None
@@ -561,10 +572,11 @@ def _expedientes_que_borra(alias):
     """La línea de los expedientes, en una sola viñeta y sin repetir la palabra.
 
     El alias automático ya empieza con «Expediente», y la persona puede elegir
-    uno que también: «El expediente Expediente 1» no. Con alguno así, ese va
-    solo y los demás llevan su «el expediente» cada uno.
+    uno que también, con su artículo o sin él: «El expediente Expediente 1» y
+    «El expediente El expediente de Juan» no. Con alguno así, ese va solo y los
+    demás llevan su «el expediente» cada uno.
     """
-    repite = [bool(re.match(r"expedientes?\b", a, re.IGNORECASE)) for a in alias]
+    repite = [bool(re.match(r"(?:(?:el|los)\s+)?expedientes?\b", a, re.IGNORECASE)) for a in alias]
     if not any(repite):
         return marcado.armar(
             textos.BOT_BORRAR_ITEM_EXPEDIENTE if len(alias) == 1
@@ -832,22 +844,12 @@ def listar_decretos(conn, repo, sus, enlace=None, refrescar_pj=None):
     hay_mas = len(filas) > tope
     filas = filas[:tope]
 
-    # En un bloque monoespaciado, con el número alineado a la derecha.
-    # Con tipografía proporcional las columnas no arrancan parejas y
-    # las líneas terminan en cualquier lado; `pre` es lo único que en Telegram
-    # da columnas.
-    # El ancho sale de esta lista, no de una constante: un expediente con
-    # decretos de cinco dígitos tiene que seguir alineando, y uno con un solo
-    # decreto no puede quedar con espacios colgando (el `rjust` no hace nada
-    # cuando todos miden lo mismo).
-    # Y la fecha pierde la negrita, que es el precio y está decidido: Telegram
-    # no anida entidades adentro de `pre` (`marcado.monoespaciado`). El
-    # título queda AFUERA del bloque y la conserva.
-    ancho = max(len(f["decreto"]) for f in filas)
-    lista = marcado.monoespaciado("\n".join(
-        textos.BOT_DECRETOS_ITEM.format(fecha=fechas.corta(f["fecha"]),
-                                        numero=f["decreto"].rjust(ancho))
-        for f in filas))
+    # Una resolución por renglón, en letra común: el bloque monoespaciado con números alineados se leía mal con lector
+    # de pantalla. Fecha y número ya van juntos en cada renglón, así que no hace falta alinear nada.
+    lista = marcado.unir("\n", [
+        marcado.armar(textos.BOT_DECRETOS_ITEM, fecha=marcado.negrita(fechas.corta(f["fecha"])),
+                      numero=dias.numero_para_leer(f["decreto"]))
+        for f in filas])
     abogados = lineas_abogados(traido)
     partes = [marcado.armar(textos.BOT_DECRETOS_TITULO,
                             alias=marcado.subrayado(marcado.negrita(sus["alias"]))),
@@ -1337,6 +1339,9 @@ def _atender_si(p):
             return _dar_de_baja(conn, repo, usuario_id, estado["confirmacion_id"])
         if pendiente == "menos":
             return _bajar_a_menos(conn, repo, usuario_id, estado["confirmacion_id"])
+        repetir = None if pendiente else alta_vencida(estado)
+        if repetir:
+            return textos.BOT_PREGUNTA_VENCIDA.format(comando=repetir)
         return textos.BOT_NADA_QUE_CONFIRMAR
     iue = estado["iue_pendiente"]
     if not iue:
@@ -1396,8 +1401,9 @@ def _atender_si(p):
             if politicas.TOPE_EXPEDIENTES - len(subs) == 1 else "")
     promesa = (textos.BOT_ALTA_HECHA + " " + textos.BOT_ALTA_EDICTOS if politicas.EDICTOS_ACTIVO
                else textos.BOT_ALTA_HECHA)
+    instalar = _instalar_del_alta(p.enlace_preguntas) if len(subs) == 1 else ""
     hecha = marcado.unir("\n\n", [p for p in (promesa,
-                                               bloque_donde_esta(conn, repo, expediente_id), cupo) if p])
+                                               bloque_donde_esta(conn, repo, expediente_id), cupo, instalar) if p])
     # El alta termina preguntando el nombre, con el estado ALIAS abierto sobre la suscripción nueva:
     # lo que escriba es el nombre (`responder` lo convierte en `ALIAS …`), un comando lo descarta y queda el
     # automático, y la pregunta vence a los diez minutos.
@@ -1405,6 +1411,19 @@ def _atender_si(p):
     repo.guardar_estado(conn, usuario_id, eligiendo=comandos.ALIAS,
                         eligiendo_id=nueva["id"], confirmacion_id=nueva["id"])
     return marcado.unir("\n\n", [hecha, textos.BOT_ALTA_ALIAS_PREGUNTA.format(alias=nueva["alias"])])
+
+
+def _instalar_del_alta(enlace_preguntas):
+    """La línea de instalar del final del alta, la misma de «Listo, ya está» por correo: los dos enlaces van a la
+    pregunta frecuente de cómo instalarlo. Sale solo con el primer expediente que se sigue, no con cada uno después.
+    Sin la dirección de las preguntas no hay enlace que dar, y no sale. La coma separa sin que el lector de pantalla
+    lea un símbolo, que es lo que hace la barra decorativa de la web."""
+    if not enlace_preguntas:
+        return ""
+    base = f"{enlace_preguntas}?abrir={textos.ANCLA_FAQ_INSTALAR}#"
+    return marcado.unir(" ", [textos.ALTA_INSTALAR_LINEA, marcado.unir(", ", [
+        marcado.enlace(textos.ALTA_INSTALAR_ANDROID, base + textos.ANCLA_FAQ_ANDROID),
+        marcado.enlace(textos.ALTA_INSTALAR_IPHONE, base + textos.ANCLA_FAQ_IPHONE)])])
 
 
 def _alias_del_alta(estado, suscripcion_id):
@@ -3071,8 +3090,8 @@ def faltantes_de_edictos():
         faltan.append("que el parser reconozca /buscar_edictos")
     if not hasattr(comandos, "VIGILAR"):
         faltan.append("el comando VIGILAR en `bot/comandos.py`")
-    elif comandos.parsear("vigilar").nombre != comandos.VIGILAR:
-        faltan.append("que el parser reconozca /vigilar")
+    elif comandos.parsear("buscar").nombre != comandos.VIGILAR:
+        faltan.append("que el parser reconozca /buscar")
     # Las preguntas dicen cuántos días de publicaciones guardamos: con la
     # ventana sin fijar, ese número no está decidido (R8).
     if not politicas.VENTANA_EDICTOS_FIJADA:

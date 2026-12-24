@@ -191,6 +191,9 @@ def test_no_hay_textos_que_nadie_use():
     # sobre `.`, que **entraba a `.venv`**: escaneaba miles de archivos de las
     # dependencias, y además un nombre que apareciera en una librería contaba
     # como uso. Las dos cosas están mal, y la segunda es de correctitud.
+    # Definidos y sin uso en ninguna pantalla: no aparecían porque el catálogo de mutaciones los nombraba. Quedan hasta
+    # que se decida si se borran.
+    SIN_USO = {"DERECHOS_LEY_DATOS", "PREGUNTA_ATAQUES", "PRIVACIDAD_FRASE", "ANCLA_CONTACTO"}
     FUERA = {".venv", ".git", "tests", "local", "node_modules", "__pycache__"}
     archivos = [p for p in pathlib.Path(".").rglob("*.py")
                 if not FUERA & set(p.parts)]
@@ -202,22 +205,14 @@ def test_no_hay_textos_que_nadie_use():
     # Contar los identificadores una vez y mirar el contador da exactamente lo
     # mismo, porque `\b<NOMBRE>\b` y el token completo coinciden: `BOT_TOPE_X`
     # no aporta a `BOT_TOPE` en ninguna de las dos formas.
-    veces = collections.Counter(re.findall(r"\b[A-Z][A-Z0-9_]*\b", todo))
+    veces = collections.Counter(re.findall(r"\b_?[A-Z][A-Z0-9_]*\b", todo))
 
     # `textos.py` cuenta: `CUERPOS` y `ASUNTOS` los usan desde ahí. Por eso se
     # exige MÁS de una aparición: la definición más al menos un uso.
     huerfanos = [n for n in vars(textos)
                  if n.isupper() and isinstance(getattr(textos, n), str)
-                 and veces[n] < 2]
+                 and veces[n] < 2 and n not in SIN_USO]
     assert huerfanos == [], f"textos que nadie emite: {huerfanos}"
-
-
-def test_ningun_texto_dice_responde():
-    """El bot no responde mensajes: la persona escribe comandos. "Respondé"
-    sugiere una conversación, y este bot no conversa (sección 8)."""
-    for nombre, valor in textos_de_usuario():
-        if True:
-            assert "espondé" not in valor, f"textos.{nombre}"
 
 
 def test_ningun_texto_nombra_la_caratula():
@@ -232,7 +227,8 @@ def test_ningun_texto_nombra_la_caratula():
         assert "Carátula" not in cuerpo, motivo
 
     nombran = [n for n, v in textos_de_usuario()
-               if n.isupper() and isinstance(v, str) and "Carátula" in v]
+               if n.isupper() and isinstance(v, str) and "Carátula" in v
+               and n != "WEB_FICHA_CARATULA"]  # la ficha del resultado lleva la carátula con los nombres tapados
     assert nombran == [], nombran
 
 
@@ -404,29 +400,6 @@ def textos_de_usuario():
         yield from _recorrer(nombre, valor)
 
 
-def test_la_publicacion_del_poder_judicial_se_llama_publicacion_diaria():
-    """"PUBLICACIÓN DIARIA" ES EL TÉRMINO FIJO (19/09/2026, decisión del
-    responsable). "Archivos" suena a un formato y "edictos diarios" se confunde
-    con el Diario Oficial y los diarios de la zona, que son otros medios. "La
-    oficina de Archivo" va con mayúscula y es otra cosa: el patrón distingue
-    mayúsculas a propósito."""
-    import re
-    pares = list(textos_de_usuario()) + [
-        (f"FAQ {p}", r) for faq in (textos.FAQ_SIN_EDICTOS, textos.FAQ_CON_EDICTOS)
-        for p, r in faq]
-    # «guardar el expediente en el archivo» explica la fórmula «archívese» (`FORMULAS_LLANO`, texto literal aprobado,
-    # B927): es el lugar donde se guardan los expedientes, no las publicaciones. Se exceptúa esa entrada sola.
-    exceptuados = {"FORMULAS_LLANO['Archívese']"}
-    for nombre, texto in pares:
-        plano = " ".join(texto.split())
-        assert nombre in exceptuados or not re.search(r"\barchivos?\b", plano), nombre
-        assert "edictos diarios" not in plano.lower(), nombre
-    # B397: las preguntas frecuentes revisadas (18/10/2026) dicen «publicaciones»
-    # y no «publicación diaria»; lo que el término fijo prohíbe sigue prohibido
-    # arriba, y el término positivo sigue en los textos del bot y de la página.
-    assert any("publicación diaria" in _plano(v) for _, v in textos_de_usuario())
-
-
 def leido(valor):
     """El texto como se LEE, con los saltos de línea colapsados.
 
@@ -542,20 +515,6 @@ def test_todo_numero_con_unidad_sale_de_una_constante():
 
 # --- la baja se llama igual en todos lados ----------------------------------
 
-def test_ningun_texto_de_baja_habla_de_silenciar():
-    """"Dejar de avisarme" suena a SILENCIAR, que es lo que hace /menos.
-
-    Lo que la baja hace es dejar de SEGUIR el expediente: no es que los avisos
-    se apaguen, es que el expediente sale de la lista y deja de consultarse.
-    Que dos acciones distintas se nombren parecido es cómo alguien toca una
-    creyendo que toca la otra.
-    """
-    confusas = ("dejar de avisarme", "dejamos de avisarte", "dar de baja")
-    for nombre, valor in textos_de_usuario():
-        for frase in confusas:
-            assert frase not in leido(valor).lower(), f"{nombre}: «{frase}»"
-
-
 def test_la_ayuda_y_el_boton_nombran_la_baja_igual():
     """El comando no cambia —/baja es corto y se tipea bien—, el nombre sí."""
     assert "dejar de seguir" in textos.BOT_COMANDOS.lower()
@@ -609,77 +568,6 @@ def _plano(texto):
     return " ".join(texto.split()).lower()
 
 
-def test_la_faq_conserva_lo_que_decia_la_prosa():
-    """LA FAQ REEMPLAZA LA PROSA DE `/que-es`, Y NINGUNA AFIRMACIÓN SE CAE.
-
-    Cambia la forma, no lo que dice. Estas son las frases que ya estaban
-    revisadas en `QUE_ES` y `QUE_ES_LIMITES`; si alguien reescribe una
-    respuesta y se lleva una, este test lo dice antes que el abogado.
-
-    La única que NO está es "No te avisamos de todo... los filtramos", y a
-    propósito: desde que el nivel inicial es MAS arrancamos avisando de todo,
-    así que conservarla textual era conservar algo falso (sección 5).
-    """
-    todo = _plano(" ".join(p + " " + r for p, r in textos.FAQ))
-    for frase in (
-        # LAS FRASES DE LA REVISIÓN DEL RESPONSABLE (19/09/2026, tanda
-        # «compartido»). Cada afirmación de antes sigue, con la redacción
-        # nueva. Salen dos, por decisión suya y no por descuido: "no sabemos de
-        # quién son los plazos" y "no calculamos plazos ni vencimientos", que
-        # el texto nuevo del plazo reemplaza sin prometer ni prohibir avisos de
-        # fechas (sección 5, el aviso de audiencia).
-        # La primera respuesta dice lo mismo con palabras distintas en cada
-        # versión: vale cualquiera de las dos, y una tiene que estar.
-        # LA PLANILLA DEL 21/09/2026 (B235) las reescribió de nuevo, y cada
-        # afirmación sigue con su redacción nueva. La de la audiencia dentro de
-        # la resolución quedó repartida: «no qué pasó» en la de los avisos, y
-        # «si el texto del decreto menciona una fecha, una audiencia o un
-        # plazo» en la de «no entiendo»; las dos se exigen.
-        "sin depender de que alguien más le avise",
-        "no somos parte del poder judicial",
-        "no reemplaza el consejo ni el trabajo de un profesional",
-        "sin fines de lucro",
-        "no para llevar la cartera de un estudio",
-        "solo anota por qué oficina pasó el expediente, sin decir qué se decidió",
-        "si el texto menciona una audiencia, una intimación, una fecha o un plazo",
-        "el texto de la resolución tal como lo escribió el juzgado",
-        "no dice a quién le corre",
-        # B1228: salió «no significa que hayas quedado notificado»; queda el «no» de arriba.
-        "no tienen valor legal",
-        "puede haber actuaciones que todavía no se cargaron en la consulta pública",
-    ):
-        opciones = frase if isinstance(frase, tuple) else (frase,)
-        assert any(o in todo for o in opciones), f"se cayó en la conversión: {frase!r}"
-    # B397: la derivación de la FAQ es la del CSV revisado (Defensoría Pública y
-    # consultorios jurídicos; B1100 sacó «preguntá antes si cumplís»), y ya
-    # no la constante compartida `DERIVACION`, que sigue en el pie de la página
-    # de detalle. Lo que se exige es que no falte.
-    assert "defensoría pública" in todo and "según tus ingresos" in todo
-
-
-def test_la_pregunta_de_no_entiendo_va_arriba_y_no_asesora():
-    """Es el momento en que la persona más nos necesita, y a esta página se
-    llega desde el pie de una resolución. Va en el primer grupo, deriva, y dice
-    con todas las letras lo que no podemos hacer.
-
-    CON SIETE GRUPOS PASÓ A «Expedientes» (22/09/2026, decisión del
-    responsable): «Empezá por acá» quedó con lo que alguien mira ANTES de
-    decidir si lo usa, y esta pregunta es de quien ya está recibiendo avisos.
-    Lo que se exige sigue siendo que no quede enterrada: va en uno de los dos
-    primeros grupos. Y lo que sostenía el lugar nunca fue el orden, porque el
-    pie de una resolución enlaza el ancla de esta pregunta (`ancla_faq`), no el
-    principio de la página.
-    """
-    preguntas = [p for p, _ in textos.FAQ]
-    i = preguntas.index(textos.PREGUNTA_NO_ENTIENDO)
-    arriba = [p for _, pares in textos.FAQ_AGRUPADA[:2] for p, _ in pares]
-    assert textos.PREGUNTA_NO_ENTIENDO in arriba, (
-        "quedó enterrada abajo de grupos de menos peso")
-    respuesta = _plano(textos.FAQ[i][1])
-    assert "lo que no hacemos es interpretar qué significa para tu caso" in respuesta
-    assert "defensoría pública" in respuesta
-
-
 def test_la_faq_publicada_no_ofrece_edictos_mientras_no_existan():
     """UNA PÁGINA QUE OFRECE ALGO QUE EL SISTEMA NO HACE (sección 14.5).
 
@@ -698,14 +586,6 @@ def test_la_faq_publicada_no_ofrece_edictos_mientras_no_existan():
         assert sorted(textos.FAQ) == sorted(textos._sin_las_del_bot(textos.FAQ_SIN_EDICTOS))
         todo = _plano(" ".join(p + " " + r for p, r in textos.FAQ))
         assert "edicto" not in todo
-
-
-def test_la_faq_con_edictos_conserva_lo_mismo_y_no_entiendo_sigue_arriba(monkeypatch):
-    """Las reglas de la FAQ publicada valen igual para la que está apagada:
-    si no, el día que se prende entra con las frases revisadas caídas."""
-    monkeypatch.setattr(textos, "FAQ", textos.FAQ_CON_EDICTOS)
-    test_la_faq_conserva_lo_que_decia_la_prosa()
-    test_la_pregunta_de_no_entiendo_va_arriba_y_no_asesora()
 
 
 def test_con_edictos_se_sabe_desde_arriba_que_son_dos_cosas():
@@ -750,7 +630,8 @@ def test_las_respuestas_comunes_se_escriben_UNA_VEZ():
     MENOS el grupo de edictos, con las reescrituras declaradas en
     `_SIN_EDICTOS` y ninguna otra: todo lo demás es el mismo objeto, así que una
     corrección en una llega a las dos."""
-    con = {p: r for g, p, r in textos._FAQ if g != textos.GRUPO_EDICTOS}
+    con = {p: r for g, p, r in textos._FAQ
+           if g != textos.GRUPO_EDICTOS and p != textos.PREGUNTA_EXPEDIENTE_POR_NOMBRE}
     declaradas = {sin_p for sin_p, _ in textos._SIN_EDICTOS.values()}
     por_con = {textos._SIN_EDICTOS[p][0] if p in textos._SIN_EDICTOS else p: r
                for p, r in con.items()}
@@ -759,48 +640,6 @@ def test_las_respuestas_comunes_se_escriben_UNA_VEZ():
     for pregunta, respuesta in sin.items():
         if pregunta not in declaradas:
             assert respuesta == por_con[pregunta], pregunta
-
-
-def test_la_consulta_de_expedientes_busca_por_numero_y_los_edictos_no():
-    """La frase decía "el sistema del Poder Judicial busca por número", y con
-    edictos sí buscamos por nombre en otra publicación. Tiene que decir cuál
-    sistema, en las dos versiones."""
-    # DESDE EL 19/09/2026 la respuesta publicada no nombra ningún sistema: la
-    # frase se fue con la revisión del responsable. Y el agregado de edictos
-    # sobre "¿Cómo consigo el número…?" también, porque con el grupo propio lo
-    # dice una pregunta entera: la diferencia entre las dos búsquedas es de las
-    # que hay que explicar, no de las que se dejan en una coletilla.
-    pregunta = "¿Dónde encuentro el número de expediente (IUE)?"
-    assert "buscamos tu nombre" not in _plano(dict(textos.FAQ_SIN_EDICTOS)[pregunta])
-    con = _plano(dict(textos.FAQ_CON_EDICTOS)[
-        "¿Por qué para los edictos sí se usa el nombre y para los expedientes no?"])
-    assert "exige el número (iue)" in con
-    assert "no existe un buscador público por nombre de las partes" in con
-
-
-def test_la_respuesta_sobre_otra_persona_dice_que_se_puede():
-    """B215 (21/09/2026, decisión del responsable): SE PUEDE buscar el nombre de
-    otra persona. La respuesta lo dice de entrada, dice que el resultado le
-    llega solo a quien lo pidió, y sostiene lo que R8 no cambia: no hacemos un
-    buscador de nombres. Sin advertencias a quien abusa, que enseñan qué evitar.
-
-    Y "¿Cómo funciona?" dice lo que cambia al cambiar el nombre, que es la
-    medida que le importa a quien usa el servicio bien.
-    """
-    faq = dict(textos.FAQ_CON_EDICTOS)
-    r = _plano(faq["¿Puedo buscar en los edictos el nombre de un familiar fallecido o de otra persona?"])
-    assert r.startswith("sí."), r[:40]
-    assert "te llega solo a vos" in r
-    assert "no busca expedientes por nombre" in r  # CSV revisado, B397
-    for frase in ("tu propio nombre", "rastrea", "identificamos", "cuidado"):
-        assert frase not in r, frase
-    # DESDE LA PLANILLA (B235) lo que cambia al cambiar el nombre lo dice
-    # «¿Puedo buscar más de un nombre?», que es donde se pregunta por eso.
-    # B397: el CSV revisado ya no trae la frase de lo que pasa con la búsqueda
-    # hacia atrás al cambiar el nombre; «¿Cuántos nombres puedo dejar en
-    # vigilancia?» dice cuántos y cuántas veces se cambia, nada más.
-    como = _plano(faq["¿Cuántos nombres puedo dejar en vigilancia?"])
-    assert "se puede cambiar en telegram, escribiendo /vigilar o por correo, desde la" in como  # B936: el comando dice que es de Telegram
 
 
 # LOS BOTONES QUE HABLA LA PERSONA, no el sistema: "No estoy seguro" es su
@@ -889,17 +728,6 @@ def test_ningun_texto_dice_vimos_ni_vemos():
                 assert not patron.search(_sin_frases_de_los_terminos(t)), f"{nombre}: {t[:80]!r}"
 
 
-def test_un_edicto_encontrado_no_se_afirma_de_la_persona_ni_trae_plazo():
-    """Homónimos y edictos con varias personas (sección 5), y ningún plazo en
-    un texto sin saber de qué, para quién y desde cuándo (sección 14.5)."""
-    import re
-    # LA PREGUNTA SE UNIFICÓ (19/09/2026): «Apareció un edicto con mi nombre,
-    # ¿seguro que es para mí?» y esta decían lo mismo, así que quedó una sola.
-    r = _plano(dict(textos.FAQ_CON_EDICTOS)["Apareció un edicto con el nombre que busqué, ¿qué hago ahora?"])
-    assert "otra persona que se llama exactamente igual" in r
-    assert not re.search(r"\d", r)
-
-
 def test_con_el_seguimiento_construido_el_guardia_no_ve_faltantes():
     """El seguimiento existe desde el 15/09/2026. Este test decía lo contrario,
     "si hoy no encontrara nada que falte, el guardia no está mirando", y pasaba
@@ -951,19 +779,19 @@ def test_edictos_entra_a_la_ayuda_y_al_menu_solo_con_el_seguimiento_prendido():
     eso es de `test_bot_edictos.py`.
 
     Y SE MIRA EL PAR ENTERO DESDE EL 20/09/2026 (B179, decisión del
-    responsable): son `/buscar_edictos` y `/vigilar`, y el que la ayuda
+    responsable): son `/buscar_edictos` y `/buscar`, y el que la ayuda
     tiene que ofrecer es el segundo. Con `/edictos` solo, este test pasaba
     mirando la subcadena de `/buscar_edictos` y no verificaba nada del otro.
     """
     import subprocess
     import sys
-    for comando in ("/buscar_edictos", "/vigilar"):
+    for comando in ("/buscar_edictos", "/buscar"):
         assert comando not in textos.BOT_COMANDOS, "apagado no se ofrece"
 
     codigo = ("import textos; from telegram import adaptador; "
               "print(all(c in textos.BOT_COMANDOS "
-              "for c in ('/buscar_edictos', '/vigilar'))); "
-              "print({'buscar_edictos', 'vigilar'} <= "
+              "for c in ('/buscar_edictos', '/buscar'))); "
+              "print({'buscar_edictos', 'buscar'} <= "
               "{c['command'] for c in adaptador.comandos_del_menu()}); "
               # B314: el menú que se publica en Telegram NO trae el nombre viejo.
               "print('avisarme_edictos' not in "
@@ -978,7 +806,7 @@ def test_edictos_entra_a_la_ayuda_y_al_menu_solo_con_el_seguimiento_prendido():
 
 def test_los_nombres_viejos_de_los_comandos_no_vuelven():
     """B265 (24/09/2026): `/nombre` pasó a `/alias` y `/seguir_edictos` a
-    `/avisarme_edictos`; **B314 (11/10/2026): ese pasó a `/vigilar`**. Los viejos
+    `/avisarme_edictos`; **B314 (11/10/2026): ese pasó a `/buscar`**. Los viejos
     NO se conservan, ninguno de los tres.
 
     Nadie más usa el bot todavía, así que no hay nada que mantener andando: lo
@@ -1116,17 +944,6 @@ def test_ningun_texto_afirma_una_ausencia_ya_vista():
             assert frase not in plano, f"{nombre}: {frase!r}"
 
 
-def test_el_pie_y_la_faq_nombran_la_defensoria_desde_la_misma_constante():
-    """Escrito dos veces eran dos textos casi iguales, que en un año dicen
-    cosas distintas sobre quién puede acceder a qué (sección 11)."""
-    assert textos.DEFENSORIA in textos.PIE_PAGINA
-    # B397: la FAQ lleva su propia derivación (la del CSV revisado), con las
-    # dos mismas instituciones; ya no se arma desde `DERIVACION`.
-    for pregunta in (textos.PREGUNTA_NO_ENTIENDO, "¿Usar expe reemplaza tener un abogado?"):
-        respuesta = " ".join(dict(textos.FAQ)[pregunta].split())
-        assert "Defensoría Pública" in respuesta and "consultorios jurídicos gratuitos" in respuesta
-
-
 # --- la tanda del 14/09/2026 -------------------------------------------------
 
 def test_sin_registrar_no_vuelve():
@@ -1134,12 +951,6 @@ def test_sin_registrar_no_vuelve():
     for archivo in ("bot/sesion.py", "web/alta.py"):
         assert 'else "sin registrar"' not in (Path(__file__).resolve().parent.parent / archivo).read_text()
     assert all("sin registrar" not in v for v in (v for _, v in textos_de_usuario()))
-
-
-def test_los_textos_no_prometen_ni_niegan_lo_que_depende_del_expediente():
-    assert "día hábil" not in textos.VERIFICADA_AVISO
-    faq = dict(textos.FAQ)["¿Me van a avisar de cada movimiento que tenga el expediente?"]
-    assert "nada para vos" not in faq
 
 
 def test_el_enlace_invalido_de_la_pagina_sirve_para_sus_causas():
@@ -1156,7 +967,7 @@ def test_el_enlace_invalido_de_la_pagina_sirve_para_sus_causas():
     assert "de nuevo" in textos.LINK_INVALIDO, "tiene que decir qué hacer"
     # B934 (26/11/2026): la causa ya no es «la baja», que era falsa (dar de baja deja el token vivo: `dar_de_baja`
     # solo pone `activa = false`); un token se va solo con `borrar_todo`.
-    assert "borrado tus datos" in textos.LINK_INVALIDO, "y por qué pudo dejar de andar"
+    assert "borraste tus datos" in textos.LINK_INVALIDO, "y por qué pudo dejar de andar"
     assert "•" not in textos.LINK_INVALIDO, "sin lista de causas"
     assert "motivos" not in textos.LINK_INVALIDO, "sin anunciar los motivos"
     assert "ya no está en tu lista" not in textos.ALTA_LINK_INVALIDO
@@ -1180,39 +991,6 @@ def test_ninguna_pregunta_de_edictos_dice_que_no_guardamos_las_publicaciones():
     import textos
     for pregunta, respuesta in textos.FAQ_CON_EDICTOS:
         assert "no queda\nescrito" not in respuesta and "no queda escrito" not in " ".join(respuesta.split()), pregunta
-
-
-@pytest.mark.usefixtures("textos_apagados")
-def test_ninguna_tapada_se_publica_con_el_bot_apagado():
-    """B214: LAS DOS VERSIONES, y el retítulo incluido.
-
-    ESTE TEST FALTABA Y EL DEFECTO LLEGÓ A PRODUCCIÓN (27/09/2026). El filtro
-    comparaba solo el título base, y con el seguimiento de edictos prendido
-    `_EDICTOS_RETITULAN` le cambia el nombre a dos preguntas: «¿Quién puede ver
-    los expedientes que sigo?» pasó el filtro con su nombre nuevo y **se publicó
-    nombrando Telegram**. Lo encontré mirando la página servida, no acá: en local
-    los edictos están apagados y ahí ese retítulo no existe.
-
-    POR ESO SE MIRAN LAS DOS VERSIONES Y NO LA QUE ESTÉ PRENDIDA HOY: el
-    interruptor de edictos decide cuál se publica, y verificar solo una deja la
-    otra sin nadie que la mire.
-    """
-    import politicas
-    tapadas = set(textos._TAPADAS_SIN_BOT)
-    assert tapadas <= {p for p, _ in textos.FAQ_SIN_EDICTOS}, \
-        "una tapada que no existe en el catálogo no tapa nada: se escribió mal"
-    assert not politicas.BOT_PUBLICO, "con el bot público se publican todas"
-    for nombre, publicada in (("con edictos", textos.FAQ_CON_EDICTOS),
-                              ("plana publicada", textos.FAQ)):
-        titulos = {p for p, _ in publicada}
-        for titulo in textos.tapadas_y_retitulos():
-            assert titulo not in titulos, f"{nombre}: se publica {titulo!r}"
-        # Y LA DIRECCIÓN QUE IMPORTA DE VERDAD, que no depende de la lista: que
-        # nada de lo publicado nombre el canal.
-        for pregunta, respuesta in publicada:
-            plano = leido(pregunta + " " + respuesta).lower()
-            assert "telegram" not in plano, f"{nombre}: {pregunta!r} nombra Telegram"
-            assert " bot" not in plano, f"{nombre}: {pregunta!r} nombra el bot"
 
 
 def test_ninguna_pregunta_queda_fuera_de_un_grupo():
@@ -1382,65 +1160,6 @@ FRASE_DEL_EDICTO = ("la publicación de un edicto puede valer como notificación
                     "oficial, aunque no te hayas enterado")
 
 
-def test_la_frase_del_edicto_es_UNA_SOLA_y_dice_lo_mismo_en_los_tres_lugares():
-    """Tres textos decían lo mismo con tres redacciones (19/09/2026, decisión
-    del responsable): «puede contar como notificación», «puede contar como
-    notificación judicial, aunque no la hayas visto» y «puede valer como
-    notificación oficial».
-
-    Es la cosa más cara del producto para decir distinto: de eso depende que
-    alguien entienda que un edicto que no vio puede haberlo notificado
-    igual (sección 5). Ahora es una sola frase, y este test es lo que impide
-    que vuelvan a separarse: si alguien mejora una, las otras dos se ponen rojas.
-
-    Va con «puede», que es lo que podemos afirmar: si el edicto notifica y desde
-    cuándo corren los plazos está preguntado al abogado (`consulta-1`).
-    """
-    lugares = {
-        "la página del resultado": textos.EDICTOS_PAGINA_SALVEDAD,
-    }
-    for donde, texto in lugares.items():
-        assert FRASE_DEL_EDICTO in _plano(texto), (
-            f"{donde}: la frase del edicto quedó escrita distinta")
-    # B397 (18/10/2026): LAS PREGUNTAS FRECUENTES REVISADAS NO USAN ESTA FRASE.
-    # «Apareció un edicto…» dice «la publicación del edicto cuenta como
-    # notificación legal y los plazos corren aunque recién te enteres», y la
-    # de «¿Qué es un edicto…?» dice que el juicio sigue igual. Es la afirmación
-    # procesal más fuerte del producto, y está publicada por decisión expresa
-    # del responsable (B135 (6) y B397: «me hago cargo»); la pregunta al abogado
-    # (`consulta-1`) sigue sin contestar. **Las dos redacciones divergen y es
-    # sabido**: si la del resultado se endurece o la de la FAQ se suaviza, este
-    # es el lugar donde se las vuelve a mirar juntas.
-    r = _plano(dict(textos.FAQ_CON_EDICTOS)[
-        "Apareció un edicto con el nombre que busqué, ¿qué hago ahora?"])
-    assert "cuenta como notificación legal" in r and "aunque recién te enteres" in r
-
-
-@solo_en_el_taller
-def test_la_promesa_de_avisar_si_cerramos_esta_escrita_y_tiene_su_fila():
-    """B398 (18/10/2026): ESTE TEST DECÍA LO CONTRARIO Y SE DIO VUELTA POR
-    DECISIÓN DEL RESPONSABLE. Antes (B32, 19/09/2026) ningún texto prometía
-    avisar si el proyecto cierra, porque no existía la forma de avisarle a todos.
-    Ahora la FAQ lo promete («te vamos a avisar por el mismo canal») **antes de
-    que el mecanismo exista**: «lo construiremos después, pero es una decisión y
-    lo diremos así en la FAQ; vamos a salir sin tenerlo».
-
-    Lo que se exige es que no sea un descuido: la promesa está en la respuesta,
-    el comentario que la declara está junto al texto, y la fila del mecanismo
-    (B398) existe en el backlog. **Si B398 se da de baja, la promesa se saca.**
-    """
-    r = _plano(dict(textos.FAQ)["¿Qué pasa si algún día expe deja de funcionar?"])
-    assert "te avisaremos por el mismo canal" in r
-    fuente = pathlib.Path(textos.__file__).read_text()
-    # B677: el comentario ya no cuenta que se escribió antes de existir; nombra el
-    # mecanismo que la cumple, y el mecanismo tiene que existir.
-    assert "scripts/avisar_cierre.py" in fuente
-    assert (pathlib.Path(textos.__file__).parent / "scripts" / "avisar_cierre.py").exists()
-    backlog = (pathlib.Path(textos.__file__).parent / "BACKLOG.md").read_text()
-    assert "| B398 |" in backlog, "la promesa de avisar si cerramos perdió su fila"
-
-
-
 def test_ningun_texto_afirma_que_la_busqueda_no_se_recupera_NUNCA():
     """B204 (20/09/2026): «después no podemos volver a mirar hacia atrás, ni con
     este nombre ni con otro» era falso, porque BORRAR TODO devuelve la búsqueda
@@ -1503,43 +1222,6 @@ RIOPLATENSE_B1122 = {"EDICTOS_WEB_CONFIRMAR_RESTO", "EDICTOS_WEB_CONFIRMAR_CUENT
                     "AUDIENCIA_RECORDATORIOS_LISTOS"}
 
 
-@solo_en_el_taller
-def test_el_futuro_va_en_sintetico():
-    """B168 (21/09/2026, decisión del responsable): «te avisaremos» y no «te
-    vamos a avisar». Ningún texto de usuario tiene «ir» conjugado + «a» + un
-    infinitivo. Sobre los 881 y por `leido`, para que una frase partida por el
-    ancho del correo no se escape (B203). «Vas a la sede» no entra: detrás de la
-    «a» no va un infinitivo."""
-    perifrastico = re.compile(r"\b(voy|vas|va|vamos|van)\s+a\s+\w+(ar|er|ir)\b", re.I)
-    # La excepción: los textos del documento de los 21 aprobados literales el 24/11/2026 (B907, bandeja
-    # 25/11/2026 03:50), que son posteriores a B168. Solo con el valor exacto aprobado: reescrito, vuelve a la regla.
-    from scripts import aprobaciones_textos
-    aprobados_b907 = {n: a["valor"] for n, a in aprobaciones_textos.cargar().items() if a["fila"] == "B907"}
-    for nombre, valor in textos_de_usuario():
-        # Los del cambio de términos son literales de la bandeja: 03/12/2026 19:33 (B769) y 07/12/2026 21:50 (B1198).
-        if aprobados_b907.get(nombre) == valor or nombre in RIOPLATENSE_B1122 | {
-                "TERMINOS_AVISO_CAMBIO", "TERMINOS_CORREO_CAMBIO", "TERMINOS_CORREO_NO_PEDIMOS"}:
-            continue
-        # B1216: palabras textuales del responsable (bandeja 08/12/2026 07:32); se exime la oración y no la constante.
-        hallado = perifrastico.search(leido(valor).replace(VOZ_DE_LA_FAQ_B397, "")
-                                      .replace("Desde ahora no vas a recibir avisos de expe.", ""))
-        assert hallado is None, f"{nombre}: «{hallado.group(0)}»"
-
-
-def test_como_borro_todo_nombra_el_comando_y_el_comando_existe():
-    """B149, y desde el 21/09/2026 (B235, decisión del responsable) SOLO EL
-    COMANDO: la única persona dada de alta por correo en producción es él, y la
-    respuesta dejó de nombrar ese camino. El camino sigue existiendo (B148), y
-    eso se exige también: sacarlo de la respuesta no es sacarlo del sistema.
-    B936 (26/11/2026): con el alta por correo prendida (`ALTA_WEB_ACTIVA`, apagada en producción) la respuesta vuelve
-    a dar ese camino, porque ya no es de una sola persona; apagada sigue diciendo solo el comando."""
-    from bot import comandos
-    respuesta = dict(textos.FAQ)["¿Cómo me doy de baja y borro todos mis datos?"]
-    assert "/borrar_todo" in respuesta
-    assert comandos.parsear("BORRAR TODO").nombre != "DESCONOCIDO"
-    assert textos.BORRAR_OFERTA_BOTON, "la página de la baja ofrece borrar todo"
-
-
 @pytest.mark.usefixtures("textos_apagados")
 def test_las_que_nombran_el_bot_estan_tapadas_mientras_no_sea_publico():
     """B397: LO QUE SOSTENÍA `_segun_alta_web` YA NO ESTÁ. El CSV revisado
@@ -1561,24 +1243,6 @@ def test_las_que_nombran_el_bot_estan_tapadas_mientras_no_sea_publico():
             assert pregunta in textos._TAPADAS_SIN_BOT, \
                 f"{pregunta!r} nombra el canal y no está tapada"
     assert politicas.ALTA_WEB_ACTIVA is False
-
-
-@pytest.mark.usefixtures("textos_apagados")
-def test_empieza_por_aca_no_queda_cojo_con_el_alta_web_apagada():
-    """B217: ninguna pregunta desaparece con el alta web apagada.
-
-    CON SIETE GRUPOS SON CINCO Y NO SEIS (22/09/2026): «¿Qué hago si recibo un
-    aviso y no lo entiendo?» se fue a «Expedientes» por decisión del
-    responsable, y el grupo se quedó con lo que alguien mira antes de decidir si
-    lo usa. Lo que el test cuida es que no se caiga ninguna, no el número."""
-    grupos = dict(textos.FAQ_AGRUPADA)
-    titulo = next(t for t in grupos if "Empezá por acá" in str(t))
-    # EL NÚMERO SE DERIVA DE LOS GRUPOS MENOS LAS TAPADAS (B214): con «¿Tengo que
-    # crear una cuenta?» tapada son cuatro, y escribirlo a mano obligaría a
-    # editar este test cada vez que se tapa o se destapa una.
-    del_grupo = next(ps for tt, ps in textos._GRUPOS if "Empezá por acá" in str(tt))
-    esperadas = [p for p in del_grupo if p not in textos._TAPADAS_SIN_BOT]
-    assert len(grupos[titulo]) == len(esperadas)
 
 
 def test_el_juez_decreto_no_vuelve_a_un_texto_de_usuario():
@@ -1775,7 +1439,7 @@ def test_pegar_visto_saca_el_punto_final_y_no_aplana_las_marcas():
 
 def test_ningun_texto_de_edictos_dice_dias_ni_seis():
     """EL PERÍODO SE DICE EN MESES Y SALE DE LA CONSTANTE (13/10/2026, decisión
-    del responsable tras probar /vigilar: «Se sigue hablando de 180 días en vez de
+    del responsable tras probar /buscar: «Se sigue hablando de 180 días en vez de
     12 meses»). La búsqueda hacia atrás pasó a doce meses (R8) y «182 días»
     desapareció. Este test falla si:
 

@@ -202,7 +202,9 @@ class API:
         de links.
 
         Reintenta un error de red y lo transitorio que contesta Telegram (5xx y
-        429, `e.transitorio`). Lo demás que contesta no se reintenta: un 400 por
+        429, `e.transitorio`). Un timeout de lectura es un error de red más,
+        aunque Telegram pudo haber recibido el mensaje: el reintento puede
+        duplicarlo. Es a propósito, «al menos una vez». Lo demás que contesta no se reintenta: un 400 por
         el formato lo resuelve `enviar` mandando sin marcas, y un 403 bloquea el
         destino.
 

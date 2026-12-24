@@ -64,7 +64,6 @@ def test_el_correo_dice_que_se_pierde_y_que_no_se_puede_deshacer(base, monkeypat
     cuerpo = cliente.transporte.enviados[0].get_content()
     plano = " ".join(cuerpo.split())
     esperado = ("Recibimos un pedido para borrar todos tus datos. Se borran los expedientes que seguís con este correo, tu "
-                "dirección y el nombre que buscamos en los edictos si pediste esa búsqueda. Dejarás de recibir avisos, y "
-                "no se puede deshacer. Tu juicio sigue igual. Para confirmarlo:")
+                "dirección y el nombre que buscamos en los edictos si pediste esa búsqueda. Vas a dejar de recibir nuestros avisos. Para confirmarlo:")
     assert esperado in plano
-    assert plano.index("no se puede deshacer") < plano.index("https://ej.uy/borrar/")
+    assert plano.index("Vas a dejar de recibir") < plano.index("https://ej.uy/borrar/")

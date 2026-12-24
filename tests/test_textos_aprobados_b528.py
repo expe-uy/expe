@@ -59,27 +59,26 @@ def test_la_lista_de_pendientes_del_repo_da_cero():
 def test_los_dieciseis_cambios_son_los_literales_de_la_tabla():
     # B934 (bandeja 26/11/2026 14:50) reemplaza el literal de la tabla: «abrilo de nuevo desde el mensaje» asustaba a
     # quien lo acababa de abrir de ahí, y «si diste de baja» era falso (la baja deja el token vivo).
+    # Dos causas, dos párrafos cortos, cada uno con lo que hacer.
     assert textos.LINK_INVALIDO == (
-        "Puede ser que la dirección haya quedado cortada, o que hayas borrado tus datos:\n"
-        "al borrarlos, sus enlaces dejan de funcionar. Lo que seguís hoy está en el\n"
-        "último aviso que te mandamos; en Telegram, también con /expedientes. Si la\n"
-        "dirección quedó cortada, probá de nuevo copiándola entera.")
+        "Si la dirección quedó cortada, probá de nuevo copiándola entera.\n\n"
+        "Si borraste tus datos, sus enlaces dejan de funcionar. Lo que seguís hoy está\n"
+        "en el último aviso que te enviamos; en Telegram, también con /expedientes.")
     # B644 (chat de decisiones, 03/11/2026, criterio del responsable): el orden de la frase de la tabla pasa a «cada vez que se mueva, por el mismo medio que este aviso».
-    assert textos.EDICTO_SEGUIR_EXPLICA == ("Si lo seguís, te avisamos cada vez que se mueva, "
-                                            "por el mismo medio que este aviso.")
+    assert textos.EDICTO_SEGUIR_EXPLICA == "Si lo seguís, te avisaremos cada vez que haya un movimiento, por este mismo medio."
     assert textos.EDICTOS_AVISO_DEMORA == ("Todavía no pudimos buscar hacia atrás: faltan cargar publicaciones del Poder\n"
                                            "Judicial. Tu pedido queda en espera y te avisamos por acá cuando podamos.\n"
                                            "Mientras tanto, miramos cada publicación nueva.")
     assert textos.EDICTOS_AVISO_DIAS_SIN_LEER == ("Hubo días cuya publicación no pudimos leer. Lo volvemos a intentar y, si\n"
                                                   "aparece algo, te avisamos por acá.")
-    assert textos.EDICTOS_APAGAR_SIN_NOMBRE_TITULO == "Este aviso no viene de un nombre vigilado"
+    assert textos.EDICTOS_APAGAR_SIN_NOMBRE_TITULO == "Este aviso no viene de un nombre buscado"
     assert textos.EDICTOS_AVISO_REENVIO == "Acá va de nuevo el enlace con lo que encontramos."
     assert textos.EDICTOS_PAGINA_LIMITE.startswith("Por hoy ya le preguntamos varias veces al Poder Judicial por este edicto. A\n"
                                                    "partir de las {hora} podés volver a preguntar.")
     assert textos.BUSCAR_EDICTOS_PEDIDA_DEMORADA == ("Listo, anotamos tu búsqueda. Hay otras esperando antes, así que puede demorar.\n\n"
                                                      "Te escribimos por acá cuando termine, encontremos algo o no.")
-    assert textos.EDICTOS_LISTA == "Los nombres que vigilás"
-    assert textos.ASUNTO_VERIFICACION_EDICTOS == "Confirmá tu dirección para vigilar edictos"  # B651 (el responsable, 10/11/2026)
+    assert textos.EDICTOS_LISTA == "Los nombres que buscás"
+    assert textos.ASUNTO_VERIFICACION_EDICTOS == "Confirmá tu dirección para buscar edictos"  # B651 (el responsable, 10/11/2026)
     assert textos.EDICTOS_WEB_ALIAS == "Nombre corto para los avisos"
     assert textos.ASUNTO_VERIFICACION == "Confirmá tu dirección para recibir nuestros avisos"  # B651 (el responsable, 10/11/2026)
     # y la ficha sin el conteo (15)
@@ -90,7 +89,7 @@ def test_los_dieciseis_cambios_son_los_literales_de_la_tabla():
 def test_el_vencimiento_de_los_enlaces_sale_de_la_constante_y_hoy_es_30():
     """Condición del 25: «30 días» solo si el vencimiento real es 30. Lo es, y el número no se escribe."""
     assert politicas.TOKEN_VISTA_DIAS == 30
-    assert textos.EDICTOS_ENLACE_VENCIDO == ("Los enlaces de los resultados duran 30 días. Si lo necesitás, te mandamos "
+    assert textos.EDICTOS_ENLACE_VENCIDO == ("Los enlaces de los resultados duran 30 días. Si lo necesitás, te enviamos "
                                              "uno nuevo con el botón de abajo.")
     assert '{politicas.TOKEN_VISTA_DIAS}' in FUENTE.split("EDICTOS_ENLACE_VENCIDO = ")[1].split("\n")[1]
 
@@ -98,7 +97,7 @@ def test_el_vencimiento_de_los_enlaces_sale_de_la_constante_y_hoy_es_30():
 def test_el_reenvio_no_promete_un_minuto_porque_lo_despacha_el_sender():
     """Condición del 50: «Puede tardar un minuto» solo si el reenvío sale en el acto. No sale: la fila vuelve a
     la cola y la despacha `expe-sender.timer` cada 15 minutos; en el bot nada llama a `despachar_ahora`."""
-    assert textos.EDICTOS_REENVIADO == "Listo, te mandamos el enlace de nuevo por acá."
+    assert textos.EDICTOS_REENVIADO == "Listo, te enviamos el enlace de nuevo por acá."
     assert "minuto" not in textos.EDICTOS_REENVIADO
     sesion = (RAIZ / "bot" / "sesion.py").read_text(encoding="utf-8")
     assert "despachar_ahora" not in sesion
@@ -113,12 +112,11 @@ def test_los_cuatro_textos_de_responsable_son_literales():
     assert textos.CUERPO_DESAPARICION == (
         "Un expediente que seguís dejó de aparecer en la consulta pública del Poder\nJudicial el {fecha}.\n\n"
         "Lo seguís como «{alias}».\n{expediente}\n\n"
-        "No quiere decir que el juicio haya terminado. Lo más común es que haya pasado\n"
-        "a otro sistema del Poder Judicial que todavía no podemos consultar, o bien es\n"
-        "una falla técnica. También puede haber pasado a ser reservado.\n\n"
-        "No lo damos de baja: lo seguimos consultando, y si vuelve a aparecer y se\n"
-        "mueve te avisamos como siempre. Si querés saber qué pasó, en el juzgado o a\n"
-        "través de un abogado te lo pueden decir.\n\n"
+        # B1237: sí a la versión corta de PREGUNTA-B1237.md, tal cual.
+        "Puede haber pasado a otro sistema que todavía no podemos consultar, haber pasado a ser reservado, o ser una "
+        "falla técnica. No quiere decir que el juicio haya terminado.\n\n"
+        "No lo damos de baja: si vuelve a aparecer, seguimos avisándote. Para saber qué pasó, consultá en el juzgado "
+        "o preguntale a un abogado.\n\n"
         "{audiencias}\n\n"
         "Mientras no lo podamos ver, no podemos avisarte de una audiencia ni de una resolución.\n\n"
         "Lo último que registramos:\n{link}")

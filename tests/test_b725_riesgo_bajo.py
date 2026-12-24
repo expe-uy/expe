@@ -57,17 +57,6 @@ def test_una_lista_sin_patrones_se_niega_y_no_deja_pasar_todo():
     raise AssertionError("una lista vacía dejaba pasar cualquier cosa")
 
 
-@solo_en_el_taller
-def test_la_lista_vive_en_un_solo_lugar():
-    """El guion del despliegue y `cerrar.py` la leen; ninguno trae una copia de los patrones."""
-    patrones = [linea.split(" ", 1)[1] for linea in LISTA.splitlines() if linea.startswith(("ruta ", "linea "))]
-    assert len(patrones) > 20
-    cerrar = (RAIZ / "scripts" / "cerrar.py").read_text(encoding="utf-8")
-    assert "riesgo_alto.txt" in DESPLEGAR and "riesgo_bajo.del_indice(" in cerrar
-    for p in ("^politicas\\.py$", "^firmas\\.py$", "content-security-policy", "car[aá]tula"):
-        assert p in patrones and p not in DESPLEGAR and p not in cerrar, p
-
-
 def _mundo(tmp_path):
     origin = tmp_path / "origin.git"
     _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))

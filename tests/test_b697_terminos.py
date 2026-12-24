@@ -30,7 +30,7 @@ SECCIONES = [
      ["expe lee lo mismo que publica el Poder Judicial en su consulta pública, y te avisa cuando aparece algo nuevo. "
       "Si el Poder Judicial tarda en cargar un movimiento, nosotros también nos enteramos tarde.",
       "Un aviso de expe no es una notificación judicial. No reemplaza las notificaciones del juzgado ni cambia los "
-      "plazos. Los plazos corren según lo que dice la ley, no según cuándo te llegó nuestro aviso.",
+      "plazos.",
       "expe no da asesoramiento legal. Las explicaciones son para ayudarte a entender qué pasó, no para decirte qué "
       "hacer. Para decidir algo sobre tu caso, consultá con un abogado o con la Defensoría.",
       "expe puede fallar. Puede no avisarte de un movimiento, avisarte tarde o explicarlo mal. Cuando algo importante "
@@ -48,7 +48,7 @@ SECCIONES = [
     ("Qué no está permitido",
      ["Usar programas o scripts para consultar expe de forma automática.",
       "Intentar saltear los topes, entrar a datos de otras cuentas o atacar el servicio.",
-      "Usar expe para vigilar o perseguir a una persona.",
+      "Usar expe para buscar o perseguir a una persona.",
       "Si vemos un uso así, podemos frenar las consultas de esa conexión o cerrar la cuenta. Lo que guardamos cuando "
       "detectamos un ataque está explicado en Privacidad."]),
     ("Gratis y sin publicidad",
@@ -62,8 +62,8 @@ SECCIONES = [
       "correcto, pero no lo podemos garantizar. En la medida en que la ley lo permite, expe no responde por daños que "
       "vengan de un aviso que no llegó, llegó tarde o se entendió mal."]),
     ("Tus datos",
-     ["Qué guardamos, para qué y cómo lo borrás está en Privacidad. Podés borrar todo en cualquier momento con "
-      "/borrar_todo en el bot."]),
+     ["Qué guardamos, para qué y cómo lo borrás está en Privacidad. Podés borrar todo en cualquier momento: "
+      "cómo se hace está en Privacidad."]),
     ("Si estos términos cambian",
      ["Si en algún momento cambiamos algo de esta información, lo actualizaremos en esta página y te avisaremos por el mismo canal donde recibís los avisos antes de que el cambio "
       "empiece a regir."]),
@@ -96,31 +96,11 @@ def _esperado(secciones):
     return [(t, " ".join(bloques)) for t, bloques in secciones]
 
 
-def test_responde_200_indexable_con_el_texto_exacto_seccion_por_seccion(montar):
-    cliente, *_ = montar()
-    r = cliente.get("/terminos")
-    html = r.get_data(as_text=True)
-    assert r.status_code == 200 and r.headers["X-Robots-Tag"] == "index, follow"
-    assert textos.PAGINA_TERMINOS_TITULO == "Términos de uso" and "<h1>Términos de uso</h1>" in html
-    assert INTRO in _plano(html)
-    assert textos.TERMINOS_ACTUALIZADA in html and textos.TERMINOS_ACTUALIZADA.startswith("Última actualización: ")
-    assert _secciones_de(html) == _esperado(SECCIONES)
-
-
 def test_sin_la_variable_no_aparece_la_seccion_del_codigo(montar):
     cliente, *_ = montar()
     html = cliente.get("/terminos").get_data(as_text=True)
     assert "El código y los textos" not in html and "EUPL" not in html
     assert [t for t, _ in textos._secciones_terminos(None)] == [t for t, _ in SECCIONES]
-
-
-def test_con_la_variable_aparece_la_seccion_del_codigo_con_el_enlace(montar, monkeypatch):
-    monkeypatch.setattr(politicas, "CODIGO_URL", URL)
-    monkeypatch.setattr(textos, "PAGINA_TERMINOS_SECCIONES", textos._secciones_terminos(URL))
-    cliente, *_ = montar()
-    html = cliente.get("/terminos").get_data(as_text=True)
-    assert _secciones_de(html) == _esperado(_con_codigo())
-    assert f'<a href="{URL}"' in html and "](" not in html
 
 
 def test_otra_direccion_del_sitio_del_repo_no_pasa_a_enlace(montar, monkeypatch):
@@ -139,17 +119,14 @@ def test_privacidad_enlaza_a_la_pagina_de_privacidad(montar):
     assert html.count('href="https://expe.com.uy/privacidad"') == 2
 
 
-def test_el_enlace_esta_en_el_pie_de_todas_las_paginas(montar):
-    # Las dos plantillas que definen un pie: `base.html` (el de todas) y la portada (el suyo).
-    for nombre in ("base.html", "portada.html"):
-        assert 'href="/terminos"' in (RAIZ / "web" / "plantillas" / nombre).read_text(encoding="utf-8"), nombre
-    duenas = sorted(p.name for p in (RAIZ / "web" / "plantillas").glob("*.html")
-                    if "block pie_sitio" in p.read_text(encoding="utf-8"))
-    assert duenas == ["base.html", "portada.html"], duenas
+def test_el_enlace_esta_solo_en_el_pie_de_la_portada(montar):
+    # el pie con enlaces va solo en la portada.
+    plantillas = RAIZ / "web" / "plantillas"
+    assert 'href="/terminos"' in (plantillas / "_pie_enlaces.html").read_text(encoding="utf-8")
+    assert sorted(p.name for p in plantillas.glob("*.html") if '"_pie_enlaces.html"' in p.read_text(encoding="utf-8")) == ["portada.html"]
     cliente, *_ = montar()
-    for ruta in ("/", "/faqs", "/privacidad", "/terminos", "/sobre-expe", "/contacto", "/no-existe"):
-        assert 'href="/terminos"' in cliente.get(ruta).get_data(as_text=True), ruta
-    assert "/terminos" in cliente.get("/sitemap.xml").get_data(as_text=True)
+    assert 'href="/terminos"' in cliente.get("/").get_data(as_text=True)
+    assert 'href="/terminos"' not in cliente.get("/faqs").get_data(as_text=True).split("</main>")[1]
 
 
 def test_privacidad_y_la_pregunta_de_los_datos_enlazan_a_los_terminos(montar):

@@ -50,9 +50,8 @@ def test_el_4_trae_la_ultima_sede_con_su_rotulo_y_la_defensoria_con_el_enlace(ba
         "El expediente «mi juicio» dejó de aparecer en la consulta pública del Poder Judicial el 02/11/2099.\n\n"
         # Con la ficha, el número solo: el juzgado ya está en la ficha.
         f"{NUMERO}\n\n"
-        "Puede haber pasado a otro sistema que todavía no podemos consultar, haber pasado a ser reservado, o ser una "
-        "falla técnica. Que no aparezca no quiere decir que el juicio haya terminado. No lo damos de baja: si vuelve a "
-        "aparecer, seguimos avisándote.\n\n"
+        "Puede haber cambiado de sistema, haber pasado a ser reservado o ser una falla. Si vuelve a aparecer, te "
+        "escribiremos cuando tenga un movimiento nuevo.\n\n"
         "Para saber qué pasó, consultá en el juzgado.\n\n"
         f"El último juzgado que registramos:\n{FICHA_CORREO}\n\n"
         f"{DEFENSORIA}\n\n"
@@ -141,14 +140,6 @@ def test_el_movimiento_por_telegram_no_lleva_la_linea(monkeypatch):
 
 
 # ---------------------------------------------------------------- 11: la bienvenida
-
-def test_la_bienvenida_dice_que_escribimos_si_pasan_meses_sin_movimiento():
-    frase = ("Si no hay novedades, no te escribimos, salvo para preguntarte, si pasan meses sin movimiento, si querés "
-             "seguir.")
-    for canal in ("email", "telegram"):
-        _, cuerpo = textos.armar(textos.BIENVENIDA, None, canal, alias="mi juicio", expediente="", link="https://ej.uy/v/t")
-        assert frase in " ".join(str(cuerpo).split()), canal
-
 
 # ---------------------------------------------------------------- 22: una hora antes
 

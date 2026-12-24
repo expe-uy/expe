@@ -9,6 +9,7 @@ import politicas
 import textos
 from sender import edictos
 from sender import transporte
+from sender.transporte import con_marca
 
 
 class RepoFalso:
@@ -281,7 +282,7 @@ def test_el_asunto_no_dice_de_que_se_trata():
                             repo=RepoCorreo, transporte_correo=tr,
                             remitente="avisos@expe.com.uy")
     asunto = tr.mandados[0]["Subject"]
-    assert asunto == textos.EDICTOS_ASUNTO_NOMBRE, asunto
+    assert asunto == con_marca(textos.EDICTOS_ASUNTO_NOMBRE), asunto
     for prohibido in ("juzgado", "Juzgado", "expediente", "«"):
         assert prohibido not in asunto, asunto
     assert not any(c.isdigit() for c in asunto), asunto
@@ -298,7 +299,7 @@ def test_por_correo_el_fin_de_busqueda_dice_si_salio_un_edicto_y_sin_etiquetas()
                          "https://expe.com.uy", repo=RepoCorreo, transporte_correo=tr,
                          remitente="avisos@expe.com.uy")
         msg = tr.mandados[0]
-        assert msg["Subject"] == (textos.EDICTOS_ASUNTO_NOMBRE if publicaciones else textos.EDICTOS_ASUNTO_NOMBRE_SIN)
+        assert msg["Subject"] == con_marca(textos.EDICTOS_ASUNTO_NOMBRE if publicaciones else textos.EDICTOS_ASUNTO_NOMBRE_SIN)
         cuerpo = msg.get_content()
         # B254: el cuerpo abre con la respuesta, y el ASUNTO sigue siendo
         # neutro —es lo que se ve en la pantalla bloqueada de un correo—.
@@ -650,7 +651,7 @@ def test_el_fin_de_la_busqueda_por_nombre_suma_la_linea_del_alias():
 def test_el_aviso_de_una_busqueda_suelta_no_dice_que_vigilas_ese_nombre():
     """B624 A2: una búsqueda de una sola vez es una fila de
     `edictos_seguimientos` con alias automático. Decirle «Es el nombre que
-    vigilás como «…»» afirma una vigilancia que no pidió y refuerza la
+    buscás como «…»» afirma una búsqueda que no pidió y refuerza la
     creencia falsa de A1. Con coincidencias y sin ellas."""
     repo = RepoFalso([], alias_nombre="nombre 1", solo_busqueda=True)
     for kw in ({}, {"publicaciones": []}):
@@ -660,7 +661,7 @@ def test_el_aviso_de_una_busqueda_suelta_no_dice_que_vigilas_ese_nombre():
         cuerpo = _plano(t.enviados[0][1])
         # B909 punto 6 (bandeja 25/11/2026 08:40, 2A): la línea salió.
         assert "Es la búsqueda que pediste." not in cuerpo
-        assert "vigilás" not in cuerpo and "«nombre 1»" not in cuerpo
+        assert "buscás" not in cuerpo and "«nombre 1»" not in cuerpo
 
 
 def test_un_aviso_por_nombre_sin_fila_dice_lo_de_antes_y_no_comillas_vacias():
@@ -682,8 +683,8 @@ def test_el_aviso_por_iue_sigue_usando_el_alias_de_la_suscripcion():
 
 
 def test_B624_M14_el_fin_sin_coincidencias_dice_como_probar_otro_nombre_y_si_seguimos_mirando():
-    """«Probá también con ese» no decía cómo. Con un nombre vigilado se suma que seguimos mirando las publicaciones nuevas; con una búsqueda de una
-    sola vez NO (no mira nada después: decirlo sería afirmar una vigilancia que no hay, 14.5)."""
+    """«Probá también con ese» no decía cómo. Con un nombre buscado se suma que seguimos mirando las publicaciones nuevas; con una búsqueda de una
+    sola vez NO (no mira nada después: decirlo sería afirmar una búsqueda que no hay, 14.5)."""
     for solo, sigue in ((False, True), (True, False)):
         repo, t = RepoFalso([], alias_nombre="mamá", solo_busqueda=solo), Anota()
         edictos.procesar(None, t, aviso(motivo="rastreo", publicaciones=[], seguimiento_id=12),

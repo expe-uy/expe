@@ -30,7 +30,8 @@ def resolver(conn, token, tipo):
                    -- el decreto se trae en vivo, la lista de movimientos sale
                    -- de acá y puede ser de ayer.
                    x.ultimo_chequeo_at,
-                   e.fecha_lote as lote
+                   e.fecha_lote as lote, e.destino_id as lote_destino_id,
+                   """ + _sender_repo.corrido_sql("e.") + """ as lote_corrido
               from tokens t
               join suscripciones s on s.id = t.suscripcion_id
               join expedientes  x on x.id = s.expediente_id
@@ -54,10 +55,30 @@ def expedientes_de_la_cuenta(conn, usuario_id):
     Número de expediente: … · Juzgado … · Último movimiento: …», para distinguir uno de otro). La carátula no va: no se guarda (R1).
     La página de la cuenta es un índice detrás de su token, y cada expediente se abre con SU propia credencial."""
     with conn.cursor(row_factory=dict_row) as cur:
-        cur.execute("select s.id as suscripcion_id, s.alias, s.nivel, x.iue, x.sede, x.ultimo_mov_at"
+        cur.execute("select s.id as suscripcion_id, s.expediente_id, s.alias, s.nivel, x.iue, x.iue_original, x.sede, x.ultimo_mov_at, x.estado"
                     "  from suscripciones s join expedientes x on x.id = s.expediente_id"
                     " where s.usuario_id = %s and s.activa order by s.id", (usuario_id,))
         return cur.fetchall()
+
+
+def expedientes_dejados_de_la_cuenta(conn, usuario_id):
+    """Las suscripciones que la persona dio de baja (no activas), para ofrecerle volver a seguirlas. Solo el alias y el
+    número, detrás del token de la cuenta: sin carátula (R1) y sin nada del Poder Judicial."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("select s.id as suscripcion_id, s.alias, x.iue"
+                    "  from suscripciones s join expedientes x on x.id = s.expediente_id"
+                    " where s.usuario_id = %s and not s.activa order by s.id", (usuario_id,))
+        return cur.fetchall()
+
+
+def volver_a_seguir(conn, usuario_id, suscripcion_id):
+    """Reactiva una baja de ESTA cuenta con el nombre que ya tenía. Renueva `optin_at` (volver a seguir es un
+    consentimiento nuevo, y los avisos cuentan desde ahí: no llega lo que pasó mientras no lo seguía). Devuelve el alias,
+    o None si no hay nada que reactivar. El tope de 3 lo impone el trigger: quien llama lo mira antes."""
+    fila = conn.execute("update suscripciones set activa = true, optin_at = now()"
+                        " where id = %s and usuario_id = %s and not activa returning alias",
+                        (suscripcion_id, usuario_id)).fetchone()
+    return fila[0] if fila else None
 
 
 def marcar_cuenta_usada(conn, token):
@@ -279,6 +300,12 @@ def movimientos_del_lote(conn, expediente_id, fecha_lote, tz, optin_at=None):
     return _sender_repo.movimientos_del_lote(conn, expediente_id, fecha_lote, tz, optin_at)
 
 
+def movimientos_del_corrido(conn, expediente_id, fecha_lote, tz, optin_at, suscripcion_id, destino_id):
+    """Los del aviso corrido que abrió la persona: la misma consulta que el aviso, por el mismo motivo."""
+    return _sender_repo.movimientos_del_corrido(conn, expediente_id, fecha_lote, tz, optin_at, suscripcion_id,
+                                                destino_id)
+
+
 def movimientos_para_ver(conn, expediente_id):
     """TODO lo que sabemos del expediente, para la vista de estado actual.
 
@@ -479,18 +506,18 @@ def crear_alta_pendiente_edictos(conn, token, email, apellidos, nombres,
     )
 
 
-def hay_pendiente_vigente(conn, email, ahora):
-    """True si esa dirección ya tiene un pedido sin confirmar todavía válido.
+def pendiente_vigente(conn, email, ahora):
+    """El pedido sin confirmar y todavía válido de esa dirección, o None.
 
-    Con uno vigente por dirección alcanza: sin esto, alguien manda 200 altas
-    contra la misma casilla y son 200 mails de verificación, que es acoso
-    igual aunque no se confirme ninguno.
+    Con uno vigente por dirección alcanza: sin esto, alguien manda 200 altas contra la misma casilla y son 200 mails de
+    verificación. Volver a pedirlo reenvía el MISMO enlace, con sus topes (`topes.permitir_reenvio`).
     """
-    cur = conn.execute(
-        "select 1 from altas_pendientes where lower(email) = %s and vence_at > %s limit 1",
-        (correo_normalizado(email), ahora),
-    )
-    return cur.fetchone() is not None
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            "select token, iue, apellidos, nombres from altas_pendientes where lower(email) = %s and vence_at > %s limit 1",
+            (correo_normalizado(email), ahora),
+        )
+        return cur.fetchone()
 
 
 def borrar_altas_vencidas(conn, corte):
@@ -661,3 +688,15 @@ def pj_purgar(conn, dias):
             "delete from edictos_pj where actualizado_at < now() - %s * interval '1 day'",
             (dias,))
         return cur.rowcount
+
+
+def nombre_a_confirmar(conn, token):
+    """El apodo del nombre vigilado que pregunta ese enlace, o None. No trae el nombre buscado (R8)."""
+    fila = conn.execute("select alias from edictos_seguimientos where confirmar_token = %s", (token,)).fetchone()
+    return None if fila is None else (fila["alias"] if isinstance(fila, dict) else fila[0])
+
+
+def confirmar_nombre(conn, token):
+    """«Sí, seguir vigilando»: empieza otro año y el enlace deja de servir."""
+    return conn.execute("update edictos_seguimientos set confirmado_at = now(), preguntas = 0, preguntado_at = null, intento_at = null,"
+                        " confirmar_token = null where confirmar_token = %s", (token,)).rowcount == 1

@@ -103,13 +103,15 @@ def _montar_alta(mp, repo=None, base_url="https://ej.uy", remitente="avisos@ej.u
                                  "sede": "Jdo.Ldo. Ejemplo 2ºT"}]}
 
     mp.setattr(mod_alta.pj, "consultar_iue", consultar_iue)
+    # Los pedidos de acá se mandan sin navegador: nadie hace el cálculo de la prueba del envío.
+    mp.setattr(mod_alta, "motivo_de_la_prueba", lambda conectar, form, ahora: None)
     return mod_app.crear_app(dsn="postgresql://falso", sesion_pj=object(),
                              transporte=transporte.TransporteFalso(),
                              remitente=remitente, base_url=base_url)
 
 
 def _montar_vigilar(mp, vigilados=()):
-    """`/v/tok/vigilar`: las firmas son las de `tests/test_vigilar_nombre_web.py`."""
+    """`/v/tok/buscar-nombre`: las firmas son las de `tests/test_vigilar_nombre_web.py`."""
     app, repo = _montar(mp, fila(), [], [], [])
     repo.resolver = lambda conn, token, tipo: (
         dict(test_vigilar.FILA) if token == "tok" else None)
@@ -132,11 +134,38 @@ def _montar_cuenta(mp, vence_en_dias=10, expedientes=2):
     # Con número, sede y último movimiento, como los trae la base. Los números son inventados (R5).
     inventados = [("1-12345/2025", "Jdo.Ldo. Ejemplo 2ºT", date(2026, 9, 3)), ("2-345/2099", None, None)]
     repo.expedientes_de_la_cuenta = lambda conn, uid: [
-        {"suscripcion_id": 100 + n, "alias": f"Expediente {n + 1}", "iue": inventados[n % 2][0],
+        {"suscripcion_id": 100 + n, "expediente_id": 50 + n, "iue_original": inventados[n % 2][0],
+         "alias": f"Expediente {n + 1}", "iue": inventados[n % 2][0],
          "sede": inventados[n % 2][1], "ultimo_mov_at": inventados[n % 2][2]}
         for n in range(expedientes)]
     mp.setattr(mod_app.bot_repo, "token_de_vista",
                lambda conn, sus, vence, minimo_dias=0: "vista%d" % sus, raising=False)
+    # La carátula en vivo, inventada: la página la pide al Poder Judicial y acá no hay ninguno.
+    mp.setattr(mod_app.topes, "permitir_consulta", lambda conn: None, raising=False)
+    mp.setattr(mod_app.metricas, "contar", lambda *a, **k: None, raising=False)
+    mp.setattr(mod_app.chequeo.pj, "consultar_iue",
+               lambda *a, **k: {"caratula": "PÉREZ, ANA C/ SOSA, LUIS - DAÑOS Y PERJUICIOS", "pedidos": 1}, raising=False)
+    # «Lo último» de cada caja: movimientos y audiencias inventados.
+    import audiencias_db
+    from bot import repositorio as bot_repo_real
+    repo.movimientos_para_ver = lambda conn, expediente_id: [
+        mov("Decreto", "5/2026", fecha=date(2026, 9, 3)), mov("Mesa De Giro", fecha=date(2026, 9, 8))]
+    repo.edictos_del_expediente = lambda conn, sid: []
+    repo.expedientes_dejados_de_la_cuenta = lambda conn, uid: []
+    mp.setattr(audiencias_db, "de_la_suscripcion", lambda conn, sid, hoy: [
+        {"uid": "a1", "fecha": date(2027, 2, 12), "hora": time(10, 0)}], raising=False)
+    mp.setattr(mod_app.bot_repo, "es_alias_automatico", bot_repo_real.es_alias_automatico, raising=False)
+    mp.setattr(mod_app.bot_repo, "nombre_vigilado",
+               lambda conn, uid, sid: {"id": sid, "alias": "nombre 1", "nombres": "Nombreinventado",
+                                       "apellidos": "Apellidoinventado"}, raising=False)
+    # Dos nombres: uno que apareció y otro que todavía no.
+    mp.setattr(mod_app.bot_repo, "estado_vigilado", lambda conn, uid, sid: {
+        "activado_at": ahora - timedelta(days=40), "rastreo_hecho_at": ahora, "nombre_desde": None, "sin_leer": 0,
+        "token": "edictoinventado" if sid == 1 else None, "hallado_at": ahora - timedelta(days=3)}, raising=False)
+    # Un nombre vigilado, con alias inventado.
+    mp.setattr(mod_app.bot_repo, "nombres_vigilados",
+               lambda conn, uid: [{"id": 1, "alias": "la tía", "solo_busqueda": False},
+                                  {"id": 2, "alias": "el primo", "solo_busqueda": False}], raising=False)
     return app
 
 
@@ -227,14 +256,16 @@ def escenarios():
              pendiente=test_alta.pendiente_edictos()))),
         ("tus expedientes (la cuenta)", "/m/tok", lambda mp: _montar_cuenta(mp)),
         ("tus expedientes, sin ninguno", "/m/tok", lambda mp: _montar_cuenta(mp, expedientes=0)),
+        ("tus edictos (la cuenta)", "/m/tok/edictos", lambda mp: _montar_cuenta(mp)),
+        ("configuración de la cuenta", "/m/tok/configuracion", lambda mp: _montar_cuenta(mp)),
         ("enlace de cuenta vencido", "/m/tok", lambda mp: _montar_cuenta(mp, vence_en_dias=-1)),
         # CON TOKEN
         ("el expediente", "/v/tok", expediente()),
         ("lo último", "/v/tok/actual", expediente()),
         ("lista de resoluciones", "/v/tok/decretos", expediente()),
         ("un decreto", "/v/tok/decreto/123%2F2026", expediente()),
-        ("vigilar edictos", "/v/tok/vigilar", lambda mp: _montar_vigilar(mp)),
-        ("vigilar edictos, con dos nombres", "/v/tok/vigilar", lambda mp: _montar_vigilar(
+        ("vigilar edictos", "/v/tok/buscar-nombre", lambda mp: _montar_vigilar(mp)),
+        ("vigilar edictos, con dos nombres", "/v/tok/buscar-nombre", lambda mp: _montar_vigilar(
             mp, [{"id": 1, "alias": "Nombre 1"}, {"id": 2, "alias": "Nombre 2"}])),
         ("preguntas frecuentes con token", "/v/tok/faqs", expediente()),
         ("confirmar baja", "/b/tok", expediente(fila(tipo="baja", **base))),
@@ -444,7 +475,7 @@ def revisar(lista, informe, anchos=None, temas=None, etiquetas=None, texto_al_20
                         ctx = navegador.new_context(
                             viewport={"width": ancho, "height": 900},
                             color_scheme=tema,
-                            bypass_csp=texto_al_200)   # B1117: la CSP no deja inyectar el estilo; solo la saltea la pasada que inyecta
+                            bypass_csp=texto_al_200)   # La CSP no deja inyectar el estilo; solo la saltea la pasada que inyecta
                         pagina = ctx.new_page()
                         if isinstance(ruta, tuple):
                             # Un post que devuelve el formulario con su error: se pide

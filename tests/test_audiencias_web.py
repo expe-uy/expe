@@ -74,8 +74,9 @@ def _plano(html):
 def test_un_decreto_que_convoca_con_hora_ofrece_la_frase_el_calendario_y_los_recordatorios(montar, falsas):
     _, html = _pagina(montar, CON_HORA)
     plano = _plano(html)
-    assert "Esta resolución convoca a una audiencia el martes 3 de noviembre de 2099 a las 10:30" in plano
-    assert textos.AUDIENCIA_MAS_INFO in plano and "citación" not in plano
+    assert "Esta resolución convoca a una audiencia:" in plano
+    assert "Fecha: martes 3 de noviembre de 2099" in plano and "Horario: 10:30 horas" in plano
+    assert textos.AUDIENCIA_MAS_INFO not in plano and "citación" not in plano
     assert f'href="/v/tok/audiencia/{UID}.ics"' in html and textos.AUDIENCIA_CALENDARIO in plano
     assert f'action="/v/tok/audiencia/{UID}/recordar"' in html
     assert {m for m in re.findall(r'name="antes" value="(\w+)"', html)} == {"semana", "dia", "hora"}
@@ -94,7 +95,7 @@ def test_sin_hora_se_avisa_igual_sin_calendario_ni_recordatorio_y_cuenta_como_al
     monkeypatch.setattr(mod_app.metricas, "contar", lambda conn, dia, clave, n=1: contadas.append(clave))
     _, html = _pagina(montar, SIN_HORA)
     plano = _plano(html)
-    assert "Esta resolución convoca a una audiencia el martes 3 de noviembre de 2099." in plano and "No pudimos leer la hora" in plano
+    assert "Fecha: martes 3 de noviembre de 2099" in plano and "Horario: No pudimos leer la hora" in plano
     assert "/audiencia/" not in html and textos.AUDIENCIA_CALENDARIO not in plano and textos.AUDIENCIA_AVISOS_TITULO not in plano
     assert metricas.AUDIENCIA_SIN_HORA in contadas
 

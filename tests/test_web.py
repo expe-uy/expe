@@ -183,6 +183,9 @@ class RepoFalso:
     def destinos_verificados(self, conn, suscripcion_id):
         return [{"id": 10}]
 
+    def usuario_de(self, conn, suscripcion_id):
+        return 1
+
     def tipos_de_destino(self, conn, usuario_id):
         """B924: el canal que la caja de la audiencia nombra; la fila de prueba es de Telegram."""
         return {"telegram"}
@@ -299,7 +302,8 @@ def test_muestra_el_texto_literal(montar):
     cliente, _ = montar(fila(), [mov("Decreto", "5/2026")])
     html = cliente.get("/v/tok").get_data(as_text=True)
     assert "Téngase presente" in html
-    assert textos.PIE_PAGINA.split("\n")[0] in html
+    # B1333: el párrafo del abogado sale de esta página; queda la pregunta.
+    assert textos.PREGUNTA_SIN_ABOGADO in html
 
 
 def test_el_decreto_no_se_escribe_en_ningun_lado(montar):
@@ -318,7 +322,7 @@ def test_si_el_ws_no_responde_muestra_el_movimiento_sin_texto(montar):
     assert r.status_code == 200
     # B465: si SU consulta en vivo falla, la persona lee que el Poder Judicial no responde, no el genérico
     assert textos.PJ_CAIDO_SIN_DATO in html and textos.RESOLUCION_NO_DISPONIBLE not in html
-    assert "Resolución del" in html
+    assert "Resolución:" in html
     for tecnico in ("Traceback", "TimeoutError", "no contestó", "500"):
         assert tecnico not in dobles.visible(html)
 
@@ -345,7 +349,7 @@ def test_la_pagina_se_corta_por_dias_y_lo_dice(montar):
     # SE CUENTA EL TÍTULO Y NO LA FRASE SUELTA: la hoja de estilo va inline en cada
     # página y un comentario suyo que dijera «Decreto del …» movía este número
     # (lo agarró la revisión de B326, y habría costado un cierre entero).
-    assert html.count("<h2>Resolución nº") == politicas.DIAS_POR_PAGINA
+    assert html.count("<h2>Resolución ") == politicas.DIAS_POR_PAGINA
     assert textos.MAS_DIAS.format(n=5) in html
     assert textos.VER_MAS_DIAS in html
     # B329 (07/10/2026, criterios 1 y 7 de 6.2): UN HECHO POR LÍNEA Y EL ENLACE EN
@@ -356,7 +360,7 @@ def test_la_pagina_se_corta_por_dias_y_lo_dice(montar):
         + re.escape(textos.VER_MAS_DIAS) + r'</a>', html), "la paginación va en dos líneas: el hecho y, aparte, el enlace"
 
     siguiente = cliente.get("/v/tok?desde=10").get_data(as_text=True)
-    assert siguiente.count("<h2>Resolución nº") == 5
+    assert siguiente.count("<h2>Resolución ") == 5
     assert textos.VER_DIAS_POSTERIORES in siguiente
     # La última página (revisión de B329): su enlace también va en su caja y es
     # un enlace como los otros. Antes solo se miraba la subcadena. Desde B334 (2)
@@ -430,7 +434,7 @@ def test_los_dias_sin_resolucion_van_solo_en_el_recorrido(montar):
     html = cliente.get("/v/tok").get_data(as_text=True)
     assert estado_dice(html, "03/09/2026", "Mesa De Giro")
     assert [r.split(":")[0].strip() for r in recorridos(html)] == ["03/09/2026", "02/09/2026"]
-    assert "<h2>El " not in html and html.count("<h2>Resolución nº 5/2026 del 01/09/2026</h2>") == 1
+    assert "<h2>El " not in html and html.count("<h2>Resolución 5/2026 del 01/09/2026</h2>") == 1
     assert "3 movimientos en 3 días" not in html and 'class="ficha__movimientos"' not in html
 
 
@@ -757,6 +761,25 @@ def test_la_baja_es_idempotente(montar):
     assert repo.escrito.count(("dar_de_baja", 1)) == 2
 
 
+def test_la_baja_dice_de_que_expediente_y_deja_volver_a_seguirlo(montar):
+    """Auditoría visual, 23/12/2026: «Baja hecha» no decía cuál expediente ni dejaba deshacer sin recordar el número."""
+    cliente, repo = montar(fila(tipo="baja", vence_at=None, usuario_id=7))
+    html = cliente.post("/b/tok").get_data(as_text=True)
+    assert textos.BAJA_HECHA_EXPEDIENTE.format(iue=fila()["iue"]) in html
+    assert 'action="/b/tok/volver"' in html and textos.BAJA_VOLVER_BOTON in html
+
+
+def test_volver_a_seguirlo_reactiva_esa_suscripcion_y_respeta_el_tope(montar):
+    cliente, repo = montar(fila(tipo="baja", vence_at=None, usuario_id=7))
+    repo.expedientes_de_la_cuenta = lambda conn, uid: []
+    repo.volver_a_seguir = lambda conn, uid, sid: repo.escrito.append(("volver", uid, sid)) or "alias"
+    html = cliente.post("/b/tok/volver").get_data(as_text=True)
+    assert ("volver", 7, 1) in repo.escrito and fila()["iue"] in html
+    repo.expedientes_de_la_cuenta = lambda conn, uid: [{}] * 3
+    r = cliente.post("/b/tok/volver")
+    assert r.status_code == 409 and textos.BAJA_VOLVER_NO in r.get_data(as_text=True)
+
+
 # --- el lote del aviso, y el estado actual ----------------------------------
 
 def test_la_vista_muestra_el_lote_de_su_aviso(montar):
@@ -764,9 +787,9 @@ def test_la_vista_muestra_el_lote_de_su_aviso(montar):
     resolución que ese mail anunciaba, no la última que haya."""
     cliente, _ = montar(fila(),
                         movimientos=[mov("Decreto", "5/2026")],
-                        ultimos=[mov("Notificaciones")])
+                        ultimos=[mov("Notificaciones"), mov("Despacho")])   # hay más que el aviso: el botón se ofrece
     html = cliente.get("/v/tok").get_data(as_text=True)
-    assert "Resolución del" in html
+    assert "Resolución:" in html
     # Nada se movió después del aviso: «Último movimiento» ya lo dice, y la
     # tarjeta «Desde el aviso…» no sale (B714). La salida nuestra es el único
     # botón lleno, al pie.
@@ -800,7 +823,7 @@ def test_token_sin_envio_cae_al_ultimo_lote(montar):
     """Tokens emitidos antes de que existiera `tokens.envio_id`."""
     cliente, _ = montar(fila(envio_id=None, lote=None),
                         movimientos=[], ultimos=[mov("Decreto", "5/2026")])
-    assert "Resolución del" in cliente.get("/v/tok").get_data(as_text=True)
+    assert "Resolución:" in cliente.get("/v/tok").get_data(as_text=True)
 
 
 def test_sin_lote_no_dice_que_esto_decia_el_aviso(montar):
@@ -1008,13 +1031,13 @@ def test_el_boton_va_debajo_del_texto_de_la_resolucion(montar):
     assert cuerpo.index("resolucion") < cuerpo.index(textos.EXPLICACION_BOTON)
 
 
-def test_b618_la_linea_tenue_debajo_del_boton_dice_lo_que_hace_hoy(montar):
-    """B618 (6): una línea tenue después del botón, asociada a él, que dice que todavía no se explican resoluciones y que tocarlo cuenta que se necesita."""
+def test_b618_la_linea_de_arriba_del_boton_dice_lo_que_hace_hoy(montar):
+    """B618 (6), (auditoría visual: la aclaración iba en gris chico, después): una línea en letra normal ANTES del botón, asociada a él, que dice que todavía no se explican resoluciones y que tocarlo cuenta que se necesita."""
     cliente, _ = montar(fila(), decretos=DECRETOS)
     cuerpo = cliente.get("/v/tok/decreto/3031/2026").get_data(as_text=True)
     assert textos.EXPLICACION_AVISO == "Todavía no explicamos resoluciones; tocarlo nos dice que lo necesitás."
-    assert f'<p class="tenue" id="explicacion-aviso">{textos.EXPLICACION_AVISO}</p>' in cuerpo
-    assert cuerpo.index(textos.EXPLICACION_BOTON) < cuerpo.index(textos.EXPLICACION_AVISO)
+    assert f'<p id="explicacion-aviso">{textos.EXPLICACION_AVISO}</p>' in cuerpo
+    assert cuerpo.index(textos.EXPLICACION_AVISO) < cuerpo.index(textos.EXPLICACION_BOTON)
     assert 'aria-describedby="explicacion-aviso"' in cuerpo
 
 
@@ -1054,26 +1077,6 @@ def test_la_ruta_del_boton_de_consulta_ya_no_existe(montar):
     r = cliente.post("/v/tok/consulta")
     assert r.status_code in (404, 405)
     assert ("consulta", 1) not in repo.escrito
-
-
-def test_el_bloque_del_decreto_es_solo_el_texto_del_juzgado(montar):
-    """LA REGLA CAMBIÓ el 13/09/2026, no el test para que pase. Decía que la
-    página tenía que llevar, pegada al primer decreto, "Si te cita a una
-    audiencia o te da un plazo, va a estar acá y no en los avisos". Con un
-    decreto que CITA a una audiencia abajo, la frase hablaba de una
-    posibilidad frente al hecho, y hablaba de nuestro sistema en el momento en
-    que la persona tiene que leer al juez. La advertencia sigue en /faqs."""
-    cliente, _ = montar(fila(nivel="MAS"),
-                        [mov("Decreto", f"{n}/2026", date(2026, 8, n))
-                         for n in range(1, 3)])
-    html = cliente.get("/v/tok").get_data(as_text=True)
-    assert "Si te cita a una audiencia" not in html
-    assert 'class="limite"' not in html
-    faq = " ".join(" ".join(r.split()) for _, r in textos.FAQ).lower()
-    # Repartida desde la planilla (B235): lo que no muestra el listado y lo que
-    # puede traer el texto del decreto.
-    assert "sin decir qué se decidió" in faq
-    assert "si el texto menciona una audiencia, una intimación, una fecha o un plazo" in faq
 
 
 def test_un_dia_de_tramite_no_repite_el_titulo(montar):
@@ -1199,7 +1202,7 @@ def test_una_resolucion_mas_vieja_que_el_tope_abre_con_su_fecha(montar):
     vieja = muchas[-1]
     cliente, _ = montar(fila(), decretos=muchas)
     html = cliente.get(f'/v/tok/decreto/{vieja["decreto"]}').get_data(as_text=True)
-    assert f'Resolución del {vieja["fecha"]:%d/%m/%Y} ·' in html
+    assert f'Resolución {vieja["decreto"]} del {vieja["fecha"]:%d/%m/%Y}' in html
 
 
 def test_la_lista_de_resoluciones_no_consulta_al_pj(montar):
@@ -1278,19 +1281,20 @@ def test_la_pagina_dice_cuando_se_armo(montar):
     abierta dos días no tiene cómo saber que está mirando algo viejo."""
     import re
 
-    cliente, _ = montar(fila(), decretos=DECRETOS)
+    cliente, _ = montar(fila(ultimo_chequeo_at=AHORA), decretos=DECRETOS)
     html = cliente.get("/v/tok/decretos").get_data(as_text=True)
 
-    assert 'class="generada"' in html
-    assert re.search(r"\d{2}/\d{2}/\d{4} \d{2}:\d{2}", html)
+    assert 'class="pie-sitio__actualizada"' in html
+    assert "Información actualizada al " in html
 
 
 def test_la_hora_no_dice_de_qué_expediente_es(montar):
     """Va en las tres páginas, y en ninguna agrega nada identificable."""
-    cliente, _ = montar(fila(), decretos=DECRETOS)
-    for ruta in ("/v/tok", "/v/tok/decretos"):
+    cliente, _ = montar(fila(ultimo_chequeo_at=AHORA), decretos=DECRETOS)
+    # B1333: la página del expediente dice de cuándo es la información, no cuándo se abrió.
+    for ruta, clase in (("/v/tok", "pie-sitio__actualizada"), ("/v/tok/decretos", "pie-sitio__actualizada")):
         html = cliente.get(ruta).get_data(as_text=True)
-        assert 'class="generada"' in html, ruta
+        assert f'class="{clase}"' in html, ruta
 
 
 def test_el_pie_de_las_paginas_ya_no_dice_que_no_somos_el_poder_judicial(montar):
@@ -1316,7 +1320,7 @@ def test_la_persona_puede_verificar_contra_la_fuente(montar):
     cliente, _ = montar(fila(), decretos=DECRETOS)
     html = cliente.get("/v/tok/decretos").get_data(as_text=True)
 
-    assert textos.PJ_VERIFICAR in html
+    assert textos.PREGUNTA_VER_EN_PJ in html
     assert f'action="{textos.PJ_BUSCADOR}"' in html
 
 
@@ -1709,39 +1713,20 @@ def test_preguntas_frecuentes_EN_LA_BARRA_y_una_sola_vez(montar):
 def test_el_pie_dice_a_quien_consultar_antes_del_boton_del_pj(montar):
     cliente, _ = montar(fila(), [mov("Decreto", "5/2026")])
     html = cliente.get("/v/tok").get_data(as_text=True)
-    # B300 (02/10/2026): la salida al Poder Judicial es un enlace de texto y no un botón: es sacar a la persona de
-    # nuestro sistema, y tiene que verse distinto de la salida nuestra. DESDE B975 (B973, E5) va adentro de la nota,
-    # al final, DESPUÉS de a quién consultar, que es lo que dice el nombre de este test.
-    nota = html[html.index('class="nota-abogado"'):]
-    assert textos.PJ_VERIFICAR in nota
-    assert nota.index("consultá con un abogado") < nota.index(textos.PJ_VERIFICAR)
-    # B329 (07/10/2026): sin línea de aclaración debajo del enlace. El texto del
-    # enlace ya dice a dónde va, y la línea repetía lo mismo.
+    # B1333: a quién consultar es una pregunta que lleva a /ayuda-gratuita, y la del Poder
+    # Judicial va debajo, como otra pregunta. Antes era una nota con el párrafo del abogado.
+    final = html[html.index('class="preguntas-finales"'):html.index("</main>")]
+    assert final.index(textos.PREGUNTA_SIN_ABOGADO) < final.index(textos.PREGUNTA_VER_EN_PJ)
+    # B329 (07/10/2026): sin línea de aclaración debajo del enlace.
     assert "Abre el sitio" not in html
-    # POR EL EFECTO Y NO POR LA FRASE (revisión de B329): ninguna línea de nuestro
-    # texto debajo del enlace, diga lo que diga. La subcadena sola dejaba pasar
-    # «Se abre en el sitio de otro».
-    salida = re.search(r'<div class="salida-pj">(.*?)</div>', html, re.S)
+    salida = re.search(r'<div class="pregunta-final">(.*?)</div>', final, re.S)
     assert salida, "no está la salida al Poder Judicial"
     assert "<p" not in salida.group(1), "el enlace al Poder Judicial va solo, sin línea debajo"
-    # Y SIN FLECHA EN NINGÚN LADO DE LA PÁGINA: el test de las flechas mira solo los
-    # `<a>` y este enlace es un `<button>`. Cubre la hoja inline y el texto.
     assert "\u2197" not in html and "\\2197" not in html, "ninguna flecha de salida en la página"
-    pie = html[html.index('class="nota-abogado"'):]
-    assert "consultá con un abogado" in pie
+    assert "consultá con un abogado" not in html
     assert "tal como figura en el expediente" not in html
     # SIN ENLACE A LA PREGUNTA (14/09/2026): suelto no se entendía.
-    assert "faqs#" not in pie
-
-
-def test_la_pregunta_de_los_requisitos_sigue_en_que_es(montar):
-    """El pie ya no enlaza a esta pregunta (14/09/2026), pero la pregunta sigue
-    en /faqs con su ancla, que es donde se llega desde la cabecera."""
-    cliente, _ = montar(fila())
-    html = cliente.get("/v/tok/faqs").get_data(as_text=True)
-    ancla = textos.ancla_faq(textos.PREGUNTA_NO_ENTIENDO)
-    seccion = html[html.index(f'id="{ancla}"'):][:300]
-    assert textos.PREGUNTA_NO_ENTIENDO in seccion
+    assert "faqs#" not in final
 
 
 def test_el_isologo_lleva_a_la_portada(montar):
@@ -1778,13 +1763,13 @@ def _caratula_de(cliente, ruta, entera=False):
     # tarjeta del día abre ANTES del primer título, así que cortar en el
     # título le dejaba adentro media etiqueta de más.
     cortes = []
-    dia = html.find('<div class="dia"', i)
+    dia = html.find('<div class="dia', i)
     if dia != -1:
         cortes.append(dia)
     titulo = re.search(r'<h2(?! class="estado__rotulo")', html[i:])
     if titulo:
         cortes.append(i + titulo.start())
-    nuevo = html.find('<div class="ficha__nuevo"', i)
+    nuevo = html.find('<section class="ficha__nuevo"', i)
     if nuevo != -1:
         cortes.append(nuevo)
     assert cortes, "no hay dónde cortar la carátula: la página cambió de forma"
@@ -1796,8 +1781,7 @@ def _caratula_de(cliente, ruta, entera=False):
         ficha = re.sub(r'<p class="(meta ficha__consulta|ficha__estado|meta ficha__explicacion)">.*?</p>', "", ficha,
                        flags=re.S)
     ficha = re.sub(r"\s+", " ", ficha).replace(" ficha--compacta", "").strip()
-    # La que corta en «Lo nuevo» no trae el cierre de la ficha: se le saca a la otra.
-    return ficha if fin == nuevo else ficha.removesuffix("</div>").strip()
+    return ficha.removesuffix("</div>").strip()
 
 
 def test_la_caratula_es_LA_MISMA_en_la_pagina_del_expediente_y_en_la_del_decreto(
@@ -1833,13 +1817,13 @@ def test_la_caratula_es_LA_MISMA_en_la_pagina_del_expediente_y_en_la_del_decreto
     d = _caratula_de(cliente, "/v/tok")
     # Sin «29 movimientos» desde B528 (26/10/2026): el conteo se sacó de la ficha.
     assert "999-99999/2099" in d and "29 movimientos" not in d
-    assert textos.JUZGADO_MAS_INFO in d
-    # La hora de la consulta: en la del expediente va al pie (B1134); en la de la resolución, en la ficha.
+    assert textos.JUZGADO_MAS_INFO_NOMBRE in d
+    # La hora de la consulta va al pie en las dos.
     expediente = cliente.get("/v/tok").get_data(as_text=True)
     decreto = cliente.get("/v/tok/decreto/3031/2026").get_data(as_text=True)
     consulta = textos.FICHA_CONSULTADO_HOY.split(" fue ")[0]
-    assert consulta not in expediente and consulta in decreto
-    assert "Datos del Poder Judicial consultados el " in expediente
+    assert consulta not in expediente and consulta not in decreto
+    assert "Información actualizada al " in expediente and "Información actualizada al " in decreto
     assert textos.LO_NUEVO_TITULO in expediente and textos.LO_NUEVO_TITULO not in decreto
 
 
@@ -1950,9 +1934,9 @@ def test_la_ficha_y_la_pagina_del_decreto_muestran_el_juzgado(montar, monkeypatc
     # desplegable con la dirección y el teléfono.
     d = cliente.get("/v/tok/decreto/3031/2026").get_data(as_text=True)
     assert juzgados.nombre_legible(sede) in d, "el nombre sigue, en la ficha"
-    assert d.index(juzgados.nombre_legible(sede)) < d.index('class="nota-abogado"'), (
+    assert d.index(juzgados.nombre_legible(sede)) < d.index('class="preguntas-finales"'), (
         "y va ARRIBA del pie, no después")
-    assert textos.JUZGADO_MAS_INFO in d, "con la dirección plegada"
+    assert textos.JUZGADO_MAS_INFO_NOMBRE in d, "con la dirección plegada"
     assert "servicio de consultas" not in d
 
 
@@ -2005,7 +1989,7 @@ def test_sin_movimientos_posteriores_no_hay_tarjeta_del_aviso_y_la_ficha_dice_do
     html = cliente.get("/v/tok").get_data(as_text=True)
     assert "Desde el aviso del" not in html
     assert estado_dice(html, "08/09/2026", "Mesa De Giro"), "tiene que nombrar la oficina"
-    assert html.count("Datos del Poder Judicial consultados el ") == 1, "y decir cuándo miramos, una vez"
+    assert html.count("Información actualizada al ") == 1, "y decir cuándo miramos, una vez"
 
 
 def test_en_la_pagina_del_expediente_la_ubicacion_SI_va_arriba(montar):
@@ -2730,7 +2714,7 @@ def test_con_un_decreto_solo_el_ultimo_dia_igual_dice_cuando_consultamos(montar)
                         [mov("Decreto", "5/2026")])
     for ruta in ("/v/tok", "/v/tok/actual"):
         html = cliente.get(ruta).get_data(as_text=True)
-        assert html.count("Datos del Poder Judicial consultados el ") == 1, ruta
+        assert html.count("Información actualizada al ") == 1, ruta
         assert "se encuentra en:" not in html and textos.LO_NUEVO_ESTA_EN not in html, ruta
 
 
@@ -2838,7 +2822,7 @@ def test_el_unico_script_del_sitio_es_propio_y_solo_en_la_pagina_del_edicto(mont
     # B626: `base.html` carga `menu.js`, el menú ☰ de la barra.
     # B972: `llano.js` (la espera de «¿Querés que te lo expliquemos?») en `detalle.html` y `un_decreto.html`, solo con la llave prendida.
     # B975: `_glosario.html` carga `glosario.js`, que abre el glosario plegado al tocar una palabra subrayada.
-    assert con_script == ["_glosario.html", "_medios.html", "alta.html", "alta_edictos.html", "alta_edictos_resultado.html", "alta_reconocer.html", "base.html", "contacto.html", "cuenta.html", "detalle.html", "edicto.html", "portada.html", "un_decreto.html", "vigilar_nombre.html", "vigilar_nombre_confirmar.html"]   # B618 (5): `foco.js` también en las dos pantallas de vigilar un nombre; B702: y en la cuenta, al recibo o al error
+    assert con_script == ["_glosario.html", "_medios.html", "alta.html", "alta_confirmar.html", "alta_edictos.html", "alta_edictos_resultado.html", "alta_reconocer.html", "alta_resultado.html", "base.html", "contacto.html", "cuenta.html", "decretos.html", "detalle.html", "edicto.html", "mensaje.html", "mis_expedientes.html", "portada.html", "un_decreto.html", "vigilar_nombre.html", "vigilar_nombre_confirmar.html"]   # B618 (5): `foco.js` también en las dos pantallas de vigilar un nombre; B702: y en la cuenta, al recibo o al error
 
 
 # --- B130, las cuatro condiciones del responsable (18/09/2026) --------------------
@@ -2945,7 +2929,7 @@ def test_el_permiso_de_scripts_se_abre_en_una_sola_direccion_y_solo_a_lo_propio(
     # 'none'` entró el 14/10/2026 (B360 punto 5) y reemplaza a
     # `X-Frame-Options`; **las dos a la vez serían dos lugares con la misma
     # política** (14.4).
-    esperada = ("default-src 'none'; style-src 'self'; base-uri 'none'; "
+    esperada = ("default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; "
                 "frame-ancestors 'none'; manifest-src 'self'; script-src 'self'; connect-src 'self'")
     con_scripts, solo_script = [], []
     armar = app.url_map.bind("localhost")
@@ -2963,22 +2947,26 @@ def test_el_permiso_de_scripts_se_abre_en_una_sola_direccion_y_solo_a_lo_propio(
     assert con_scripts == ["edicto"], con_scripts
     assert len(solo_script) == len(list(app.url_map.iter_rules())) - 1, solo_script
     raiz = Path(__file__).resolve().parent.parent / "web"
-    assert sorted(p.name for p in (raiz / "static").rglob("*.js")) == ["copiar.js", "edicto.js", "espera.js", "foco.js", "glosario.js", "llano.js", "medios.js", "menu.js", "plegar.js", "prueba_de_trabajo.js", "registro.js", "sw.js"]
+    assert sorted(p.name for p in (raiz / "static").rglob("*.js")) == ["audiencia.js", "copiar.js", "demo.js", "edicto.js", "espera.js", "foco.js", "glosario.js", "llano.js", "medios.js", "menu.js", "plegar.js", "prueba_de_trabajo.js", "registro.js", "sw.js"]
     js = (raiz / "static" / "edicto.js").read_text()
     assert not re.search(r"https?:|//[a-z0-9-]+\.[a-z]", js), "el script no nombra direcciones"
     # B1220: lo que se copia queda en el teléfono: ni red ni nada guardado (R2).
     copiar = (raiz / "static" / "copiar.js").read_text()
     assert not re.search(r"https?:|fetch|XMLHttpRequest|sendBeacon|Storage|indexedDB|cookie|\.src\b", copiar)
+    # B1329: las casillas de la audiencia mandan solo a la ruta de su propio formulario y no guardan nada en el teléfono.
+    casillas = (raiz / "static" / "audiencia.js").read_text()
+    assert not re.search(r"https?:|XMLHttpRequest|sendBeacon|Storage|indexedDB|cookie|\.src\b", casillas)
+    assert casillas.count("fetch(") == 1 and 'fetch(form.getAttribute("action")' in casillas
     for p in (raiz / "plantillas").glob("*.html"):
         for etiqueta in re.findall(r"<script\b[^>]*>", p.read_text()):
             if "application/ld+json" in etiqueta:
                 continue    # datos, no código: no se ejecuta y la política no lo deja
-            assert p.name in ("edicto.html", "portada.html", "_medios.html", "alta.html", "alta_edictos.html", "alta_edictos_resultado.html", "alta_reconocer.html", "base.html", "contacto.html", "vigilar_nombre.html", "vigilar_nombre_confirmar.html", "cuenta.html", "un_decreto.html", "detalle.html", "_glosario.html"), p.name
-            assert re.fullmatch(r"""<script src="\{\{ estatico\('(copiar|edicto|registro|medios|menu|prueba_de_trabajo|foco|espera|llano|glosario|plegar)\.js'\) \}\}" defer>""", etiqueta), etiqueta
+            assert p.name in ("edicto.html", "portada.html", "_medios.html", "alta.html", "alta_edictos.html", "alta_edictos_resultado.html", "alta_reconocer.html", "base.html", "contacto.html", "vigilar_nombre.html", "vigilar_nombre_confirmar.html", "cuenta.html", "un_decreto.html", "decretos.html", "detalle.html", "_glosario.html", "alta_confirmar.html", "alta_resultado.html", "mensaje.html", "mis_expedientes.html"), p.name
+            assert re.fullmatch(r"""<script src="\{\{ estatico\('(audiencia|copiar|demo|edicto|registro|medios|menu|prueba_de_trabajo|foco|espera|llano|glosario|plegar)\.js'\) \}\}" defer>""", etiqueta), etiqueta
     # B590: `foco.js` y `espera.js` corren sin `connect-src` también: no nombran direcciones ni usan ninguna API de red, y no guardan nada.
     # B972: `llano.js` (la espera de «¿Querés que te lo expliquemos?»), lo mismo.
     # B975: `glosario.js` (abre el glosario plegado), lo mismo.
-    for nombre in ("foco.js", "espera.js", "menu.js", "glosario.js", "plegar.js"):   # B626: `menu.js` también: ni direcciones ni red ni almacenamiento
+    for nombre in ("demo.js", "foco.js", "espera.js", "menu.js", "glosario.js", "plegar.js"):   # B626: `menu.js` también: ni direcciones ni red ni almacenamiento
         propio = (raiz / "static" / nombre).read_text()
         assert not re.search(r"https?:|//[a-z0-9-]+\.[a-z]", propio), nombre
         assert not re.search(r"\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|EventSource|importScripts|eval|localStorage|sessionStorage|document\.cookie)\b|new Function", propio), nombre
@@ -3340,7 +3328,7 @@ def test_la_ficha_nombra_el_juzgado_de_la_tabla_y_el_mapa_va_al_costado(montar, 
     # más que el alias. Lo que el test defiende es QUE EL NOMBRE SALGA DE LA
     # TABLA, no cómo se marca.
     assert "Juzgado de Paz Departamental de la Capital de 97º Turno" in html
-    assert 'Villa Inventada <a class="mapa-chico" href="https://www.google.com/maps' in html
+    assert re.search(r'<span class="con-mapa">Inventada <a class="mapa-chico" href="https://www\.google\.com/maps', html), "«(mapa)» no queda solo"
     assert f'aria-label="{textos.JUZGADO_MAPA}">{textos.JUZGADO_MAPA_PAGINA}</a>' in html
 
 
@@ -3474,7 +3462,7 @@ def test_en_la_pagina_de_un_decreto_el_boton_lleva_a_ese_decreto(montar):
     cliente, _ = montar(fila(iue="999-99999/2099"), decretos=DECRETOS)
     html = cliente.get("/v/tok/decreto/3031/2026").get_data(as_text=True)
     assert "VerDecreto.php?DecId=3031/2026&amp;iue=20990999990999" in html
-    assert html_escape(textos.PJ_VER_DECRETO) in html
+    assert html_escape(textos.PREGUNTA_VER_RESOLUCION_EN_PJ) in html
     assert textos.PJ_BUSCADOR not in html, "no es la búsqueda del expediente"
 
 
@@ -3555,7 +3543,7 @@ def test_por_IUE_la_pagina_busca_el_numero_y_no_el_nombre(montar, monkeypatch):
 
 
 def test_la_pagina_busca_el_nombre_de_ese_aviso_y_no_el_de_la_cuenta(montar, monkeypatch):
-    """ETAPA 5 DE B269 (07/10/2026). Con dos nombres vigilados, «el nombre
+    """ETAPA 5 DE B269 (07/10/2026). Con dos nombres buscados, «el nombre
     declarado de la cuenta» no existe, y buscar el otro no encuentra nada: la
     página sale vacía sin error y se lee igual que «no hay ningún edicto tuyo»
     (14.1). El aviso trae de qué fila es, y esa es la que se busca."""
@@ -3826,7 +3814,7 @@ def test_el_chip_de_la_tarjeta_con_una_sola_oficina_lleva_el_nombre_crudo_y_su_e
     html = cliente.get("/v/tok/actual").get_data(as_text=True)
     # B1134: «Está en» enlaza la oficina a su explicación, que va en el glosario y no en la ficha.
     nombre = dias.nombre_de_oficina(oficina)
-    assert ficha_estado(html) == [f"Está en: {nombre}"], ficha_estado(html)
+    assert ficha_estado(html) == [f"{textos.LO_NUEVO_ESTA_EN} {nombre}"], ficha_estado(html)
     explicacion = dias.explicacion_oficina(oficina)
     assert explicacion, "el caso necesita una oficina con explicación"
     assert f'<dt id="{dias.ancla_oficina(oficina)}">{nombre}</dt>' in html
@@ -3894,13 +3882,13 @@ def test_la_banda_del_hallazgo_es_la_frase_sola_con_punto_y_sin_enlace(montar):
 
 
 def test_esta_en_es_una_linea_de_lo_nuevo_con_su_rotulo(montar):
-    """B1134: «Está en: Mesa de giro» con una oficina; con un día que terminó en un decreto, «Último movimiento: El …
+    """B1134 y B1334: «Actualmente el expediente se encuentra en: Mesa de giro» con una oficina; con un día que terminó en un decreto, «Último movimiento: El …
     pasó …». Las frases van escritas acá y no leídas de `textos` (14.3)."""
     cliente, _ = montar(fila(nivel="MAS"), [mov("Mesa De Giro", fecha=date(2026, 9, 8))],
                         ultimos=[mov("Mesa De Giro", fecha=date(2026, 9, 8))])
     html = cliente.get("/v/tok/actual").get_data(as_text=True)
-    assert ficha_estado(html) == ["Está en: Mesa de giro"]
-    assert '<li class="ficha__estado"><strong>Está en:</strong>' in html
+    assert ficha_estado(html) == ["Actualmente el expediente se encuentra en: Mesa de giro"]
+    assert '<li class="ficha__estado"><strong>Actualmente el expediente se encuentra en:</strong>' in html
 
     movs = [mov("Mesa De Giro", fecha=date(2026, 9, 8)),
             mov("Decreto", fecha=date(2026, 9, 8), decreto="5/2026")]
@@ -4616,3 +4604,9 @@ def test_B1134_la_ficha_no_dice_que_no_encontramos_edictos(montar, monkeypatch):
     repo.sin_edictos = True
     for ruta in ("/v/tok", "/v/tok/actual", "/v/tok/decreto/3031/2026"):
         assert "No encontramos edictos" not in cliente.get(ruta).get_data(as_text=True), ruta
+
+
+def test_sin_nada_mas_que_el_aviso_no_se_ofrece_ver_el_expediente_completo(montar):
+    """Auditoría visual, 23/12/2026: el botón llevaba a una página igual y quien lo tocaba creía que no había pasado nada."""
+    cliente, _ = montar(fila(), movimientos=[mov("Decreto", "5/2026")], ultimos=[mov("Decreto", "5/2026")])
+    assert textos.VER_EXPEDIENTE_COMPLETO not in cliente.get("/v/tok").get_data(as_text=True)

@@ -310,8 +310,8 @@ def guardar_texto(carpeta, fecha, datos, conn=None):
     índice por nombre**, que es lo único que daría menos de un segundo y es lo
     que R8 existe para no construir.
 
-    Si extraer falla no se guarda nada, y el día queda sin precomputado: la tanda
-    falla fuerte con un `.pre` que falta, no lee el PDF.
+    Si extraer falla no se guarda nada y devuelve False: `bajar_dia` registra el
+    día `no_leida` y no escribe el PDF.
     """
     try:
         paginas = edictos.paginas_de_pdf(datos)
@@ -433,12 +433,20 @@ def bajar_dia(conn, cliente, carpeta, fecha, hoy):
     # Se vuelve a mirar en la corrida siguiente, y el día se cierra mañana.
     if estado == SIN_PUBLICACION and fecha >= hoy:
         return None
+    sin_extraer = False
     if estado == LEIDA:
-        _guardar(carpeta, fecha, datos)
         # Solo una publicación que todavía no estaba leída cuenta para el lenguaje; una que se vuelve a bajar no suma dos veces.
         ya_leida = conn.execute("select 1 from edictos_dias where fecha = %s and estado = 'leida'", (fecha,)).fetchone()
-        # El texto, para no extraerlo en cada búsqueda.
-        guardar_texto(carpeta, fecha, datos, conn=None if ya_leida else conn)
+        # El texto, para no extraerlo en cada búsqueda. Primero el texto y después el PDF. Una extracción que
+        # falla (el hijo con techo de memoria o de tiempo, que `se_puede_abrir` no ve) es un día SIN LEER: entra en
+        # los reintentos, en `dias_por_releer` y en la cuenta de no leídas del resumen. Registrado `leida`, la tanda
+        # por nombre reventaba con `FileNotFoundError` para todos, todas las noches. Y sin el PDF en disco: un PDF
+        # sin su `.pre` es lo que `tanda_edictos.leer_del_archivo` trata como archivo inconsistente.
+        if not guardar_texto(carpeta, fecha, datos, conn=None if ya_leida else conn):
+            log.warning("edictos: el %s queda sin leer porque no se pudo extraer el texto", fecha)
+            estado, sin_extraer = NO_LEIDA, True
+    if estado == LEIDA:
+        _guardar(carpeta, fecha, datos)
         _registrar(conn, fecha, LEIDA, numero, len(datos))
         _controlar_numero(conn, fecha, numero, hoy)
         # Un título de grupo que no conocemos: esos edictos salen sin
@@ -469,8 +477,9 @@ def bajar_dia(conn, cliente, carpeta, fecha, hoy):
             if sin_corte:
                 metricas.contar(conn, hoy, metricas.EDICTOS_SIN_CORTE_FIRMA, sin_corte)
     else:
-        # En mantenimiento no se gasta un intento: el día se recupera cuando el servicio vuelve.
-        _registrar(conn, fecha, estado, cuenta_intento=(
+        # En mantenimiento no se gasta un intento: el día se recupera cuando el servicio vuelve. Una extracción que
+        # falló sí lo gasta: el Poder Judicial respondió, y el tipo del cliente es de otro pedido.
+        _registrar(conn, fecha, estado, cuenta_intento=sin_extraer or (
             getattr(cliente, "ultimo_tipo", None) != fuentes_pj.MANTENIMIENTO))
     metricas.contar(conn, hoy, _METRICA[estado])
     _comparar_calendario(conn, fecha, estado, hoy)

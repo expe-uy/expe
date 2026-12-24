@@ -125,7 +125,7 @@ def test_el_buscador_por_nombre_no_trae_debiles_si_no_se_lo_piden():
 # --- LOS AVISOS SALEN SOLO CON COINCIDENCIA FUERTE ----------------------------
 
 def test_la_tanda_no_ve_una_coincidencia_debil():
-    """`tanda_edictos._buscar_en` es el camino de los avisos de `vigilar` y del
+    """`tanda_edictos._buscar_en` es el camino de los avisos de `buscar` y del
     rastreo. Un aviso falso a quien busca su propio nombre es el peor error del
     producto: lo que la tanda recibe son las FUERTES y nada más."""
     debil = _entrada(PADRONES)

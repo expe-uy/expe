@@ -77,7 +77,7 @@ def test_lo_desproporcionado_sigue_descartandose():
 # --- (3) el prompt b959-4 ---------------------------------------------------------------------------------
 
 def test_el_prompt_b959_4_explica_las_siglas_y_no_dice_no_queda_clara_por_una_palabra():
-    assert llano_ia.VERSION_PROMPT.startswith(("b959-4", "b959-5", "b959-6", "b959-7", "b959-8", "b959-9", "b959-10", "b959-11", "b959-13"))  # B978: b959-5 a b959-7 conservan lo de b959-4
+    assert llano_ia.VERSION_PROMPT.startswith(("b959-4", "b959-5", "b959-6", "b959-7", "b959-8", "b959-9", "b959-10", "b959-11", "b959-13", "b959-14", "b959-15", "b959-16"))  # B978: b959-5 a b959-7 conservan lo de b959-4
     p = llano_ia.PROMPT
     for sigla, significado in llano_ia.SIGLAS:
         assert f"{sigla} es {significado}" in p
@@ -109,10 +109,9 @@ def test_el_texto_sin_resumen_es_el_del_responsable():
 @pytest.mark.parametrize("modelo, texto", [
     (Modelo(llano_ia.NO_SE_ENTIENDE), CORTA),                       # no se entiende
     (Modelo("El juzgado le da 10 días a la otra parte."), CORTA),    # descartado
-    (Modelo(lanza=TimeoutError()), CORTA),                         # falló
     (Modelo(), "Agréguese. Cúmplase."),                             # sin pedido
 ])
-def test_sin_resumen_por_cualquier_motivo_la_pagina_dice_la_frase(montar, con_modelo, modelo, texto):
+def test_sin_resumen_por_el_contenido_la_pagina_dice_la_frase(montar, con_modelo, modelo, texto):
     con_modelo(modelo)
     cliente, _ = montar(fila(), decretos=DECRETOS, decreto_texto=texto)
     html = _plano(cliente.post("/v/tok/explicacion", data={"numero": "3031/2026"}).get_data(as_text=True))

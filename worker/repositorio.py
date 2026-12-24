@@ -7,9 +7,14 @@ R2: no hay tabla de decretos. Se guarda `movimientos.decreto`, que es el
 número, nunca el texto.
 """
 
+import logging
+from datetime import timedelta
+
 from psycopg.rows import dict_row
 
 import politicas
+
+log = logging.getLogger("worker.repositorio")
 
 # Tope del backoff exponencial: la espera más larga es 2^FALLOS_TOPE veces
 # `HORAS_ENTRE_CHEQUEOS`. Un tope corto es a propósito: un expediente que falló
@@ -109,6 +114,7 @@ def guardar_movimientos(conn, expediente_id, filas, historico=False):
         "select max(fecha) from movimientos where expediente_id = %s",
         (expediente_id,)).fetchone()[0]
     nuevos = []
+    viejas = 0
     for fila in filas:
         vieja = ultimo is not None and fila[6] > 1 and fila[0] < ultimo
         cur = conn.execute(
@@ -136,6 +142,12 @@ def guardar_movimientos(conn, expediente_id, filas, historico=False):
         if encontrado is not None and encontrado[3] and not vieja:
             nuevos.append({"id": encontrado[0], "fecha": encontrado[1],
                            "tipo": encontrado[2], "decreto": encontrado[4]})
+        elif encontrado is not None and encontrado[3]:
+            viejas += 1
+    # La rama que decide no avisar deja su línea con el motivo. Solo el id: ni IUE ni oficina.
+    if viejas:
+        log.info("expediente %s: %d %s de un día viejo, %s sin avisar", expediente_id, viejas,
+                 "repetición" if viejas == 1 else "repeticiones", "guardada" if viejas == 1 else "guardadas")
     return nuevos
 
 
@@ -277,6 +289,44 @@ def encolar_envio(conn, suscripcion_id, destino_id, fecha_lote,
     La agrupación diaria no se decide acá: la impone el unique
     (suscripcion_id, destino_id, fecha_lote). Un día con 7 movimientos
     produce 1 fila, no 7.
+
+    Si el choque es con un aviso de
+    movimiento que ya salió (`enviado`) o está saliendo (`enviando`), ese aviso ya leyó su lote y el movimiento de ahora
+    no entra. Se encola en el lote del día siguiente, que el sender manda desde las
+    `politicas.HORA_AVISO_CORRIDO` y que trae lo del día anterior visto después de aquel aviso. Con el aviso del día
+    `pendiente` o `reintentar` no hace falta: todavía no leyó su lote, y lo va a traer.
+    """
+    if _insertar_envio(conn, suscripcion_id, destino_id, fecha_lote, motivo):
+        return True
+    if motivo != MOTIVO_MOVIMIENTO:
+        return False
+    fila = conn.execute(
+        "select estado, id, motivo from envios where suscripcion_id = %s and destino_id = %s and fecha_lote = %s"
+        " and motivo not in " + _EXENTOS, (suscripcion_id, destino_id, fecha_lote)).fetchone()
+    if fila is not None and fila[0] == "descartado" and fila[2] == MOTIVO_MOVIMIENTO:
+        # Un aviso de movimiento `descartado` no llevó nada
+        # (`SIN_VISIBLES`; un corrido que salió vacío, por ejemplo), así que no gastó el mensaje del día. Si se queda
+        # así, tapa todo movimiento de su día. Vuelve a `pendiente` y el sender lo arma otra vez, ahora con lo nuevo.
+        # Un corrido revivido sigue siendo corrido: espera su hora como antes.
+        volvio = conn.execute(
+            "update envios set estado = 'pendiente', error = null, proximo_intento_at = null"
+            " where id = %s and estado = 'descartado'", (fila[1],)).rowcount > 0
+        log.info("suscripción %s, destino %s: el aviso del %s estaba descartado; vuelve a pendiente (%s)",
+                 suscripcion_id, destino_id, fecha_lote, "sí" if volvio else "ya lo había tomado otro")
+        return volvio
+    if fila is None or fila[0] not in ("enviado", "enviando"):
+        return False
+    siguiente = fecha_lote + timedelta(days=1)
+    encolo = _insertar_envio(conn, suscripcion_id, destino_id, siguiente, motivo)
+    # Toda rama que decide deja su línea: sin IUE ni datos de la persona, solo ids.
+    log.info("suscripción %s, destino %s: el aviso del %s ya estaba %s; el movimiento pasa al lote del %s (%s)",
+             suscripcion_id, destino_id, fecha_lote, fila[0], siguiente,
+             "encolado" if encolo else "ya había uno ese día")
+    return encolo
+
+
+def _insertar_envio(conn, suscripcion_id, destino_id, fecha_lote, motivo):
+    """El `insert` contra el tope diario. True si insertó.
 
     El where del `ON conflict` se concatena, no se interpola: un `%` de formato
     tomaría los `%s` de los parámetros por suyos. Y un signo de porcentaje

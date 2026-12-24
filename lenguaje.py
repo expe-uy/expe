@@ -138,7 +138,7 @@ def registrar(conn, lunes, fuente, conteo, unidad_nueva):
             " on conflict (semana, fuente, palabra) do update set veces = lenguaje_palabras.veces + excluded.veces",
             (lunes, fuente, palabra, veces))
     suma = 1 if unidad_nueva else 0
-    for h in formulas:  # Solo la huella: el texto de la fórmula no se escribe (B1012)
+    for h in formulas:  # Solo la huella: el texto de la fórmula no se escribe
         conn.execute(
             "insert into lenguaje_formulas (semana, fuente, huella, veces, fuentes_distintas)"
             " values (%(s)s, %(f)s, %(h)s, 1, %(n)s)"

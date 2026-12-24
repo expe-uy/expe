@@ -167,6 +167,9 @@ class RepoWeb:
     def apagar_edictos(self, conn, usuario_id, seg_id):
         self.apagados.append((usuario_id, seg_id))
 
+    def tipos_de_destino(self, conn, usuario_id):
+        return {"telegram"}
+
     def reenviar_aviso_edictos(self, conn, aviso_id, tope):
         if not self._reenviado:
             return False

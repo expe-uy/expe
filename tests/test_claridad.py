@@ -55,7 +55,8 @@ PASIVA = re.compile(r"\b(es|son|fue|fueron|será|serán|sea|sean|fuera|siendo)"
 # frase que sí sea pasiva sigue fallando.
 # «quien fue demandado» (B927, `FORMULAS_LLANO`, texto literal aprobado) nombra a una de las partes, la
 # demandada, y no esconde quién hace algo: quien emplaza está dicho, «el juzgado ordena llamar».
-PASIVA_FALSOS = {"son demasiados", "es reservado", "fue demandado"}
+# «no es abogado» (B1344) es sustantivo + ser.
+PASIVA_FALSOS = {"son demasiados", "es reservado", "fue demandado", "es abogado"}
 
 ABREVIATURAS = re.compile(
     r"\b(fs\.|art\.|arts\.|etc\.|cfr\.|inc\.|núm\.|nro\.|pág\.|ss\.)", re.I)
@@ -85,7 +86,9 @@ SIGLAS = {"IUE": "úmero", "API": "se conectan", "BPS": "Banco de Previsión Soc
           # T3 (portada, texto literal del responsable): se explican en la misma frase
           "WCAG": "pautas de accesibilidad", "AGESIC": "pide al Estado", "EUPL": "licencia",
           # El texto aprobado de los derechos en /privacidad y en borrar todo: la nombra con su nombre entero al lado.
-          "URCDP": "Unidad Reguladora y de Control de Datos Personales"}
+          "URCDP": "Unidad Reguladora y de Control de Datos Personales",
+          # La fuente oficial de /sobre-expe, con el texto de B1343: va al lado del código que publica.
+          "IMPO": "Código General del Proceso"}
 
 # Constantes que no son prosa de cara al usuario.
 NO_ES_PROSA = {
@@ -112,13 +115,18 @@ SIN_DEFINICION_DE_SIGLA = {"EDICTOS_VER_FUENTES_IUE"}
 # `BOT_COMANDOS` no es un párrafo: nadie lo recibe como mensaje, es la lista de la que sale el menú de comandos de
 # Telegram, un renglón por comando (B909, n.º 17).
 # `TERMINOS_CORREO_LEGAL` son cuatro oraciones en un párrafo: el responsable lo aprobó así, sin cambiar una palabra (B1200).
-EXCEPCIONES_PARRAFO = {"PIE", "PIE_POR_CANAL['email']", "BOT_COMANDOS", "TERMINOS_CORREO_LEGAL"}
+# El primer párrafo de «¿Qué es expe?» es la frase aprobada entera más «Es gratis.» (B1344): cuatro oraciones.
+EXCEPCIONES_PARRAFO = {"PIE", "PIE_POR_CANAL['email']", "BOT_COMANDOS", "TERMINOS_CORREO_LEGAL",
+                       "FAQ[0][1]", "FAQ_CON_EDICTOS[0][1]", "FAQ_SIN_EDICTOS[0][1]"}
 # Las oraciones largas de un texto aprobado que afirma un derecho, escritas enteras: se exime LA ORACIÓN y no la
 # constante, así que cualquier otra oración larga del mismo texto sigue fallando. Partirla es cambiar un texto legal
 # aprobado, y eso espera al responsable. Es la de /privacidad que repite borrar todo.
 ORACIONES_LARGAS_APROBADAS = {
-    "Si no te contestamos o no estás de acuerdo con la respuesta, podés reclamar ante la Unidad Reguladora y de Control "
-    "de Datos Personales (URCDP), el organismo del Estado que controla esto.",
+    # «¿Por qué existe?», con las palabras aprobadas.
+    "expe nació de una experiencia concreta: no poder enterarse con facilidad de qué pasaba en un expediente propio, y lo difícil y tedioso que es buscar un nombre en los edictos.",
+    "Si no te contestamos o no estás de acuerdo con la respuesta, podés [reclamar ante la Unidad Reguladora y de Control "
+    "de Datos Personales (URCDP)](https://www.gub.uy/tramites/denuncias-unidad-reguladora-control-datos-personales-urcdp), "
+    "el organismo del Estado que controla esto.",
     # B698: salen recién con el correo prendido. La primera es de la respuesta aprobada «tal cual» (chat, 17/11/2026
     # 20:45); la segunda suma la página de edictos. Partirlas cambia el texto: queda dicho en el informe de B698.
     "Desde ahí, los avisos te llegan por correo, y al pie de cada uno está «Tus expedientes», donde ves lo que seguís, "
@@ -217,6 +225,8 @@ def test_las_mayusculas_son_comandos_que_existen(nombre, texto):
     que el parser no reconoce manda a la persona a un callejón (sección 8), y
     el chequeo que ya hacía eso miraba solo la ayuda.
     """
+    if nombre == "PORTADA_DEMO_CARATULA":
+        return  # carátula de ejemplo: el Poder Judicial las escribe en mayúsculas
     for hallazgo in MAYUSCULAS.findall(texto):
         if hallazgo in SIGLAS:
             continue

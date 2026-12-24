@@ -53,15 +53,3 @@ def test_el_numero_es_una_sola_seccion_con_el_titulo_de_la_busqueda(montar):
     assert "¿Qué es el número de expediente?" not in h2 and "¿Dónde figura el número?" not in h2
     secciones = dict(textos.PAGINA_VER_SECCIONES)
     assert " ".join(secciones[SECCION_NUMERO].split()) == TEXTO_NUMERO
-
-
-def test_la_pregunta_de_la_consulta_de_audiencias(montar):
-    for agrupada in (textos.FAQ_CON_EDICTOS_AGRUPADA, textos.FAQ_SIN_EDICTOS_AGRUPADA):
-        preguntas = [p for p, _ in dict(agrupada)["Qué te avisamos y qué no"]]
-        assert preguntas[preguntas.index(textos.PREGUNTA_AUDIENCIAS) + 1] == PREGUNTA_AUDIENCIAS
-    respuesta = dict(textos.FAQ)[PREGUNTA_AUDIENCIAS]
-    assert " ".join(respuesta.split()) == RESPUESTA_AUDIENCIAS
-    h = _html(montar, "/faqs")
-    assert PREGUNTA_AUDIENCIAS in h
-    # La consulta respondió 403 el 21/11/2026: no se enlaza.
-    assert "consultaaudiencias" not in h

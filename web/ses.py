@@ -37,12 +37,15 @@ import base64
 import json
 import logging
 import re
+from datetime import datetime
 from email.utils import parseaddr
 from urllib.parse import urlparse
 
 import requests
 from flask import Blueprint, abort, request
 
+import metricas
+import politicas
 from sender import repositorio as sender_repo
 
 log = logging.getLogger("web.ses")
@@ -196,6 +199,9 @@ def crear_blueprint(conectar, tema, obtener_certificado=certificado_de_aws,
             with conectar() as conn:
                 bloqueados = sum(sender_repo.bloquear_por_direccion(conn, d)
                                  for d in direcciones)
+                # El resumen del día muestra cuántos llegaron: solo el número, nunca la dirección.
+                clave = metricas.SES_QUEJAS_SNS if clase == "Complaint" else metricas.SES_REBOTES_SNS
+                metricas.contar(conn, datetime.now(politicas.TZ).date(), clave, len(direcciones))
             log.warning("%s de SES: %d dirección(es), %d destino(s) bloqueado(s)",
                         clase, len(direcciones), bloqueados)
         return "", 200

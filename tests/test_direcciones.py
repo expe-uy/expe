@@ -76,37 +76,6 @@ def test_hola_se_publica_en_que_es_solo_con_la_verificacion_al_dia():
         assert direcciones.HOLA.direccion not in str(textos.FAQ)
 
 
-def test_verificada_la_pregunta_de_contacto_va_al_final():
-    """Se prueba en un proceso aparte, con la fecha puesta como la pondría
-    alguien editando `direcciones.py`: la FAQ se arma al importar."""
-    codigo = (
-        "import dataclasses, datetime, direcciones;"
-        "direcciones.HOLA = dataclasses.replace(direcciones.HOLA,"
-        " verificada_el=datetime.date.today());"
-        "import textos;"
-        "print(textos.FAQ_SIN_EDICTOS[-1][1].count(direcciones.HOLA.direccion));"
-        "print(textos.FAQ_CON_EDICTOS[-1][1].count(direcciones.HOLA.direccion))")
-    r = subprocess.run([sys.executable, "-c", codigo], capture_output=True,
-                       text=True, cwd=Path(textos.__file__).parent)
-    assert r.returncode == 0, r.stderr[-400:]
-    # La última pregunta de las dos versiones es la de quiénes somos y cómo
-    # escribirnos, y nombra la dirección una vez.
-    assert r.stdout.split("\n")[:2] == ["1"] * 2
-
-
-def test_la_respuesta_dice_que_no_ayudamos_con_casos_y_no_escribe_la_direccion_a_mano():
-    """Una dirección en una página sobre expedientes judiciales va a recibir
-    pedidos de ayuda con juicios concretos: se dice antes. Y la dirección sale
-    de `direcciones.HOLA`, no escrita en el texto (sección 14.4)."""
-    pregunta, respuesta = textos.FAQ_CON_EDICTOS[-1]
-    plano = " ".join(respuesta.split()).lower()
-    assert direcciones.HOLA.direccion in respuesta
-    assert "no hacemos consultas jurídicas ni revisamos casos" in plano  # CSV B397
-    assert "no somos abogados" in plano
-    fuente = Path(textos.__file__).read_text()
-    assert direcciones.HOLA.direccion not in fuente
-
-
 def test_el_resumen_avisa_de_las_direcciones_sin_verificar_o_por_vencer(monkeypatch):
     monkeypatch.setattr(direcciones, "TODAS", (
         _con_fecha(direcciones.CONTACTO, None),

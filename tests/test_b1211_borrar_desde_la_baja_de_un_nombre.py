@@ -25,9 +25,9 @@ def test_la_baja_desde_el_correo_lo_dice(cliente):  # noqa: F811
 
 def test_la_baja_desde_la_lista_de_nombres_lo_dice(web):  # noqa: F811
     cliente_de, estado = web
-    estado["vigilados"] = [{"id": 12, "alias": "yo", "rastreo_pedido_at": None, "rastreo_hecho_at": None,
+    estado["buscados"] = [{"id": 12, "alias": "yo", "rastreo_pedido_at": None, "rastreo_hecho_at": None,
                             "solo_busqueda": False}]
-    _lleva_el_renglon(cliente_de(True).post("/v/tok/vigilar/apagar", data={"id": "12"}).get_data(as_text=True))
+    _lleva_el_renglon(cliente_de(True).post("/v/tok/buscar-nombre/apagar", data={"id": "12"}).get_data(as_text=True))
     assert estado["apagados"] == [(7, 12)]
 
 

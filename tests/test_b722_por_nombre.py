@@ -16,27 +16,8 @@ RESPUESTA = ("No. El Poder Judicial no tiene una consulta pública de expediente
              "que no queremos guardar. Lo que sí se puede buscar por nombre son los edictos, porque son publicaciones "
              "hechas para que cualquiera las lea. expe busca tu nombre en ellos, con sus reglas: "
              "[cómo funciona](https://expe.com.uy/edictos).")
-SIGUIENTE = "¿Por qué para los edictos sí se usa el nombre y para los expedientes no?"
 # Lo único que se indexa (B722, leído el 27/11/2026). Todo lo demás, incluidas `/alta` y `/contacto`, lleva `noindex`.
 INDEXABLES = {"portada", "faqs", "privacidad", "terminos", "como_ver_un_expediente", "edictos_info", "sobre_expe"}
-
-
-def test_la_pregunta_va_en_edictos_antes_de_la_del_nombre():
-    preguntas = [p for p, _ in dict(textos.FAQ_CON_EDICTOS_AGRUPADA)["Edictos"]]
-    assert preguntas[preguntas.index(PREGUNTA) + 1] == SIGUIENTE
-    respuesta = dict(textos._CON_EDICTOS_PLANA)[PREGUNTA]
-    assert " ".join(respuesta.split()) == RESPUESTA
-    # Habla de edictos: la versión sin edictos no la lleva.
-    assert PREGUNTA not in dict(textos.FAQ_SIN_EDICTOS)
-
-
-def test_la_pregunta_servida_enlaza_a_edictos(montar, monkeypatch):
-    # La página con el seguimiento de edictos prendido, que es donde va.
-    monkeypatch.setattr(textos, "FAQ_AGRUPADA", textos.FAQ_CON_EDICTOS_AGRUPADA)
-    cliente, *_ = montar()
-    h = cliente.get("/faqs").get_data(as_text=True)
-    assert PREGUNTA in h
-    assert '<a href="https://expe.com.uy/edictos" rel="noreferrer">cómo funciona</a>' in h
 
 
 def test_solo_se_indexan_las_publicas_y_todo_lo_demas_lleva_noindex(montar):

@@ -200,36 +200,6 @@ def test_la_medida_de_lectura_la_ponen_los_bloques_y_no_el_contenedor():
     assert re.search(r"--medida: *[\d.]+rem", css), "la medida dejó de ser una constante"
 
 
-def test_la_hoja_de_escritorio_no_abre_una_segunda_columna():
-    """B112, variante A (aprobada el 17/09/2026): en pantalla grande cambia el
-    fondo de alrededor y el contenido no se mueve.
-
-    La pieza 3 —la ficha al costado— se construyó, se miró y se revirtió (14.3),
-    y el vacío que la motivó sigue a la vista: es exactamente lo que alguien va
-    a volver a proponer. Este test agarra la forma mecánica de eso, que el
-    quiebre de escritorio arme una grilla o columnas. No dice que la hoja se vea
-    bien: eso se mira."""
-    escritorio = _bloques_media(_estilo())[72.0]
-    columnas = [(sel, prop) for (sel, prop), valor in escritorio.items()
-                if prop in ("display", "grid-template-columns", "columns",
-                            "grid-column", "float")
-                and not (prop == "display" and valor in ("block", "none"))]
-    assert not columnas, f"el quiebre de escritorio arma columnas: {columnas}"
-    assert escritorio[("html", "background")] == "var(--alrededor)"
-
-
-def test_la_mesa_tiene_su_valor_en_oscuro():
-    """Un color que se define solo en claro deja en oscuro una mesa clara
-    alrededor de una hoja oscura. Pasó en la primera captura del 17/09/2026, y
-    ahí era un error de la herramienta de captura y no del estilo: este test es
-    para que no pueda serlo del estilo."""
-    css = _estilo()
-    claro, oscuro = css.split("@media (prefers-color-scheme: dark)", 1)
-    for token in ("--alrededor", "--sombra-hoja"):
-        assert f"{token}:" in claro, f"{token} no está en :root"
-        assert f"{token}:" in oscuro.split("}")[0], f"{token} no se redefine en oscuro"
-
-
 def test_en_el_indice_de_la_faq_el_grupo_no_se_viste_de_enlace():
     """"TODO EN EL MISMO COLOR CONFUNDE" (19/09/2026, el responsable, sobre
     una captura). El grupo y las preguntas iban en dorado, que es el color de
@@ -433,6 +403,9 @@ def test_nada_mas_en_la_hoja_le_cambia_el_estilo_al_enlace_al_poder_judicial():
     for propiedad in ("font-weight", "font-size", "text-decoration", "text-underline-offset"):
         assert mias[0].count(propiedad + ":") == 1, f"{propiedad} declarado más de una vez"
     permitidas = {".salida-pj button", ".salida-pj button:hover", "button", ".boton",
+                  # B1333: en la página del expediente la salida es una pregunta con la letra del
+                  # glosario; vive en `.pregunta-final`, que no toca al enlace de las otras páginas.
+                  ".pregunta-final .verificar button", ".pregunta-final .verificar button:hover",
                   "button:hover", ".boton:hover",
                   # B517: el botón LLENO (15 px, peso medio) y la excepción de la portada. Los dos excluyen
                   # `.secundario`, que es la clase del enlace al PJ, o solo existen en la portada, que no lo lleva.

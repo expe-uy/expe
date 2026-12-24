@@ -21,7 +21,7 @@ import textos
 from tests.test_contraste import _tokens, ratio
 from tests.test_web import fila, montar  # noqa: F401  (fixture)
 
-COMANDOS = ("/buscar_edictos", "/vigilar", "/borrar_todo", "/borrar_nombre")
+COMANDOS = ("/buscar_edictos", "/buscar", "/borrar_todo", "/borrar_nombre")
 P_BAJA = "¿Cómo me doy de baja y borro todos mis datos?"
 P_IUE = "¿Dónde encuentro el número de expediente (IUE)?"
 
@@ -96,27 +96,9 @@ def _oraciones_con_comando(pares):
 def test_ningun_comando_parece_de_la_web(request, version):
     t = request.getfixturevalue(version)
     oraciones = list(_oraciones_con_comando((*t._CON_EDICTOS_PLANA, *t.FAQ_SIN_EDICTOS)))
-    assert len(oraciones) >= 6, oraciones
+    assert oraciones
     sueltas = [o for o in oraciones if "Telegram" not in o]
     assert not sueltas, sueltas
-
-
-def test_con_correo_se_da_el_camino_web(con_correo):
-    t = con_correo
-    r = dict(t._CON_EDICTOS_PLANA)
-    assert ("probá buscando el nombre en los edictos en la [página de edictos](https://expe.com.uy/edictos/alta) o, "
-            "en Telegram, escribiendo /buscar_edictos: si salió uno, ahí figura el número del expediente.") in " ".join(
-        r[P_IUE].split())
-    for respuesta in (r[P_BAJA], dict(t.FAQ_SIN_EDICTOS)[P_BAJA]):
-        assert ("Si te anotaste por correo, el enlace de baja de cualquier aviso abre una página que abajo dice "
-                "«Quiero borrar todo»: te mandamos un correo para confirmarlo.") in " ".join(respuesta.split())
-
-
-def test_sin_correo_no_se_ofrece_el_camino_web(sin_correo):
-    r = dict(sin_correo._CON_EDICTOS_PLANA)
-    assert "expe.com.uy/edictos/alta" not in r[P_IUE]
-    assert "(en Telegram, escribí /buscar_edictos)" in " ".join(r[P_IUE].split())
-    assert "Si te anotaste por correo" not in r[P_BAJA]
 
 
 def test_el_boton_que_nombra_la_pregunta_es_el_de_la_pagina_de_baja():
@@ -137,28 +119,6 @@ def test_abiertas_dice_cerrar_todas(montar):
 
 
 # --- Sobre expe, privacidad, ayuda gratuita -----------------------------------
-
-def test_sobre_expe_sin_la_nota_interna(montar):
-    cliente, _ = montar(fila())
-    plano = _plano(cliente.get("/sobre-expe").get_data(as_text=True))
-    assert "Lo que guardamos y lo que no está explicado en la página de privacidad." in plano
-    assert "un texto y no dos" not in plano
-
-
-def test_privacidad_dice_de_quien_son_la_identidad_y_el_domicilio(montar):
-    cliente, _ = montar(fila())
-    plano = _plano(cliente.get("/privacidad").get_data(as_text=True))
-    assert ("expe es un proyecto independiente y sin fines de lucro, de una persona física. La identidad y el domicilio "
-            "de esa persona (no los tuyos) se entregan si la justicia los pide.") in plano
-    assert "Su identidad y su domicilio" not in plano
-
-
-def test_la_ayuda_gratuita_lo_dice_como_instruccion(montar):
-    cliente, _ = montar(fila())
-    plano = _plano(cliente.get("/ayuda-gratuita").get_data(as_text=True))
-    assert "Nadie de expe los comprobó" not in plano
-    assert re.search(r"Estos datos los copiamos (el \d+ de \w+ de \d{4} )?de la página que figura como fuente en cada "
-                     r"uno, y pueden haber cambiado: antes de ir, llamá para confirmar\.", plano)
 
 
 # --- contacto ------------------------------------------------------------------

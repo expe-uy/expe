@@ -393,9 +393,38 @@ migraciones_de_datos() {
         if printf '%s\n' "$contenido" | grep -q '^SIN_VERIFICACION'; then basename "$f" .py; fi
     done
 }
+# ARBOL-INICIO
+# LO QUE VIENE, SIN LO QUE NO ES CÓDIGO. Con el árbol entero, un despliegue paró a mitad de un `tar` con «No space left on device»:
+# `git archive origin/main` pesaba 284 MB, casi todo `informes/`, y `/tmp` en el servidor es un tmpfs de 222 MB. Se saca `informes/`,
+# `docs/` y `tests/`, que ninguna migración importa. `scripts/` NO se saca: la 001 importa `worker.reglas`, que importa
+# `scripts.movimientos` (lo sostiene `test_el_chequeo_corre_con_SOLO_lo_que_el_guion_extrae`). El filtro se escribe UNA vez, acá.
+archivo_lo_que_viene() {
+    g archive origin/main -- . ':(exclude)informes' ':(exclude)docs' ':(exclude)tests'
+}
+# EN DISCO Y NO EN `/tmp`: `/var/tmp` no es un tmpfs. `mktemp -d` lo crea 700 y de root, igual que antes en `/tmp`, y el `chmod` de quien
+# llama lo deja legible por `expe`. `EXPE_ARBOL_DIR` existe solo para los tests.
+dir_lo_que_viene() {
+    mktemp -d "${EXPE_ARBOL_DIR:-/var/tmp}/expe-desplegar-arbol.XXXXXX"
+}
+# FALLA ANTES DE EXTRAER si el destino no tiene el doble de lo que pesa el archivo, con un mensaje que dice cuánto falta, y no a mitad
+# de un `tar`. Un archivo tar vacío pesa 10240 bytes: menos que eso es que `git archive` no devolvió nada.
+extraer_lo_que_viene() {
+    tamano=$(archivo_lo_que_viene | wc -c | tr -d ' ')
+    if [ -z "$tamano" ] || [ "$tamano" -lt 10240 ]; then
+        echo "NO: git archive de origin/main no devolvió nada (${tamano:-0} bytes). El código no se desplegó." >&2
+        return 1
+    fi
+    libre=$(df -Pk "$1" | awk 'NR == 2 { print $4 }')
+    if [ -z "$libre" ] || [ $((libre * 1024)) -lt $((tamano * 2)) ]; then
+        echo "NO: no hay lugar en $1 para extraer lo que viene: pesa $((tamano / 1048576)) MB, hace falta el doble y hay $((${libre:-0} / 1024)) MB libres. El código no se desplegó." >&2
+        return 1
+    fi
+    archivo_lo_que_viene | tar -x -C "$1"
+}
+# ARBOL-FIN
 migrar_pendientes() {
-    MIG=$(mktemp -d)
-    g archive origin/main | tar -x -C "$MIG"
+    MIG=$(dir_lo_que_viene)
+    extraer_lo_que_viene "$MIG" || { rm -rf "$MIG"; exit 3; }
     chmod -R a+rX "$MIG"
     set +e
     faltan=$(sudo -u expe env "DATABASE_URL=$(leer_database_url "$ENV_EXPE")" \
@@ -493,7 +522,7 @@ if ! g diff --quiet HEAD origin/main -- db/migraciones db/schema.sql \
     # contra EL CÓDIGO QUE VIENE, extraído aparte, porque las migraciones
     # nuevas todavía no están en el árbol desplegado.
     echo "verificando contra la base que las migraciones estén aplicadas..."
-    TMPMIG=$(mktemp -d)
+    TMPMIG=$(dir_lo_que_viene)
     # (la limpieza de $TMPMIG la hace `limpiar_al_salir`: un segundo `trap... EXIT` pisaría al primero)
     # EL ÁRBOL ENTERO DE LO QUE VIENE, Y NO UNA LISTA DE ARCHIVOS: para leer
     # la declaración de una migración `esquema` la IMPORTA entera (la 001 hace
@@ -501,8 +530,8 @@ if ! g diff --quiet HEAD origin/main -- db/migraciones db/schema.sql \
     # próxima migración que importe otra cosa. Lo que se consulta es el código que se
     # va a desplegar, y ese código es el árbol entero: extraerlo entero es
     # exactamente lo que hay que verificar, y no depende de saber qué importa
-    # qué.
-    g archive origin/main | tar -x -C "$TMPMIG"
+    # qué. Menos `informes/`, `docs/` y `tests/`, que no son código (`archivo_lo_que_viene`).
+    extraer_lo_que_viene "$TMPMIG" || exit 3
     # LEGIBLE POR `expe`, QUE ES QUIEN PREGUNTA. `mktemp -d` crea
     # el directorio con permisos 700 y dueño root, y el chequeo corre como
     # `sudo -u expe`: sin esto no puede entrar, y `import esquema` falla. Un test que corre todo
@@ -677,4 +706,25 @@ avisar_indexnow() {
 }
 # INDEXNOW-FIN
 avisar_indexnow || true
+# EL LOG ENMASCARADO DE NGINX SE INSTALA SOLO, después de un despliegue sano: es el archivo que evita que los tokens de las
+# direcciones queden anotados, y una ruta nueva con token lo cambia. Solo ese: `expe.conf` lo reescribe certbot y no se toca.
+# Si `nginx -t` no lo acepta vuelve el anterior. NO FRENA NADA: el código ya está sano, se avisa y se sigue.
+# NGINX-LOG-INICIO
+instalar_log_nginx() {
+    destino=${EXPE_NGINX_LOG:-/etc/nginx/conf.d/expe-log.conf}
+    nuevo_log="$REPO/despliegue/nginx/expe-log.conf"
+    [ -f "$destino" ] && [ -f "$nuevo_log" ] || return 0
+    cmp -s "$nuevo_log" "$destino" && return 0
+    anterior_log=$(mktemp) || return 1
+    cp "$destino" "$anterior_log" || return 1
+    if cp "$nuevo_log" "$destino" && nginx -t >/dev/null 2>&1 && systemctl reload nginx; then
+        echo "nginx: instalado el expe-log.conf nuevo (los tokens de las direcciones no se anotan)"
+        rm -f "$anterior_log"
+    else
+        cp "$anterior_log" "$destino"; rm -f "$anterior_log"
+        echo "AVISO: nginx no aceptó el expe-log.conf nuevo; quedó el anterior. El despliegue sigue sano." >&2
+    fi
+}
+# NGINX-LOG-FIN
+instalar_log_nginx || echo "AVISO: no se pudo instalar expe-log.conf; el despliegue sigue sano." >&2
 echo "desplegado: $(g rev-parse --short "$antes") -> $(g rev-parse --short HEAD)"

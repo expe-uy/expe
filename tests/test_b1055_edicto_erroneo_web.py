@@ -52,7 +52,7 @@ def test_solo_a_quien_vigila_el_nombre_se_le_dice_que_seguimos_mirando(monkeypat
     despues = " ".join(c.post("/e/tok/erroneo").get_data(as_text=True).split())
     for pagina in (antes, despues):
         assert "no te volveremos a avisar de este edicto." in pagina
-    assert ("Seguimos vigilando tu nombre" in antes) is not solo
+    assert ("Seguimos buscando tu nombre" in antes) is not solo
     assert ("Seguimos mirando los nuevos" in despues) is not solo
 
 

@@ -87,14 +87,12 @@ def test_el_numero_que_no_aparece_dice_las_dos_causas(montar, llave):
     assert repo.escrito == []
 
 
-def test_el_resultado_llega_sin_nada_elegido_y_con_lo_que_se_guarda_a_la_vista(montar, ambos):
+def test_el_resultado_llega_sin_nada_elegido(montar, ambos):
     """B1121 ampliada (el responsable, 04/12/2026 03:05): ninguno viene elegido, tampoco después de buscar desde «Por correo»."""
     cliente, *_ = montar()
     html = cliente.post("/alta/buscar", data=BUSCAR).get_data(as_text=True)
     assert 'aria-pressed="true"' not in html
     assert '<div id="formulario-correo" class="formulario-correo" hidden>' in html
-    # el aviso de qué se guarda va fuera del formulario: se lee sin elegir nada
-    assert "no guardamos lo que buscaste" in html[html.index("</section>"):]
 
 
 def test_la_portada_del_alta_sigue_empezando_cerrada(montar, ambos):
@@ -102,7 +100,7 @@ def test_la_portada_del_alta_sigue_empezando_cerrada(montar, ambos):
     cliente, *_ = montar()
     html = cliente.get("/alta").get_data(as_text=True)
     assert 'aria-pressed="true"' not in html
-    assert '<div id="formulario-correo" class="formulario-correo" hidden>' in html
+    assert 'id="iue"' in html and "medio-correo-boton" not in html  # va directo el número; el canal se elige después
 
 
 def test_el_resultado_dice_como_va_a_reconocer_que_es_el_suyo(montar, llave):
@@ -134,7 +132,7 @@ def test_el_correo_que_no_salio_va_sin_genero_y_ofrece_probar_de_nuevo(montar):
     assert "Probá de nuevo en unos minutos." in plano
     assert "tranquilo" not in plano and "en un rato" not in plano
     # «Probar de nuevo» manda el mismo pedido, por POST, con lo que ya se escribió
-    form = re.search(r'<form method="post" action="/alta" class="reintentar">(.*?)</form>', html, re.S)
+    form = re.search(r'<form method="post" action="/alta" class="reintentar" data-prueba-de-trabajo>(.*?)</form>', html, re.S)
     assert form, "falta el botón de probar de nuevo"
     assert f'name="iue" value="{IUE}"' in form.group(1)
     assert 'name="email" value="a@ej.uy"' in form.group(1)
@@ -149,16 +147,7 @@ def test_probar_de_nuevo_manda_el_correo(montar):
     transp.falla_con = transporte.Resultado(ok=False, error="sin credenciales")
     html = cliente.post("/alta", data={"email": "a@ej.uy", "iue": IUE, "desde": "0"}).get_data(as_text=True)
     campos = dict(re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)">',
-                             re.search(r'class="reintentar">(.*?)</form>', html, re.S).group(1)))
+                             re.search(r'class="reintentar"[^>]*>(.*?)</form>', html, re.S).group(1)))
     transp.falla_con = None
     r = cliente.post("/alta", data=campos)
     assert r.status_code == 200 and len(transp.enviados) == 1
-
-
-def test_la_linea_de_la_ip_dice_el_mismo_dato_como_medida_de_seguridad(montar, llave):
-    h = politicas.HORAS_REGISTRO_BUSQUEDAS
-    cliente, *_ = montar()
-    plano = _plano(cliente.post("/alta/buscar", data=BUSCAR).get_data(as_text=True))
-    assert (f"Por seguridad guardamos desde dónde se hizo la búsqueda (la dirección IP) y la hora, durante {h} "
-            "horas. Si no dejás tu correo, no guardamos lo que buscaste. Más en las preguntas frecuentes.") in plano
-    assert "para detectar abusos" not in plano

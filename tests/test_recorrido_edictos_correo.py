@@ -2,7 +2,7 @@
 
 Es la segunda mitad del guion que pidió el chat de decisiones antes de prender el correo (la primera es
 `test_recorrido_correo.py`: alta, verificación, aviso de movimiento, baja). Una sola cuenta, sin Telegram, que
-vigila un nombre: la tanda lo encuentra en una publicación INVENTADA (`edictos_inventados`, R5) escrita en disco, el
+busca un nombre: la tanda lo encuentra en una publicación INVENTADA (`edictos_inventados`, R5) escrita en disco, el
 aviso sale por el transporte de CORREO, la persona abre la página `/e/<token>` con el enlace del correo, sigue el
 expediente desde el edicto, apaga y borra todo.
 
@@ -29,6 +29,7 @@ from tests.test_integracion import DSN, base  # noqa: F401  (la fixture)
 from tests.test_integracion import _completar_ventana
 from web import alta as mod_alta
 from web import app as mod_app
+from sender.transporte import con_marca
 
 REMITENTE = "avisos@ej.uy"
 BASE_URL = "https://ej.uy"
@@ -91,7 +92,7 @@ def test_recorrido_de_edictos_por_correo_de_una_sola_cuenta(recorrido, monkeypat
     correo = falso.enviados[0]
     assert correo["To"] == "persona@ejemplo.uy"
     asunto, cuerpo = correo["Subject"], correo.get_content()
-    assert asunto == textos.EDICTOS_ASUNTO_NOMBRE, asunto
+    assert asunto == con_marca(textos.EDICTOS_ASUNTO_NOMBRE), asunto
     for prohibido in ("juzgado", "Juzgado", "expediente", "«", inventada.IUE):
         assert prohibido not in asunto, asunto
     assert not any(c.isdigit() for c in asunto), asunto

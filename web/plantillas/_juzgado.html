@@ -10,7 +10,7 @@
    va aparte. #}
 {# Los que se atienden en otra sede lo dicen arriba de la dirección. #}
 {% if juzgado.atendido_en %}<span class="tenue juzgado-linea">{{ textos.JUZGADO_SE_ATIENDE_EN }}</span><span class="tenue juzgado-linea">{{ juzgado.atendido_en }}</span>{% endif %}
-{% if juzgado.direccion %}<span class="tenue juzgado-linea">{{ juzgado.direccion }} <a class="mapa-chico" href="{{ juzgado.direccion | enlace_mapa }}" rel="noreferrer" target="_blank" aria-label="{{ textos.JUZGADO_MAPA }}">{{ textos.JUZGADO_MAPA_PAGINA }}</a></span>{% endif %}
+{% if juzgado.direccion %}<span class="tenue juzgado-linea">{% set partes = juzgado.direccion.rsplit(" ", 1) %}{% if partes|length > 1 %}{{ partes[0] }} {% endif %}<span class="con-mapa">{{ partes[-1] }} <a class="mapa-chico" href="{{ juzgado.direccion | enlace_mapa }}" rel="noreferrer" target="_blank" aria-label="{{ textos.JUZGADO_MAPA }}">{{ textos.JUZGADO_MAPA_PAGINA }}</a></span></span>{% endif %}
 {% for t in juzgado.telefonos %}<span class="tenue juzgado-linea">{{ t | telefono }}</span>{% endfor %}
 {% if juzgado.mail %}<span class="tenue juzgado-linea">{{ textos.JUZGADO_CORREO.split("{correo}")[0] }}<a href="mailto:{{ juzgado.mail }}">{{ juzgado.mail }}</a></span>{% endif %}
 {% if juzgado.horario %}<span class="tenue juzgado-linea">{{ juzgado | linea_horario }}</span>{% elif juzgado.horario_por_telefono and juzgado.telefonos %}<span class="tenue juzgado-linea">{{ textos.JUZGADO_HORARIO_POR_TELEFONO }}</span>{% endif %}

@@ -1721,7 +1721,7 @@ def test_el_si_de_una_pregunta_de_alta_vencida_dice_el_comando_y_no_manda_a_ayud
     adaptador.procesar(dobles.ConexionFalsa(), api, toque(f"SI@{int(sello.timestamp())}"), ws())
 
     respuesta = api.enviados[-1][1]
-    assert respuesta == "Esta pregunta venció. Mandá /vigilar de nuevo.", respuesta
+    assert respuesta == "Esta pregunta venció. Enviá /buscar de nuevo.", respuesta
     assert "/ayuda" not in respuesta
     assert not [h for h in bot_repo.hecho if h and h[0] == "activar"]
 
@@ -1766,7 +1766,7 @@ def _explota_sin_permiso(iue):
 def test_un_mensaje_que_revienta_le_dice_a_la_persona_y_le_avisa_a_quien_opera(
         montar, monkeypatch):
     """EL CASO REAL: `permission denied` en el paso que arma la confirmación de
-    /vigilar. La persona no recibió nada y la conversación se perdió. Se usa el
+    /buscar. La persona no recibió nada y la conversación se perdió. Se usa el
     error de verdad y no una excepción inventada."""
     api, _, _ = montar(usuarios={5: 77})
     api = _api_con_un_mensaje("999-99999/2099")

@@ -1,0 +1,6 @@
+{# Los enlaces del pie de la portada: una sola lista, que la hoja reparte en columnas. #}
+<ul class="pie-sitio__enlaces" role="list">
+    <li><a href="/privacidad">{{ textos.PRIVACIDAD_ENLACE }}</a></li>
+    <li><a href="/terminos">{{ textos.TERMINOS_ENLACE }}</a></li>
+    {% if pie_codigo %}<li><a href="/licencia">{{ textos.CODIGO_ENLACE }}</a></li>{% endif %}
+  </ul>

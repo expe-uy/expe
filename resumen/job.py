@@ -730,6 +730,10 @@ def capacidad(datos):
             f"ALERTA: SES no aceptó {ses_fallas} envíos por correo. Si no son direcciones puntuales, "
             f"puede ser la cuenta (credenciales, cuota o red): los avisos por correo no están saliendo.")
 
+    # Los rebotes permanentes y las quejas que SES avisó por SNS: solo los números.
+    partes.append(_linea("correo: rebotes permanentes avisados por SES", c.get(metricas.SES_REBOTES_SNS, 0)))
+    partes.append(_linea("correo: quejas avisadas por SES", c.get(metricas.SES_QUEJAS_SNS, 0)))
+
     # La alarma de los decretos que convocan con fecha y sin hora. Solo se muestra cuando hay.
     sin_hora = c.get(metricas.AUDIENCIA_SIN_HORA, 0)
     if sin_hora > 0:

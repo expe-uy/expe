@@ -35,6 +35,7 @@ import metricas
 import politicas
 from scripts.movimientos import clasificar, es_archivo
 from inactividad import repositorio as inactividad_repositorio
+from sender import confirmar_nombres as sender_confirmar
 from sender import edictos as sender_edictos
 from sender import recordatorios as sender_recordatorios
 from sender import repositorio as repo
@@ -103,8 +104,13 @@ def armar(conn, d, base_url, canal="email"):
             conn, d["usuario_id"], vence_vista, minimo_dias=politicas.DIAS_MINIMOS_ENLACE_CUENTA))
 
     if d["motivo"] == textos.MOVIMIENTO:
-        movs = repo.movimientos_del_lote(conn, d["expediente_id"], d["fecha_lote"],
-                                         str(politicas.TZ), d.get("optin_at"))
+        if d.get("corrido"):
+            # El aviso corrido trae también lo del día anterior que llegó después de que ese aviso salió.
+            movs = repo.movimientos_del_corrido(conn, d["expediente_id"], d["fecha_lote"], str(politicas.TZ),
+                                                d.get("optin_at"), d["suscripcion_id"], d["destino_id"])
+        else:
+            movs = repo.movimientos_del_lote(conn, d["expediente_id"], d["fecha_lote"],
+                                             str(politicas.TZ), d.get("optin_at"))
         # Una línea por DÍA, no por movimiento: `tipo` registra por dónde pasó
         # el expediente, y siete movimientos son un día de tránsito interno,
         # no siete novedades. El nivel decide qué días se muestran.
@@ -129,10 +135,8 @@ def armar(conn, d, base_url, canal="email"):
         # (`_linea_ubicacion`).
         mostrados = [m for m in movs
                      if any(m["fecha"] == j.fecha for j in jornadas)]
-        ubicacion = _linea_ubicacion(mostrados, marcar=botones,
-                                     consultado=d.get("ultimo_chequeo_at"))
-        # Qué día cuenta esa línea, de las mismas dos funciones que la arman:
-        # dos ideas de «el último día» serían dos días distintos.
+        # Qué día cuenta la línea de ubicación (se arma abajo, con la explicación de cada oficina), de las mismas dos
+        # funciones que la arman: dos ideas de «el último día» serían dos días distintos.
         _ub = dias.donde_esta(mostrados) or dias.paso_por(mostrados)
         ubicacion_fecha = _ub[1] if _ub else None
         # Y el día de esa ubicación, en presente, igual que en la página y el
@@ -170,16 +174,20 @@ def armar(conn, d, base_url, canal="email"):
                    for j in jornadas]
         # Un día que se queda sin título y sin líneas no deja un bloque vacío.
         bloques = [b for b in bloques if b]
-        # Qué es cada oficina que nombra la línea de ubicación, debajo de ella. En el correo, sin las que su día ya
-        # explica en un renglón propio (Archivo, el casillero de audiencias); el bot no escribe esos detalles.
+        # Qué es cada oficina que nombra la línea de ubicación: entre paréntesis en la frase o en un renglón propio
+        # debajo (`_linea_ubicacion`). En el correo, sin las que su día ya explica en un renglón propio (Archivo, el
+        # casillero de audiencias); el bot no escribe esos detalles.
         # Los nombres, como los elige `_linea_ubicacion`: el recorrido del día si lo hay, si no la oficina donde está.
         _paso = dias.paso_por(mostrados)
         _donde = None if _paso else dias.donde_esta(mostrados)
         nombrados = _paso[0] if _paso else ([_donde[0]] if _donde else [])
-        if nombrados and ubicacion:
+        explicaciones = []
+        if nombrados:
             ya = (set() if botones else
                   set().union(*(dias.claves_explicadas_en_el_correo(j, _sin_titulo(j)) for j in jornadas)))
-            ubicacion = _con_explicaciones(ubicacion, dias.explicaciones_del_aviso(nombrados, ya), botones)
+            explicaciones = dias.explicaciones_del_aviso(nombrados, ya)
+        ubicacion = _linea_ubicacion(mostrados, marcar=botones, consultado=d.get("ultimo_chequeo_at"),
+                                     explicaciones=explicaciones)
         # La audiencia que cita una resolución del aviso, si el worker la leyó: va al final de la lista.
         bloques += _lineas_de_audiencia(conn, d["expediente_id"], jornadas)
         lista = (marcado.unir("\n\n", bloques) if botones
@@ -388,10 +396,13 @@ def _alias(alias, botones, titulo=False):
     return marcado.subrayado(negrita) if titulo else negrita
 
 
-def _linea_ubicacion(movs, marcar=False, consultado=None):
-    """La línea de dónde está con la marca de cuándo consultamos. Si el último
-    día es solo un decreto no hay ubicación, y va la marca sola;
-    vacío si tampoco hay marca.
+def _linea_ubicacion(movs, marcar=False, consultado=None, explicaciones=()):
+    """La línea de dónde está, con qué es cada oficina y, en su propio renglón, cuándo la consultamos. Si el último día es
+    solo un decreto no hay ubicación, y va la marca sola; vacío si tampoco hay marca.
+
+    `explicaciones` es la salida de `dias.explicaciones_del_aviso`: la que empieza con «Es …» va entre paréntesis
+    después del nombre, en la frase, y las demás en un renglón propio debajo («Nombre: explicación»). Cada oficina se
+    nombra una sola vez.
 
     Devuelve el bloque ya con sus saltos de línea, para que la plantilla no
     tenga que decidir si van o no: un `{ubicacion}` vacío deja el cuerpo sin
@@ -402,53 +413,67 @@ def _linea_ubicacion(movs, marcar=False, consultado=None):
     # está. La página y /ultimos dicen siempre «Está en».
     paso = dias.paso_por(movs)
     ubicacion = None if paso else dias.donde_esta(movs)
-    # La marca de cuándo consultamos, que es lo que dice que esto es lo último
-    # que registramos y no lo último que pasó. Con la fecha
-    # escrita siempre: el aviso se lee días después y "hoy" sería falso.
-    marca = textos.visto(consultado, relativo=False)
-    # Pegada a la línea que afirma, con la fecha escrita siempre.
-    marca_pegada = textos.visto(consultado, relativo=False, pegado=True)
     if not (ubicacion or paso):
+        # Sin línea de ubicación la marca va suelta, en su forma de siempre. Con la fecha escrita: el aviso se lee
+        # días después y "hoy" sería falso.
+        marca = textos.visto(consultado, relativo=False)
         if not marca:
             return ""
         return (marcado.unir("", ["\n", marcado.cursiva(marca), "\n"]) if marcar
                 else f"\n{marca}\n")
     nombres, fecha = ([ubicacion[0]], ubicacion[1]) if ubicacion else paso
     plantilla = textos.BOT_DONDE_ESTA if ubicacion else textos.BOT_PASO_POR
+    # Qué explicación va en la frase, por clave: la oficina que aparece dos veces en el recorrido la lleva la primera vez.
+    en_la_frase, propias = {}, []
+    for nombre, explicacion in explicaciones:
+        corta = dias.explicacion_en_la_frase(explicacion)
+        if corta:
+            en_la_frase[clasificar(nombre)["clave"]] = corta
+        else:
+            propias.append((nombre, explicacion))
+    negrita = marcado.negrita if marcar else (lambda n: n)
+    decorados = []
+    for nombre in nombres:
+        corta = en_la_frase.pop(clasificar(nombre)["clave"], None)
+        if corta is None:
+            decorados.append(negrita(nombre))
+        elif marcar:
+            decorados.append(marcado.unir("", [negrita(nombre), f" ({corta})"]))
+        else:
+            decorados.append(f"{nombre} ({corta})")
     # Sin «hace N días hábiles» en el aviso: con la fecha del movimiento, los días
     # hábiles y la fecha en que consultamos, la línea tiene tres tiempos y hay que
     # leerla dos veces. El que sobra es el del medio, una cuenta nuestra. Sale solo
     # en la página, donde contesta lo que más se pregunta: si esto está parado o es
     # normal. `/ultimos` tampoco lo cuenta (`bot/sesion.py` pasa `habiles=""`).
     datos = dict(fecha=fechas.corta(fecha), habiles="")
+    mismo = (lambda x: x) if marcar else None
     if marcar:
-        oficinas = dias.enumerar(nombres, marcado.negrita)
-        linea = marcado.armar(plantilla, oficina=oficinas,
-                              recorrido=dias.frase_paso(nombres, marcado.negrita), **datos)
-        pegada = textos.pegar_visto(
-            linea, marcado.cursiva(marca_pegada) if marca_pegada else "")
-        return marcado.unir("", ["\n", pegada, "\n"])
-    oficinas = dias.enumerar(nombres)
-    linea = plantilla.format(oficina=oficinas, recorrido=dias.frase_paso(nombres), **datos)
-    return "\n" + textos.pegar_visto(linea, marca_pegada) + "\n"
+        linea = marcado.armar(plantilla, oficina=dias.enumerar(decorados, mismo),
+                              recorrido=dias.frase_paso(decorados, mismo), **datos)
+    else:
+        linea = plantilla.format(oficina=dias.enumerar(decorados), recorrido=dias.frase_paso(decorados), **datos)
+    renglones = [linea] + [_oficina_explicada(nombre, explicacion, marcar) for nombre, explicacion in propias]
+    # La marca de cuándo la consultamos, que es lo que dice que esto es lo último que registramos y no lo último que
+    # pasó: en su renglón, al final del bloque y más tenue.
+    marca = textos.visto(consultado, relativo=False, aviso=True)
+    if marca:
+        renglones.append(marcado.cursiva(marca) if marcar else marca)
+    if marcar:
+        return marcado.unir("", ["\n", marcado.unir("\n", renglones), "\n"])
+    return "\n" + "\n".join(renglones) + "\n"
 
 
 # Vive en `dias`: la ficha del bot escribe la misma línea.
 _en_minuscula = dias.en_minuscula
 
 
-def _con_explicaciones(ubicacion, explicaciones, marcar):
-    """La línea de ubicación (que ya termina en salto) con una línea por oficina explicada debajo."""
-    if not explicaciones:
-        return ubicacion
+def _oficina_explicada(nombre, explicacion, marcar):
+    """El renglón propio de una oficina cuya explicación no entra entre paréntesis en la frase."""
     if marcar:
-        return marcado.unir("", [ubicacion] + [
-            marcado.unir("", [marcado.armar(textos.OFICINA_EXPLICADA, oficina=marcado.negrita(nombre),
-                                            explicacion=_en_minuscula(explicacion)), "\n"])
-            for nombre, explicacion in explicaciones])
-    return ubicacion + "".join(
-        textos.OFICINA_EXPLICADA.format(oficina=nombre, explicacion=_en_minuscula(explicacion)) + "\n"
-        for nombre, explicacion in explicaciones)
+        return marcado.armar(textos.OFICINA_EXPLICADA, oficina=marcado.negrita(nombre),
+                             explicacion=_en_minuscula(explicacion))
+    return textos.OFICINA_EXPLICADA.format(oficina=nombre, explicacion=_en_minuscula(explicacion))
 
 
 def botones_de_aviso(armado, suscripcion_id):
@@ -496,9 +521,19 @@ def esperar_turno(canal, ultimo_msg_at, dormir=time_mod.sleep):
     return falta
 
 
+DESTINO_BLOQUEADO = "destino bloqueado"
+
+
 def procesar(conn, transportes, envio, base_url, remitente):
     d = repo.datos(conn, envio["id"])
     canal = d["destino_tipo"]
+    if d["bloqueado_at"] is not None:
+        # El destino se bloqueó entre encolar y mandar (un rebote o una queja por SNS, o Telegram que dijo que la
+        # persona bloqueó el bot). No se le manda, como en el sender de edictos: a una dirección que rebota no se le
+        # vuelve a escribir. Va antes de armar, que emite tokens.
+        log.info("envío %s: %s", envio["id"], DESTINO_BLOQUEADO)
+        repo.marcar_fallido(conn, envio["id"], DESTINO_BLOQUEADO)
+        return "fallido"
     armado = armar(conn, d, base_url, canal)
 
     if armado is None:
@@ -552,6 +587,9 @@ def procesar(conn, transportes, envio, base_url, remitente):
                         envio["id"], resultado.error)
         return "fallido"
 
+    # Una falla blanda incluye el timeout de lectura, en que el proveedor pudo
+    # haber aceptado el mensaje: el reintento puede duplicarlo. Es «al menos
+    # una vez», como los recordatorios.
     intentos = (envio.get("intentos") or 0) + 1
     if intentos >= politicas.MAX_INTENTOS:
         # Reintentar para siempre es un mail que igual no llega y una IP que se
@@ -794,6 +832,12 @@ def main():
             except Exception as e:
                 errores.loguear(log, "los recordatorios de audiencia fallaron", e)
                 fallos.append("recordatorios de audiencia")
+            # La pregunta anual de los nombres vigilados. Borra el nombre de quien no contesta: un error acá tiene que verse.
+            try:
+                total["nombres"] = sender_confirmar.correr(conn, transportes, os.environ["BASE_URL"], os.environ.get("REMITENTE"))
+            except Exception as e:
+                errores.loguear(log, "la pregunta anual de los nombres falló", e)
+                fallos.append("pregunta anual de los nombres")
         if args.dry_run:
             conn.rollback()
             log.info("dry-run: no se guardó nada y no se mandó nada")

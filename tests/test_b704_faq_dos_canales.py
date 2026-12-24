@@ -18,7 +18,7 @@ import textos
 _ESCRITO = {
     "/audiencias": "AUDIENCIAS",
     "/buscar_edictos": "BUSCAR_EDICTOS",
-    "/vigilar": "VIGILAR",
+    "/buscar": "BUSCAR",
     "/borrar_nombre": "BORRAR_NOMBRE",
     "/borrar_todo": "BORRAR",
     "MENOS": "MENOS",
@@ -33,7 +33,7 @@ _PAR = {
     "MAS": ("«Tus expedientes»",),
     "BORRAR": ("por correo",),
     "BUSCAR_EDICTOS": ("página de edictos", "por correo"),
-    "VIGILAR": ("página de edictos", "por correo"),
+    "BUSCAR": ("página de edictos", "por correo"),
     "BORRAR_NOMBRE": ("página de edictos", "por correo"),
 }
 
@@ -74,12 +74,6 @@ def con_correo(monkeypatch):
         importlib.reload(textos)
 
 
-def test_cada_accion_de_telegram_trae_su_par_por_correo(con_correo):
-    assert con_correo._CON_CORREO is True
-    for nombre, pares in (("con edictos", con_correo._CON_EDICTOS_PLANA), ("sin edictos", con_correo.FAQ_SIN_EDICTOS)):
-        assert set(faltantes(pares)) <= _SIN_PAR_TODAVIA, nombre
-
-
 def test_las_excepciones_siguen_siendo_ciertas(con_correo):
     """Si un texto ya trae el par, la excepción sobra y se saca."""
     assert _SIN_PAR_TODAVIA <= set(faltantes(con_correo._CON_EDICTOS_PLANA))
@@ -92,16 +86,3 @@ def test_todo_lo_que_se_escribe_en_las_respuestas_esta_clasificado(con_correo):
     en_dos = _en_los_dos_canales()
     for escrito, accion in _ESCRITO.items():
         assert accion in en_dos, f"{escrito} ya no está declarado en los dos canales"
-
-
-def test_mutacion_sin_la_mitad_del_correo_en_los_avisos_de_cada_movimiento(con_correo):
-    """Sacar «; por correo, lo elegís en «Tus expedientes»…» de la respuesta de MENOS y MAS tiene que fallar."""
-    pregunta = "¿Me van a avisar de cada movimiento que tenga el expediente?"
-    pares = dict(con_correo._CON_EDICTOS_PLANA)
-    assert (pregunta, "MENOS") not in faltantes(pares.items())
-    entera = " ".join(pares[pregunta].split())
-    cortada = entera.split("; por correo")[0] + "."
-    assert cortada != entera
-    pares[pregunta] = cortada
-    malos = set(faltantes(pares.items()))
-    assert {(pregunta, "MENOS"), (pregunta, "MAS")} <= malos

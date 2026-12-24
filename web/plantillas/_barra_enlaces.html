@@ -1,8 +1,11 @@
 {# Primero «Seguir un expediente», para que el menú tenga cómo empezar; sale con la misma llave que la puerta de la
    portada y la ruta `/alta` (`alta_abierta`, el correo o el bot público), así no ofrece una página que redirige.
-   Después, «Sobre expe», «Preguntas frecuentes», «Contacto». Los tres enlaces de la barra, una sola fuente para las dos barras (la común de `base.html` y la de la portada). Reciben `clase` (la de cada
+   Segundo, «Buscar un edicto», con la llave de la puerta de edictos de la portada.
+   Después, «Preguntas frecuentes», «Sobre expe», «Contacto». Los enlaces de la barra, una sola fuente para las dos barras (la común de `base.html` y la de la portada). Reciben `clase` (la de cada
    barra) y `faqs_url` (`/faqs`, o la de las páginas con token, que vuelve al expediente). «Contacto» va a `/contacto` (el formulario). #}
 {% if alta_abierta() %}<a class="{{ clase }}" href="/alta">{{ textos.PORTADA_PUERTA_EXPEDIENTES }}</a>
-{% endif %}<a class="{{ clase }}" href="/sobre-expe">{{ textos.BARRA_SOBRE }}</a>
-<a class="{{ clase }}" href="{{ faqs_url }}">{{ textos.ALTA_PREGUNTAS_FRECUENTES }}</a>
+{% endif %}{% if puerta_edictos_abierta() %}<a class="{{ clase }}" href="/edictos/alta">{{ textos.PORTADA_PUERTA_EDICTOS }}</a>
+{% endif %}<a class="{{ clase }}" href="{{ faqs_url }}">{{ textos.ALTA_PREGUNTAS_FRECUENTES }}</a>
+<a class="{{ clase }}" href="/sobre-expe">{{ textos.BARRA_SOBRE }}</a>
 <a class="{{ clase }}" href="/contacto">{{ textos.BARRA_CONTACTO }}</a>
+{% if entrar_abierta() %}{% set mi_cuenta = enlace_de_la_cuenta() %}{% if mi_cuenta %}<a class="{{ clase }} barra-entrar" href="{{ mi_cuenta }}">{{ textos.BARRA_MI_CUENTA }}</a>{% else %}<a class="{{ clase }} barra-entrar" href="/mis-expedientes">{{ textos.BARRA_ENTRAR }}</a>{% endif %}{% endif %}

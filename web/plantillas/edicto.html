@@ -63,16 +63,12 @@
   {# «Primero el detalle»: quien solo buscó decide acá, con el edicto a la vista, si quiere avisos. Sin tocarlo no se vigila nada. #}
   {% if ofrecer_avisos %}
   <h2>{{ textos.EDICTOS_OTRO_PREGUNTA }}</h2>
-  <form method="post" action="/e/{{ token }}/vigilar" class="ofrecer-avisos">
+  <form method="post" action="/e/{{ token }}/buscar-nombre" class="ofrecer-avisos">
     <button type="submit" class="boton-accion">{{ textos.EDICTOS_OTRO_BOTON }}</button>
   </form>
   {% endif %}
 
-  {# Qué es un edicto, a quién llama, qué llevar. Fuera del cuerpo,
-     así sale igual con la lectura en segundo plano y sin ella, y una sola vez aunque haya varios edictos. Con su
-     `<h2>`, para que quien navega por encabezados lo encuentre. #}
-  <h2>{{ textos.EDICTOS_QUE_ES_TITULO }}</h2>
-  {{ textos.EDICTOS_QUE_ES | parrafos }}
+  {# Qué llevar a la consulta. Sin «Qué es un edicto»: quien llega acá ya sabe por qué. #}
   {{ textos.EDICTOS_QUE_LLEVAR | parrafos }}
 
   {# El pie de ayuda, la misma constante que las otras tres páginas. No es por la norma: 3.2.6 pide consistencia donde
@@ -92,5 +88,6 @@
     {{ textos.PIE_AYUDA_GRATUITA|parrafos }}
   </div>
   <script src="{{ estatico('copiar.js') }}" defer></script>
+  {% if llano_activo %}<script src="{{ estatico('llano.js') }}" defer></script>{% endif %}
 {% endblock %}
 {% block pie_generada %}{% include "_generada.html" %}{% endblock %}

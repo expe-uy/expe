@@ -36,7 +36,7 @@ def test_la_bandera_sola_ya_no_alcanza():
     # las migraciones nuevas todavía no están en el árbol. ENTERO desde el
     # 20/09/2026: la lista de archivos se quedó corta en producción (lo
     # sostiene `test_el_chequeo_corre_con_SOLO_lo_que_el_guion_extrae`).
-    assert 'g archive origin/main | tar -x -C "$TMPMIG"' in GUION
+    assert 'extraer_lo_que_viene "$TMPMIG"' in GUION
 
 
 def test_si_la_base_dice_que_no_el_despliegue_no_sigue():
@@ -177,7 +177,7 @@ def test_el_directorio_que_se_consulta_es_legible_por_quien_pregunta():
     caso de arriba existe aparte: si el permiso vuelve a faltar, el guion por lo
     menos dice la verdad sobre lo que pasó.
     """
-    extrae = GUION.index('g archive origin/main | tar -x -C "$TMPMIG"')
+    extrae = GUION.index('extraer_lo_que_viene "$TMPMIG"')
     permiso = GUION.index('chmod -R a+rX "$TMPMIG"')
     pregunta = GUION.index('sudo -u expe env DATABASE_URL')
     assert extrae < permiso < pregunta
@@ -228,8 +228,11 @@ def test_el_chequeo_corre_con_SOLO_lo_que_el_guion_extrae(tmp_path, base_complet
     """
     import sys
 
-    linea = next(x for x in GUION.splitlines()
-                 if "g archive origin/main" in x and "TMPMIG" in x)
+    # Desde B1313 (12/12/2026) la línea es la de `archivo_lo_que_viene`, que extrae sin `informes/`, `docs/` ni `tests/`;
+    # el chequeo de abajo extrae con `extraer_lo_que_viene "$TMPMIG"`, que la usa.
+    assert 'extraer_lo_que_viene "$TMPMIG"' in GUION
+    funcion = GUION[GUION.index("archivo_lo_que_viene() {"):]
+    linea = next(x for x in funcion.splitlines() if "g archive origin/main" in x)
     rutas = linea.split("g archive origin/main", 1)[1].split("|", 1)[0].split()
     # SE COPIA DEL ÁRBOL DE TRABAJO Y NO DE `HEAD` (05/10/2026). Era
     # `git archive HEAD`, y el esquema de `base_completa` sale del árbol: dos

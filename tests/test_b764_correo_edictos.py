@@ -71,7 +71,7 @@ def test_todo_correo_con_un_edicto_dice_que_es_y_el_de_un_nombre_que_puede_ser_o
 
 
 def test_el_edicto_nuevo_de_un_nombre_vigilado_dice_que_puede_ser_otra_persona():
-    """El caso del tablero (correo 12): antes salía solo «Encontramos un edicto con el nombre «Mamá» que vigilás»."""
+    """El caso del tablero (correo 12): antes salía solo «Encontramos un edicto con el nombre «Mamá» que buscás»."""
     aviso = {"suscripcion_id": None, "seguimiento_id": 3, "motivo": edictos.NUEVO, "publicaciones": ["p"],
              "reenvios": 0, "dias_sin_leer": False, "huellas": ["a"], "chat_id": "a@ejemplo.invalid"}
     texto, enlace = _texto_y_enlace(aviso, "Mamá", False)

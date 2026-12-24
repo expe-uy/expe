@@ -32,7 +32,7 @@ def puerta(monkeypatch):
 def test_la_confirmacion_pone_el_nombre_en_su_linea_y_ofrece_corregirlo(montar_alta, puerta):
     cliente, *_ = montar_alta(repo=RepoAlta(pendiente_edictos()))
     html = cliente.get("/edictos/alta/verificar/tok").get_data(as_text=True)
-    assert "¿Vigilamos este nombre?" in html and "Vigilaremos" not in html
+    assert "¿Buscamos este nombre?" in html and "Buscaremos" not in html
     assert re.search(r'<h2 class="nombre-a-vigilar">Ana Inventado Ejemplo</h2>', html), "el nombre, en su propia línea"
     assert "El nombre está mal escrito: buscar de nuevo" in html
     assert 'action="/edictos/alta/verificar/tok/corregir"' in html and 'method="post"' in html
@@ -70,7 +70,7 @@ def test_corregir_sin_las_llaves_no_existe(montar_alta, monkeypatch):
 
 def test_el_texto_de_la_otra_pantalla_sigue_igual_que_siempre():
     """`EDICTOS_WEB_CONFIRMAR` se arma de las dos partes (14.4) y la pantalla de la cuenta sigue leyéndolo entero."""
-    assert textos.EDICTOS_WEB_CONFIRMAR.startswith("{nombre}\n\n{homonimos}\n\nSi lo vigilamos")
+    assert textos.EDICTOS_WEB_CONFIRMAR.startswith("{nombre}\n\n{homonimos}\n\nSi lo buscamos")
 
 
 # --- (3) la página del edicto encontrado -------------------------------------

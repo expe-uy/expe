@@ -853,9 +853,8 @@ def _movs(*filas):
 
 
 def _bloque(mensaje):
-    """El contenido del bloque monoespaciado, tal como se lee."""
-    adentro = mensaje.split("<pre>")[1].split("</pre>")[0]
-    return marcado.sin_marcas(adentro)
+    """La lista de resoluciones, tal como se lee: un renglón cada una."""
+    return "\n".join(marcado.sin_marcas(l) for l in mensaje.splitlines() if ", resolución " in l)
 
 
 def test_decretos_lista_del_mas_nuevo_al_mas_viejo():
@@ -866,45 +865,24 @@ def test_decretos_lista_del_mas_nuevo_al_mas_viejo():
     assert "cautelar" in r
     assert "08/09/2026, resolución 3031/2026" in marcado.sin_marcas(r)
     assert r.index("3031/2026") < r.index("2849/2026")
-    # LA FECHA YA NO VA EN NEGRITA, y no es un olvido: la lista entera va en un
-    # bloque monoespaciado para que los números queden alineados, y Telegram no
-    # anida entidades adentro de `pre` (19/09/2026, decidido por el responsable
-    # mirando las tres variantes en el teléfono). El título sí la conserva.
-    assert "<pre>08/09/2026, resolución 3031/2026" in r
-    assert "<b>08/09/2026</b>" not in r
+    # Letra común y no un bloque monoespaciado: con lector de pantalla el relleno para alinear
+    # se leía mal. La fecha vuelve a la negrita.
+    assert "<b>08/09/2026</b>, resolución 3031/2026" in r
+    assert "<pre>" not in r
 
 
-def test_el_numero_de_decreto_va_alineado_a_la_derecha():
-    """Con tipografía proporcional las líneas terminan en cualquier lado. El
-    relleno sale del número más largo DE ESTA LISTA: con un ancho fijo, un
-    expediente con decretos de cinco dígitos dejaría de alinear."""
-    repo = RepoFalso(activas=[sus(1, "cautelar")],
-                     decretos=[{"fecha": _date(2026, 9, 8), "decreto": "3031/2026"},
-                               {"fecha": _date(2026, 8, 27), "decreto": "581/2026"}])
-    lista = _bloque(responder(repo, "decretos"))
-    assert lista.splitlines() == ["08/09/2026, resolución 3031/2026",
-                                 "27/08/2026, resolución  581/2026"]
-    assert len({len(l) for l in lista.splitlines()}) == 1
-
-
-def test_el_ancho_sale_de_la_lista_y_no_de_una_constante():
-    """Cinco dígitos: si el relleno fuera fijo, acá se desalinearía."""
+def test_la_lista_de_resoluciones_no_se_alinea_con_relleno():
+    """Un renglón por resolución, sin espacios de relleno aunque los números midan distinto."""
     repo = RepoFalso(activas=[sus(1, "cautelar")],
                      decretos=[{"fecha": _date(2026, 9, 8), "decreto": "31031/2026"},
                                {"fecha": _date(2026, 8, 27), "decreto": "581/2026"}])
-    renglones = _bloque(responder(repo, "decretos")).splitlines()
-    assert renglones[1] == "27/08/2026, resolución   581/2026"
-    assert len(renglones[0]) == len(renglones[1])
-
-
-def test_con_un_solo_decreto_no_quedan_espacios_colgando():
-    """El `rjust` no hace nada cuando todos los números miden lo mismo, y con
-    uno solo eso es siempre."""
-    repo = RepoFalso(activas=[sus(1, "cautelar")],
-                     decretos=[{"fecha": _date(2026, 9, 8), "decreto": "581/2026"}])
     lista = _bloque(responder(repo, "decretos"))
-    assert lista == "08/09/2026, resolución 581/2026"
-    assert "  " not in lista
+    assert lista.splitlines() == ["08/09/2026, resolución 31031/2026", "27/08/2026, resolución 581/2026"]
+
+
+def test_un_numero_con_punto_final_se_lee_sin_el_punto():
+    repo = RepoFalso(activas=[sus(1, "cautelar")], decretos=[{"fecha": _date(2026, 9, 8), "decreto": "59/2026."}])
+    assert _bloque(responder(repo, "decretos")) == "08/09/2026, resolución 59/2026"
 
 
 def test_decretos_sin_ninguno_no_inventa_una_lista_vacia():
@@ -951,8 +929,8 @@ def test_decretos_dice_que_recorta_y_a_donde_ir_por_el_resto(monkeypatch):
     r = _tope_de_decretos(monkeypatch, 3, 4)
     assert _bloque(r).splitlines() == [
         "28/09/2026, resolución 100/2026",
-        "27/09/2026, resolución  99/2026",
-        "26/09/2026, resolución  98/2026"]
+        "27/09/2026, resolución 99/2026",
+        "26/09/2026, resolución 98/2026"]
     assert r.splitlines()[-1] == (
         'Mostramos las últimas 3 resoluciones. '
         '<a href="https://ej.uy/v/tok/decretos">Ver todas las resoluciones</a>')
@@ -1814,8 +1792,8 @@ def test_el_plazo_largo_no_alcanza_a_las_confirmaciones_que_destruyen():
 
 
 @pytest.mark.parametrize("estado, comando", [
-    ({"eligiendo": sesion.EDICTOS_CONFIRMAR, "eligiendo_arg": '{"modo": "activar"}'}, "/vigilar"),
-    ({"eligiendo": sesion.EDICTOS_CONFIRMAR, "eligiendo_arg": '{"modo": "cambiar"}'}, "/vigilar"),
+    ({"eligiendo": sesion.EDICTOS_CONFIRMAR, "eligiendo_arg": '{"modo": "activar"}'}, "/buscar"),
+    ({"eligiendo": sesion.EDICTOS_CONFIRMAR, "eligiendo_arg": '{"modo": "cambiar"}'}, "/buscar"),
     ({"eligiendo": sesion.EDICTOS_CONFIRMAR, "eligiendo_arg": '{"modo": "buscar"}'}, "/buscar_edictos"),
     ({"eligiendo": sesion.RECONOCE}, "/alta"),
     ({"iue_pendiente": "999-99999/2099"}, "/alta"),
@@ -1827,6 +1805,35 @@ def test_un_boton_de_la_ultima_pregunta_vencida_dice_como_repetirla(estado, coma
     armada = dict({"eligiendo": None, "iue_pendiente": None, "actualizado_at": sello}, **estado)
     marca = str(int(sello.timestamp()))
     assert sesion.pregunta_vencida(armada, marca) == comando
+
+
+@pytest.mark.parametrize("escrito", ["si", "sí", "Sí"])
+@pytest.mark.parametrize("estado, comando", [
+    ({"eligiendo": sesion.EDICTOS_CONFIRMAR, "eligiendo_arg": '{"modo": "activar"}'}, "/buscar"),
+    ({"eligiendo": sesion.EDICTOS_CONFIRMAR, "eligiendo_arg": '{"modo": "buscar"}'}, "/buscar_edictos"),
+    ({"eligiendo": sesion.RECONOCE, "iue_pendiente": "999-99999/2099"}, "/alta"),
+    ({"iue_pendiente": "999-99999/2099"}, "/alta"),
+])
+def test_un_si_escrito_pasado_el_plazo_dice_que_vencio(estado, comando, escrito):
+    """B345, lo que faltaba: un «sí» ESCRITO, no el botón, pasadas las 24 horas.
+    Antes contestaba «no tenés nada pendiente para confirmar»; ahora dice lo
+    mismo que el botón vencido, con el comando para repetir, y no da de alta."""
+    repo = RepoFalso(**{k: v for k, v in estado.items()})
+    repo._estado = _viejo(repo._estado, politicas.MINUTOS_CONFIRMACION_ALTA + 5)
+
+    r = responder(repo, escrito)
+
+    assert r == textos.BOT_PREGUNTA_VENCIDA.format(comando=comando)
+    assert not repo.hecho, repo.hecho
+
+
+def test_un_si_escrito_sin_pregunta_de_alta_sigue_diciendo_que_no_hay_nada():
+    """LA OTRA DIRECCIÓN: sin pregunta guardada, o con una que no es de alta y
+    venció, no se inventa un «venció»."""
+    assert responder(RepoFalso(), "si") == textos.BOT_NADA_QUE_CONFIRMAR
+    repo = RepoFalso(eligiendo="ULTIMOS")
+    repo._estado = _viejo(repo._estado, politicas.MINUTOS_CONFIRMACION_ALTA + 5)
+    assert responder(repo, "si") == textos.BOT_NADA_QUE_CONFIRMAR
 
 
 def test_pregunta_vencida_no_se_confunde_con_una_pregunta_anterior_ni_con_una_abierta():
@@ -2745,11 +2752,10 @@ def test_los_nombres_viejos_de_las_preguntas_frecuentes_siguen_funcionando():
 
 def test_la_bienvenida_se_presenta():
     """Desde B909 (n.º 17) la ayuda es «¿Qué querés hacer?» con botones, y la presentación queda en la bienvenida."""
-    assert textos.PRESENTACION in textos.pedir_iue()
-    # El saludo del responsable (19/09/2026).
-    assert textos.pedir_iue().startswith(f"{textos.SALUDO} {textos.PRESENTACION}")
-    # No promete explicar la resolución: ese es el resumen de R3, que no existe.
-    assert "explico" not in textos.PRESENTACION
+    # La misma frase que dice qué es expe en la ayuda y en Telegram antes de «Iniciar».
+    linea = textos.LINEA_EXPE if politicas.EDICTOS_ACTIVO else textos.LINEA_EXPE_SIN_EDICTOS   # los edictos, solo si están prendidos
+    assert textos.pedir_iue().startswith(f"{textos.SALUDO} {linea}")
+    assert "te mostramos la resolución" not in textos.pedir_iue()
 
 
 # --- las marcas (14/09/2026) ------------------------------------------------

@@ -47,7 +47,7 @@ def test_sale_aunque_no_haya_nada_que_reportar(monkeypatch):
     assert total["enviado"] is True
     # El resumen, no "el único mail": el aviso de mantenimiento del calendario
     # sale aparte y puede acompañarlo.
-    resumen = [m for m in transp.enviados if m["Subject"].startswith("Resumen")]
+    resumen = [m for m in transp.enviados if m["Subject"].startswith("expe: Resumen")]
     assert len(resumen) == 1
     assert "ninguno" in resumen[0].get_content()
 
@@ -335,9 +335,9 @@ def test_el_aviso_sale_ademas_de_la_linea_del_resumen(monkeypatch):
     asuntos = [m["Subject"] for m in transp.enviados]
     assert len(asuntos) == 2, asuntos
     assert any("calendario judicial" in a.lower() for a in asuntos)
-    assert any(a.startswith("Resumen") for a in asuntos)
+    assert any(a.startswith("expe: Resumen") for a in asuntos)
     cuerpo = next(m for m in transp.enviados
-                  if m["Subject"].startswith("Resumen")).get_content()
+                  if m["Subject"].startswith("expe: Resumen")).get_content()
     assert "CALENDARIO JUDICIAL" in cuerpo
 
 

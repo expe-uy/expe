@@ -17,18 +17,9 @@ def test_b_la_ventana_se_dice_con_en():
 
 
 def test_c_la_pregunta_va_en_el_titulo_y_no_se_repite():
-    assert textos.EDICTOS_WEB_CONFIRMAR_TITULO == "¿Vigilamos este nombre?"
+    assert textos.EDICTOS_WEB_CONFIRMAR_TITULO == "¿Buscamos este nombre?"
     assert not hasattr(textos, "EDICTOS_WEB_CONFIRMAR_NOMBRE")
     assert textos.EDICTOS_WEB_CONFIRMAR.startswith("{nombre}\n\n")
-
-
-def test_d_y_e_el_futuro_en_rioplatense_y_el_nombre_entre_comillas():
-    for texto in (textos.EDICTOS_WEB_LISTO, textos.EDICTOS_WEB_LISTO_RP, textos.EDICTOS_WEB_CONFIRMAR_RESTO,
-                  textos.EDICTOS_WEB_CONFIRMAR_CUENTA_RESTO, textos.ALTA_CONFIRMAR_DESTINO, textos.CUERPO_BIENVENIDA):
-        assert not re.search(r"avisaremos|vigilaremos|escribiremos", texto, re.I), texto
-        assert "vamos a " in texto or "Vigilamos «{nombre}»." in texto, texto
-    for texto in (textos.EDICTOS_WEB_LISTO, textos.EDICTOS_WEB_LISTO_RP):
-        assert texto.startswith("Vigilamos «{nombre}».")
 
 
 def test_f_el_nombre_del_juicio_se_promete_dentro_del_correo():

@@ -1426,7 +1426,7 @@ def test_el_alias_automatico_es_el_primero_libre_y_no_choca_con_uno_que_quedo(ba
 def test_con_dos_nombres_la_tanda_cierra_cada_uno_por_su_fila(base, monkeypatch):
     """EL BUG LATENTE DE LA ETAPA 5 (07/10/2026): el `update` del final de
     `_guardar` iba `where usuario_id`, sin el nombre, mientras su guarda de
-    arriba sí lo filtraba. Con dos nombres vigilados cerrar uno pisaba
+    arriba sí lo filtraba. Con dos nombres buscados cerrar uno pisaba
     `ultima_publicacion_leida` y `rastreo_hecho_at` del OTRO, o sea que le daba
     por hecha una búsqueda que no se hizo (14.2: las dos mitades de una misma
     función no coincidían).
@@ -2597,6 +2597,45 @@ def test_la_busqueda_al_pedirla_resuelve_solo_los_rastreos(base, monkeypatch):
     assert leidas == [] and _m.del_dia(conn, hoy) == del_dia
 
 
+def test_B1289_una_publicacion_que_no_se_extrae_queda_sin_leer_y_la_tanda_corre(
+        base, tmp_path, monkeypatch):
+    """B1289 (b1277 P1). Una publicación que baja bien y cuya extracción falla (el
+    hijo con techo de memoria o de tiempo, que `se_puede_abrir` no ve) quedaba
+    `leida` con el PDF solo. La bajada no la reintentaba y la tanda de la noche
+    reventaba con `FileNotFoundError` PARA TODOS LOS NOMBRES SEGUIDOS, todas las
+    noches: ningún aviso por nombre salía. Ahora es un día sin leer: se reintenta,
+    y la tanda lee el resto con el archivo de verdad."""
+    from datetime import timedelta
+    import archivo_edictos as ae
+    import edictos
+    import tanda_edictos
+    conn, hoy, ana, _beto, _ = _busqueda_al_pedirla(base, monkeypatch)
+    dia = lambda n: hoy - timedelta(days=n)
+    conn.execute("update edictos_dias set estado = 'no_leida', numero = null, intentos = 0"
+                 " where fecha = %s", (dia(4),))
+
+    def no_se_extrae(datos):
+        raise MemoryError("el techo del hijo")
+    monkeypatch.setattr(edictos, "paginas_de_pdf", no_se_extrae)
+    cliente = _ClienteEdictos({dia(4): ("leida", 102, _pdf_edictos())})
+    assert ae.bajar_dia(conn, cliente, tmp_path, dia(4), hoy) == ae.NO_LEIDA
+    assert conn.execute("select estado, numero, intentos from edictos_dias where fecha = %s",
+                        (dia(4),)).fetchone() == ("no_leida", None, 1)
+    assert list(tmp_path.iterdir()) == []
+
+    # La corrida siguiente la vuelve a pedir: está en los reintentos.
+    cliente = _ClienteEdictos({})
+    ae.bajar(conn, cliente, tmp_path, hoy)
+    assert dia(4) in cliente.pedidas
+
+    # Y la tanda de la noche corre con el archivo real, sin `FileNotFoundError`, y
+    # a Ana no se le da el rastreo por hecho con un día sin leer.
+    cuenta = tanda_edictos.correr(conn, hoy, tanda_edictos.leer_del_archivo(str(tmp_path)))
+    assert cuenta["rastreos"] == 0
+    assert conn.execute("select rastreo_hecho_at from edictos_seguimientos"
+                        " where usuario_id = %s", (ana,)).fetchone()[0] is None
+
+
 def test_la_busqueda_al_pedirla_que_no_lee_nada_cuenta_una_falla_y_no_se_gasta(
         base, monkeypatch):
     import metricas as _m
@@ -3584,7 +3623,7 @@ def test_apagar_la_vigilancia_de_una_cuenta_no_toca_los_contadores_de_LA_OTRA(ba
     a apagar, porque si se fueran, apagar y prender saltearía el límite
     (`test_edictos_apagar_web.py`, con un doble que anota el SQL).
 
-    Esta es la otra: **apagar la vigilancia de la cuenta A deja los dos
+    Esta es la otra: **apagar la búsqueda de la cuenta A deja los dos
     contadores de la cuenta B exactamente iguales, y al revés.** Va contra
     Postgres de verdad y no contra un doble, porque lo que podría llevarse las
     filas de otra cuenta es un `where` de más o de menos en el SQL, y eso un
@@ -3716,14 +3755,14 @@ def test_una_excepcion_que_envuelve_a_una_de_base_tampoco_la_filtra(base):
 
 def test_el_SI_de_vigilar_un_nombre_de_punta_a_punta_y_el_nombre_repetido(base, monkeypatch):
     """EL CAMINO QUE USA UNA PERSONA, Y HASTA HOY NO TENÍA NINGÚN TEST (B370,
-    16/10/2026). El 16/10 a las 14:00 UTC el responsable tocó «Sí, vigilalo» en
+    16/10/2026). El 16/10 a las 14:00 UTC el responsable tocó «Sí, buscalo» en
     producción y recibió «Algo falló de nuestro lado»: era un nombre que esa
     cuenta ya vigilaba, el unique lo rechazó y la excepción subió hasta el
     manejador del bucle.
 
     VA CONTRA POSTGRES porque lo que falló es **la restricción**, y un doble que
     la imite afirma lo que uno le programó. Los dos caminos: el nombre nuevo
-    —que tiene que quedar vigilado— y el repetido, que tiene que contestar su
+    —que tiene que quedar buscado— y el repetido, que tiene que contestar su
     texto y **no** crear una segunda fila.
 
     EL NOMBRE ES INVENTADO ENTERO (R5).
@@ -3736,7 +3775,7 @@ def test_el_SI_de_vigilar_un_nombre_de_punta_a_punta_y_el_nombre_repetido(base, 
     usuario_id = conn.execute(
         "insert into usuarios default values returning id").fetchone()[0]
     conn.execute("insert into destinos (usuario_id, tipo, valor, verificado_at)"
-                 " values (%s, 'email', 'vigilar@ejemplo.uy', now())", (usuario_id,))
+                 " values (%s, 'email', 'buscar@ejemplo.uy', now())", (usuario_id,))
 
     def contestar(texto, explicito=False):
         # `explicito` ES SOLO PARA EL COMANDO, y es la diferencia que hizo fallar
@@ -3747,7 +3786,7 @@ def test_el_SI_de_vigilar_un_nombre_de_punta_a_punta_y_el_nombre_repetido(base, 
 
     apellidos, nombres = "Inventadez Ejemplo", "Nombreinventado"
     # --- el camino feliz: apellidos, nombres, alias y el «sí» ----------------
-    contestar("vigilar", explicito=True)
+    contestar("buscar", explicito=True)
     contestar(apellidos)
     contestar(nombres)
     contestar("mamá")
@@ -3759,7 +3798,7 @@ def test_el_SI_de_vigilar_un_nombre_de_punta_a_punta_y_el_nombre_repetido(base, 
     # CON UN NOMBRE YA VIGILADO, `vigilar` CONTESTA LA LISTA y el segundo nombre
     # entra por el botón «Vigilar otro nombre», que es el argumento `OTRO`: es el
     # camino exacto que recorrió el responsable el 16/10.
-    contestar("vigilar OTRO", explicito=True)
+    contestar("buscar OTRO", explicito=True)
     contestar(apellidos.upper())
     repetido = contestar(nombres.lower())
     assert repetido == textos.EDICTOS_YA_VIGILADO, repetido

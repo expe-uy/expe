@@ -26,7 +26,7 @@ def test_los_textos_literales_del_documento():
         "aparecerá como «expediente 1».")
     assert textos.BUSCAR_EDICTOS_PEDIDA == ("Estamos buscando. Tarda menos de un minuto, y te avisamos por acá aunque "
                                             "no aparezca nada.")
-    assert "/vigilar" not in textos.BUSCAR_EDICTOS_PEDIDA
+    assert "/buscar" not in textos.BUSCAR_EDICTOS_PEDIDA
     assert textos.BOT_HOLA_DE_NUEVO == "Hola de nuevo. Elegí un expediente para ver cómo está."
     assert textos.BOT_TOPE.format(tope=3) == ("Ya seguís 3 expedientes, que es el máximo. Para agregar este, primero "
                                               "elegí cuál dejar de seguir:")

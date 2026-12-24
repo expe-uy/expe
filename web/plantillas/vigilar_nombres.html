@@ -19,7 +19,7 @@
   {% for v in vigilados %}
     <div class="ficha">
       <h2>{{ v.alias }}</h2>
-      <form method="post" action="/v/{{ token }}/vigilar/apagar">
+      <form method="post" action="/v/{{ token }}/buscar-nombre/apagar">
         <input type="hidden" name="id" value="{{ v.id }}">
         <button type="submit" class="secundario boton-accion">{{ textos.BOTON_EDICTOS_DEJAR }}</button>
       </form>
@@ -29,11 +29,12 @@
   {# El tope se dice en vez de ofrecer un botón que no puede cumplir:
      es el mismo texto del bot, con el número desde `politicas`. #}
   {% if hay_lugar %}
-    <form method="get" action="/v/{{ token }}/vigilar" class="alta__form">
+    <form method="get" action="/v/{{ token }}/buscar-nombre" class="alta__form">
       <input type="hidden" name="otro" value="1">
       <button type="submit" class="boton-accion">{{ textos.BOTON_EDICTOS_VIGILAR_OTRO }}</button>
     </form>
   {% else %}
     <div class="destacado">{{ tope|parrafos }}</div>
   {% endif %}
+  {% include "_volver.html" %}
 {% endblock %}

@@ -90,8 +90,6 @@ def test_la_caja_dice_que_hay_que_ir_en_persona(montar, falsas):
     assert textos.AUDIENCIA_EN_PERSONA in plano
     # Después de la fecha y antes de dónde es: primero cuándo, después cómo, después adónde.
     assert plano.index("convoca a una audiencia") < plano.index(textos.AUDIENCIA_EN_PERSONA)
-    if textos.AUDIENCIA_DONDE in plano:
-        assert plano.index(textos.AUDIENCIA_EN_PERSONA) < plano.index(textos.AUDIENCIA_DONDE)
 
 
 @pytest.mark.parametrize("texto", [CON_HORA, ENCABEZADO + NO_PIDEN["con sus abogados, sin «personalmente»"] + FIRMA,

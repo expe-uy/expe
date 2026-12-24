@@ -3,6 +3,7 @@ from tests.taller_marca import solo_en_el_taller
 import textos
 from sender import edictos
 from tests.test_sender_edictos import RepoCorreo, TransporteCorreo, _aviso_correo
+from sender.transporte import con_marca
 
 
 class RepoConBaja(RepoCorreo):
@@ -54,7 +55,7 @@ def test_B938_el_asunto_de_un_expediente_seguido_dice_que_salio_un_edicto_y_no_l
     Sin ("rastreo", []): el fin sin coincidencias de un expediente seguido ya no se manda (B909)."""
     for motivo, publicaciones in (("nuevo", [1]), ("rastreo", [1133])):
         asunto = _mandar(suscripcion_id=5, motivo=motivo, publicaciones=publicaciones)["Subject"]
-        assert asunto == textos.EDICTOS_ASUNTO_EXPEDIENTE == "Salió un edicto en un expediente que seguís", asunto
+        assert asunto == con_marca(textos.EDICTOS_ASUNTO_EXPEDIENTE) == "expe: Salió un edicto en un expediente que seguís", asunto
         assert not any(c.isdigit() for c in asunto)
 
 
@@ -75,8 +76,8 @@ def test_B901_el_correo_de_un_expediente_seguido_lleva_el_numero_en_el_cuerpo_y_
 
 def test_el_asunto_por_nombre_dice_si_salio_un_edicto():
     # B938 (opción B de informes/PREGUNTA-B938.md).
-    assert _mandar(seguimiento_id=9)["Subject"] == textos.EDICTOS_ASUNTO_NOMBRE
-    assert _mandar(seguimiento_id=9, motivo="rastreo", publicaciones=[])["Subject"] == textos.EDICTOS_ASUNTO_NOMBRE_SIN
+    assert _mandar(seguimiento_id=9)["Subject"] == con_marca(textos.EDICTOS_ASUNTO_NOMBRE)
+    assert _mandar(seguimiento_id=9, motivo="rastreo", publicaciones=[])["Subject"] == con_marca(textos.EDICTOS_ASUNTO_NOMBRE_SIN)
 
 
 def test_en_el_correo_no_hay_boton_y_el_alias_va_entre_comillas_angulares():
@@ -128,18 +129,3 @@ def test_el_correo_de_edictos_conserva_la_lupa():
                dict(seguimiento_id=9, motivo="rastreo", publicaciones=[1133], dias_sin_leer=["2099-09-02"])):
         cuerpo = _mandar(**kw).get_content()
         assert "🔎" not in cuerpo, cuerpo[:60]
-
-
-@solo_en_el_taller
-def test_el_pie_fijo_dice_lo_de_responsable_y_el_texto_viejo_no_esta_en_ningun_texto_de_usuario():
-    """B617 (3): «Las notificaciones oficiales las hace el juzgado; este aviso no las reemplaza.» desde UNA fuente (`textos.PIE`)."""
-    # B642 (el responsable, 03/11/2026, «Ok»): el pie se acortó; ya no dice «las notificaciones oficiales las hace el juzgado».
-    assert textos.PIE == "Este aviso es automático y no reemplaza las notificaciones del juzgado."
-    # B1055 («quitar los dos»): el pie del correo ya no dice que expe no es el Poder Judicial.
-    assert "Poder Judicial" not in textos.PIE
-    viejo = "medios que defina el juzgado"
-    con_el_viejo = [n for n, v in vars(textos).items() if isinstance(v, str) and viejo in v]
-    assert not con_el_viejo, con_el_viejo
-    import pathlib
-    doc = (pathlib.Path(__file__).resolve().parent.parent / "docs" / "7" / "pie-fijo-de-los-mails.md").read_text(encoding="utf-8")
-    assert "textos.PIE" in doc and "> Este es un aviso" not in doc, "el documento cita la constante, no la copia"

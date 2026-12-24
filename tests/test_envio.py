@@ -99,7 +99,7 @@ DATOS_BASE = dict(
     alias="divorcio", nivel="CLAVE", expediente_id=7,
     ultimo_mov_at=date(2026, 1, 8), destino_id=10,
     destino_tipo="email", destino_valor="persona@ejemplo.uy",
-    ultimo_msg_at=None,
+    ultimo_msg_at=None, bloqueado_at=None,
     # La persona y si ya le dijimos lo del límite estructural. `None` es
     # "todavía no se lo dijimos", que es el caso del usuario nuevo.
     usuario_id=5,
@@ -234,15 +234,15 @@ def test_un_dia_es_una_linea_no_una_por_oficina(monkeypatch):
     plano = " ".join(cuerpo.split())
     # B323 (07/10/2026): con tres, «pasó de A a B y por último a C», sin artículo
     # ni «en ese orden». Antes (B228) era «pasó por A, B y C, en ese orden».
-    assert ("El 03/09/2026 pasó de Mesa de giro a Oficina actuaria y por último a "
+    # (B1306): la explicación de cada oficina va entre paréntesis en la frase y cada oficina se
+    # nombra UNA vez. Antes (B758, 25/11/2026) iba «pasó de Mesa de giro a Oficina actuaria y por último a Casillero
+    # término.» y debajo una línea por oficina («Oficina actuaria: es la oficina administrativa del juzgado»), con
+    # cada oficina nombrada dos veces. La que habla de un plazo (Casillero Término) sigue sin explicarse en el aviso.
+    assert ("El 03/09/2026 pasó de Mesa de giro (por donde pasa el expediente cuando va de una oficina a otra dentro del juzgado) a Oficina actuaria (la oficina administrativa del juzgado) y por último a "
             "Casillero término.") in plano
-    # B758 (25/11/2026, bandeja 01:35, opción b): debajo, una línea por oficina dice qué es. Cada oficina queda
-    # nombrada una vez en el recorrido y otra en su explicación, nunca más; la que habla de un plazo (Casillero
-    # Término) no se explica en el aviso y queda nombrada solo en el recorrido.
-    assert plano.count("Oficina actuaria") == 2
-    assert plano.count("Mesa de giro") == 2
+    assert plano.count("Oficina actuaria") == 1
+    assert plano.count("Mesa de giro") == 1
     assert plano.count("Casillero término") == 1
-    assert "Oficina actuaria: es la oficina administrativa del juzgado" in plano
 
 
 def test_el_nivel_decide_que_dias_se_muestran(monkeypatch):
@@ -377,7 +377,7 @@ def test_el_segundo_aviso_dice_que_es_el_segundo_y_la_misma_fecha(monkeypatch):
                                            "primer_aviso": LOTE})
     assert repo.tokens[0][1].date() == date(2026, 11, 7)
     assert transp.enviados[0].get_content().startswith(
-        "Es el segundo aviso que te mandamos. Hace 9 meses que no hay movimientos en el expediente «divorcio». "
+        "Es el segundo aviso que te enviamos. Hace 9 meses que no hay movimientos en el expediente «divorcio». "
         "El último que registramos es del 08/01/2026. Si no hacés nada, el 07/11/2026 dejamos de seguirlo.\n\n")
 
 
@@ -403,9 +403,8 @@ def test_con_el_expediente_en_archivo_el_aviso_de_inactividad_lo_dice(monkeypatc
     sistema del Poder Judicial lo dice con un movimiento que nosotros tenemos
     guardado. La persona lee "ya nadie lo mira" sobre otra cosa.
 
-    Y LA SALVEDAD VA EN EL MISMO TEXTO, que es la mitad que importa: en
-    castellano común "archivo" quiere decir que algo terminó, así que el texto
-    tiene que negar esa lectura y no dejarla flotando.
+    B1237: «Decir solo qie pasó por la oficina de
+    Archivo , ninguna otra explicacion». La salvedad de antes sale.
     """
     _, transp, _ = correr(monkeypatch,
                           {"motivo": textos.INACTIVIDAD,
@@ -413,7 +412,8 @@ def test_con_el_expediente_en_archivo_el_aviso_de_inactividad_lo_dice(monkeypatc
                           tipos_ultimo_dia=["Mesa De Giro", "ARCHIVO"])
     cuerpo = transp.enviados[0].get_content()
     assert "oficina de Archivo" in cuerpo
-    assert "no quiere decir que el juicio haya terminado" in cuerpo
+    assert "El 08/01/2026, el último día que registramos, pasó por la oficina de Archivo.\n\n" in cuerpo
+    assert "terminado" not in cuerpo
     # sigue siendo el aviso de inactividad: la pregunta y la salida no cambian
     assert "Hace 8 meses" in cuerpo and "dejamos de seguirlo" in cuerpo
 
@@ -587,11 +587,14 @@ def test_el_mail_dice_donde_esta_ahora(monkeypatch):
 
     Estaba en el bot y en la página, y el mail listaba los días sin decirlo en
     ningún lado. No era una decisión: era un hueco.
+
+    (B1306): la oficina lleva su explicación entre paréntesis en la frase. Antes decía «Desde el
+    08/09/2026 está en Oficina actuaria.» y la explicación iba en un renglón aparte.
     """
     _, transp, _ = correr(monkeypatch, {"nivel": "MAS"},
                           [mov(date(2026, 9, 8), "Oficina Actuaria")])
     cuerpo = transp.enviados[0].get_content()
-    assert "Desde el 08/09/2026 está en Oficina actuaria." in cuerpo
+    assert "Desde el 08/09/2026 está en Oficina actuaria (la oficina administrativa del juzgado)." in cuerpo
 
 
 def test_es_la_misma_linea_que_el_bot_y_la_pagina(monkeypatch):
@@ -635,24 +638,29 @@ def test_el_aviso_lleva_cuando_consultamos_con_fecha_escrita(monkeypatch):
     caso es el mismo y lo que se verifica es la forma nueva, incluido que la
     línea pierda su punto final, que con el guion de continuación pegado sería
     un final y un "sigue" al mismo tiempo.
+
+    (B1306, «El texto del mail trae información confusa y redundante»): con la explicación de
+    la oficina entre paréntesis en la frase, la marca pegada armaba un párrafo sin punto. Vuelve a su renglón propio,
+    debajo y más tenue (cursiva en Telegram): «Consultamos el listado del juzgado el … a las ….» (chat, 15:20). Antes
+    decía «Desde el 08/09/2026 está en Mesa de giro, consultado el 12/12/2026 15:18», en un solo renglón.
     """
     from datetime import timezone
     ahora = datetime.now(timezone.utc)
     local = ahora.astimezone(politicas.TZ)
-    esperado = f", consultado el {local:%d/%m/%Y} {local:%H:%M}"
+    esperado = f"Consultamos el listado del juzgado el {local:%d/%m/%Y} a las {local:%H:%M}."
     movs = [mov(date(2026, 9, 8), "Mesa De Giro")]
     _, transp, _ = correr(monkeypatch, {"nivel": "MAS", "ultimo_chequeo_at": ahora}, movs)
     plano = " ".join(transp.enviados[0].get_content().split())
     assert esperado in plano and "hoy" not in plano
     assert "vimos" not in plano
-    # EN EL MISMO RENGLÓN que la línea que afirma, y no en el de abajo.
-    crudo = transp.enviados[0].get_content()
-    linea = [l for l in crudo.splitlines() if ", consultado" in l][0]
-    assert linea.startswith("Desde el 08/09/2026 está en Mesa de giro"), linea
+    # EN SU PROPIO RENGLÓN, justo debajo de la línea que afirma, que termina en punto.
+    renglones = transp.enviados[0].get_content().splitlines()
+    i = renglones.index(esperado)
+    assert renglones[i - 1] == "Desde el 08/09/2026 está en Mesa de giro (por donde pasa el expediente cuando va de una oficina a otra dentro del juzgado).", renglones[i - 1]
 
     _, transp, _ = correr(monkeypatch, {"nivel": "MAS", "ultimo_chequeo_at": ahora,
                                         "destino_tipo": "telegram"}, movs)
-    assert f"<i>{esperado}</i>" in transp.enviados[0][1]
+    assert f"\n<i>{esperado}</i>" in transp.enviados[0][1]
 
 
 def test_en_telegram_la_oficina_de_la_lista_no_repite_su_linea_propia(monkeypatch):
@@ -675,17 +683,22 @@ def test_en_telegram_la_oficina_de_la_lista_no_repite_su_linea_propia(monkeypatc
 
 def test_con_varias_oficinas_el_aviso_las_nombra_a_todas(monkeypatch):
     """B228: con dos oficinas, «pasó de A a B», con palabras y sin flechas. En
-    el correo y en Telegram, la misma regla que la página y el bot."""
+    el correo y en Telegram, la misma regla que la página y el bot.
+
+    (B1306): cada oficina con su explicación entre paréntesis en la frase. Antes decía «El
+    08/09/2026 pasó de Notificaciones a Mesa de giro.» y en Telegram «pasó de <b>Notificaciones</b> a <b>Mesa de
+    giro</b>», con las explicaciones en renglones aparte."""
     movs = [mov(date(2026, 9, 8), "Notificaciones"), mov(date(2026, 9, 8), "Mesa De Giro")]
     _, transp, _ = correr(monkeypatch, {"nivel": "MAS"}, movs)
     plano = " ".join(transp.enviados[0].get_content().split())
-    assert "El 08/09/2026 pasó de Notificaciones a Mesa de giro." in plano
+    assert "El 08/09/2026 pasó de Notificaciones (la oficina del juzgado que se encarga de las notificaciones) a Mesa de giro (por donde pasa el expediente cuando va de una oficina a otra dentro del juzgado)." in plano
     assert "→" not in plano
     assert not re.search(r"Desde el \S+ está en", plano)
 
     _, transp, _ = correr(monkeypatch, {"nivel": "MAS", "destino_tipo": "telegram"}, movs)
     cuerpo = transp.enviados[0][1]
-    assert "pasó de <b>Notificaciones</b> a <b>Mesa de giro</b>" in cuerpo
+    assert ("pasó de <b>Notificaciones</b> (la oficina del juzgado que se encarga de las notificaciones) a "
+            "<b>Mesa de giro</b> (por donde pasa el expediente cuando va de una oficina a otra dentro del juzgado)") in cuerpo
     assert not re.search(r"Desde el \S+ está en", cuerpo)
 
 
@@ -959,9 +972,6 @@ def test_el_aviso_y_la_bienvenida_llevan_menos_avisos_a_la_pagina_de_la_cuenta(m
     plano = msg.get_body(preferencelist=("plain",)).get_content()
     lleva = f"{textos.CORREO_MENOS_AVISOS.split('{')[0]}{BASE}/m/tok-cuenta{textos.ANCLA_MENOS_AVISOS}" in plano
     assert lleva == (motivo in (textos.MOVIMIENTO, textos.BIENVENIDA)), motivo
-    if motivo == textos.BIENVENIDA:
-        assert ("Si no hay novedades, no te escribimos, salvo para preguntarte, si pasan meses sin movimiento, si querés "
-                "seguir.") in " ".join(plano.split()), "lo mismo que dice la de Telegram (B940)"
     if lleva:
         html = msg.get_body(preferencelist=("html",)).get_content()
         assert f">{textos.CUENTA_BOTON_MENOS}</a>" in html

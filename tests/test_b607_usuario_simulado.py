@@ -22,14 +22,14 @@ def test_6_una_cuenta_vieja_guardada_con_mayusculas_tambien_se_encuentra(base):
 def test_6_un_pedido_pendiente_se_reconoce_sin_importar_las_mayusculas(base):
     ahora = datetime.now(politicas.TZ)
     wrepo.crear_alta_pendiente(base, "t" * 20, "Ana@Ejemplo.invalid", "999-99999/2099", ahora + timedelta(hours=1))
-    assert wrepo.hay_pendiente_vigente(base, "ANA@ejemplo.invalid", ahora) is True
+    assert wrepo.pendiente_vigente(base, "ANA@ejemplo.invalid", ahora)["token"] == "t" * 20
     assert base.execute("select email from altas_pendientes").fetchone()[0] == "ana@ejemplo.invalid"
 
 
 def test_6_el_formulario_normaliza_el_correo_antes_de_validarlo():
     import pathlib
     fuente = (pathlib.Path(__file__).resolve().parents[1] / "web" / "alta.py").read_text(encoding="utf-8")
-    assert fuente.count('email = (request.form.get("email") or "").strip().lower()') == 2
+    assert fuente.count('email = (request.form.get("email") or "").strip().lower()') == 3
 
 
 # --- (3) el texto de cuando no se entiende ---------------------------------------------------------------------

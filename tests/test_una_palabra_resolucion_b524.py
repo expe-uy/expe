@@ -53,11 +53,15 @@ def test_ninguna_plantilla_dice_decreto_en_lo_que_se_ve():
 
 
 def test_los_titulos_del_dia_y_de_la_pagina_dicen_resolucion_con_numero():
-    assert textos.DIA_RESOLVIO_PAGINA_FECHA.format(fecha="03/09/2026", numeros="123/2026") == "Resolución del 03/09/2026 · nº 123/2026"
-    assert textos.DIA_RESOLVIO_PAGINA_FECHA_VARIOS.format(fecha="03/09/2026", numeros="1, 2") == "Resoluciones del 03/09/2026 · nº 1, 2"
+    assert textos.DIA_RESOLVIO_PAGINA_FECHA.format(fecha="03/09/2026", numeros="123/2026") == "Resolución del 03/09/2026 · 123/2026"
+    assert textos.DIA_RESOLVIO_PAGINA_FECHA_VARIOS.format(fecha="03/09/2026", numeros="1, 2") == "Resoluciones del 03/09/2026 · 1, 2"
+    # B1331: «Resolución 4204/26», sin «número» ni «nº» delante.
+    assert textos.RESOLUCION_ENCABEZADO.format(numero="123/2026", fecha="03/09/2026") == "Resolución 123/2026 del 03/09/2026"
+    con_marca = re.compile(r"resoluci(ón|ones)[^.]{0,30}?(\bn[º°]|\bn\.[º°]|\bnro\b|\bnúmero) ?\{", re.I)
+    assert not [n for n, v in _textos_de_la_persona() if con_marca.search(v)]
     assert textos.DIA_RESOLVIO_PAGINA_FECHA_SIN_NUMERO.format(fecha="03/09/2026") == "Resolución del 03/09/2026"
     assert textos.BOT_DECRETOS_ITEM.format(fecha="03/09/2026", numero="123/2026") == "03/09/2026, resolución 123/2026"
-    assert textos.PJ_VER_DECRETO == "Ver esta resolución en el Poder Judicial"
+    assert textos.PREGUNTA_VER_RESOLUCION_EN_PJ == "¿Querés ver esta resolución directamente en el Poder Judicial?"
 
 
 def test_el_comando_sigue_llamandose_decretos():

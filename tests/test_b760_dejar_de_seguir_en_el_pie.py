@@ -16,6 +16,7 @@ sys.path.insert(0, str(RAIZ / "scripts"))
 
 import galeria            # noqa: E402
 import textos             # noqa: E402
+from sender.transporte import con_marca
 
 
 @pytest.fixture(scope="module")
@@ -28,7 +29,7 @@ def _partes(html):
 
 
 def _con_asunto(los_correos, asunto):
-    hallados = [h for h, msg in los_correos if msg["Subject"] == asunto]
+    hallados = [h for h, msg in los_correos if msg["Subject"] == con_marca(asunto)]
     assert hallados, f"no hay un correo con el asunto {asunto!r}"
     return hallados
 
@@ -60,7 +61,7 @@ def test_ningun_aviso_lleva_la_baja_en_la_caja_salvo_la_bienvenida_y_va_antes_de
         if 'class="x-legal-fila"' not in html:
             continue
         caja, legal = _partes(html)
-        if msg["Subject"] == textos.ASUNTOS[textos.BIENVENIDA]:
+        if msg["Subject"] == con_marca(textos.ASUNTOS[textos.BIENVENIDA]):
             assert re.search(r'class="x-boton-2-a"[^>]*href="[^"]*/b/|href="[^"]*/b/[^"]*"[^>]*>Dejar de seguirlo</a>', caja)
             continue
         assert not _BAJA.search(caja), msg["Subject"]

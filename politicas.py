@@ -58,9 +58,6 @@ HORAS_ALTA_PENDIENTE = HORAS_VERIFICACION_ALTA + HORAS_GRACIA_ALTA
 # Una confirmación pendiente vence: alcanza para contestar y no para olvidarse de
 # que quedó armada.
 MINUTOS_CONFIRMACION = 10
-# Con cuánto tiempo le recomendamos llegar a una audiencia en la sede. Es un consejo y no decide nada en el código;
-# vive acá porque el texto lo nombra. La lista sin mirar dice de 15 a 20.
-MINUTOS_ANTES_DE_LA_AUDIENCIA = 15
 # Las confirmaciones de alta valen un día: se pueden deshacer, y quien contesta
 # horas después sigue queriendo lo mismo. Las que destruyen algo (BORRAR TODO, la
 # baja) y los pasos en que se escribe siguen en `MINUTOS_CONFIRMACION`: una
@@ -149,6 +146,11 @@ UMBRAL_SIN_DATOS = 0.30
 MESES_INACTIVIDAD = 8
 DIAS_HASTA_BAJA = 30
 AVISOS_ANTES_DE_LA_BAJA = 2
+
+# Cada cuánto se pregunta si sigue la vigilancia de un nombre en los edictos. Sin respuesta, se vuelve a preguntar a los `DIAS_HASTA_BAJA`, y sin
+# respuesta a las dos se borra el nombre. Solo se manda entre las horas de abajo (hora de Uruguay).
+MESES_CONFIRMAR_NOMBRE = 12
+HORAS_DE_PREGUNTAR = range(9, 20)
 
 # Qué días corre el worker, para que el resumen sepa si un día sin corrida es
 # esperable. El timer dispara cada hora entre las 8 y las 19, de lunes a viernes
@@ -465,9 +467,9 @@ PROCESOS_EDICTOS = _procesos_edictos()
 # el nombre de quien despacha vuelve a coincidir.
 POR_CIENTO_SIN_CORTE_FIRMA_ALERTA = 2
 
-# Con varios resultados: hasta 5, del más nuevo al más viejo, con el total y la
+# Con varios resultados: hasta 10, del más nuevo al más viejo, con el total y la
 # sugerencia de sumar el segundo apellido.
-MAX_RESULTADOS_EDICTOS = 5
+MAX_RESULTADOS_EDICTOS = 10
 
 # La distancia de la zona «mencionado» de la búsqueda de edictos (las tres
 # zonas están en `edictos`): fuera de la carátula y del tramo nombrado, un nombre
@@ -485,6 +487,21 @@ MOTIVOS_EXENTOS_TOPE_DIARIO = ("renovacion", "bienvenida", "borrar",
 # La misma lista escrita como SQL, para el `where motivo not in …` de cada
 # `on conflict` contra ese índice: nadie la copia a mano.
 MOTIVOS_EXENTOS_SQL = "(" + ", ".join(repr(m) for m in MOTIVOS_EXENTOS_TOPE_DIARIO) + ")"
+
+# El movimiento que vemos después de que ya salió el aviso del día pasa al lote
+# del día siguiente, y ese aviso corrido sale a esta hora de Montevideo, no a la medianoche. La usa la barrera de
+# `sender.repositorio._LISTOS`; los avisos que no son corridos no esperan.
+HORA_AVISO_CORRIDO = 8
+
+# El corrido trae lo del día anterior visto
+# después del `enviado_at` de aquel aviso MENOS este margen. Sin él, un movimiento visto mientras ese aviso se mandaba
+# (después de armar su lista y antes de quedar `enviado`) no entraba en ninguno de los dos. La transacción del worker que
+# le pone el `visto_at` no espera a la red, pero un intento del sender entre armar y `enviado` puede tardar: en Telegram,
+# cuatro pedidos de `TIMEOUT_HTTP` (60 s) con tres esperas de 5 s son 255 s, y un 429 suma hasta 60 s más.
+# Seis minutos cubren eso. Lo que cae en el margen y ya había salido en aquel aviso se repite en el corrido:
+# «al menos una vez», solo cuando hay corrido. Cerrarlo sin margen pide cortar por la hora de `reclamar`, que es
+# una columna nueva (migración).
+MINUTOS_MARGEN_CORRIDO = 6
 
 # Los edictos por IUE no tienen tope propio: la fuente es `suscripciones` con
 # `edictos_avisar`, así que el tope es el de expedientes.
@@ -640,6 +657,9 @@ FRACCION_DISCO_LIBRE_MINIMA = 0.2
 # Cuánto se guardan los contadores por hora. El resumen de la mañana lee el día
 # anterior entero, así que menos de un día y medio lo dejaría ciego.
 HORAS_RETENCION_TOPES = 72
+# El correo de confirmación del alta se puede volver a pedir: cuántas veces por día y por dirección, y cada cuánto.
+MAX_REENVIOS_VERIFICACION_DIA = 3
+MINUTOS_ENTRE_REENVIOS = 5
 
 # `direcciones.py`: cada cuánto se vuelve a probar que una dirección de
 # contacto llega, y con cuánta anticipación avisa el resumen. NO es hasta
@@ -734,6 +754,9 @@ HORAS_ENTRE_AVISOS_CAIDA = 6
 # El enlace «Tus expedientes» del pie de cada correo dura por lo menos una semana: al armar el correo, un token de
 # cuenta al que le quedan 7 días o menos no se reusa, se emite uno nuevo.
 DIAS_MINIMOS_ENLACE_CUENTA = 7
+# El enlace de «Tus expedientes» es personal y se guarda en favoritos: no vence en la práctica (diez
+# años); se anula a mano con «Generar un enlace nuevo».
+DIAS_ENLACE_CUENTA = 3650
 
 
 # El alta por web como puerta de entrada. Prendida: la web ofrece el correo, y las
@@ -812,9 +835,10 @@ MAX_CONSULTAS_SIN_CUENTA_EXPEDIENTE_HORA = 200
 MAX_CONSULTAS_SIN_CUENTA_EDICTOS_HORA = 20
 # Y un tope por IP, en la base para que valga igual con dos procesos y sobreviva
 # un reinicio. Se guarda una huella de la IP con el día adentro, y se borra con los
-# demás contadores. Tres por hora: quien busca su expediente busca uno y se
-# equivoca de número una o dos veces.
-MAX_CONSULTAS_SIN_CUENTA_IP_HORA = 3
+# demás contadores. Diez por hora: detrás de una IP puede haber una
+# familia, una oficina, un estudio o una red de celular que la comparte, y cada uno
+# busca lo suyo. El tope global de arriba y el del Poder Judicial no cambian.
+MAX_CONSULTAS_SIN_CUENTA_IP_HORA = 10
 # Toda búsqueda por nombre que devuelve resultados en el request tiene un tope
 # global por día que no depende de la cuenta ni de la IP, además de los de R8: los
 # de arriba se evaden con más conexiones y este no. Cien por día es una cosecha de

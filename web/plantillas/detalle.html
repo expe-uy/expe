@@ -40,12 +40,11 @@
   {% if todo %}<p class="rotulo-pagina">{{ textos.TITULO_TODO_EL_EXPEDIENTE }}</p>{% endif %}
   {% set sin_estado = desde > 0 %}{% include "_ficha.html" %}
 
-  {# De la segunda página en adelante, qué tramo de la historia es y el salto a lo más reciente. En el
-     teléfono esta página empieza igual que la primera, y «posteriores», al final, vuelve de a diez días. #}
+  {# De la segunda página en adelante, qué tramo de la historia es: en el teléfono esta página empieza igual que la
+     primera. Sin salto a lo más reciente: para eso está el paginador del final. #}
   {% if desde > 0 and dias %}
     <div class="tramo-historia">
       <p class="tenue">{{ textos.tramo_historia(dias[-1].fecha | fecha_corta, dias[0].fecha | fecha_corta) }}</p>
-      <p><a href="{{ pagina_base }}?desde=0">{{ textos.VER_LO_MAS_RECIENTE }}</a></p>
     </div>
   {% endif %}
 
@@ -93,8 +92,7 @@
   {% endif %}
 
   {# Abajo, en este orden y nada más: «Ver el expediente completo» como único botón, pegado a lo último que
-     se leyó; el glosario plegado; y la nota del abogado, sin caja, con el Poder Judicial como un enlace más al final.
-     Antes eran cinco bloques seguidos con el mismo peso. El texto de la nota no cambia. #}
+     se leyó; el glosario plegado; y dos preguntas con su misma letra, que llevan a un lugar. #}
   {% if ver_completo %}
     <p class="acciones ver-completo"><a class="boton boton-accion" href="{{ ver_completo }}">{{ textos.VER_EXPEDIENTE_COMPLETO }}</a></p>
   {% endif %}
@@ -104,26 +102,17 @@
   {% set oficinas = oficinas_explicadas(donde + (recorridos | map(attribute="recorrido") | list)) %}
   {% include "_glosario.html" %}
 
-  <div class="nota-abogado">
-    {# A quién consultar, y después el Poder Judicial. El decreto ya se lee como cita del juzgado, así que no hace
-       falta decir que es el texto del expediente; las preguntas frecuentes están en la cabecera.
-
-       El del Poder Judicial sigue siendo un `form` que se ve como enlace: el buscador del Poder Judicial es POST, y con
-       un enlace se llega a la portada y hay que tipear el número de nuevo. #}
-    {{ textos.PIE_PAGINA|parrafos }}
-    {{ textos.PIE_AYUDA_GRATUITA|parrafos }}
-    {% if contactos %}<p>{{ contactos }}</p>{% endif %}
-    <div class="salida-pj">
-      {% if consultado %}<p class="meta consultado">{{ consultado }}</p>{% endif %}
-      {% set iue = sus.iue %}{% include "_boton_pj.html" %}
-    </div>
-  </div>
+  {% include "_preguntas_finales.html" %}
 
   <script src="{{ estatico('plegar.js') }}" defer></script>
   <script src="{{ estatico('copiar.js') }}" defer></script>
+  <script src="{{ estatico('audiencia.js') }}" defer></script>
   {# La espera de «Explicar esta resolución» en cada resolución. #}
   {% if llano_activo %}<script src="{{ estatico('llano.js') }}" defer></script>
   {# Con la respuesta, el foco va a la caja que la trae (`data-foco`). #}
   <script src="{{ estatico('foco.js') }}" defer></script>{% endif %}
 {% endblock %}
-{% block pie_generada %}{% include "_generada.html" %}{% endblock %}
+{# El pie propio de esta página: de cuándo es la información (la última consulta al listado del juzgado, no la hora en que se abrió). #}
+{% block pie_sitio %}{% if consultado %}<footer class="pie-sitio">
+  <p class="pie-sitio__actualizada">{{ consultado }}</p>
+</footer>{% endif %}{% endblock %}

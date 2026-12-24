@@ -6,6 +6,7 @@ import pytest
 import textos
 from sender import transporte
 from tests.test_avisar_cierre import TEXTO, _usuario, avisar_cierre, base  # noqa: F401  (fixture)
+from sender.transporte import con_marca
 
 ASUNTO = "asunto de prueba"
 REMITENTE = "avisos@example.com"
@@ -37,7 +38,7 @@ def test_sale_por_los_dos_canales(base):  # noqa: F811
     assert [m[0] for m in tg.enviados] == ["111"]
     assert [m["To"] for m in correo.enviados] == ["activa@example.com", "nombre@example.com"]
     for m in correo.enviados:
-        assert m["Subject"] == ASUNTO
+        assert m["Subject"] == con_marca(ASUNTO)
         assert m.get_content().strip() == f"{TEXTO}\n\n{textos.CORREO_DEJAR_DE_RECIBIR}\n\n{textos.FIRMA_CORREO}".strip()
     assert conteo["enviados"] == 3 and conteo["por_correo"] == conteo["enviados_por_correo"] == 2
 
@@ -75,7 +76,7 @@ def test_una_cuenta_solo_de_correo_recibe_el_cambio_de_terminos(base):  # noqa: 
     correo = transporte.TransporteFalso()
     conteo = _cambio(base, transporte.TransporteFalso(), correo)
     [m] = correo.enviados
-    assert m["To"] == "solo@example.com" and m["Subject"] == textos.TERMINOS_CORREO_ASUNTO
+    assert m["To"] == "solo@example.com" and m["Subject"] == con_marca(textos.TERMINOS_CORREO_ASUNTO)
     plano = m.get_body(("plain",)).get_content()
     assert plano.strip() == f"{CUERPO}\n\n{textos.CORREO_DEJAR_DE_RECIBIR}\n\n{textos.FIRMA_CORREO}".strip()
     assert 'href="https://expe.com.uy/terminos/cambios"' in m.get_body(("html",)).get_content()

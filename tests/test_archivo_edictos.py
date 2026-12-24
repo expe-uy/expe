@@ -235,20 +235,6 @@ def test_el_llenado_no_corre_en_horario_judicial(monkeypatch, capsys):
     assert "horario judicial" in capsys.readouterr().err
 
 
-def test_las_dos_ventanas_se_dicen_en_meses_y_los_dias_salen_de_ahi():
-    """Doce y seis, partidas el 26/09/2026. Los textos dicen "los últimos doce
-    meses" o "seis" y los días corridos se derivan: no son cuatro números que
-    alguien tenga que mantener iguales (sección 14.4)."""
-    import textos
-    assert politicas.DIAS_ARCHIVO_EDICTOS == politicas.MESES_ARCHIVO_EDICTOS * 365 // 12
-    assert politicas.DIAS_NOMBRE_EDICTOS == politicas.MESES_NOMBRE_EDICTOS * 365 // 12
-    for texto in (textos.EDICTOS_BUSQUEDA_HACIA_ATRAS,
-                  dict(textos.FAQ_CON_EDICTOS)["Si aparece un edicto en la búsqueda, ¿significa que todavía estoy a tiempo?"],
-                  dict(textos.FAQ_CON_EDICTOS)["¿Cómo funcionan la búsqueda y la vigilancia de edictos?"]):
-        assert f"{politicas.DIAS_ARCHIVO_EDICTOS} días" not in texto
-        assert f"{politicas.DIAS_NOMBRE_EDICTOS} días" not in texto
-
-
 def test_el_archivo_nunca_guarda_menos_de_lo_que_la_busqueda_mira():
     """Una búsqueda por nombre lee del archivo: si el archivo guardara menos que
     su ventana, le faltarían publicaciones SIEMPRE y nada lo diría (14.1)."""
@@ -262,49 +248,6 @@ def test_la_ventana_de_nombre_es_la_del_archivo():
     assert politicas.MESES_NOMBRE_PRODUCCION == politicas.MESES_ARCHIVO_PRODUCCION
     assert politicas.MESES_NOMBRE_PRODUCCION == 12
     assert politicas.DIAS_NOMBRE_EDICTOS == politicas.DIAS_ARCHIVO_EDICTOS
-
-
-def test_el_reparto_de_los_textos_entre_las_dos_ventanas():
-    """QUÉ VENTANA NOMBRA CADA TEXTO (26/09/2026, reparto del responsable):
-    «guardamos» habla del archivo, «buscamos» habla de la ventana de nombre.
-
-    Lo que esto evita es que alguien, al mover una de las dos, arrastre textos
-    de la otra: los dos números conviven en pantalla y son plausibles los dos.
-    """
-    import textos
-    faq = dict(textos.FAQ_CON_EDICTOS)
-    archivo_dice = textos.meses_en_palabras(politicas.MESES_ARCHIVO_EDICTOS)
-    # LA VENTANA DE NOMBRE SE PUEDE DECIR EN MESES O EN DÍAS, y las dos formas
-    # salen de la misma política: el responsable pasó dos textos a días en la
-    # revisión del 27/09/2026. **Lo que este test cuida es CUÁL ventana nombra
-    # cada texto, no en qué unidad**: exigir «seis meses» hacía que un cambio de
-    # unidad se leyera como un texto arrastrado de la otra ventana.
-    # B906: con doce meses la ventana se dice «del último año» (`textos.de_la_ventana`).
-    nombre_dice = (textos.meses_en_palabras(politicas.MESES_NOMBRE_EDICTOS),
-                   textos.de_la_ventana(politicas.MESES_NOMBRE_EDICTOS),
-                   f"{politicas.DIAS_NOMBRE_EDICTOS} días")
-    # B397 (18/10/2026): LA FAQ REVISADA YA NO DICE QUÉ GUARDAMOS DEL ARCHIVO
-    # («Guardamos las publicaciones de los últimos doce meses, tal como las sube
-    # el Poder Judicial, y su texto»): «¿Qué hacen con el nombre que ingreso…?»
-    # habla del nombre y no del archivo. Lo que sigue exigiéndose es que la FAQ
-    # no nombre la ventana del archivo como si fuera la de la búsqueda, y que
-    # las que hablan de buscar nombren la de nombre.
-    for pregunta, respuesta in faq.items():
-        if "publicaciones de los últimos" in " ".join(respuesta.split()):
-            assert any(d in " ".join(respuesta.split()) for d in nombre_dice), pregunta
-    # B270 (10/10/2026): el texto de la espera de la búsqueda es el del
-    # responsable y NO nombra ningún período («esas publicaciones»). Lo que se
-    # exige entonces es que no nombre la ventana EQUIVOCADA.
-    sin_periodo = " ".join(textos.BUSCAR_EDICTOS_PEDIDA_SIN_ARCHIVO.split())
-    assert archivo_dice not in sin_periodo, "no puede nombrar la del archivo"
-    for texto in (textos.EDICTOS_BUSQUEDA_HACIA_ATRAS,
-                  textos.BUSCAR_EDICTOS_CONFIRMAR,
-                  textos.EDICTOS_ACTIVADO_SIN_ARCHIVO,
-                  textos.EDICTOS_ACTIVADO_DEMORADO,
-                  faq["¿Cómo funcionan la búsqueda y la vigilancia de edictos?"],
-                  faq["Si aparece un edicto en la búsqueda, ¿significa que todavía estoy a tiempo?"]):
-        plano = " ".join(texto.split())
-        assert any(x in plano for x in nombre_dice), "lo que buscamos es la de nombre"
 
 
 def test_la_busqueda_por_nombre_no_espera_al_archivo_entero(tmp_path):
@@ -385,6 +328,8 @@ def test_la_bajada_cuenta_los_titulos_que_no_conocemos(tmp_path, monkeypatch):
 
         def publicacion(self, fecha):
             return ae.LEIDA, None, b"%PDF"
+    # El texto se extrae (B1289: si no, el día queda `no_leida` y no se cuenta nada).
+    monkeypatch.setattr(edictos, "paginas_de_pdf", lambda d: [(0, "una")])
     monkeypatch.setattr(ae, "se_puede_abrir", lambda d: True)
     monkeypatch.setattr(edictos, "titulos_desconocidos", lambda d: 1)
     ae.bajar_dia(conn, Cliente(), tmp_path, hoy, hoy)
@@ -402,6 +347,8 @@ def test_B596_H16_un_pdf_que_no_se_puede_leer_para_los_titulos_cuenta_la_lectura
 
         def publicacion(self, fecha):
             return ae.LEIDA, None, b"%PDF"
+    # El texto se extrae (B1289: si no, el día queda `no_leida` y no se cuenta nada).
+    monkeypatch.setattr(edictos, "paginas_de_pdf", lambda d: [(0, "una")])
     monkeypatch.setattr(ae, "se_puede_abrir", lambda d: True)
     monkeypatch.setattr(edictos, "titulos_desconocidos", lambda d: None)
     ae.bajar_dia(conn, Cliente(), tmp_path, hoy, hoy)
@@ -428,6 +375,8 @@ def test_la_bajada_cuenta_las_entradas_sin_corte_de_firma(tmp_path, monkeypatch)
         def publicacion(self, fecha):
             return ae.LEIDA, 7, b"%PDF"
 
+    # El texto se extrae (B1289: si no, el día queda `no_leida` y no se cuenta nada).
+    monkeypatch.setattr(edictos, "paginas_de_pdf", lambda d: [(0, "una")])
     monkeypatch.setattr(ae, "se_puede_abrir", lambda d: True)
     monkeypatch.setattr(edictos, "titulos_desconocidos", lambda d: 0)
     monkeypatch.setattr(edictos, "entradas_de_pdf", lambda d: lista)
@@ -439,8 +388,9 @@ def test_la_bajada_cuenta_las_entradas_sin_corte_de_firma(tmp_path, monkeypatch)
 
 
 def test_una_publicacion_que_no_se_puede_leer_no_frena_la_bajada(tmp_path, monkeypatch):
-    """La publicación ya quedó guardada: lo único que se pierde es la cuenta de
-    ese día, y queda en el log."""
+    """B1289: una publicación que baja y no se puede extraer queda `no_leida`,
+    sin excepción y sin archivos: entra en los reintentos. Antes quedaba `leida`
+    con el PDF solo, y la tanda por nombre reventaba para todos."""
     import edictos
     conn = dobles.ConexionFalsa()
     hoy = date(2099, 1, 5)
@@ -453,6 +403,33 @@ def test_una_publicacion_que_no_se_puede_leer_no_frena_la_bajada(tmp_path, monke
 
     monkeypatch.setattr(ae, "se_puede_abrir", lambda d: True)
     monkeypatch.setattr(edictos, "titulos_desconocidos", lambda d: 0)
+    def revienta(d):
+        raise ValueError("no se puede leer")
+    monkeypatch.setattr(edictos, "paginas_de_pdf", revienta)
+    monkeypatch.setattr(edictos, "entradas_de_pdf", revienta)
+    assert ae.bajar_dia(conn, Cliente(), tmp_path, hoy, hoy) == ae.NO_LEIDA
+    registro = [p for sql, p in conn.ejecutado if "insert into edictos_dias" in sql]
+    assert registro and registro[-1][1] == ae.NO_LEIDA and registro[-1][4] is True, "un intento que cuenta"
+    assert metricas.EDICTOS_NO_LEIDAS in [c[0] for c in conn.contados], "el resumen lo dice: «días que no pudimos leer»"
+    assert list(tmp_path.iterdir()) == [], "ni el PDF suelto: sin su .pre, la tanda lo trata como archivo roto"
+
+
+def test_una_entrada_que_no_se_cuenta_no_frena_la_bajada(tmp_path, monkeypatch):
+    """Con el texto extraído, lo único que se pierde si no se pueden contar las
+    entradas es la cuenta de ese día, y queda en el log."""
+    import edictos
+    conn = dobles.ConexionFalsa()
+    hoy = date(2099, 1, 5)
+
+    class Cliente:
+        pedidos = 0
+
+        def publicacion(self, fecha):
+            return ae.LEIDA, 7, b"%PDF"
+
+    monkeypatch.setattr(ae, "se_puede_abrir", lambda d: True)
+    monkeypatch.setattr(edictos, "titulos_desconocidos", lambda d: 0)
+    monkeypatch.setattr(edictos, "paginas_de_pdf", lambda d: [(0, "una")])
     def revienta(d):
         raise ValueError("no se puede leer")
     monkeypatch.setattr(edictos, "entradas_de_pdf", revienta)

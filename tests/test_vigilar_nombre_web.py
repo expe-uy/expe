@@ -1,6 +1,6 @@
-"""Vigilar un nombre desde el enlace de un expediente (B186-a, 13/10/2026).
+"""Buscar un nombre desde el enlace de un expediente (B186-a, 13/10/2026).
 
-Quien ya sigue un expediente abre su enlace y vigila un nombre sin pasar por el
+Quien ya sigue un expediente abre su enlace y busca un nombre sin pasar por el
 correo: el token de vista dice de quién es y el canal está probado. DETRÁS DE
 LAS DOS PUERTAS del alta web de edictos, que en producción están apagadas.
 """
@@ -27,7 +27,7 @@ def web(monkeypatch):
 
     estado = {"fila": dict(FILA), "seguimiento": None, "activados": [],
               "apagados": [], "resultado": bot_sesion.ACTIVADO,
-              "cuantos": 0, "vigilados": [], "tipos": {"telegram"}}
+              "cuantos": 0, "buscados": [], "tipos": {"telegram"}}
 
     class Repo:
         def resolver(self, conn, token, tipo):
@@ -43,6 +43,8 @@ def web(monkeypatch):
                         lambda conn, uid: estado["seguimiento"])
     # LA FIRMA DEL REAL, QUE PIDE EL `seg_id` (B186-a): el doble lo tomaba con
     # dos argumentos, así que tapaba un `TypeError` de la ruta de apagar.
+    monkeypatch.setattr(mod_app.bot_repo, "token_de_cuenta",
+                        lambda conn, uid, vence, minimo_dias=0: "tcuenta")
     monkeypatch.setattr(mod_app.bot_repo, "apagar_edictos",
                         lambda conn, uid, seg_id: estado["apagados"].append(
                             (uid, seg_id)))
@@ -51,11 +53,11 @@ def web(monkeypatch):
     # LA LISTA Y LA FICHA DE UNO, con la firma del real (14.3). `nombres_vigilados`
     # NO devuelve el nombre, y eso es R8: la lista muestra el alias.
     monkeypatch.setattr(mod_app.bot_repo, "nombres_vigilados",
-                        lambda conn, uid: estado["vigilados"], raising=False)
+                        lambda conn, uid: estado["buscados"], raising=False)
     monkeypatch.setattr(
         mod_app.bot_repo, "nombre_vigilado",
         lambda conn, uid, seg_id: next(
-            (v for v in estado["vigilados"] if v["id"] == seg_id), None),
+            (v for v in estado["buscados"] if v["id"] == seg_id), None),
         raising=False)
 
     def activar(conn, repo, uid, apellidos, nombres, alias=None):
@@ -78,14 +80,14 @@ def web(monkeypatch):
 def test_con_las_puertas_cerradas_no_existe(web):
     c, _ = web
     c = c(abiertas=False)
-    assert c.get("/v/tok/vigilar").status_code == 404
-    assert c.post("/v/tok/vigilar/confirmar", data={
+    assert c.get("/v/tok/buscar-nombre").status_code == 404
+    assert c.post("/v/tok/buscar-nombre/confirmar", data={
         "apellidos": "Ejemplo Inventado", "nombres": "Maria"}).status_code == 404
 
 
 def test_el_GET_muestra_el_formulario_y_no_guarda(web):
     c, estado = web
-    r = c(True).get("/v/tok/vigilar")
+    r = c(True).get("/v/tok/buscar-nombre")
     assert r.status_code == 200
     assert b'name="apellidos"' in r.data and b'name="nombres"' in r.data
     assert estado["activados"] == []
@@ -93,12 +95,12 @@ def test_el_GET_muestra_el_formulario_y_no_guarda(web):
 
 def test_un_token_que_no_existe_es_enlace_invalido(web):
     c, _ = web
-    assert c(True).get("/v/otro/vigilar").status_code == 404
+    assert c(True).get("/v/otro/buscar-nombre").status_code == 404
 
 
 def test_la_confirmacion_muestra_el_nombre_y_no_guarda_nada(web):
     c, estado = web
-    r = c(True).post("/v/tok/vigilar", data={
+    r = c(True).post("/v/tok/buscar-nombre", data={
         "apellidos": "Ejemplo Inventado", "nombres": "Maria"})
     assert r.status_code == 200
     assert "Maria Ejemplo Inventado".encode() in r.data
@@ -107,7 +109,7 @@ def test_la_confirmacion_muestra_el_nombre_y_no_guarda_nada(web):
 
 def test_sin_nombre_vuelve_al_formulario(web):
     c, estado = web
-    r = c(True).post("/v/tok/vigilar", data={"apellidos": "", "nombres": "Maria"})
+    r = c(True).post("/v/tok/buscar-nombre", data={"apellidos": "", "nombres": "Maria"})
     assert r.status_code == 400
     assert estado["activados"] == []
 
@@ -118,7 +120,7 @@ def test_confirmar_activa_al_usuario_del_token_CON_SU_ALIAS(web):
     los distingue por el alias, así que un «nombre 2» puesto por el sistema es
     peor que uno que la persona eligió."""
     c, estado = web
-    r = c(True).post("/v/tok/vigilar/confirmar", data={
+    r = c(True).post("/v/tok/buscar-nombre/confirmar", data={
         "apellidos": "Ejemplo Inventado", "nombres": "Maria", "alias": "mamá"})
     assert r.status_code == 200
     assert estado["activados"] == [(7, "Ejemplo Inventado", "Maria", "mamá")]
@@ -133,20 +135,32 @@ def test_confirmar_activa_al_usuario_del_token_CON_SU_ALIAS(web):
 def test_cada_estado_dice_lo_suyo_y_siempre_la_salida(web, estado_final, frase):
     c, estado = web
     estado["resultado"] = estado_final
-    r = c(True).post("/v/tok/vigilar/confirmar", data={
+    r = c(True).post("/v/tok/buscar-nombre/confirmar", data={
         "apellidos": "Ejemplo Inventado", "nombres": "Maria", "alias": "mamá"})
     cuerpo = r.data.decode()
     assert frase in cuerpo
-    assert "dejar de vigilarlo" in cuerpo, "la salida va en todos los estados"
+    assert "dejar de buscarlo" in cuerpo, "la salida va en todos los estados"
 
 
-def test_si_ya_hay_un_nombre_no_se_pisa(web):
+def test_con_un_nombre_ya_vigilado_se_suma_el_segundo(web):
+    """«buscar nuevo nombre» decía que sí y no guardaba nada: una guarda vieja de «ya hay un nombre»
+    devolvía a la lista. Hay lugar para dos."""
     c, estado = web
     estado["seguimiento"] = {"apellidos": "Otro Inventado", "nombres": "Ana"}
-    r = c(True).post("/v/tok/vigilar/confirmar", data={
+    estado["cuantos"] = 1
+    r = c(True).post("/v/tok/buscar-nombre/confirmar", data={
         "apellidos": "Ejemplo Inventado", "nombres": "Maria", "alias": "mamá"})
-    assert r.status_code == 303
-    assert estado["activados"] == []
+    assert r.status_code == 200
+    assert estado["activados"] == [(7, "Ejemplo Inventado", "Maria", "mamá")]
+
+
+def test_el_mismo_nombre_dos_veces_vuelve_a_la_lista_sin_duplicar(web):
+    c, estado = web
+    estado["cuantos"] = 1
+    estado["resultado"] = bot_sesion.ACTIVADO_YA_VIGILADO
+    r = c(True).post("/v/tok/buscar-nombre/confirmar", data={
+        "apellidos": "Ejemplo Inventado", "nombres": "Maria", "alias": "mamá"})
+    assert r.status_code == 303 and r.headers["Location"].endswith("/v/tok/buscar-nombre")
 
 
 def test_el_GET_con_nombres_vigilados_muestra_LA_LISTA_por_alias(web):
@@ -156,13 +170,13 @@ def test_el_GET_con_nombres_vigilados_muestra_LA_LISTA_por_alias(web):
     el nombre justamente para que ninguna pantalla pueda mostrarlo por descuido,
     y acá se verifica que la página no lo imprima."""
     c, estado = web
-    estado["vigilados"] = [
+    estado["buscados"] = [
         {"id": 11, "alias": "mamá", "rastreo_pedido_at": None,
          "rastreo_hecho_at": None, "solo_busqueda": False},
         {"id": 12, "alias": "yo", "rastreo_pedido_at": None,
          "rastreo_hecho_at": None, "solo_busqueda": False}]
     estado["cuantos"] = 2
-    r = c(True).get("/v/tok/vigilar")
+    r = c(True).get("/v/tok/buscar-nombre")
     cuerpo = r.get_data(as_text=True)
     assert "mamá" in cuerpo and "yo" in cuerpo
     assert f">{textos.BOTON_EDICTOS_DEJAR}<" in cuerpo, "una salida por nombre"
@@ -175,13 +189,13 @@ def test_el_GET_con_nombres_vigilados_muestra_LA_LISTA_por_alias(web):
 
 def test_con_lugar_la_lista_ofrece_vigilar_otro_nombre(web):
     c, estado = web
-    estado["vigilados"] = [{"id": 11, "alias": "mamá", "rastreo_pedido_at": None,
+    estado["buscados"] = [{"id": 11, "alias": "mamá", "rastreo_pedido_at": None,
                             "rastreo_hecho_at": None, "solo_busqueda": False}]
     estado["cuantos"] = 1
-    cuerpo = c(True).get("/v/tok/vigilar").get_data(as_text=True)
+    cuerpo = c(True).get("/v/tok/buscar-nombre").get_data(as_text=True)
     assert textos.BOTON_EDICTOS_VIGILAR_OTRO in cuerpo
     # Y ESE BOTÓN LLEVA AL FORMULARIO, con la lista detrás
-    otro = c(True).get("/v/tok/vigilar?otro=1").get_data(as_text=True)
+    otro = c(True).get("/v/tok/buscar-nombre?otro=1").get_data(as_text=True)
     assert textos.EDICTOS_WEB_APELLIDOS in otro
 
 
@@ -189,12 +203,12 @@ def test_con_el_tope_alcanzado_la_direccion_del_formulario_no_lo_abre(web):
     """Un botón es un mensaje congelado y una URL todavía más (14.6): escribir
     `?otro=1` a mano no puede saltear el tope que el botón respeta."""
     c, estado = web
-    estado["vigilados"] = [
+    estado["buscados"] = [
         {"id": 11, "alias": "a", "rastreo_pedido_at": None,
          "rastreo_hecho_at": None, "solo_busqueda": False},
         {"id": 12, "alias": "b", "rastreo_pedido_at": None,
          "rastreo_hecho_at": None, "solo_busqueda": False}]
-    cuerpo = c(True).get("/v/tok/vigilar?otro=1").get_data(as_text=True)
+    cuerpo = c(True).get("/v/tok/buscar-nombre?otro=1").get_data(as_text=True)
     assert textos.EDICTOS_WEB_APELLIDOS not in cuerpo
 
 
@@ -204,12 +218,12 @@ def test_el_POST_de_apagar_apaga_ESE_nombre_y_no_otro(web):
     donde el real pide tres, o sea reventaba: lo tapaba un doble con la firma
     vieja (14.3)."""
     c, estado = web
-    estado["vigilados"] = [
+    estado["buscados"] = [
         {"id": 11, "alias": "mamá", "rastreo_pedido_at": None,
          "rastreo_hecho_at": None, "solo_busqueda": False},
         {"id": 12, "alias": "yo", "rastreo_pedido_at": None,
          "rastreo_hecho_at": None, "solo_busqueda": False}]
-    r = c(True).post("/v/tok/vigilar/apagar", data={"id": "12"})
+    r = c(True).post("/v/tok/buscar-nombre/apagar", data={"id": "12"})
     assert r.status_code == 200
     assert estado["apagados"] == [(7, 12)], "el que la persona eligió"
 
@@ -219,9 +233,9 @@ def test_un_id_que_no_es_de_la_cuenta_no_borra_nada(web):
     igual que el bot con el `callback_data`. Sin eso, un id ajeno borraría el
     nombre de otra persona."""
     c, estado = web
-    estado["vigilados"] = [{"id": 11, "alias": "mamá", "rastreo_pedido_at": None,
+    estado["buscados"] = [{"id": 11, "alias": "mamá", "rastreo_pedido_at": None,
                             "rastreo_hecho_at": None, "solo_busqueda": False}]
-    r = c(True).post("/v/tok/vigilar/apagar", data={"id": "999"})
+    r = c(True).post("/v/tok/buscar-nombre/apagar", data={"id": "999"})
     assert estado["apagados"] == [], "un id ajeno no borra nada"
     assert r.status_code == 303, "vuelve a la lista en vez de decir que existe"
 
@@ -230,27 +244,27 @@ def test_apagar_sin_id_no_borra_nada(web):
     """Un POST sin el campo —una pestaña vieja de la pantalla de un solo
     nombre— no puede elegir por la persona (14.6)."""
     c, estado = web
-    estado["vigilados"] = [{"id": 11, "alias": "mamá", "rastreo_pedido_at": None,
+    estado["buscados"] = [{"id": 11, "alias": "mamá", "rastreo_pedido_at": None,
                             "rastreo_hecho_at": None, "solo_busqueda": False}]
-    assert c(True).post("/v/tok/vigilar/apagar").status_code == 303
+    assert c(True).post("/v/tok/buscar-nombre/apagar").status_code == 303
     assert estado["apagados"] == []
 
 
 def test_el_enlace_vencido_ofrece_uno_nuevo(web):
     c, estado = web
     estado["fila"]["vence_at"] = AHORA - datetime.timedelta(days=1)
-    assert c(True).get("/v/tok/vigilar").status_code == 410
+    assert c(True).get("/v/tok/buscar-nombre").status_code == 410
 
 
 
 def test_los_homonimos_salen_una_sola_vez_con_la_variante_de_los_apellidos(web):
-    """13/10/2026 (segunda pasada de /vigilar): UN párrafo, no dos seguidos. Con un
+    """13/10/2026 (segunda pasada de /buscar): UN párrafo, no dos seguidos. Con un
     apellido sale la variante de un apellido; con dos, la común."""
     c, _ = web
     c = c(True)
-    un = c.post("/v/tok/vigilar", data={"apellidos": "Fuente", "nombres": "Juan"}
+    un = c.post("/v/tok/buscar-nombre", data={"apellidos": "Fuente", "nombres": "Juan"}
                 ).get_data(as_text=True)
-    dos = c.post("/v/tok/vigilar", data={"apellidos": "Rodríguez Silva",
+    dos = c.post("/v/tok/buscar-nombre", data={"apellidos": "Rodríguez Silva",
                                          "nombres": "María"}).get_data(as_text=True)
     plano = lambda t: " ".join(t.replace("<", " <").split())
     assert textos.EDICTOS_HOMONIMOS_UN_APELLIDO in plano(un)
@@ -260,15 +274,15 @@ def test_los_homonimos_salen_una_sola_vez_con_la_variante_de_los_apellidos(web):
 
 
 def test_el_boton_de_confirmar_es_el_de_telegram_y_va_separado_del_texto(web):
-    """13/10/2026: «Sí, vigilalo» en los dos canales (una palabra por concepto,
+    """13/10/2026: «Sí, buscalo» en los dos canales (una palabra por concepto,
     B313), y 16 px entre el último párrafo y el botón: `p:last-child` no lleva
     margen, así que sin la regla el botón queda pegado al texto."""
     c, _ = web
-    r = c(True).post("/v/tok/vigilar", data={"apellidos": "Fuente", "nombres": "Juan"})
+    r = c(True).post("/v/tok/buscar-nombre", data={"apellidos": "Fuente", "nombres": "Juan"})
     cuerpo = r.get_data(as_text=True)
     assert f">{textos.BOTON_EDICTOS_ACTIVAR}<" in cuerpo
     assert textos.EDICTOS_WEB_CONFIRMAR_BOTON == textos.BOTON_EDICTOS_ACTIVAR
-    css = con_hojas(c(True), c(True).get("/v/tok/vigilar").get_data(as_text=True))
+    css = con_hojas(c(True), c(True).get("/v/tok/buscar-nombre").get_data(as_text=True))
     assert ".entrada + form { margin-top: var(--e-4); }" in css
 
 
@@ -285,7 +299,7 @@ def test_con_el_tope_de_nombres_la_pagina_NO_activa_uno_mas(web):
     estado["cuantos"] = politicas.MAX_NOMBRES_VIGILADOS
     estado["seguimiento"] = None   # con dos filas, el repositorio devuelve None
     cliente = c()
-    r = cliente.post("/v/tok/vigilar/confirmar",
+    r = cliente.post("/v/tok/buscar-nombre/confirmar",
                      data={"apellidos": "Perez Gomez", "nombres": "Ana"})
     assert estado["activados"] == [], "activó un tercer nombre saltándose el tope"
     assert r.status_code == 409
@@ -296,7 +310,7 @@ def test_un_alias_que_no_sirve_vuelve_a_preguntar_y_no_activa(web):
     una IUE ni repetir otro de la cuenta, y los textos son los mismos que el
     alias de un expediente, porque es el mismo hecho."""
     c, estado = web
-    r = c(True).post("/v/tok/vigilar/confirmar", data={
+    r = c(True).post("/v/tok/buscar-nombre/confirmar", data={
         "apellidos": "Ejemplo Inventado", "nombres": "Maria", "alias": "2"})
     assert estado["activados"] == [], "con un alias que no sirve no se activa"
     assert r.status_code == 400
@@ -307,9 +321,9 @@ def test_un_alias_que_no_sirve_vuelve_a_preguntar_y_no_activa(web):
 
 def test_un_alias_repetido_lo_dice_con_el_texto_del_bot(web):
     c, estado = web
-    estado["vigilados"] = [{"id": 11, "alias": "mamá", "rastreo_pedido_at": None,
+    estado["buscados"] = [{"id": 11, "alias": "mamá", "rastreo_pedido_at": None,
                             "rastreo_hecho_at": None, "solo_busqueda": False}]
-    r = c(True).post("/v/tok/vigilar/confirmar", data={
+    r = c(True).post("/v/tok/buscar-nombre/confirmar", data={
         "apellidos": "Ejemplo Inventado", "nombres": "Maria", "alias": "mamá"})
     assert estado["activados"] == []
     assert textos.EDICTOS_ALIAS_REPETIDO in r.get_data(as_text=True)
@@ -320,12 +334,12 @@ def test_la_pantalla_del_nombre_a_la_vista_pregunta_el_alias(web):
     de tipeo es ver el nombre escrito (R8), y un campo más en ese paso lo tapa.
     Y la pregunta es LA MISMA constante que el bot."""
     c, _ = web
-    cuerpo = c(True).post("/v/tok/vigilar", data={
+    cuerpo = c(True).post("/v/tok/buscar-nombre", data={
         "apellidos": "Fuente", "nombres": "Juan"}).get_data(as_text=True)
     assert textos.EDICTOS_PREGUNTA_ALIAS.split("\n")[0] in cuerpo
     assert 'name="alias"' in cuerpo
     # Y EL PRIMER PASO NO LO PIDE
-    primero = c(True).get("/v/tok/vigilar").get_data(as_text=True)
+    primero = c(True).get("/v/tok/buscar-nombre").get_data(as_text=True)
     assert 'name="alias"' not in primero
 
 
@@ -334,7 +348,7 @@ def test_la_pantalla_del_nombre_a_la_vista_pregunta_el_alias(web):
 def _confirmar(web, tipos):
     c, estado = web
     estado["tipos"] = tipos
-    return c(True).post("/v/tok/vigilar", data={"apellidos": "Fuente", "nombres": "Juan"}).get_data(as_text=True)
+    return c(True).post("/v/tok/buscar-nombre", data={"apellidos": "Fuente", "nombres": "Juan"}).get_data(as_text=True)
 
 
 def test_la_confirmacion_dice_el_canal_de_la_cuenta(web):
@@ -364,19 +378,19 @@ def test_la_confirmacion_dice_una_sola_forma_de_dejar_de_vigilar(web):
 
 def test_el_error_de_vigilar_un_nombre_va_en_la_tarjeta_y_asociado_a_los_campos(web):
     c, _ = web
-    r = c(True).post("/v/tok/vigilar", data={"apellidos": "", "nombres": ""})
+    r = c(True).post("/v/tok/buscar-nombre", data={"apellidos": "", "nombres": ""})
     cuerpo = r.get_data(as_text=True)
     assert r.status_code == 400 and "novalidate" in cuerpo and " required" not in cuerpo
     assert 'id="error-alta" role="alert"' in cuerpo and 'data-foco' in cuerpo
     assert cuerpo.count('aria-invalid="true" aria-describedby="error-alta"') == 2
     assert 'aria-required="true"' in cuerpo and '/static/foco.js' in cuerpo
     # y la tarjeta es el formulario: el error va ADENTRO
-    assert cuerpo.index('<form method="post" action="/v/tok/vigilar"') < cuerpo.index('id="error-alta"') < cuerpo.index("</form>")
+    assert cuerpo.index('<form method="post" action="/v/tok/buscar-nombre"') < cuerpo.index('id="error-alta"') < cuerpo.index("</form>")
 
 
 def test_sin_error_el_formulario_no_marca_nada(web):
     c, _ = web
-    cuerpo = c(True).get("/v/tok/vigilar").get_data(as_text=True)
+    cuerpo = c(True).get("/v/tok/buscar-nombre").get_data(as_text=True)
     cuerpo = cuerpo[cuerpo.index("<body"):]       # el CSS de la base nombra `aria-invalid`: se mira solo el cuerpo
     assert "aria-invalid" not in cuerpo and 'role="alert"' not in cuerpo and "novalidate" in cuerpo
 
@@ -387,3 +401,13 @@ def test_el_boton_enviar_del_alta_apunta_al_parrafo_que_dice_lo_que_pasa_despues
     assert 'aria-describedby="despues-del-boton">{{ textos.ALTA_BOTON_PEDIR }}' in h
     assert '<p class="tenue" id="despues-del-boton">{{ textos.ALTA_DESPUES_DEL_BOTON }}</p>' in h
     assert h.index('id="despues-del-boton"') < h.index('aria-describedby="despues-del-boton"'), "B642 (7): la explicación va arriba del botón"
+
+
+def test_la_pantalla_de_listo_vuelve_a_mi_cuenta(web):
+    """al terminar de buscar un nombre, un botón al tablero (esa pantalla sale de un POST, no se comparte)."""
+    c, estado = web
+    r = c(True).post("/v/tok/buscar-nombre/confirmar", data={
+        "apellidos": "Ejemplo Inventado", "nombres": "Maria", "alias": "mamá"})
+    assert f'href="/m/tcuenta">{textos.CUENTA_VOLVER_A_MI_CUENTA}</a>' in r.get_data(as_text=True)
+    # La página que se abre con GET (compartible) no lleva el enlace a la cuenta.
+    assert "/m/tcuenta" not in c(True).get("/v/tok/buscar-nombre").get_data(as_text=True)

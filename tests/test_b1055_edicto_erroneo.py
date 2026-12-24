@@ -1,5 +1,5 @@
 """«Edicto erróneo» (B1055, el responsable 02/12/2026): quien recibe el aviso de un edicto por NOMBRE lo marca como que no es suyo y no se le
-vuelve a avisar de él. La vigilancia del nombre sigue prendida, otro edicto del mismo nombre sí se avisa, y el token vale solo para
+vuelve a avisar de él. La búsqueda del nombre sigue prendida, otro edicto del mismo nombre sí se avisa, y el token vale solo para
 su aviso. Solo hashes en la base (R2, R8). Nombres inventados (R5)."""
 from datetime import date, timedelta
 

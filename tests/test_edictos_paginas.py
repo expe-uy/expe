@@ -51,7 +51,7 @@ COLUMNAS_PERMITIDAS = {
     # la fila del aviso ya existe solo si hubo una coincidencia, así que el
     # número agrega cuál de sus dos nombres, no si la hubo. Lo exige
     # `test_la_columna_del_nombre_no_puede_cargar_nada_mas`.
-    "seguimiento_id": "de qué nombre vigilado, o null si es de un expediente",
+    "seguimiento_id": "de qué nombre buscado, o null si es de un expediente",
     "motivo": "rastreo o nuevo",
     "estado": "del envío",
     "intentos": "del envío",
@@ -314,7 +314,7 @@ def test_la_columna_del_nombre_no_puede_cargar_nada_mas():
 
     Un `bigint` que referencia `edictos_seguimientos` **no puede cargar un nombre
     ni una IUE**, que es lo que R8 no deja guardar acá, y con `on delete cascade`
-    borrar el nombre se lleva sus avisos: es lo que hace que «dejar de vigilar»
+    borrar el nombre se lleva sus avisos: es lo que hace que «dejar de buscar»
     cumpla lo que su texto dice. Si algún día alguien la cambia a `text` para
     «guardar el alias», este test se pone rojo.
     """
@@ -328,7 +328,7 @@ def test_la_columna_del_nombre_no_puede_cargar_nada_mas():
     assert definicion.startswith("bigint"), definicion
     assert "references edictos_seguimientos(id)" in definicion, definicion
     assert "on delete cascade" in definicion, (
-        "un aviso de un nombre que ya no se vigila queda huérfano")
+        "un aviso de un nombre que ya no se busca queda huérfano")
 
 
 def test_la_columna_del_expediente_no_puede_cargar_nada_mas():

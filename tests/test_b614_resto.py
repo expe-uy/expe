@@ -18,17 +18,17 @@ def _regla(selector, css=BASE, contiene=""):
 
 def test_abajo_va_el_boton_el_glosario_y_la_nota_con_el_poder_judicial_en_ese_orden():
     """B975 (B973, E5): el bloque de los «caminos» de B614 se deshizo. Abajo van, en este orden y
-    nada más, «Ver el expediente completo» como único botón, el glosario plegado y la nota del abogado, que lleva al
-    final el enlace al Poder Judicial."""
+    nada más, «Ver el expediente completo» como único botón, el glosario plegado y desde B1333, las
+    dos preguntas: la del abogado y la del Poder Judicial."""
     orden = [DETALLE.index(p) for p in ("VER_EXPEDIENTE_COMPLETO", '{% include "_glosario.html" %}',
-                                        '<div class="nota-abogado">', "_boton_pj.html")]
+                                        '{% include "_preguntas_finales.html" %}')]
     assert orden == sorted(orden), orden
     assert 'class="caminos"' not in DETALLE and ".caminos" not in BASE
 
 
 def test_la_pagina_del_expediente_no_ofrece_vigilar_un_nombre():
-    """Vigilar un nombre no tiene que ver con el expediente que se mira: se ofrece en la portada y el menú (B700)."""
-    assert "VIGILAR_NOMBRE_ENLACE" not in DETALLE and "/vigilar" not in DETALLE
+    """Buscar un nombre no tiene que ver con el expediente que se mira: se ofrece en la portada y el menú (B700)."""
+    assert "VIGILAR_NOMBRE_ENLACE" not in DETALLE and "/buscar" not in DETALLE
 
 
 def test_el_boton_va_a_la_izquierda():

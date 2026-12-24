@@ -3,8 +3,8 @@
 {% block contenido %}
 <div class="pantalla-paso">
   {# La página del expediente a la que lleva el enlace del correo: arriba la pregunta, con lo que sirve para contestarla
-     (el juzgado, la carátula y la fecha) y el «sí»; abajo, lo último que pasó, armado como en la página
-     del expediente. La carátula entera sale acá porque abrir el enlace del correo prueba el canal (R1), y en
+     (el juzgado, la carátula y la fecha) y el «sí». Sin los días ni las oficinas por las que pasó:
+     lo entero está a un toque en «Listo, ya está», con el enlace a la página del expediente. La carátula entera sale acá porque abrir el enlace del correo prueba el canal (R1), y en
      ningún otro lugar. Ver no es suscribirse: sin el «sí» no se guarda nada. #}
   <h1>{{ titulo_reconocer or textos.ALTA_RECONOCER_TITULO }}</h1>
 
@@ -45,14 +45,6 @@
   <form method="post" action="/alta/verificar/{{ alta_token }}/no-seguro" class="acciones">
     <button type="submit" class="secundario boton-accion">{{ textos.ALTA_BOTON_NO_SEGURO }}</button>
   </form>
-
-  {% if dias %}
-    <h2>{{ textos.ALTA_DIAS_TITULO }}</h2>
-    {% include "_dias.html" %}
-    {# Las oficinas del recorrido enlazan a su explicación en el glosario plegado, igual que en la página del
-       expediente. #}
-    {% set oficinas = oficinas_explicadas(dias | map(attribute="recorrido")) %}{% include "_glosario.html" %}
-  {% endif %}
 
   {# El Poder Judicial al pie, como en la página del expediente: lo nuestro primero. En otra pestaña, para no perder el
      alta. #}

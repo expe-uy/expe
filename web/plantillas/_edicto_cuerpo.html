@@ -78,7 +78,9 @@
          llenar un hueco arriba le correría el edicto a quien ya está leyendo.
          Sin JavaScript
          (`?completo=1`) la ficha va acá. #}
-      {% if not diferido %}{{ pj.arriba(d) }}{% endif %}
+      {% if not diferido %}{{ pj.arriba(d) }}
+      {# Con los botones (con JavaScript) la ficha llega recién al tocarlos, pero el número que la página pide llevar al juzgado tiene que estar a la vista desde el principio. #}
+      {% elif d.grupo.ficha.todas %}<p>{{ textos.EDICTOS_PAGINA_NUMERO }}: <strong>{% for n in d.grupo.ficha.todas %}{{ n }}{% if not loop.last %}, {% endif %}{% endfor %}</strong></p>{% endif %}
       {# Las publicaciones de ESTE edicto: entre días cambia el número de aviso,
          no el del edicto. #}
       {# El tipo de edicto, del título de su grupo: llega del archivo,
@@ -99,6 +101,8 @@
       {# Hasta cuándo salió en el sitio del Poder Judicial, solo con la marca.
          No dice desde cuándo corre ningún plazo. #}
       {% if d.grupo.ultima %}<p>{{ textos.EDICTOS_PAGINA_HASTA_SITIO.replace("{hasta}", d.grupo.fechas[0][0] | fecha_corta) }}</p>{% endif %}
+      {# Con la llave prendida, el botón que lo explica en llano (bajo demanda, R3). Va arriba del texto, como en una resolución. #}
+      {% if llano_activo and d.grupo.ficha.texto %}{% set caja_id = "en-llano-" ~ loop.index %}{% set edicto = d.grupo.edicto %}{% set en_llano = None %}{% include "_en_llano_edicto.html" %}{% endif %}
       {% if d.grupo.ficha.texto %}<blockquote class="resolucion" id="edicto-{{ loop.index }}-texto">{{ resaltados[loop.index0] | safe }}</blockquote>
         {% import "_copiar.html" as copia with context %}
         {{ copia.boton("edicto-" ~ loop.index ~ "-fechas edicto-" ~ loop.index ~ "-texto", textos.COPIAR_TITULO_EDICTO,

@@ -293,6 +293,12 @@ create table edictos_seguimientos (
   -- mandar no muestra nada. El nombre vive lo mismo que el de un seguimiento,
   -- y se va con BORRAR TODO o al apagar.
   solo_busqueda             boolean not null default false,
+  -- LA PREGUNTA ANUAL (migración 045): cuándo dijo que sí, cuántas preguntas van, cuándo salió la última, cuándo se intentó y el código del enlace.
+  confirmado_at             timestamptz,
+  preguntas                 smallint not null default 0,
+  preguntado_at             timestamptz,
+  intento_at                timestamptz,
+  confirmar_token           text,
   -- QUE EL AVISO DE DEMORA SALGA UNA VEZ POR EPISODIO (B180 (b), 20/09/2026).
   -- Sin esto la tanda lo mandaría todas las noches mientras el archivo esté a
   -- medias, que es acoso y además enseña a ignorarlo. Se borra con el
@@ -308,6 +314,7 @@ create table edictos_seguimientos (
   constraint edictos_seguimientos_nombre_unico unique (usuario_id, apellidos, nombres),
   constraint edictos_seguimientos_alias_unico unique (usuario_id, alias)
 );
+create unique index edictos_seguimientos_confirmar_token on edictos_seguimientos (confirmar_token);
 
 -- LOS CAMBIOS DE NOMBRE, CONTADOS SIN EL NOMBRE (R8, medida 3). No se borran al
 -- apagar el seguimiento, porque apagar y prender sería la forma de saltar el
@@ -913,6 +920,8 @@ create table recordatorios_audiencia (
   antes          text not null check (antes in ('semana','dia','hora')),
   enviar_at      timestamptz not null,
   enviado_at     timestamptz,
+  -- B1291 (migración 044): los destinos por los que ya salió. `enviado_at` se pone cuando ninguno quedó con una falla blanda.
+  destinos_enviados bigint[] not null default '{}',
   unique (audiencia_id, suscripcion_id, antes)
 );
 

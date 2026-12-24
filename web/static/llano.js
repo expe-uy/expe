@@ -1,6 +1,6 @@
 /* «Explicar esta resolución». La explicación se pide sin cambiar de página y aparece donde estaba el botón: se
    manda el mismo formulario a su misma ruta y de la página que vuelve se toma solo la caja de la respuesta. Mientras
-   tanto el botón dice `data-llano` («Preparando la explicación…»), con `aria-busy`, y la región `status` de la caja se lo
+   tanto el botón dice `data-llano` («Preparando la explicación…»), con la ruedita girando y `aria-busy`, y la región `status` de la caja se lo
    dice al lector de pantalla. El botón NO se deshabilita (`disabled` le saca el foco y el foco cae al `body`): se marca
    `aria-disabled` y el doble envío se frena acá. Si el pedido falla o vuelve algo que no se entiende, o en un teléfono
    sin `fetch`, va el formulario de siempre, que carga la página entera. */
@@ -11,7 +11,15 @@
     var boton = form.querySelector("button[type=submit]");
     form.llanoMandado = true;
     form.llanoAntes = Array.prototype.slice.call(boton.childNodes);
-    boton.textContent = form.getAttribute("data-llano");
+    /* La ruedita que gira al lado del texto. Es decorativa (`aria-hidden`): lo que se anuncia es el texto, por
+       la región `status`. Con «reducir movimiento» queda quieta (`base.css`). Se va con el resto del botón al volver,
+       y con la caja entera cuando llega la respuesta. */
+    var ruedita = document.createElement("span");
+    ruedita.className = "ruedita";
+    ruedita.setAttribute("aria-hidden", "true");
+    boton.textContent = "";
+    boton.appendChild(ruedita);
+    boton.appendChild(document.createTextNode(form.getAttribute("data-llano")));
     boton.setAttribute("aria-busy", "true");
     boton.setAttribute("aria-disabled", "true");
     form.parentNode.querySelector("[role=status]").textContent = form.getAttribute("data-llano");

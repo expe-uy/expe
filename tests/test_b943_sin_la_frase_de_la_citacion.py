@@ -19,19 +19,11 @@ def _sin_citacion(texto):
     assert "citación" not in texto and "reemplaza" not in texto, texto
 
 
-def test_la_caja_con_hora_cierra_con_el_abogado_o_el_juzgado():
+def test_la_frase_de_la_caja_no_nombra_la_citacion():
+    """B1329: la caja ya no cierra con «Verificá…»; la frase es una sola y la fecha y la hora van en sus renglones."""
     frase = textos.audiencia_frase({"fecha": date(2099, 11, 3), "hora": time(10, 30), "anio_inferido": False,
                                     "fecha_anterior": None, "decreto_fecha": date(2099, 10, 1)})
-    assert frase == ("Esta resolución convoca a una audiencia el martes 3 de noviembre de 2099 a las 10:30. "
-                     "Verificá la fecha y la hora en la resolución. " + CIERRE)
-    _sin_citacion(frase)
-
-
-def test_la_audiencia_que_se_paso_cierra_igual():
-    frase = textos.audiencia_frase({"fecha": date(2099, 11, 20), "hora": time(15, 30), "anio_inferido": False,
-                                    "fecha_anterior": date(2099, 11, 3), "decreto_fecha": date(2099, 10, 10)})
-    assert "se pasó al viernes 20 de noviembre de 2099 a las 15:30" in frase, frase
-    assert frase.endswith("Verificá la fecha y la hora en la resolución. " + CIERRE)
+    assert frase == "Esta resolución convoca a una audiencia:"
     _sin_citacion(frase)
 
 
@@ -46,6 +38,6 @@ def test_el_pie_de_audiencias_en_el_bot_y_en_la_cuenta():
 def test_la_pagina_de_la_resolucion_no_nombra_la_citacion(montar, falsas):
     _, html = _pagina(montar, CON_HORA)
     plano = _plano(html)
-    assert "Esta resolución convoca a una audiencia el martes 3 de noviembre de 2099 a las 10:30" in plano
-    assert CIERRE in plano
+    assert "Esta resolución convoca a una audiencia:" in plano
+    assert CIERRE not in plano, "B1329: la frase de cierre salió de la caja"
     assert "no reemplaza la citación" not in plano

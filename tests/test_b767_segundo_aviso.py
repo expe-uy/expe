@@ -72,7 +72,7 @@ def test_no_contesta_ninguno_recibe_dos_avisos_con_la_misma_fecha_y_despues_la_b
 
     segundo = _dia(conn, D0 + timedelta(days=30))
     assert len(segundo) == 1
-    assert segundo[0].startswith("Es el segundo aviso que te mandamos. Hace 9 meses que no hay movimientos")
+    assert segundo[0].startswith("Es el segundo aviso que te enviamos. Hace 9 meses que no hay movimientos")
     assert segundo[0].split("\n\n", 1)[0].endswith("Si no hacés nada, el 30/01/2027 dejamos de seguirlo.")
     assert _activa(conn, sus)
 

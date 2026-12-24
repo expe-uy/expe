@@ -81,6 +81,8 @@ def montar(monkeypatch):
 
         monkeypatch.setattr(ses.sender_repo, "bloquear_por_direccion",
                             lambda conn, d: bloqueadas.append(d) or 1)
+        # La conexión de mentira no tiene `execute`: el conteo del resumen (B1292) lo prueba `test_b1292_destino_bloqueado`.
+        monkeypatch.setattr(ses.metricas, "contar", lambda *a, **k: None)
 
         def obtener(url):
             certs_pedidos.append(url)

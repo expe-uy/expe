@@ -1,0 +1,15 @@
+{# Las dos preguntas del final, iguales en el expediente, en la lista de resoluciones y en cada resolución. #}
+  <div class="preguntas-finales">
+    {# El enlace es relativo y sin `rel="noreferrer"`: /ayuda-gratuita arma su «Volver al expediente» con el
+       Referer del propio sitio, sin guardarlo. #}
+    <p class="pregunta-final"><a href="/ayuda-gratuita">{{ textos.PREGUNTA_SIN_ABOGADO }}</a></p>
+    {# Sigue siendo un `form` (el buscador del Poder Judicial es POST), con la forma de la otra pregunta. #}
+    {# En la página de una resolución sola (`numero`), el enlace va a esa resolución: la dirección del Poder Judicial la
+       acepta por GET con el número y la IUE en su formato interno (`iue_pj`). #}
+    {% set interna = sus.iue | iue_pj %}
+    {% if numero is defined and numero and interna %}<p class="pregunta-final"><a rel="noreferrer noopener"
+      href="{{ textos.PJ_DECRETO }}?DecId={{ numero | urlencode }}&amp;iue={{ interna }}">{{ textos.PREGUNTA_VER_RESOLUCION_EN_PJ }}</a></p>
+    {% elif sus.iue|partes_iue %}<div class="pregunta-final">
+      {% set iue = sus.iue %}{% set rotulo = textos.PREGUNTA_VER_EN_PJ %}{% include "_boton_pj.html" %}
+    </div>{% endif %}
+  </div>

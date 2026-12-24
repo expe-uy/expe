@@ -1,0 +1,20 @@
+{# La caja «En lenguaje llano» de UN edicto, igual a la de una resolución (`_en_llano.html`) pero sin «¿Se entendió?»
+   (esa pregunta se cuenta por la vista del expediente y el edicto no la tiene). Necesita `en_llano` (None si nadie lo pidió),
+   `token` (el del edicto), `edicto` (su número) y `caja_id`, único en la página. Solo existe con la llave prendida. #}
+<section class="llano llano--ia{% if not en_llano %} llano--pedir{% endif %}" id="{{ caja_id }}"{% if en_llano %} aria-labelledby="{{ caja_id }}-titulo" tabindex="-1" data-foco{% endif %}>
+  {% if en_llano %}
+  <h3 class="llano__titulo" id="{{ caja_id }}-titulo">{{ textos.LLANO_IA_TITULO }}</h3>
+    {% if en_llano.estado == llano_ia.OK %}
+      <div id="{{ caja_id }}-texto">{% for renglon in en_llano.texto.splitlines() if renglon.strip() %}<p>{{ renglon }}</p>{% endfor %}</div>
+    {% else %}
+      <div id="{{ caja_id }}-sin"><p>{{ textos.EDICTO_LLANO_FALLO if en_llano.estado == llano_ia.FALLO else textos.EDICTO_LLANO_SIN_RESUMEN }}</p></div>
+    {% endif %}
+  {% else %}
+    <form method="post" action="/e/{{ token }}/explicacion#{{ caja_id }}" class="consulta--boton"
+          data-llano="{{ textos.LLANO_IA_ESPERANDO }}">
+      <input type="hidden" name="edicto" value="{{ edicto }}">
+      <button type="submit" class="secundario boton-accion">{{ textos.EDICTO_LLANO_BOTON }}</button>
+    </form>
+    <p class="solo-lector" role="status"></p>
+  {% endif %}
+</section>

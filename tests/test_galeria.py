@@ -9,8 +9,9 @@ sys.path.insert(0, "scripts")
 import galeria  # noqa: E402
 
 # Los archivos de producción que arman correos, y cómo los cubre la galería (el índice dice lo mismo, con los números de línea que salen del código).
-DIBUJADOS = {"sender/envio.py", "sender/edictos.py", "sender/recordatorios.py", "web/alta.py"}
-INTERNOS_NO_DIBUJADOS = {"alertas.py", "resumen/job.py", "resumen/calendario_vencido.py", "web/contacto.py"}
+DIBUJADOS = {"sender/envio.py", "sender/edictos.py", "sender/recordatorios.py", "sender/confirmar_nombres.py", "web/alta.py"}
+INTERNOS_NO_DIBUJADOS = {"alertas.py", "resumen/job.py", "resumen/calendario_vencido.py", "web/contacto.py",
+                        "web/app.py"}   # el enlace para entrar de quien solo vigila nombres: texto plano de un párrafo, sin dibujo
 
 
 def test_cada_archivo_que_arma_correos_esta_declarado_en_la_galeria():
@@ -54,6 +55,8 @@ def test_la_galeria_arma_los_correos_con_el_dominio_de_produccion_y_el_logo_exis
     for nombre, estado, m in armados:
         html = galeria._html_de(m) or ""
         assert "ej.uy" not in html, (nombre, estado)
+        if "http" not in m.get_body(preferencelist=("plain",)).get_content():
+            continue   # un correo sin ningún enlace no lleva la imagen (B651)
         logos = re.findall(r'<img src="([^"]+)"', html)
         assert logos, (nombre, estado)
         for src in logos:
@@ -76,3 +79,43 @@ def test_los_dos_avisos_de_inactividad_de_la_galeria_dicen_la_misma_fecha():
                 fechas.setdefault(estado, []).extend(re.findall(r"el (\d{2}/\d{2}/\d{4}) dejamos de seguirlo", plano))
         assert {"primer aviso", "segundo aviso"} <= set(fechas), fechas
         assert fechas["primer aviso"] and set(fechas["primer aviso"]) == set(fechas["segundo aviso"]), fechas
+
+
+def test_B445_los_correos_se_vuelcan_a_cada_ancho_pedido_en_claro_y_oscuro(tmp_path):
+    """B445 pide cada correo a 375 y 600 px, claro y oscuro: el viewport y el nombre del archivo salen del ancho pedido, no de `ANCHO_CORREO`."""
+    from email.message import EmailMessage
+
+    pedidos = []
+
+    class Pagina:
+        def set_content(self, html):
+            pass
+
+        def evaluate(self, js):
+            return True
+
+        def screenshot(self, path, **k):
+            pedidos[-1]["archivo"] = path
+
+    class Contexto:
+        def route(self, *a):
+            pass
+
+        def new_page(self):
+            return Pagina()
+
+        def close(self):
+            pass
+
+    class Navegador:
+        def new_context(self, viewport, color_scheme):
+            pedidos.append({"ancho": viewport["width"], "tema": color_scheme})
+            return Contexto()
+
+    m = EmailMessage()
+    m["Subject"] = "Asunto inventado"
+    m.set_content("texto")
+    m.add_alternative("<html><body>texto</body></html>", subtype="html")
+    hechos = galeria._imagenes_correos(Navegador(), tmp_path, [("Un correo", "un estado", m, None)], (375, 600))
+    assert [(p["ancho"], p["tema"]) for p in pedidos] == [(375, "light"), (375, "dark"), (600, "light"), (600, "dark")]
+    assert [a.rsplit("-", 2)[-2:] for a in hechos[0][2]] == [["375", "claro.jpg"], ["375", "oscuro.jpg"], ["600", "claro.jpg"], ["600", "oscuro.jpg"]]

@@ -71,7 +71,12 @@ def test_los_terminos_nuevos_salen_recien_el_dia_de_la_vigencia(montar, monkeypa
         assert dict(_secciones_de(html))["Cómo se usa bien"] == " ".join(SECCIONES[2][1])
     html = _pagina(montar, monkeypatch, "/terminos", RIGE, RIGE).get_data(as_text=True)
     secciones = dict(_secciones_de(html))
+    # B1216 (B1301): el último cambio de redacción es del 9; manda la más nueva de las dos fechas.
     assert "Última actualización: 14 de diciembre de 2026." in html
+    antes = datetime.date(2026, 12, 8)
+    assert textos.TERMINOS_ACTUALIZADA in _pagina(montar, monkeypatch, "/terminos", antes, antes).get_data(as_text=True)
+    despues = datetime.date(2026, 12, 23)
+    assert "Última actualización: 23 de diciembre de 2026." in _pagina(montar, monkeypatch, "/terminos", despues, despues).get_data(as_text=True)
     assert secciones["Cómo se usa bien"] == " ".join(NUEVO)
     assert "otros medios" not in secciones["Qué hace expe y qué no"]
 

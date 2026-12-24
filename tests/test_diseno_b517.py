@@ -89,5 +89,5 @@ def test_la_baja_nombra_el_expediente_con_su_alias_y_su_numero_y_separa_el_bloqu
 def test_la_baja_hecha_dice_donde_volver_a_cargarlo_y_no_a_quien_escribir():
     import textos
     # B951: la vuelta por canal (B705, primera tanda); B698: con el correo prendido, las dos.
-    assert "en Telegram, mandale el número al bot; por correo, cargalo en expe.com.uy." in " ".join(textos.BAJA_HECHA.split())
+    assert "en Telegram, enviale el número al bot; por correo, cargalo en expe.com.uy." in " ".join(textos.BAJA_HECHA.split())
     assert "escribinos" not in textos.BAJA_HECHA

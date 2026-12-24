@@ -248,14 +248,15 @@ def _extraer_en_hijo():
 
 
 def _paginas_en_hijo(datos, solo):
-    import pickle
+    import json
     import subprocess
     import pdf_acotado
     try:
         r = subprocess.run(
             [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdf_hijo.py"),
              str(politicas.MAX_MEMORIA_EXTRACCION_PDF)],
-            input=pickle.dumps((datos, solo)), capture_output=True,
+            input=json.dumps({"solo": list(solo) if solo is not None else None}).encode("ascii") + b"\n" + datos,
+            capture_output=True,
             timeout=politicas.SEGUNDOS_MAX_EXTRACCION_PDF)
     except subprocess.TimeoutExpired:
         raise pdf_acotado.PdfDemasiadoGrande("la extracción pasó el tiempo")
@@ -264,11 +265,13 @@ def _paginas_en_hijo(datos, solo):
         raise pdf_acotado.PdfDemasiadoGrande(f"el hijo salió con {r.returncode}")
     if r.returncode != 0:
         raise pdf_acotado.PdfDemasiadoGrande(f"el hijo salió con {r.returncode}")
-    estado, valor = pickle.loads(r.stdout)
+    # JSON y no pickle: lo que sale del hijo vino de leer un PDF ajeno, y deserializarlo con pickle ejecutaría código de quien
+    # logre explotar el lector.
+    estado, valor = json.loads(r.stdout)
     if estado == "error":
         # Solo la CLASE del error que levantó el hijo (R8): nunca su mensaje.
         raise pdf_acotado.PdfDemasiadoGrande(f"la extracción falló: {valor}")
-    return valor
+    return [(int(i), str(t)) for i, t in valor]
 
 
 def _paginas_de_pdf(datos, solo=None):

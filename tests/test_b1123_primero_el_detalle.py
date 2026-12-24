@@ -20,6 +20,7 @@ from tests.test_integracion import _completar_ventana
 from tests.test_recorrido_edictos_correo import BASE_URL, HOY, REMITENTE, _leer
 from sender import transporte
 from web import app as mod_app
+from sender.transporte import con_marca
 
 EMAIL = "persona@ejemplo.uy"
 NOMBRE = {"apellidos": inventada.APELLIDOS, "nombres": inventada.NOMBRES}
@@ -97,8 +98,8 @@ def test_confirmar_manda_el_edicto_sin_vigilar_y_el_si_del_correo_empieza_a_vigi
     cliente, falso, conn, lanzadas = web
 
     verificacion, ruta = _pedir(cliente, falso)
-    assert verificacion["Subject"] == textos.EDICTOS_DETALLE_ASUNTO
-    assert "Confirmá tu dirección y te mandamos el edicto que encontramos" in _plano(verificacion)
+    assert verificacion["Subject"] == con_marca(textos.EDICTOS_DETALLE_ASUNTO)
+    assert "Confirmá tu dirección y te enviamos el edicto que encontramos" in _plano(verificacion)
     assert ruta.endswith("/detalle")
     _sin_nombre_ni_marcador(verificacion)
 
@@ -110,29 +111,29 @@ def test_confirmar_manda_el_edicto_sin_vigilar_y_el_si_del_correo_empieza_a_vigi
     listo = cliente.post(ruta).get_data(as_text=True)
     assert "En unos minutos te llega un correo" in listo and textos.EDICTOS_WEB_LISTO_TITULO not in listo
     assert lanzadas == [1], "la búsqueda se lanza en el momento, sin esperar al timer"
-    assert _solo_busqueda(conn) == [True], "sin el «sí» no se vigila nada"
+    assert _solo_busqueda(conn) == [True], "sin el «sí» no se busca nada"
     assert len(falso.enviados) == 2, "el edicto salió en la misma búsqueda"
 
     detalle = falso.enviados[-1]
     cuerpo = _plano(detalle)
-    assert detalle["Subject"] == textos.EDICTOS_ASUNTO_NOMBRE
+    assert detalle["Subject"] == con_marca(textos.EDICTOS_ASUNTO_NOMBRE)
     assert textos.EDICTOS_OTRO_PREGUNTA in cuerpo
-    token = _enlace(cuerpo, r"/e/[\w-]+/vigilar").split("/")[2]
+    token = _enlace(cuerpo, r"/e/[\w-]+/buscar-nombre").split("/")[2]
     assert textos.EDICTOS_CORREO_BORRAR_NOMBRE in cuerpo and textos.EDICTOS_CORREO_APAGAR not in cuerpo
     assert "#nombre" not in detalle["List-Unsubscribe"]
     html = detalle.get_body(("html",)).get_content()
-    assert f'href="{BASE_URL}/e/{token}/vigilar"' in html and ">Sí, avisame</a>" in html
+    assert f'href="{BASE_URL}/e/{token}/buscar-nombre"' in html and ">Sí, avisame</a>" in html
     assert textos.CORREO_ENLACE_BORRAR_NOMBRE in html and textos.CORREO_ENLACE_APAGAR not in html
     _sin_nombre_ni_marcador(detalle)
 
     ficha = cliente.get(f"/e/{token}").get_data(as_text=True)
-    assert textos.EDICTOS_OTRO_PREGUNTA in ficha and f'action="/e/{token}/vigilar"' in ficha
-    assert _solo_busqueda(conn) == [True], "abrir el edicto no vigila"
+    assert textos.EDICTOS_OTRO_PREGUNTA in ficha and f'action="/e/{token}/buscar-nombre"' in ficha
+    assert _solo_busqueda(conn) == [True], "abrir el edicto no busca"
 
-    assert textos.EDICTOS_OTRO_BOTON in cliente.get(f"/e/{token}/vigilar").get_data(as_text=True)
-    assert _solo_busqueda(conn) == [True], "el GET del enlace no vigila (los escáneres de correo lo abren)"
+    assert textos.EDICTOS_OTRO_BOTON in cliente.get(f"/e/{token}/buscar-nombre").get_data(as_text=True)
+    assert _solo_busqueda(conn) == [True], "el GET del enlace no busca (los escáneres de correo lo abren)"
 
-    si = cliente.post(f"/e/{token}/vigilar")
+    si = cliente.post(f"/e/{token}/buscar-nombre")
     assert si.status_code == 200 and textos.EDICTOS_WEB_VIGILAR_LISTO_TITULO in si.get_data(as_text=True)
     assert _solo_busqueda(conn) == [False]
     assert textos.EDICTOS_OTRO_PREGUNTA not in cliente.get(f"/e/{token}").get_data(as_text=True)
@@ -155,7 +156,7 @@ def test_pedir_el_mismo_nombre_otra_vez_no_revienta_y_borrar_dice_borrar(web):
 def test_sin_edicto_encontrado_se_sigue_pidiendo_avisos(web):
     cliente, falso, conn, lanzadas = web
     verificacion, ruta = _pedir(cliente, falso, hay=False)
-    assert verificacion["Subject"] == textos.ASUNTO_VERIFICACION_EDICTOS and not ruta.endswith("/detalle")
+    assert verificacion["Subject"] == con_marca(textos.ASUNTO_VERIFICACION_EDICTOS) and not ruta.endswith("/detalle")
     cliente.post(ruta)
     assert _solo_busqueda(conn) == [False] and lanzadas == [1]
 

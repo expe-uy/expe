@@ -51,7 +51,7 @@ def test_la_confirmacion_del_alta_dice_que_lo_seguimos_y_nada_de_lo_que_amontona
 
 # --- Punto 6: después de buscar un nombre, la invitación a vigilar es un botón ------------------------------------
 
-BOTON = [{"text": "Avisarme si aparece", "callback_data": "VIGILAR"}]
+BOTON = [{"text": "Avisarme si aparece", "callback_data": "BUSCAR"}]
 
 
 def test_el_resultado_de_una_busqueda_suelta_lleva_el_boton_de_vigilar_con_y_sin_edictos():
@@ -67,7 +67,7 @@ def test_el_resultado_de_una_busqueda_suelta_lleva_el_boton_de_vigilar_con_y_sin
 
 
 def test_ni_un_nombre_ya_vigilado_ni_un_expediente_llevan_el_boton():
-    """La dirección contraria: quien ya vigila el nombre no necesita que se lo ofrezcan, y un expediente seguido ya
+    """La dirección contraria: quien ya busca el nombre no necesita que se lo ofrezcan, y un expediente seguido ya
     tiene los edictos."""
     casos = [aviso(motivo="rastreo", seguimiento_id=12),
              aviso(motivo="rastreo", seguimiento_id=12, publicaciones=[]),
@@ -87,7 +87,7 @@ def test_la_busqueda_pedida_ya_no_manda_a_vigilar_por_comando():
 
 
 def test_el_boton_manda_lo_mismo_que_escribir_vigilar():
-    """Sin marca de pregunta: el adaptador lo pasa entero a `sesion.responder`, como un /vigilar escrito."""
+    """Sin marca de pregunta: el adaptador lo pasa entero a `sesion.responder`, como un /buscar escrito."""
     from bot import comandos
     assert comandos.parsear(BOTON[0]["callback_data"]).nombre == comandos.VIGILAR
 
@@ -143,9 +143,9 @@ def test_16_la_pregunta_va_solo_en_la_busqueda_de_una_vez_y_pegada_al_boton():
     cuerpo, botones = _fin_sin_coincidencias(True)
     plano = marcado.sin_marcas(marcado.a_html(cuerpo)).strip()
     assert plano.endswith("¿Querés que te avisemos si aparece uno nuevo?"), plano
-    assert botones[-1] == [{"text": "Avisarme si aparece", "callback_data": "VIGILAR"}]
+    assert botones[-1] == [{"text": "Avisarme si aparece", "callback_data": "BUSCAR"}]
     cuerpo, _ = _fin_sin_coincidencias(False)
-    assert "¿Querés que te avisemos" not in cuerpo, "un nombre vigilado ya se vigila"
+    assert "¿Querés que te avisemos" not in cuerpo, "un nombre buscado ya se busca"
 
 
 def test_16_por_correo_no_va_la_pregunta_porque_no_hay_boton():

@@ -28,20 +28,9 @@ def test_con_varios_expedientes_cada_uno_lleva_la_linea_de_fuentes_de_uno_solo(m
 
 
 def test_la_frase_de_seguir_dice_primero_cuando_avisamos_y_despues_por_donde():
-    """Punto 2: «Si lo seguís, te avisamos cada vez que se mueva, por el mismo medio que este aviso.» (y es la misma constante que guarda el opt-in, 14.4)."""
-    assert textos.EDICTO_SEGUIR_EXPLICA == "Si lo seguís, te avisamos cada vez que se mueva, por el mismo medio que este aviso."
+    """Punto 2: «Si lo seguís, te avisaremos cada vez que haya un movimiento, por este mismo medio.» (y es la misma constante que guarda el opt-in, 14.4)."""
+    assert textos.EDICTO_SEGUIR_EXPLICA == "Si lo seguís, te avisaremos cada vez que haya un movimiento, por este mismo medio."
     assert textos.EDICTO_SEGUIR_EXPLICA in textos.EDICTO_SEGUIR_CONSTANCIA
-
-
-def test_las_dos_remisiones_a_las_preguntas_frecuentes_van_a_la_pagina_de_privacidad(montar):
-    """Punto 3: la página de edictos («El límite que nos pusimos») y «Sobre expe» («¿Qué no guardamos?») mandaban a las preguntas frecuentes; ahora a /privacidad, con el enlace."""
-    cliente, *_ = montar()
-    for ruta, antes in (("/edictos", "Está explicado en la"), ("/sobre-expe", "Lo que guardamos y lo que no está explicado en la")):
-        html = cliente.get(ruta).get_data(as_text=True)
-        plano = _plano(html)
-        assert f"{antes} página de privacidad" in plano, ruta
-        assert 'href="https://expe.com.uy/privacidad"' in html, ruta
-        assert "explicado en las preguntas frecuentes" not in plano, ruta
 
 
 def test_las_dos_horas_de_la_pagina_del_expediente_salen_del_reloj_de_uruguay():

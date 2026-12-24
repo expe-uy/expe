@@ -1,2 +1,4 @@
-{# El botón ☰ del menú del celular. Nombre accesible «Menú» (el ícono va oculto al lector), `aria-expanded` que cambia y `aria-controls` hacia la lista. Sin JavaScript no se ve (ver el CSS de `base.html`). #}
+{# El ☰ del menú del celular, siempre a la derecha. Con JavaScript es el botón. Sin él (o antes de que cargue) es un enlace a la lista, que el CSS muestra con `:target`, y otro que la cierra. Nombre accesible «Menú», con el ícono oculto al lector. #}
 <button type="button" class="menu-boton boton-accion secundario" aria-expanded="false" aria-controls="menu-enlaces" aria-label="{{ textos.BARRA_MENU }}"><span aria-hidden="true">☰</span></button>
+<a class="menu-ancla boton-accion secundario" href="#menu-enlaces" aria-label="{{ textos.BARRA_MENU }}"><span aria-hidden="true">☰</span></a>
+<a class="menu-ancla menu-ancla--cerrar boton-accion secundario" href="#contenido" aria-label="{{ textos.BARRA_MENU_CERRAR }}"><span aria-hidden="true">✕</span></a>

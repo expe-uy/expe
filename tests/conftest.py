@@ -25,6 +25,13 @@ def _resultado_primero_apagado_por_defecto(monkeypatch):
     monkeypatch.setattr(politicas, "ALTA_RESULTADO_PRIMERO", False)
 
 
+@pytest.fixture(autouse=True)
+def _alta_sin_prueba_de_trabajo(monkeypatch):
+    """Casi todos los tests del alta mandan el formulario a mano, sin navegador que haga el cálculo. La prueba del envío la
+    mira `tests/test_captcha_del_alta.py`, que la vuelve a poner."""
+    monkeypatch.setattr("web.alta.motivo_de_la_prueba", lambda conectar, form, ahora: None)
+
+
 def pytest_configure(config):
     """B1060: `CI_PARTE` y `CI_PARTES` se leen acá una vez, se guardan en `config` y se sacan de `os.environ`: un test que lanza pytest
     en un subproceso no las hereda (heredadas, el subproceso partía su colección y devolvía «deselected» en vez de «skipped»).

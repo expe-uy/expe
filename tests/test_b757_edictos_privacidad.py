@@ -24,15 +24,5 @@ def test_edictos_dice_lo_que_hace_r8():
             "Judicial, y solo buscamos en ellas el nombre que vos nos pedís.") in texto
 
 
-def test_los_meses_salen_de_la_misma_constante_que_privacidad():
-    """Si la ventana del archivo cambia, las dos páginas cambian juntas."""
-    meses = textos.meses_en_palabras(politicas.MESES_ARCHIVO_EDICTOS)
-    assert f"Guardamos las publicaciones de edictos {meses}," in _limite()
-    # Cada sección es (título, párrafos), y un párrafo puede ser una lista de renglones (B906: el join esperaba texto).
-    privacidad = " ".join(" ".join(p) if isinstance(p, tuple) else p
-                          for _, parrafos in textos.PAGINA_PRIVACIDAD_SECCIONES for p in parrafos)
-    assert f"guardamos las publicaciones de edictos que difunde el Poder Judicial, durante {meses}" in privacidad
-
-
 def test_la_excepcion_de_la_busqueda_sigue():
     assert "guardamos cifrado lo que escribió" in _limite()

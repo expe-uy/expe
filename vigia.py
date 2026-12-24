@@ -66,6 +66,12 @@ TEXTO_UNIT = "Expe: {unit} terminó con error a las {hora}. Mirá el journal."
 TEXTO_BOT_MUDO = ("Expe: el bot no recibe de Telegram desde las {hora} (más de {minutos} minutos). "
                   "Mirá systemctl status expe-telegram y su journal.")
 TEXTO_BOT_VUELTA = "Expe: el bot volvió a recibir de Telegram ({hora})."
+# La API de Anthropic que rechaza por la cuenta. Solo el hecho: ni resoluciones ni IUE.
+TEXTO_LLANO_CAIDA = "Expe: la API de Anthropic rechaza las explicaciones en llano: {que} (desde las {hora})."
+TEXTO_LLANO_VUELTA = "Expe: la API de Anthropic volvió a contestar las explicaciones en llano ({hora})."
+QUE_LLANO = {"credito": "el crédito de la cuenta está agotado",
+             "clave": "la clave no vale (HTTP 401, repetido)",
+             "limite": "se pasó el límite de pedidos (HTTP 429, repetido)"}
 
 
 def consultar(url, sesion=requests):
@@ -289,8 +295,51 @@ def pasada_bot(conn, api, ahora, ruta):
     return 0
 
 
+def paso_llano(estado, ultimo_ok, fallas, ahora):
+    """El estado siguiente y el mensaje, o None. `ultimo_ok` es la hora (segundos) de la última respuesta buena de la API;
+    `fallas`, la de la última falla de cuenta por tipo (`llano_ia.CREDITO`, `CLAVE`, `LIMITE`), 0 si nunca. El crédito
+    avisa a la primera; la clave y el límite, cuando el vigía ve una falla nueva después de otra, sin una respuesta buena
+    en el medio. Una vez por episodio, la vuelta cuando la API contesta bien, y otra vez si vuelve a caer. Pura."""
+    estado = dict(estado)
+    activas = {t: h for t, h in fallas.items() if h and h > ultimo_ok}
+    if not activas:
+        estado.pop("llano_vista", None)
+        if estado.pop("llano_avisado", False):
+            return estado, TEXTO_LLANO_VUELTA.format(hora=f"{ahora:%H:%M}")
+        return estado, None
+    if estado.get("llano_avisado"):
+        return estado, None
+    import llano_ia
+    tipo, hora = max(activas.items(), key=lambda par: par[1])
+    vista = estado.get("llano_vista", 0)
+    if llano_ia.CREDITO in activas or (vista and vista > ultimo_ok and hora > vista):
+        tipo = llano_ia.CREDITO if llano_ia.CREDITO in activas else tipo
+        estado.pop("llano_vista", None)
+        estado["llano_avisado"] = True
+        desde = activas[tipo] if tipo == llano_ia.CREDITO else vista
+        return estado, TEXTO_LLANO_CAIDA.format(que=QUE_LLANO[tipo],
+                                                hora=f"{datetime.fromtimestamp(desde, politicas.TZ):%H:%M}")
+    estado["llano_vista"] = hora
+    return estado, None
+
+
+def pasada_llano(conn, api, ahora, ruta):
+    """La API de Anthropic que rechaza por la cuenta. Devuelve 1 si el aviso no salió, y en ese caso no guarda el estado."""
+    import llano_ia
+    import metricas
+    estado = leer_estado(ruta)
+    fallas = {t: metricas.ultimo(conn, metricas.llano_api_falla(t))
+              for t in (llano_ia.CREDITO, llano_ia.CLAVE, llano_ia.LIMITE)}
+    nuevo, texto = paso_llano(estado, metricas.ultimo(conn, metricas.LLANO_API_ULTIMO_OK), fallas, ahora)
+    if texto and not alertas.avisar(texto, api=api):
+        return 1
+    if nuevo != estado:
+        escribir_estado(ruta, nuevo)
+    return 0
+
+
 def _pj_de_la_base(api, ahora, ruta=None):
-    """La pasada del Poder Judicial, el cuadre de avisos y el bot mudo. Sin `DATABASE_URL` se dice y se sigue; si la base no
+    """La pasada del Poder Judicial, el cuadre de avisos, el bot mudo y la API de Anthropic. Sin `DATABASE_URL` se dice y se sigue; si la base no
     contesta, sale con 1 para que `OnFailure=` avise: un vigía que no puede mirar no calla."""
     dsn = os.environ.get("DATABASE_URL")
     if not dsn:
@@ -302,9 +351,10 @@ def _pj_de_la_base(api, ahora, ruta=None):
             fallo_pj = pasada_pj(conn, api, ahora)
             fallo_cuadre = pasada_cuadre(conn, api, ahora, ruta) if ruta else 0
             fallo_bot = pasada_bot(conn, api, ahora, ruta) if ruta else 0
-            return 1 if fallo_pj or fallo_cuadre or fallo_bot else 0
+            fallo_llano = pasada_llano(conn, api, ahora, ruta) if ruta else 0
+            return 1 if fallo_pj or fallo_cuadre or fallo_bot or fallo_llano else 0
     except Exception as e:                    # noqa: BLE001
-        log.error("vigía: no se pudo leer la base (Poder Judicial, cuadre de avisos o bot): %s", type(e).__name__)
+        log.error("vigía: no se pudo leer la base (Poder Judicial, cuadre de avisos, bot o API): %s", type(e).__name__)
         return 1
 
 

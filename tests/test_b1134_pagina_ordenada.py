@@ -25,13 +25,13 @@ def _primera_tarjeta(html):
 def test_lo_nuevo_va_antes_de_cualquier_texto_de_resolucion(montar):
     html = _pagina(montar)
     assert html.index(textos.LO_NUEVO_TITULO) < html.index('class="resolucion"')
-    assert "Resolución del " in _primera_tarjeta(html)
+    assert "Resolución:" in _primera_tarjeta(html)
 
 
 def test_cada_resolucion_tiene_su_tarjeta_con_numero_y_fecha(montar):
     html = _pagina(montar)
-    titulos = re.findall(r"<h2>(Resolución nº [^<]+)</h2>", html)
-    assert sorted(t.split()[2] for t in titulos) == ["3031/2026", "3032/2026"]
+    titulos = re.findall(r"<h2>(Resolución [^<]+)</h2>", html)
+    assert sorted(t.split()[1] for t in titulos) == ["3031/2026", "3032/2026"]
     assert all(re.search(r" del \d\d/\d\d/\d{4}$", t) for t in titulos)
     assert html.count("bloque-resolucion") == 2 and html.count("data-plegar") == 2
 
@@ -41,6 +41,14 @@ def test_hay_un_solo_recorrido_y_sin_desplegables(montar):
     assert html.count(f"<h2>{textos.RECORRIDO_TITULO}</h2>") == 1
     assert textos.RECORRIDO_LINEA not in html and 'class="paso' not in html
     assert "Despacho del juez" in html and "Despacho Del Juez" not in html
+
+
+def test_el_titulo_del_recorrido_dice_de_que_es_y_la_lista_va_a_la_vista(montar):
+    """B1332: el título con sus dos puntos y debajo la lista, sin plegable."""
+    html = _pagina(montar, movimientos=[mov("Despacho Del Juez"), mov("Mesa De Prueba")])
+    assert "<h2>Por dónde pasó el expediente:</h2>" in html
+    tarjeta = html[html.index('class="dia recorridos"'):html.index('id="recorrido-lista"')]
+    assert "<details" not in tarjeta and "hidden" not in tarjeta
 
 
 def test_la_primera_tarjeta_dice_donde_esta_y_no_explica_la_oficina(montar):
@@ -53,15 +61,16 @@ def test_la_primera_tarjeta_dice_donde_esta_y_no_explica_la_oficina(montar):
 
 def test_la_hora_de_la_consulta_va_al_pie(montar):
     html = _pagina(montar, f=fila(ultimo_chequeo_at=datetime.now(politicas.TZ) - timedelta(hours=2)))
-    assert "Datos del Poder Judicial consultados el " in html
-    assert "consultados el " not in _primera_tarjeta(html)
+    assert "Información actualizada al " in html
+    assert "actualizada al " not in _primera_tarjeta(html)
     assert "No pudimos consultar" not in html
 
 
 def test_con_mas_de_un_dia_sin_consultar_se_avisa_arriba(montar):
     html = _pagina(montar, f=fila(ultimo_chequeo_at=datetime.now(politicas.TZ) - timedelta(hours=30)))
     assert "No pudimos consultar el Poder Judicial desde el " in _primera_tarjeta(html)
-    assert "Datos del Poder Judicial consultados" not in html
+    # B1333: el pie dice siempre de cuándo es la información (08:57), también atrasada.
+    assert "Información actualizada al " in html
 
 
 def test_etec_se_marca_dentro_de_una_resolucion():
@@ -84,12 +93,12 @@ def test_las_siglas_no_se_vuelven_palabras():
 
 def test_los_textos_nuevos():
     assert textos.EXPLICACION_BOTON_IA == "Explicar esta resolución"
-    assert textos.JUZGADO_MAS_INFO == "Datos del juzgado"
+    assert textos.JUZGADO_MAS_INFO == "+ datos del Juzgado"
+    assert textos.JUZGADO_MAS_INFO_NOMBRE == "Más datos del Juzgado"
     assert textos.audiencia_corta({"fecha": date(2026, 12, 15), "hora": time(10, 0)}).endswith(" a las 10:00")
 
 
 def test_la_frase_del_proveedor_de_ia_no_pierde_espacios():
-    """B1141: en /faqs y /privacidad salía «resolución,le» y «apretás«Explicar»."""
+    """B1141: en /privacidad salía «resolución,le» y «apretás«Explicar»."""
     boton = f"«{textos.EXPLICACION_BOTON_IA}»"
-    assert f"apretás {boton} en una resolución, le mandamos" in textos.LLANO_IA_FAQ
-    assert f"en una resolución apretás {boton}: le mandamos" in textos.LLANO_IA_PRIVACIDAD
+    assert f"apretás {boton}, el texto" in textos.LLANO_IA_PRIVACIDAD

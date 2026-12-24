@@ -78,8 +78,13 @@ def _partir(url):
     return url, resto
 
 
+def _es_acceso(texto):
+    """«Este es tu enlace de acceso a expe:» presenta el enlace de la cuenta como el botón principal del correo (con la dirección a la vista al pie)."""
+    return bool(texto) and texto[-1].rstrip().endswith(":") and "enlace de acceso" in _sin_marcas(texto[-1])
+
+
 def _es_secundario(url):
-    return any(t in url for t in _SECUNDARIOS) or "/erroneo" in url  # «Edicto erróneo» (B1055)
+    return any(t in url for t in _SECUNDARIOS) or "/erroneo" in url  # «Edicto erróneo»
 
 
 def _sin_marcas(texto):
@@ -111,7 +116,11 @@ def _etiqueta_del_boton(frase):
     return textos.CORREO_BOTON_POR_DEFECTO
 
 
-def _enlazar(linea):
+class _PideEntrar(str):
+    """Un renglón con un enlace que la frase anterior presentaba como «entrá acá»: su texto es «Entrar a expe»."""
+
+
+def _enlazar(linea, entrar=False):
     """Escapa la línea y convierte cada dirección en un enlace subrayado con su propio texto.
 
     Un enlace secundario que cierra la línea es un enlace con texto («Ver todos tus expedientes») y reemplaza a la línea entera, que es la frase y la dirección."""
@@ -119,6 +128,8 @@ def _enlazar(linea):
     for m in _URL.finditer(linea):
         url, resto = _partir(m.group(0))
         etiqueta = _texto_del_enlace(url) if _es_secundario(url) and not resto and not linea[m.end():].strip() else None
+        if etiqueta == textos.CORREO_ENLACE_CUENTA and entrar:
+            etiqueta = textos.CORREO_ENLACE_ENTRAR  # puede ser de quien solo vigila edictos: no es «Tus expedientes»
         if etiqueta:
             partes = []
             texto_del_enlace = etiqueta
@@ -141,7 +152,7 @@ def _unir(lineas):
                       and _URL.fullmatch(lineas[i + 1].strip()) and _es_secundario(lineas[i + 1]) and _texto_del_enlace(lineas[i + 1].strip()))]
     salida = []
     for i, l in enumerate(lineas):
-        salida.append(_enlazar(l.strip()))
+        salida.append(_enlazar(l.strip(), isinstance(l, _PideEntrar)))
         if i < len(lineas) - 1:
             salida.append(" " if len(l.rstrip()) >= LARGO_DE_CORTE else "<br>")
     return "".join(salida)
@@ -159,11 +170,13 @@ def _boton(linea, frase=None):
     rotulo = (textos.CORREO_BOTONES[0][1] if "/edictos/alta/verificar/" in url and url.endswith("/detalle")
               # La frase del cambio de términos queda a la vista, así que el rótulo también sale de la dirección.
               else textos.TERMINOS_CORREO_BOTON if url == textos.TERMINOS_CAMBIOS_URL
+              # La confirmación de dirección: su frase es larga y queda a la vista, así que el rótulo sale de la dirección.
+              else textos.CORREO_BOTONES[0][1] if frase is None and "/alta/verificar/" in url
               else _etiqueta_del_boton(frase))
-    return (f'<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:24px auto;border-collapse:separate"><tr>'
+    return (f'<table role="presentation" align="left" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border-collapse:separate"><tr>'
             f'<td class="x-boton" bgcolor="{C["boton"]}" style="background:{C["boton"]};border-radius:8px">'
             f'<a class="x-boton-a" href="{html.escape(url, quote=True)}" style="display:block;padding:12px 20px;font-size:15px;font-weight:600;line-height:1;'
-            f'color:{C["sobre_boton"]};text-decoration:none;text-align:center;font-family:{PILA_DE_LETRA}">{html.escape(rotulo)}</a></td></tr></table>'
+            f'color:{C["sobre_boton"]};text-decoration:none;text-align:center;font-family:{PILA_DE_LETRA}">{html.escape(rotulo)}</a></td></tr></table><div style="clear:both;font-size:0;line-height:0">&nbsp;</div>'
             + (f'<p class="x-texto" style="margin:0 0 16px;font-size:16px;line-height:1.55">{html.escape(resto)}</p>' if resto else ""))
 
 
@@ -177,8 +190,8 @@ def _boton_secundario(url, etiqueta, *otros, arriba="24px"):
                      f'<a class="x-boton-2-a" href="{html.escape(u, quote=True)}" style="display:block;padding:12px 20px;font-size:15px;font-weight:600;line-height:1;'
                      f'color:{C["texto"]};text-decoration:none;text-align:center;font-family:{PILA_DE_LETRA}">{html.escape(e)}</a></td></tr>'
                      + ('<tr><td style="height:10px;line-height:10px;font-size:0">&nbsp;</td></tr>' if k < len(pares) - 1 else ""))
-    return (f'<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:{arriba} auto 24px;border-collapse:separate">'
-            + "".join(filas) + '</table>')
+    return (f'<table role="presentation" align="left" cellpadding="0" cellspacing="0" border="0" style="margin:{arriba} 0 24px;border-collapse:separate">'
+            + "".join(filas) + '</table><div style="clear:both;font-size:0;line-height:0">&nbsp;</div>')
 
 
 def _dia(lineas, ubicacion=None):
@@ -215,6 +228,9 @@ def _bloque(lineas, en_pie=False, ubicacion=None):
         return f'<ul class="x-texto" style="margin:0 0 16px;padding-left:22px">{items}</ul>'
     if en_pie:
         return _parrafo(lineas, "x-apoyo", "0 0 12px")
+    if lineas[0].startswith("Nota:"):
+        # Una nota al pie del cuerpo: con menos peso que el texto (más chica y en gris de apoyo).
+        return f'<p class="x-apoyo" style="margin:28px 0 16px;font-size:13px;line-height:1.5;color:{C["apoyo"]}">{_unir(lineas)}</p>'
     if _es_seccion(lineas):
         return _seccion(lineas)
     salida, texto, dia = [], [], None
@@ -237,6 +253,13 @@ def _bloque(lineas, en_pie=False, ubicacion=None):
             dia = [l]
         elif dia is not None and l.startswith(" "):
             dia.append(l)
+        elif _URL.fullmatch(l.strip()) and _es_acceso(texto):
+            # El correo de «Entrar»: la frase de arriba y la dirección COMPLETA a la vista, clickeable (no un botón).
+            soltar_dia()
+            soltar_texto()
+            u = l.strip()
+            salida.append(f'<p class="x-texto" style="margin:0 0 16px;font-size:13px;line-height:1.55;word-break:break-all;overflow-wrap:anywhere">'
+                          f'<a class="x-enlace" href="{html.escape(u, quote=True)}" style="color:{C["enlace"]};text-decoration:underline">{html.escape(u)}</a></p>')
         elif _URL.fullmatch(l.strip()) and not _es_secundario(l):
             soltar_dia()
             frase = None
@@ -249,7 +272,8 @@ def _bloque(lineas, en_pie=False, ubicacion=None):
             # El enlace secundario es un enlace con texto, y la frase corta que lo precede («Para dejar de seguir este expediente:») sale: el texto ya la dice
             if (texto and texto[-1].rstrip().endswith(":") and len(texto[-1].strip()) < LARGO_DE_FRASE_DE_ENLACE
                     and not _URL.search(texto[-1])):
-                texto.pop()
+                if "entr" in _sin_marcas(texto.pop()):
+                    l = _PideEntrar(l)
             texto.append(l)
         elif (m_ := re.fullmatch(r"(.+?):\s+(https?://\S+)", l.strip())) and not _es_secundario(m_.group(2)) and len(m_.group(1)) < LARGO_DE_CORTE \
                 and _etiqueta_del_boton(m_.group(1)) != textos.CORREO_BOTON_POR_DEFECTO:
@@ -257,6 +281,12 @@ def _bloque(lineas, en_pie=False, ubicacion=None):
             soltar_dia()
             soltar_texto()
             salida.append(_boton(m_.group(2), m_.group(1)))
+        elif _VISTO.fullmatch(l.strip()):
+            # Cuándo consultamos: su propio párrafo, gris y más chico, debajo de la línea que afirma.
+            soltar_dia()
+            soltar_texto()
+            salida.append(f'<p class="x-apoyo" style="margin:0 0 16px;font-size:15px;line-height:1.55;color:{C["apoyo"]}">'
+                          f'{html.escape(l.strip())}</p>')
         else:
             soltar_dia()
             texto.append(l)
@@ -329,10 +359,14 @@ SIN línea debajo y con la palabra «expe» de 18 px al lado.
             f'alt="expe" style="display:inline-block;vertical-align:middle;border:0;margin:0 8px 0 0"><span aria-hidden="true" style="vertical-align:middle">expe</span></p>')
 
 
-_FIRMAS = ("Muchas gracias,\nexpe\nexpe.com.uy", "Muchas gracias,\nexpe · expe.com.uy")
+_FIRMAS = (textos.FIRMA_CORREO, "Muchas gracias,\nexpe\nexpe.com.uy", "Muchas gracias,\nexpe · expe.com.uy")
 # La forma de `textos.BOT_DONDE_ESTA` («Desde el D está en X.»). Si el texto cambia y esto no, la línea deja de
 # fundirse con su día y nada falla: lo sostiene test_b907_los_21 con el texto armado desde la constante.
 _UBICACION = re.compile(r"Desde el (?P<fecha>\d{2}/\d{2}/\d{4}) está en (?P<oficina>.+?)\.")
+# El renglón de cuándo consultamos del aviso (`textos.AVISO_VISTO`), armado desde la constante: va en su párrafo, gris
+# y más chico, y nunca se funde con la ubicación (sin esto, `_UBICACION` lo tomaba como parte del nombre de la oficina).
+_VISTO = re.compile(re.escape(textos.AVISO_VISTO).replace(re.escape("{fecha}"), r"\d{2}/\d{2}/\d{4}")
+                    .replace(re.escape("{hora}"), r"\d{2}:\d{2}"))
 
 
 def a_html(texto, asunto):
@@ -350,10 +384,16 @@ def a_html(texto, asunto):
     # «Desde el D está en X.» se funde en el bloque del día D («D · ahora está en X»), como en el diseño; si ningún día es ese, queda como párrafo.
     ubicacion = None
     for k, b in enumerate(bloques):
-        mu = _UBICACION.fullmatch(" ".join(l.strip() for l in b)) if b else None
+        visto = [l for l in b if _VISTO.fullmatch(l.strip())]
+        sin_visto = [l for l in b if l not in visto]
+        mu = _UBICACION.fullmatch(" ".join(l.strip() for l in sin_visto)) if sin_visto else None
         if mu and any(_DIA.match(l) and _DIA.match(l).group(1) == mu.group("fecha") for bb in bloques for l in bb):
             ubicacion = (mu.group("oficina"), mu.group("fecha"))
-            del bloques[k]
+            # Se va la línea de ubicación; el renglón de cuándo consultamos queda en su lugar.
+            if visto:
+                bloques[k] = visto
+            else:
+                del bloques[k]
             break
     corte = _inicio_del_pie(bloques)
     cuerpo = "\n".join(_bloque(b, ubicacion=ubicacion) for b in bloques[:corte])
@@ -400,7 +440,7 @@ def a_html(texto, asunto):
             enlaces_baja = [u for u in enlaces_baja if u not in apagar]
     if enlaces_baja:
         cuerpo += "\n" + "".join(
-            f'<p class="x-apoyo" style="margin:0 0 4px;font-size:14px;line-height:1.5;text-align:center;color:{C["apoyo"]}">'
+            f'<p class="x-apoyo" style="margin:0 0 4px;font-size:14px;line-height:1.5;text-align:left;color:{C["apoyo"]}">'
             f'<a class="x-enlace" href="{html.escape(u, quote=True)}" style="color:{C["enlace"]};text-decoration:underline">{html.escape(_texto_del_enlace(u))}</a></p>' for u in enlaces_baja)
     titulo = html.escape(asunto or "")
     encabezado = html.escape(titulo_propio) if titulo_propio else titulo
@@ -409,10 +449,10 @@ def a_html(texto, asunto):
     respaldo = (f'<p class="x-resp" style="margin:24px 0 0;padding-top:16px;border-top:1px solid {C["linea"]};font-size:13px;line-height:1.5;color:{C["resp"]};word-break:break-all;overflow-wrap:anywhere">'
                 f'{html.escape(textos.CORREO_SI_EL_BOTON_NO_FUNCIONA)}<br><a href="{principal.group(1)}" style="color:{C["resp"]}">{principal.group(1)}</a></p>'
                 if principal else "")
-    firma = (f'<p class="x-firma x-texto" style="margin:44px 0 0;font-size:16px;line-height:1.55;color:{C["texto"]}">Muchas gracias,<br>expe<br>'
+    firma = (f'<p class="x-firma x-texto" style="margin:28px 0 0;font-size:16px;line-height:1.55;color:{C["texto"]}">Muchas gracias,<br>expe<br>'
              f'<a href="https://expe.com.uy" style="color:{C["texto"]}">expe.com.uy</a></p>')
     letra = f"font-family:{PILA_DE_LETRA};font-size:16px;line-height:1.55;color:{C['texto']}"
-    fila_legal = (f'<tr><td class="x-legal-fila" style="padding:16px 16px 0;font-family:{PILA_DE_LETRA};font-size:12px;line-height:1.5;color:{C["legal"]};text-align:center">'
+    fila_legal = (f'<tr><td class="x-legal-fila" style="padding:16px 16px 0;font-family:{PILA_DE_LETRA};font-size:12px;line-height:1.5;color:{C["legal"]};text-align:left">'
                   f'{pie}</td></tr>' if pie else "")
     return f"""<!DOCTYPE html>
 <html lang="es">
@@ -428,6 +468,7 @@ def a_html(texto, asunto):
 :root {{ color-scheme:light dark; supported-color-schemes:light dark }}
 body {{ margin:0; padding:0; -webkit-text-size-adjust:100%; text-size-adjust:100% }}
 a:focus-visible {{ outline:3px solid currentColor; outline-offset:2px }}
+a[x-apple-data-detectors] {{ color:inherit !important; text-decoration:none !important }}
 @media (prefers-color-scheme: dark) {{
   {_reglas(OSCURO)}
 }}

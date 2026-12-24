@@ -140,24 +140,6 @@ def test_json_ld_de_la_portada_coincide_con_el_texto_visible(montar):
     assert cliente.get("/static/icono-512.png").status_code == 200
 
 
-def test_la_frase_del_defensor_de_oficio_sale_de_una_sola_constante_y_esta_en_la_faq_y_en_edictos(montar):
-    """El responsable, 23/10/2026 19:34: «y el juzgado te nombra un defensor de oficio», sin aclaración extra. Una sola fuente
-    (`textos.EDICTO_CITADO_FRASE`) para la pregunta frecuente y la página `/edictos` (14.4)."""
-    import textos
-    frase = textos.EDICTO_CITADO_FRASE
-    assert frase.endswith("el juicio sigue adelante igual y el juzgado te nombra un defensor de oficio")
-    respuestas = [" ".join(r.split()) for _, r in textos.FAQ_CON_EDICTOS]
-    assert sum(frase in r for r in respuestas) == 1, "la pregunta frecuente de edictos la trae"
-    cliente, _ = montar(fila())
-    html = " ".join(cliente.get("/edictos").get_data(as_text=True).split())
-    assert frase in html
-    # y la cola vieja ya no existe en ningún texto
-    for nombre in dir(textos):
-        valor = getattr(textos, nombre)
-        if isinstance(valor, str):
-            assert "por ejemplo nombrándote un defensor" not in " ".join(valor.split()), nombre
-
-
 def test_el_icono_del_sitio_esta_en_todas_las_paginas_y_en_favicon_ico(montar):
     """B489 (el responsable, 25/10/2026): en Google el sitio salía con un globo genérico: no había `<link rel="icon">` ni `/favicon.ico`."""
     cliente, rutas = _paginas(montar)
@@ -184,5 +166,3 @@ def test_la_portada_no_deja_que_google_use_el_isologo_ni_la_version_en_el_result
     assert '<p class="px-sobre" data-nosnippet>' in html
     assert 'aria-label="expe, inicio"' in html, "el nombre accesible del isologo no se toca"
     assert html.count("data-nosnippet") == 2
-
-

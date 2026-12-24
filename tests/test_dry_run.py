@@ -60,7 +60,7 @@ class RepoSobreConexion:
                  expediente_id=7, ultimo_mov_at=date(2026, 1, 8),
                  usuario_id=5,
                  destino_id=10, destino_tipo="email",
-                 destino_valor="persona@ejemplo.uy", ultimo_msg_at=None)
+                 destino_valor="persona@ejemplo.uy", ultimo_msg_at=None, bloqueado_at=None)
 
     def reclamar(self, conn, limite=50):
         tomados = [dict(fila, id=eid) for eid, fila in conn.disco["envios"].items()
@@ -127,6 +127,7 @@ def correr_main(monkeypatch):
         # esas dos tandas (no tiene `cursor` ni `execute`), que antes fallaban en silencio: no son lo que se ensaya acá.
         monkeypatch.setattr(envio.sender_edictos, "correr", lambda *a, **k: {})
         monkeypatch.setattr(envio.sender_recordatorios, "correr", lambda *a, **k: {})
+        monkeypatch.setattr(envio.sender_confirmar, "correr", lambda *a, **k: {})
         monkeypatch.setenv("DATABASE_URL", "postgresql://falso")
         monkeypatch.setenv("BASE_URL", "https://ej.uy")
         monkeypatch.setenv("REMITENTE", "avisos@ej.uy")

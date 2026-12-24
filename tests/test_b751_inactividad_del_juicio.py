@@ -66,11 +66,14 @@ def test_la_primera_linea_de_telegram_no_cambia(monkeypatch):
 
 def test_con_archivo_lleva_la_fecha_y_que_hacer_pero_no_el_parrafo_de_lo_normal(monkeypatch):
     cuerpo = _correo(monkeypatch, ARCHIVO)
-    assert ("El 08/01/2026, el último día que registramos, pasó por la oficina de Archivo: eso no quiere decir que el "
-            f"juicio haya terminado, lo resuelve el juez.\n\n{QUE_HACER}\n\n") in cuerpo
+    # B1237: «Decir solo qie pasó por la oficina de Archivo , ninguna otra explicacion».
+    archivo = f"\n\nEl 08/01/2026, el último día que registramos, pasó por la oficina de Archivo.\n\n{QUE_HACER}\n\n"
+    assert archivo in cuerpo
     assert "A veces es normal" not in cuerpo
     texto = _telegram(monkeypatch, ARCHIVO)
-    assert "El último día que registramos, el 08/01/2026, el expediente pasó por la oficina de Archivo." in texto
+    assert archivo in texto
+    for canal in (cuerpo, texto):
+        assert "terminado" not in canal and "resuelve el juez" not in canal
     assert QUE_HACER in texto and "A veces es normal" not in texto
 
 

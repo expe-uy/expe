@@ -14,6 +14,7 @@ import suma_firmada
 import textos
 from sender import transporte
 from web import app as mod_app
+from sender.transporte import con_marca
 
 # Un nombre inventado que sirve de MARCA: si aparece en un log, algo se filtró.
 MARCA = "Zulema Marcaprueba"
@@ -101,7 +102,7 @@ def test_un_mensaje_valido_manda_un_correo_a_la_direccion_fija_con_reply_to(mont
     msg = transp.enviados[0]
     assert msg["To"] == direcciones.DESTINO_FORMULARIO_CONTACTO == direcciones.CONTACTO.direccion
     assert msg["Reply-To"] == "persona@ej.uy"
-    assert msg["Subject"] == textos.CONTACTO_ASUNTO == "Mensaje desde el formulario de contacto de expe"
+    assert msg["Subject"] == con_marca(textos.CONTACTO_ASUNTO) == "expe: Mensaje desde el formulario de contacto de expe"
     cuerpo = msg.get_content()
     for esperado in (MARCA, "persona@ej.uy", "099 123 456", "MARCA-COMENTARIO-7731"):
         assert esperado in cuerpo

@@ -447,6 +447,7 @@ def token_de_cuenta(conn, usuario_id, vence_at, minimo_dias=0):
     `minimo_dias`: solo se reusa uno al que le queden MÁS de esos días; si no, se emite uno nuevo.
 
     La llama el sender para el pie «Tus expedientes» de cada correo (`sender/repositorio.token_de_cuenta`)."""
+    vence_at = datetime.now(politicas.TZ) + timedelta(days=politicas.DIAS_ENLACE_CUENTA)  # una sola definición: el de la cuenta es permanente
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             "select token from tokens_cuenta where usuario_id = %s"
@@ -459,6 +460,11 @@ def token_de_cuenta(conn, usuario_id, vence_at, minimo_dias=0):
             "insert into tokens_cuenta (token, usuario_id, vence_at) values (%s, %s, %s) returning token",
             (secrets.token_urlsafe(32), usuario_id, vence_at))
         return cur.fetchone()["token"]
+
+
+def anular_enlaces_de_cuenta(conn, usuario_id):
+    """«Generar un enlace nuevo»: los enlaces de «Tus expedientes» de esta cuenta dejan de servir ya."""
+    conn.execute("update tokens_cuenta set vence_at = now() where usuario_id = %s and vence_at > now()", (usuario_id,))
 
 
 def baja(conn, suscripcion_id):
@@ -767,6 +773,29 @@ def nombre_vigilado(conn, usuario_id, seg_id):
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(f"select {_COLUMNAS_SEGUIMIENTO} from edictos_seguimientos"
                     "  where id = %s and usuario_id = %s", (seg_id, usuario_id))
+        return cur.fetchone()
+
+
+def estado_vigilado(conn, usuario_id, seg_id):
+    """Lo que la cuenta puede decir de un nombre: desde cuándo se vigila, qué se revisó hacia atrás y el enlace a la última
+    aparición. Sin nada del resultado: eso lo lee la página `/e/<token>` al abrirla (R8). Una aparición cuyos edictos se
+    marcaron todos como erróneos no cuenta."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            select s.activado_at, s.rastreo_hecho_at, s.nombre_desde, cardinality(s.dias_por_releer) as sin_leer,
+                   u.token, u.hallado_at
+              from edictos_seguimientos s
+              left join lateral (
+                    select t.token, a.creado_at as hallado_at
+                      from edictos_avisos a join edictos_tokens t on t.aviso_id = a.id
+                     where a.seguimiento_id = s.id and a.motivo in ('rastreo', 'nuevo') and cardinality(a.publicaciones) >= 1
+                       and (not exists (select 1 from edictos_avisos_huellas h where h.aviso_id = a.id)
+                            or exists (select 1 from edictos_avisos_huellas h where h.aviso_id = a.id and h.huella not in
+                                       (select d.huella from edictos_descartados d where d.seguimiento_id = s.id)))
+                     order by a.creado_at desc, t.creado_at desc limit 1) u on true
+             where s.id = %s and s.usuario_id = %s
+            """, (seg_id, usuario_id))
         return cur.fetchone()
 
 

@@ -38,7 +38,8 @@ class RepoFalso:
         self._usuario = usuario
         self.escrito = []
 
-    def hay_pendiente_vigente(self, conn, email, ahora): return self._vigente
+    def pendiente_vigente(self, conn, email, ahora):
+        return {"token": "t" * 20, "iue": IUE, "apellidos": None, "nombres": None} if self._vigente else None
 
     def borrar_altas_vencidas(self, conn, corte):
         self.escrito.append(("barrer",))
@@ -303,34 +304,6 @@ def test_el_pedido_no_le_pregunta_nada_al_poder_judicial(montar):
     assert "Jdo.Ldo. Ejemplo" not in html
 
 
-def test_la_pantalla_muestra_la_direccion_y_como_corregirla(montar):
-    """B69: NO HABÍA SALIDA SI LA DIRECCIÓN ESTABA MAL. El único botón volvía al
-    inicio, y quien se equivocó al tipear se enteraba al vencer el enlace.
-
-    Ver la dirección escrita no revela nada —es lo que acaba de poner— y es lo
-    único que le permite darse cuenta. Y cargarla de nuevo funciona: el pedido
-    pendiente bloquea la dirección que se escribió, no la correcta.
-    """
-    cliente, *_ = montar()
-    html = cliente.post("/alta", data=DATOS).get_data(as_text=True)
-    assert "a@b.uy" in html, "la dirección a la que mandamos, a la vista"
-    assert "mal escrita" in _plano(html), "y qué hacer si no es la suya"
-
-
-def test_el_mail_y_la_pantalla_dicen_que_todavia_no_buscamos(montar):
-    """Si la persona cree que el expediente ya está encontrado, el "no lo
-    encontramos" después del clic se lee como que fallamos nosotros."""
-    cliente, _, _, transp = montar()
-    r = cliente.post("/alta", data=DATOS)
-    assert "todavía no empezamos a buscar el expediente" in _plano(r.get_data(as_text=True))
-    cuerpo = _plano(transp.enviados[0].get_content())
-    # B651 (el responsable, 10/11/2026): el correo lleva SU texto, palabra por palabra; ya no dice «todavía no buscamos», «alguien pidió» ni «no somos el Poder Judicial».
-    assert cuerpo.startswith("hola, somos expe.") and "confirmá tu dirección acá:" in cuerpo
-    assert "si vos no iniciaste la solicitud, ignorá este mensaje." in cuerpo
-    assert cuerpo.endswith("muchas gracias, expe expe.com.uy")   # B651: la firma en tres líneas (la maqueta)
-    assert "alguien pidió" not in cuerpo and "1-12345/2025" not in cuerpo   # R1: ni el número ni nada del expediente
-
-
 # --- el pedido de verificación ----------------------------------------------
 
 def test_el_pedido_manda_el_mail_y_no_toca_las_tablas_reales(montar):
@@ -338,27 +311,22 @@ def test_el_pedido_manda_el_mail_y_no_toca_las_tablas_reales(montar):
     r = cliente.post("/alta", data=DATOS)
     assert dobles.en_html(textos.ALTA_PEDIDA_TITULO, r.get_data(as_text=True))
     assert [e[0] for e in repo.escrito] == ["barrer", "pendiente"]
-    assert "altas_pedidas" in dobles.contadas(repo.conexiones[-1])
+    assert any("altas_pedidas" in dobles.contadas(c) for c in repo.conexiones)   # el correo abre otra conexión después
     assert bot_repo.altas == []                      # sin suscripción todavía
     assert ("usuario", "a@b.uy") not in repo.escrito  # sin usuario todavía
     assert len(transp.enviados) == 1
     assert "/alta/verificar/" in transp.enviados[0].get_content()
 
 
-def test_el_mail_de_verificacion_le_dice_a_quien_no_pidio_nada_que_no_haga_nada(montar):
-    cliente, _, _, transp = montar()
-    cliente.post("/alta", data=DATOS)
-    assert "Si vos no iniciaste la solicitud, ignorá este mensaje." in transp.enviados[0].get_content()   # B651
-
-
-def test_un_solo_pendiente_vigente_por_direccion(montar):
+def test_un_solo_pendiente_vigente_por_direccion(montar, monkeypatch):
     """Sin esto, alguien manda 200 altas contra la misma casilla y son 200
     mails de verificación, que es acoso igual aunque no se confirme ninguno."""
     cliente, repo, _, transp = montar(repo=RepoFalso(vigente=True))
+    monkeypatch.setattr(mod_alta.topes, "permitir_reenvio", lambda conn, email, ahora: mod_alta.topes.PRONTO)
     r = cliente.post("/alta", data=DATOS)
     assert r.status_code == 429
-    assert dobles.en_html(textos.ALTA_YA_PEDIDA_TITULO, r.get_data(as_text=True))
-    assert transp.enviados == []
+    assert dobles.en_html(textos.ALTA_REENVIO_PRONTO, r.get_data(as_text=True))
+    assert transp.enviados == [] and repo.escrito == [("barrer",)]
 
 
 def test_el_pedido_barre_las_vencidas_antes_de_decidir(montar):
@@ -604,7 +572,7 @@ def test_el_error_de_numero_dice_donde_encontrarlo(montar):
     m = re.search(r'<div class="destacado[^"]*"[^>]*>(.*?)</div>', html, re.S)
     assert m, "no se encontró el bloque del error"
     bloque = _plano(m.group(1))
-    assert "te lo da tu abogado o el juzgado" in bloque  # B500: una sola forma (B653: el texto del responsable)
+    assert "pedíselo a tu abogado o en el juzgado" in bloque  # B500: una sola forma (B653: el texto del responsable)
     assert "no todos los expedientes" not in bloque, "sin la doble negación"
 
 
@@ -916,7 +884,8 @@ def test_link_vencido_reofrece_el_mismo_expediente_en_un_clic(montar):
     assert 'action="/alta"' in html
     assert IUE in html and "a@b.uy" in html
     assert 'name="token_previo" value="tok"' in html
-    assert dobles.en_html(textos.ALTA_CONFIRMAR_DESPUES, html)
+    assert "te mandaremos" not in html.lower()
+    assert 'name="desde"' in html
     assert bot_repo.altas == [] and repo.consultas == []
 
 
@@ -1056,26 +1025,8 @@ def test_la_portada_dice_que_avisamos_solos_y_que_pasa_despues():
     # B490 (25/10/2026): el párrafo «Lo seguís una vez… te escribimos nosotros» SE FUE de la página por decisión del responsable (la línea es
     # «Te avisamos cuando se mueva. Elegí cómo:»); lo que sigue en pie es lo que pasa después del botón.
     despues = _plano(textos.ALTA_DESPUES_DEL_BOTON)
-    assert "un aviso por día como mucho" in despues
-    assert "dejar de recibirlos" in despues
-
-
-def test_el_tope_esta_en_la_pregunta_frecuente_y_no_en_la_portada(montar):
-    """EL TOPE PASÓ DE LA PORTADA A LA PREGUNTA FRECUENTE (19/09/2026, decisión
-    del responsable). Sigue siendo característica y no restricción: se puede
-    leer antes de buscar el número. Lo que no puede pasar es que se vaya de los
-    dos lados, y que la primera noticia del límite sea el rechazo (sección 8).
-    El número es el de `politicas`, que es el que aplica el trigger (14.4)."""
-    tope = f"hasta {politicas.TOPE_EXPEDIENTES} a la vez"
-    for faq in (textos.FAQ_SIN_EDICTOS, textos.FAQ_CON_EDICTOS):
-        respuesta = _plano(dict(faq)["¿Cuántos expedientes puedo seguir al mismo tiempo?"])
-        # B397: el CSV revisado dice «hasta N a la vez» y «con ese tope también
-        # evitamos hacerle consultas de más al Poder Judicial» (el porqué).
-        assert tope in respuesta and "evitamos hacerle consultas de más" in respuesta
-    cliente, *_ = montar()
-    visible = dobles.visible(cliente.get("/alta").get_data(as_text=True))
-    assert tope not in visible
-    assert not hasattr(textos, "ALTA_APOYO")
+    # menos texto debajo de la casilla. Queda el tope; cómo salir lo dice cada aviso.
+    assert "como máximo, un aviso por día" in despues.lower()
 
 
 def test_el_boton_de_la_portada_es_nuestra_accion():
@@ -1226,14 +1177,6 @@ def test_con_el_maximo_alcanzado_se_dice_apenas_se_abre_el_enlace(montar):
     assert bot_repo.altas == []
 
 
-def test_ya_pedida_dice_el_plazo_que_el_sistema_aplica():
-    """Decía "dentro de unas horas", y el pedido bloquea la dirección hasta
-    que vence su enlace (sección 14.5)."""
-    plano = _plano(textos.ALTA_YA_PEDIDA)
-    assert "unas horas" not in plano
-    assert f"{politicas.HORAS_VERIFICACION_ALTA} horas" in plano
-
-
 def test_si_el_pj_no_responde_se_dice_y_el_enlace_sigue_sirviendo(montar, monkeypatch):
     """Antes la excepción subía entera y la persona veía un error del
     servidor. Ahora se dice, y el pedido no se borra."""
@@ -1300,7 +1243,7 @@ def test_el_formulario_pide_los_apellidos_primero_y_dice_que_es_un_edicto(
         montar, puerta_abierta):
     """LOS APELLIDOS ANTES QUE LOS NOMBRES es decisión de R8: son los que mandan
     en la coincidencia. Y LA PÁGINA DICE DE QUÉ SE TRATA antes del formulario (B186); desde B490 (25/10/2026) lo dice la línea
-    «Te avisamos si aparece un edicto con tu nombre. ¿Por dónde querés los avisos?» y el párrafo largo se fue por decisión del responsable.
+    «Te avisamos si aparece un edicto con tu nombre. ¿Por dónde querés que te avisemos?» y el párrafo largo se fue por decisión del responsable.
     Desde B906 (24/11/2026) vuelve a decir qué es un edicto, en una oración, y la línea dice buscar y avisar.
     """
     cliente, _, _, _ = montar()
@@ -1390,7 +1333,7 @@ def test_el_si_de_edictos_respeta_el_tope_de_nombres_y_no_crea_el_tercero(
         montar, puerta_abierta):
     """El alta web es otra puerta al mismo `activar_edictos` (etapa 5, decisión
     4). Con la cuenta llena dice el tope con el texto del responsable, no crea
-    nada, y NO borra el pedido: si deja de vigilar uno antes de que venza, el
+    nada, y NO borra el pedido: si deja de buscar uno antes de que venza, el
     mismo enlace sirve."""
     repo = RepoFalso(pendiente_edictos())
     cliente, repo, bot_repo, _ = montar(
@@ -1472,25 +1415,24 @@ def test_marcar_alta_usada_vacia_los_datos_personales_y_respeta_la_forma():
 
 # --- B700: la página del expediente desde el enlace, con su nombre ----------
 
-def test_el_enlace_muestra_lo_ultimo_que_paso_con_la_explicacion_de_la_oficina(montar):
-    """Lo que expe sabe hacer, a la vista antes del «sí»: los días del expediente armados como en su página, con el
-    recorrido del día en una línea (B975) y cada oficina que tiene explicación enlazada a ella en el glosario plegado,
-    como en la página del expediente. Sin el texto de los decretos: serían más consultas al PJ."""
-    import re
-    import dias
+def test_B1307_el_enlace_no_muestra_la_lista_de_oficinas(montar):
+    """B1307: al final de «¿Es tu expediente?» salía «Lo último que pasó», con las oficinas por las que pasó
+    el expediente, y no tiene sentido ahí: lo entero está a un toque en «Listo, ya está». Ni los días, ni el
+    recorrido, ni el glosario de oficinas. Sigue habiendo una sola consulta al PJ, sin decretos."""
     cliente, repo, *_ = montar(repo=RepoFalso(pendiente=pendiente()))
     html = cliente.get("/alta/verificar/tok").get_data(as_text=True)
-    assert dobles.en_html(textos.ALTA_DIAS_TITULO, html)
-    lineas = re.findall(r'<p class="recorrido">(.*?)</p>', html, re.S)
-    assert lineas and any("Decreto" in linea for linea in lineas), lineas
-    enlaces = re.findall(r'<a href="#(oficina-[a-z0-9-]+)">', " ".join(lineas))
-    for ancla in enlaces:
-        assert f'<dt id="{ancla}">' in html, f"el enlace a {ancla} no tiene adónde ir"
-    if enlaces:
-        assert '<details class="glosario" id="glosario">' in html
-    assert enlaces == [dias.ancla_oficina(t) for t in re.findall(r'<a href="#oficina-[a-z0-9-]+">([^<]+)</a>',
-                                                                  " ".join(lineas))]
+    assert "Lo último que pasó" not in html
+    assert 'class="recorrido"' not in html and "pasó por" not in html
+    assert '<details class="glosario"' not in html and "oficina-" not in html
+    assert textos.ALTA_CONFIRMAR_BOTON in html, "la pregunta y el «sí» siguen"
     assert repo.consultas == [IUE], "una sola consulta: la del expediente, sin decretos"
+
+
+def test_B1307_listo_lleva_el_enlace_al_expediente_entero(montar):
+    """Lo que reemplaza a la lista: el botón «Ver cómo está tu expediente» de «Listo, ya está», a la página entera."""
+    cliente, *_ = montar(repo=RepoFalso(pendiente=pendiente()))
+    html = cliente.post("/alta/verificar/tok", data={"alias": ""}).get_data(as_text=True)
+    assert dobles.en_html(textos.VERIFICADA_VER_EXPEDIENTE, html) and 'href="/v/' in html
 
 
 def test_con_nombre_elegido_el_alta_lo_usa(montar):

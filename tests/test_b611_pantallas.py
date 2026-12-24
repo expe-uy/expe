@@ -3,6 +3,9 @@ navegación NO van en las páginas que se abren desde un aviso del bot."""
 import pathlib
 import re
 
+import pytest
+
+import politicas
 import textos
 from tests.test_web import montar  # noqa: F401  (fixture)
 
@@ -24,10 +27,9 @@ def test_una_pagina_publica_lleva_la_barra_con_los_tres_enlaces_y_el_pie_sin_enl
     h = cliente.get("/faqs").get_data(as_text=True)
     barra = h[h.index('<header class="marca">'):h.index("</header>")]
     nav = barra[barra.index('<nav class="marca__nav"'):]
-    assert re.findall(r'class="marca__enlace" href="([^"]+)"', nav) == ["/alta", "/sobre-expe", "/faqs", "/contacto"]   # B936: primero cómo empezar. B627: «Contacto» va al formulario. B626: el orden que pidió el responsable
+    assert re.findall(r'class="marca__enlace" href="([^"]+)"', nav) == ["/alta", "/faqs", "/sobre-expe", "/contacto"]   # B936: primero cómo empezar. B627: «Contacto» va al formulario. B1346: el orden que pidió el responsable
     assert "beta" not in barra.lower(), "B653 (el responsable, 11/11/2026): la barra ya no lleva «Versión beta»"
-    pie = h[h.index('<footer class="pie-sitio">'):]
-    assert textos.PORTADA_PIE_TEXTO in pie and 'href="/faqs"' not in pie
+    assert "<footer" not in h, "el pie va solo en la portada"
 
 
 def test_todas_las_paginas_llevan_la_barra_y_ninguna_la_vacia():
@@ -59,7 +61,7 @@ def test_los_botones_son_de_8_px_y_no_pildora():
 
 
 def test_el_enlace_de_accion_no_desborda_con_el_texto_al_doble():
-    """«Vigilar un nombre en los edictos» tenía `white-space: nowrap` y a 320 px con el texto al 200 % sacaba la página del ancho (1.4.10)."""
+    """«Buscar un nombre en los edictos» tenía `white-space: nowrap` y a 320 px con el texto al 200 % sacaba la página del ancho (1.4.10)."""
     base = _css()
     regla = re.search(r"^\.accion \{([^}]*)\}", base, re.M).group(1)
     assert "nowrap" not in regla and "display: inline-block" in regla and "max-width: 100%" in regla
@@ -73,10 +75,24 @@ def test_la_linea_de_pagina_generada_va_dentro_del_pie_y_no_suelta_entre_el_cuer
 
 
 def test_las_tarjetas_y_la_hoja_toman_la_forma_de_la_portada_en_escritorio():
-    """B611 (01/11/2026, el responsable: «hacé lo visual»): tarjetas más redondeadas (`--radio` 1rem) y con más aire en escritorio, y la hoja de 52rem. El `h1` NO crece:
+    """B611 (01/11/2026, el responsable: «hacé lo visual»): tarjetas más redondeadas (`--radio` 1rem) y con más aire en escritorio. El `h1` NO crece:
     decisión escrita de B115 (en estas páginas es el alias que puso la persona y lo importante es la resolución)."""
     base = _fuente("base") + _css()
     assert re.search(r"--radio: 1rem;", base)
     assert ".ficha:not(.ficha--compacta), .dia { padding: var(--e-6); }" in base
-    assert re.search(r"body:not\(\.portada\) \{\s*max-width: 52rem;", base)
     assert "no crece en escritorio" in base.lower()
+
+
+@pytest.mark.parametrize("ruta", ["/", "/faqs"])
+@pytest.mark.parametrize("edictos", [True, False])
+def test_B1342_buscar_un_edicto_va_segundo_en_las_dos_barras_y_solo_con_su_puerta_abierta(montar, monkeypatch, ruta, edictos):
+    """B1342. La común (`/faqs`) y la de la portada (`/`), con la misma llave que la puerta de la portada."""
+    monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
+    monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", edictos)
+    cliente, *_ = montar()
+    h = cliente.get(ruta).get_data(as_text=True)
+    barra = h[h.index("<header"):h.index("</header>")]
+    enlaces = re.findall(r'class="(?:marca|px-nav)__enlace" href="([^"]+)"', barra)
+    assert enlaces == ["/alta"] + ["/edictos/alta"] * edictos + ["/faqs", "/sobre-expe", "/contacto"]
+    if edictos:
+        assert f'href="/edictos/alta">{textos.PORTADA_PUERTA_EDICTOS}</a>' in barra

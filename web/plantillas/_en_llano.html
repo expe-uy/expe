@@ -1,8 +1,9 @@
-{# La resolución entera en llano, escrita por un programa (`llano_ia.explicar`). En la página del expediente va arriba
-   del texto y en la de una resolución sola, debajo (condición 5 de R3). El título es «En lenguaje llano», sin decir que lo escribió un programa y sin la nota
+{# La resolución entera en llano, escrita por un programa (`llano_ia.explicar`). Va arriba del texto, en el expediente y en la
+   página de una resolución sola. El título es «En lenguaje llano», sin decir que lo escribió un programa y sin la nota
    «vale lo que dice el juzgado». Si no hay resumen, una línea que lo dice: la persona apretó el botón y tiene que
-   enterarse de qué pasó. Es la misma frase sea cual sea el motivo: «No pudimos explicar esta resolución sin riesgo de
-   equivocarnos…».
+   enterarse de qué pasó. Es la misma frase sea cual sea el motivo del contenido: «No pudimos explicar esta resolución
+   sin riesgo de equivocarnos…»; si el que falló fue el servicio (`fallo`), otra: «No pudimos explicar esta resolución
+   ahora…».
 
    Es la ÚNICA caja de explicación de la resolución: el botón, la espera y el
    resumen viven acá adentro, y la caja de frases no se muestra con la llave prendida. Con JavaScript, `llano.js` pide
@@ -42,7 +43,7 @@
         <p class="llano__gracias" role="status" aria-live="polite" tabindex="-1" hidden></p>
       </form>
     {% else %}
-      <div id="{{ caja_id }}-sin"><p>{{ textos.LLANO_IA_SIN_RESUMEN }}</p></div>
+      <div id="{{ caja_id }}-sin"><p>{{ textos.LLANO_IA_FALLO if en_llano.estado == llano_ia.FALLO else textos.LLANO_IA_SIN_RESUMEN }}</p></div>
     {% endif %}
   {% else %}
     {# Ya explicada, no se vuelve a ofrecer. El número va en el formulario y la ruta vuelve a verificar que sea de

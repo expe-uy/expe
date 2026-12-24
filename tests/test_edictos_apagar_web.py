@@ -83,20 +83,20 @@ def test_el_POST_apaga_al_usuario_del_token(cliente):
     r = c.post("/e/tok/apagar")
     assert r.status_code == 200
     assert repo.apagados == [(7, 11)], (
-        "apaga ESE nombre: con dos vigilados, apagar por la cuenta se llevaba el otro")
+        "apaga ESE nombre: con dos buscados, apagar por la cuenta se llevaba el otro")
 
 
 def test_un_aviso_que_no_es_de_ningun_nombre_no_apaga_nada_ni_dice_que_lo_hizo(cliente):
     """El enlace de apagar viaja en TODO correo de edictos, también en el de un
     expediente (etapa 5, 07/10/2026). Ahí no hay un nombre que borrar: decir
-    «listo, dejamos de vigilarlo» sería afirmar una acción que no hicimos (14.5),
+    «listo, dejamos de buscarlo» sería afirmar una acción que no hicimos (14.5),
     y apagar «el que haya» sería apagar uno que no es de este aviso."""
     c, repo = cliente(dict(FILA, seguimiento_id=None))
     for pedido in (c.get("/e/tok/apagar"), c.post("/e/tok/apagar")):
         html = pedido.get_data(as_text=True)
         assert pedido.status_code == 200
         assert textos.EDICTOS_APAGADO_WEB not in html, "no hicimos nada: no lo dice"
-        assert "no hay nada para dejar de vigilar" in " ".join(html.split())
+        assert "no hay nada para dejar de buscar" in " ".join(html.split())
     assert repo.apagados == []
 
 
@@ -121,9 +121,9 @@ def test_UN_TOKEN_VENCIDO_IGUAL_DEJA_APAGAR(cliente):
 def test_el_texto_es_EL_MISMO_que_el_del_bot():
     """No una segunda versión: es la misma operación y dice lo mismo (sección
     15). Dos redacciones del mismo hecho divergen solas."""
-    assert textos.EDICTOS_APAGAR_CONFIRMAR.startswith("Si dejamos de vigilar ese nombre")
+    assert textos.EDICTOS_APAGAR_CONFIRMAR.startswith("Si dejamos de buscar ese nombre")
     assert "lo borramos" in textos.EDICTOS_APAGAR_CONFIRMAR
-    assert textos.EDICTOS_APAGADO == "Listo, dejamos de vigilarlo y borramos el nombre."
+    assert textos.EDICTOS_APAGADO == "Listo, dejamos de buscarlo y borramos el nombre."
 
 
 def test_apagar_borra_el_nombre_y_los_avisos_pero_NO_las_dos_cuentas():

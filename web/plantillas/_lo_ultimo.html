@@ -1,0 +1,29 @@
+{# «Lo último»: la tarjeta con lo que pasó y dónde está el expediente. Una sola definición para la página del expediente y
+   para la caja de «Tus expedientes». Con `base` (la dirección de la página del expediente) los enlaces van a esa página;
+   con `en_panel` la oficina va como texto, sin la explicación que se abre al tocarla. #}
+{% if (lo_nuevo and (lo_nuevo.audiencia or (lo_nuevo.edicto and not edictos_hoy) or lo_nuevo.resolucion or ubicacion or paso)) or (en_panel and ultimo) %}
+  <section class="ficha__nuevo"{% if en_panel %} aria-label="{{ textos.LO_NUEVO_TITULO }}"{% else %} aria-labelledby="lo-nuevo"{% endif %}>
+    {% if en_panel %}<h3>{{ textos.LO_NUEVO_TITULO }}</h3>{% else %}<h2 id="lo-nuevo">{{ textos.LO_NUEVO_TITULO }}</h2>{% endif %}
+    <ul class="lista-sola">
+      {% if en_panel and ultimo %}<li>{{ textos.ENCONTRADO_ULTIMO.format(fecha=ultimo) }}</li>{% endif %}
+      {% if lo_nuevo.audiencia %}
+        <li><strong>{{ textos.LO_NUEVO_AUDIENCIA }}</strong> <a href="{{ base or '' }}#audiencia-{{ lo_nuevo.audiencia_uid }}">{{ lo_nuevo.audiencia }}</a></li>
+      {% endif %}
+      {% if lo_nuevo.edicto and not edictos_hoy %}
+        <li><strong>{{ textos.LO_NUEVO_EDICTO }}</strong> <a href="{{ base or '' }}#edicto-{{ lo_nuevo.edicto.fecha.isoformat() }}">{{ textos.LO_NUEVO_FECHA.format(fecha=lo_nuevo.edicto.fecha | fecha_corta) }}</a></li>
+      {% endif %}
+      {% if lo_nuevo.resolucion %}
+        {% set fecha = lo_nuevo.resolucion.fecha | fecha_corta %}
+        {% for r in lo_nuevo.resolucion.resoluciones %}
+          <li><strong>{{ textos.LO_NUEVO_RESOLUCION }}</strong> <a href="{{ base or '' }}#resolucion-{{ lo_nuevo.resolucion.fecha.isoformat() }}-{{ loop.index }}">{% if r.numero %}{{ r.numero }}</a> {{ textos.LO_NUEVO_FECHA.format(fecha=fecha) }}{% else %}{{ textos.LO_NUEVO_FECHA.format(fecha=fecha) }}</a>{% endif %}</li>
+        {% endfor %}
+      {% endif %}
+      {% if ubicacion %}
+        {# La oficina se explica como cualquier otra palabra: tocándola. #}
+        <li class="ficha__estado"><strong>{{ textos.CUENTA_ESTA_EN if en_panel else textos.LO_NUEVO_ESTA_EN }}</strong> {% if not en_panel and explicar_oficina(ubicacion[0]) %}<a class="termino" href="#{{ ancla_oficina(ubicacion[0]) }}">{{ ubicacion[0] }}</a>{% else %}{{ ubicacion[0] }}{% endif %}</li>
+      {% elif paso %}
+        <li class="ficha__estado"><strong>{{ textos.ESTADO_ROTULO }}</strong> {{ textos.ESTADO_PASO.format(fecha=paso[1] | fecha_corta, recorrido=paso_oficinas) }}.</li>
+      {% endif %}
+    </ul>
+  </section>
+{% endif %}

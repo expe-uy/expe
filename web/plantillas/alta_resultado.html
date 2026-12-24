@@ -10,6 +10,8 @@
      va en la letra de la web, sin ficha ámbar ni monoespaciada: no es código. #}
   <dl class="ficha-datos">
     <dt>{{ textos.WEB_FICHA_NUMERO }}</dt><dd>{{ iue }}</dd>
+    {% if caratula %}<dt>{{ textos.WEB_FICHA_CARATULA }}</dt><dd>{{ caratula }}</dd>{% endif %}
+    {% if tipo_juicio %}<dt>{{ textos.WEB_FICHA_TIPO }}</dt><dd>{{ tipo_juicio }}</dd>{% endif %}
     {% if juzgado %}<dt>{{ textos.WEB_FICHA_JUZGADO }}</dt><dd>{% for linea in juzgado.split("\n") %}{{ linea }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
     {% if ultimo %}<dt>{{ textos.WEB_FICHA_ULTIMO }}</dt><dd>{{ ultimo }}</dd>{% elif sin_movimientos %}<dt>{{ textos.WEB_FICHA_ULTIMO }}</dt><dd>{{ textos.ENCONTRADO_SIN_MOVIMIENTOS }}</dd>{% endif %}
   </dl>
@@ -17,9 +19,9 @@
   {# El paso siguiente es el selector de siempre (`_medios.html`): Telegram —que NO lleva el número en el enlace, R1— y Correo, o solo
      uno si el otro no está abierto. El correo es el segundo paso, y el que valida es el correo que mandamos
      (`POST /alta`, el mismo de siempre): el número viaja oculto desde acá. #}
-  <h2>{{ textos.ALTA_RP_AVISAME_TITULO }}</h2>
+  <p class="entrada">{{ textos.ALTA_RP_AVISAME_TITULO }}</p>
   {% set formulario %}
-  <form method="post" action="/alta" class="ficha alta__form">
+  <form method="post" action="/alta" class="ficha alta__form" data-prueba-de-trabajo>
     <input type="hidden" name="iue" value="{{ iue }}">
     <div class="campo">
       <label for="email">{{ textos.ALTA_CAMPO_EMAIL }}</label>
@@ -30,12 +32,13 @@
       <label for="sitio">{{ textos.ALTA_TRAMPA_ETIQUETA }}</label>
       <input type="text" id="sitio" name="sitio" value="" tabindex="-1" autocomplete="off">
     </div>
+    {% include "_prueba_envio.html" %}
     <button type="submit" class="boton-accion">{{ textos.ALTA_RP_AVISAME_BOTON }}</button>
-    <p class="tenue">{{ textos.ALTA_RP_CORREO_CONFIRMA }}</p>
     <p class="tenue">{{ textos.ALTA_RP_RECONOCER_DESPUES }}</p>
   </form>
+  <script src="{{ estatico('prueba_de_trabajo.js') }}" defer></script>
   {% endset %}
   {% with formulario=formulario, elegir_primero=true, preguntar=true, ayuda_telegram=textos.ALTA_AYUDA_TELEGRAM, guarda_telegram=textos.ALTA_RP_TELEGRAM_GUARDA %}{% include "_medios.html" %}{% endwith %}
-  <p class="tenue">{{ textos.ALTA_RP_NADA_GUARDADO }}</p>
+  <p class="volver-paso"><a href="/alta">{{ textos.WEB_ENCONTRADO_NO_ES }}</a></p>
   </div>
 {% endblock %}

@@ -30,11 +30,11 @@ def _llaves(monkeypatch, correo, telegram, edictos=True):
 # B906: la página de edictos se reescribe, y «el bot» y «la app» salen de lo que lee la persona.
 PAGINAS = {
     "/alta": dict(start="expediente", titulo="Seguir un expediente",
-                  linea="Te avisamos cada vez que se mueva. ¿Por dónde querés los avisos?",
+                  linea="Te avisamos cada vez que se mueva el expediente en el Juzgado. ¿Por dónde querés que te avisemos?",
                   ayuda="Se abre Telegram. Tocá Iniciar (abajo de todo, o Start si tu Telegram está en inglés) y seguimos ahí.",   # B1121: sale al elegir
                   ayuda_telegram="Se abre Telegram. Tocá Iniciar (abajo de todo, o Start si tu Telegram está en inglés) y seguimos ahí.", boton_telegram="Por Telegram"),
     "/edictos/alta": dict(start="edictos", titulo="¿Hay un edicto con tu nombre?",
-                          linea="Buscamos en los edictos del último año y te avisamos si tu nombre aparece en uno nuevo. ¿Por dónde querés los avisos?",
+                          linea="Buscamos en los edictos del último año y te avisamos si tu nombre aparece en uno nuevo. ¿Por dónde querés que te avisemos?",
                           linea_sola="Buscamos en los edictos del último año y te avisamos si tu nombre aparece en uno nuevo.",
                           ayuda=("Se abre Telegram. Tocá Iniciar (abajo de todo, o Start si tu Telegram está en inglés) y te pedimos "
                                  "tu nombre como figura en la cédula."),   # B1125: sale al elegir, como en /alta
@@ -162,7 +162,7 @@ def test_el_correo_de_edictos_necesita_su_llave_aunque_el_bot_este_prendido(mont
 
 
 @pytest.mark.parametrize("correo,telegram,por_ahora", [
-    (True, True, "Te avisamos por Telegram o por correo, como prefieras."),
+    (True, True, "Te avisamos por Telegram o por correo electrónico."),
     (False, True, "Por ahora, expe funciona por Telegram."),
     (True, False, None),
 ])
@@ -242,7 +242,7 @@ def test_con_un_solo_medio_no_hay_script_de_medios(montar, monkeypatch):
     assert "medios.js" not in cliente.get("/alta").get_data(as_text=True)
 
 
-def test_el_boton_unico_mide_42_px_con_esquinas_de_8_y_no_es_pildora():
+def test_el_boton_unico_mide_44_px_con_esquinas_de_8_y_no_es_pildora():
     """B653 REHECHA (maqueta aprobada por el responsable, 11/11/2026): UN SOLO botón en toda la web: 42 px de alto (B765), 16 px de relleno a los costados, esquinas de 8 px, letra de 16 px en seminegrita, ancho
     según su texto; el principal ámbar con texto oscuro y el secundario con borde de 1,5 px. Un ícono de 18 px a la izquierda del texto."""
     boton = re.search(r"\nbutton, \.boton \{([^}]*)\}", _BASE).group(1)
@@ -250,7 +250,7 @@ def test_el_boton_unico_mide_42_px_con_esquinas_de_8_y_no_es_pildora():
     assert "font-size: var(--btn-letra)" in boton and "font-weight: var(--peso-medio)" in boton and "gap: var(--e-2)" in boton
     assert "border: 1.5px solid var(--btn-lleno)" in boton and "background: var(--btn-lleno)" in boton and "color: var(--btn-sobre)" in boton
     assert "--btn-lleno: #e8c46a" in _BASE and "--btn-sobre: #1a1606" in _BASE and "--btn-borde: #5a5240" in _BASE
-    assert "--btn-alto: 2.625rem" in _BASE and "--btn-letra: 1rem" in _BASE and "--radio-chico: 0.5rem" in _BASE
+    assert "--btn-alto: 2.75rem" in _BASE and "--btn-letra: 1rem" in _BASE and "--radio-chico: 0.5rem" in _BASE
     assert "999" not in boton and "pastilla" not in boton
     assert "button svg, .boton svg { width: 1.125rem; height: 1.125rem; flex: none; }" in _BASE, "el ícono, de 18 px"
     sec = re.search(r"\nbutton\.secundario, \.boton\.secundario \{([^}]*)\}", _BASE).group(1)

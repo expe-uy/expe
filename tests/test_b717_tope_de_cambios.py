@@ -1,6 +1,6 @@
-"""R8, medida 3: dejar de vigilar un nombre y anotar otro cuenta como un cambio, y
+"""R8, medida 3: dejar de buscar un nombre y anotar otro cuenta como un cambio, y
 el tope de cambios de la ventana frena las tres puertas (el bot, la página de
-vigilar y el alta por correo pasan por `activar_edictos`; «Corregir el nombre»,
+buscar y el alta por correo pasan por `activar_edictos`; «Corregir el nombre»,
 por `cambiar_nombre_edictos`). Contra Postgres: la regla vive en la base."""
 import pytest
 
@@ -101,7 +101,7 @@ def test_la_pagina_de_vigilar_muestra_el_tope_y_no_dice_que_vigila(monkeypatch):
     c, estado = gen
     estado["resultado"] = sesion.ACTIVADO_TOPE_CAMBIOS
     monkeypatch.setattr(sesion, "tope_de_cambios", lambda conn, r, uid: "Ya cambiaste el nombre 2 veces. TOPE")
-    r = c(True).post("/v/tok/vigilar/confirmar", data={
+    r = c(True).post("/v/tok/buscar-nombre/confirmar", data={
         "apellidos": "Ejemplo Inventado", "nombres": "Maria", "alias": "mamá"})
     assert r.status_code == 409
     html = r.get_data(as_text=True)
@@ -110,7 +110,7 @@ def test_la_pagina_de_vigilar_muestra_el_tope_y_no_dice_que_vigila(monkeypatch):
 
 
 def test_el_bot_dice_el_tope_al_confirmar_otro_nombre(base, con_limites):
-    """La puerta del bot: el «sí» de vigilar otro nombre, con el tope gastado."""
+    """La puerta del bot: el «sí» de buscar otro nombre, con el tope gastado."""
     uid = _cuenta(base)
     seg = repo.activar_edictos(base, uid, *NOMBRES[0], True)
     for nombre in NOMBRES[1:3]:

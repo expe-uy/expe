@@ -33,15 +33,6 @@ def test_B642_el_pie_fijo_es_el_corto_de_responsable():
     assert "Poder Judicial" not in textos.PIE
 
 
-def test_B642_revisa_tu_correo_es_un_solo_parrafo_con_los_dos_plazos():
-    for t in (textos.ALTA_PEDIDA_RP, textos.ALTA_PEDIDA_EDICTOS_RP):
-        parrafos = [p for p in t.split("\n\n") if p.strip()]
-        # B700 (2): dos frases, a qué dirección y que hay que tocar el enlace; los plazos salen de la pantalla.
-        assert len(parrafos) == 2, "a qué dirección, y tocar el enlace"
-        assert "Tocá el enlace del correo" in parrafos[1] and "horas" not in t
-        assert "Hasta que entres al enlace" not in t
-
-
 def test_B642_los_textos_de_los_botones_son_los_que_pidio_el_chat():
     """La lista del chat de decisiones (03/11/2026): lo que dice cada botón según la frase que lo precede en el texto."""
     from sender import html_correo

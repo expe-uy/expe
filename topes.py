@@ -297,6 +297,38 @@ def permitir_mail(conn, clave, maximo, metrica, ahora=None):
     return False
 
 
+def _claves_de_reenvio(email, ahora):
+    """La dirección nunca queda en claro, y el día va adentro de la huella, como en `huella_ip`."""
+    huella = hashlib.sha256(f"{_dia(ahora).toordinal()}|{email.strip().lower()}".encode()).hexdigest()[:20]
+    return f"reenvio:dia:{huella}", f"reenvio:ultimo:{huella}"
+
+
+PRONTO = "pronto"
+DEL_DIA = "dia"
+
+
+def permitir_reenvio(conn, email, ahora=None):
+    """None si se puede volver a mandar el correo de confirmación (y lo anota); si no, `PRONTO` o `DEL_DIA`."""
+    ahora = ahora or datetime.now(politicas.TZ)
+    del_dia, ultimo = _claves_de_reenvio(email, ahora)
+    if conn.execute("select 1 from topes_por_hora where clave = %s and hora > %s limit 1",
+                    (ultimo, ahora - timedelta(minutes=politicas.MINUTOS_ENTRE_REENVIOS))).fetchone():
+        return PRONTO
+    if not consumir(conn, del_dia, politicas.MAX_REENVIOS_VERIFICACION_DIA, _dia(ahora)):
+        return DEL_DIA
+    conn.execute("insert into topes_por_hora (clave, hora, valor) values (%s, %s, 1) on conflict (clave, hora) do nothing",
+                 (ultimo, ahora))
+    return None
+
+
+def devolver_reenvio(conn, email, ahora):
+    """El correo no salió: ese intento no cuenta."""
+    del_dia, ultimo = _claves_de_reenvio(email, ahora)
+    conn.execute("delete from topes_por_hora where clave = %s and hora = %s", (ultimo, ahora))
+    conn.execute("update topes_por_hora set valor = valor - 1 where valor > 0 and clave = %s and hora = %s",
+                 (del_dia, _hora(_dia(ahora))))
+
+
 # Los límites de la página del resultado de edictos (R8, extensión). Se cuentan
 # POR AVISO y no por token: hay un token por aviso, y copiar el token a otra tabla
 # sería guardar la credencial en un segundo lugar. Solo cuántas veces, sin qué se

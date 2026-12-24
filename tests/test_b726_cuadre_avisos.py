@@ -66,7 +66,7 @@ def test_con_su_envio_cuadra(base):
     _movimiento(base, exp, hash_="h2")
     _envio(base, sus, dest)
     r = cuadre_avisos.cuadre(base, AHORA)
-    assert r == {"sin_encolar": [], "trabados": []} and cuadre_avisos.mensaje(r) is None
+    assert r == {"sin_encolar": [], "trabados": [], "edictos_trabados": []} and cuadre_avisos.mensaje(r) is None
     assert cuadre_avisos.del_dia(base, (AHORA - timedelta(hours=1)).date()) == (1, 1), "dos movimientos, un aviso del día"
 
 
@@ -103,6 +103,42 @@ def test_un_envio_fallido_o_trabado_desde_ayer_es_rojo_y_uno_de_hoy_pendiente_no
     r = cuadre_avisos.cuadre(base, AHORA)
     assert len(r["trabados"]) == 2 and fallido in [e for e, *_ in r["trabados"]]
     assert "2 envíos sin salir" in cuadre_avisos.mensaje(r)
+
+
+def _aviso_de_edicto(conn, estado, hace_dias=0, error=None):
+    """Un aviso de edicto por nombre, inventado (R5, R8): sin expediente."""
+    return conn.execute(
+        "insert into edictos_avisos (usuario_id, destino_id, motivo, estado, error, publicaciones, fechas,"
+        " publicacion_desde, publicacion_hasta, creado_at)"
+        " select usuario_id, id, 'nuevo', %s, %s, '{7}'::int[], '{2026-09-01}'::date[], 7, 7,"
+        " %s::timestamptz - make_interval(days => %s) from destinos limit 1 returning id",
+        (estado, error, AHORA, hace_dias)).fetchone()[0]
+
+
+def test_un_aviso_de_edicto_trabado_es_rojo_y_la_alarma_no_nombra_a_nadie(base, canal, tmp_path):
+    """B1290 (b1279 P1): antes el cuadre miraba solo `envios`, y un aviso de edicto que no salía no alarmaba."""
+    from sender.edictos import NO_SE_MANDA_SIN_COINCIDENCIAS_IUE
+    _seguido_desde_ayer(base)
+    base.execute("delete from edictos_avisos")
+    _aviso_de_edicto(base, "enviando")                                   # de hoy: todavía puede salir
+    _aviso_de_edicto(base, "enviado", hace_dias=1)                       # salió
+    _aviso_de_edicto(base, "fallido", error=NO_SE_MANDA_SIN_COINCIDENCIAS_IUE)  # se cierra así a propósito
+    _aviso_de_edicto(base, "fallido", hace_dias=5)                       # fuera de la ventana
+    assert cuadre_avisos.cuadre(base, AHORA)["edictos_trabados"] == []
+    trabado = _aviso_de_edicto(base, "enviando", hace_dias=1)
+    fallido = _aviso_de_edicto(base, "fallido", error="sin transporte de correo")
+    r = cuadre_avisos.cuadre(base, AHORA)
+    assert sorted(a for a, *_ in r["edictos_trabados"]) == sorted([trabado, fallido])
+    assert r["trabados"] == [], "los de edictos van con su propia clave, no mezclados con los envíos"
+    api = ApiFalsa()
+    ruta = tmp_path / "vigia.json"
+    assert vigia.pasada_cuadre(base, api, AHORA, ruta) == 0
+    vigia.pasada_cuadre(base, api, AHORA, ruta)
+    assert len(api.enviados) == 1 and "2 avisos de edictos sin salir" in api.enviados[0]
+    assert "1-" not in api.enviados[0] and "Expediente" not in api.enviados[0], "R8: ni IUE ni nombre"
+    _aviso_de_edicto(base, "reintentar", hace_dias=1)
+    vigia.pasada_cuadre(base, api, AHORA, ruta)
+    assert len(api.enviados) == 2, "uno nuevo vuelve a avisar"
 
 
 def test_detectado_y_no_enviado_baja_el_conteo_del_resumen(base):

@@ -67,13 +67,18 @@ def _con_las_dos_partes(msg, texto, asunto):
     return msg
 
 
+def con_marca(asunto):
+    """El asunto con quién escribe adelante. No suma nada del expediente (R1)."""
+    return asunto if asunto.lower().startswith("expe: ") else f"expe: {asunto}"
+
+
 def armar_mensaje(remitente, destinatario, asunto, texto, link_baja):
     """Arma el MIME. Las cabeceras de baja van acá y no en cada transporte,
     porque son parte del mensaje y no del canal."""
     msg = Mensaje()
     msg["From"] = de(remitente)
     msg["To"] = destinatario
-    msg["Subject"] = asunto
+    msg["Subject"] = con_marca(asunto)
     # Requisito de hecho de Gmail y pesa en entregabilidad.
     # One-Click exige que la URL de baja acepte POST, no solo GET.
     msg["List-Unsubscribe"] = f"<{link_baja}>"
@@ -88,7 +93,7 @@ def armar_mensaje_simple(remitente, destinatario, asunto, texto):
     msg = Mensaje()
     msg["From"] = de(remitente)
     msg["To"] = destinatario
-    msg["Subject"] = asunto
+    msg["Subject"] = con_marca(asunto)
     return _con_las_dos_partes(msg, texto, asunto)
 
 
@@ -112,6 +117,9 @@ class TransporteSES:
 
     Se manda raw para conservar las cabeceras de baja, que `send_email` no deja
     poner.
+
+    Un timeout de lectura vuelve como falla blanda y se reintenta aunque SES
+    pudo haber aceptado el correo: «al menos una vez».
 
     Por acá llega solo el rechazo en el momento. El rebote o la queja que SES
     avisa después llega por SNS a `web/ses.py`, que bloquea el destino por

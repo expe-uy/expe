@@ -24,7 +24,7 @@ _MOTIVO = _sin_chromium()
 pytestmark = pytest.mark.skipif(_MOTIVO is not None, reason=_MOTIVO or "")
 
 # B936 suma «Seguir un expediente» primero, con el alta abierta (como la sirven estos escenarios).
-ENLACES = ["Seguir un expediente", "Sobre expe", "Preguntas frecuentes", "Contacto"]
+ENLACES = ["Seguir un expediente", "Preguntas frecuentes", "Sobre expe", "Contacto", "Entrar"]   # B1346; «Entrar», 19/12/2026
 
 
 def _servir(ruta):
@@ -106,12 +106,21 @@ def test_en_escritorio_no_hay_boton_y_los_enlaces_van_en_fila(ruta):
 
 
 @pytest.mark.parametrize("ruta", ["/", "/faqs"])
-def test_sin_javascript_el_boton_no_se_ve_y_los_tres_enlaces_si(ruta):
+def test_sin_javascript_tambien_son_las_tres_rayas_a_la_derecha_y_abren_y_cierran(ruta):
+    """en el celular nunca un menú horizontal."""
     pag, cerrar = _abrir(ruta, 390, js=False)
     try:
-        assert not pag.locator(".menu-boton").is_visible()
-        assert pag.locator("#menu-enlaces").is_visible()
+        abrir, cierre = pag.locator(".menu-ancla:not(.menu-ancla--cerrar)"), pag.locator(".menu-ancla--cerrar")
+        assert abrir.is_visible() and not cierre.is_visible() and not pag.locator(".menu-boton").is_visible()
+        assert not pag.locator("#menu-enlaces").is_visible()
+        borde = pag.evaluate("() => document.querySelector('.marca__fila, .px-barra__marca').getBoundingClientRect().right")
+        caja = abrir.bounding_box()
+        assert abs((caja["x"] + caja["width"]) - borde) <= 1.5
+        abrir.click()
+        assert pag.locator("#menu-enlaces").is_visible() and cierre.is_visible()
         assert pag.evaluate(TEXTOS_ENLACES) == ENLACES
+        cierre.click()
+        assert not pag.locator("#menu-enlaces").is_visible()
     finally:
         cerrar()
 
@@ -189,14 +198,33 @@ def test_B638_el_menu_abierto_se_cierra_con_el_boton_escape_un_enlace_y_un_toque
 
 
 @pytest.mark.parametrize("ruta", RUTAS_B638)
-def test_B638_abierto_los_enlaces_ocupan_todo_el_ancho_uno_por_renglon_de_44_px_o_mas(ruta):
+def test_B638_abierto_los_enlaces_van_a_la_derecha_uno_por_renglon(ruta):
     pag, cerrar = _abrir(ruta, 360)
     try:
         pag.locator(".menu-boton").click()
         cajas = pag.evaluate("() => [...document.querySelectorAll('#menu-enlaces a')].filter(a => a.offsetParent).map(a => { const r = a.getBoundingClientRect(); return [r.x, r.width, r.height, r.top]; })")
         assert len(cajas) == len(ENLACES)
-        assert all(h >= 44 for _, _, h, _ in cajas), cajas
+        # a la derecha, debajo del botón, y más juntos (36 px; WCAG 2.2 AA pide 24).
+        assert all(36 <= h < 44 for _, _, h, _ in cajas), cajas
+        assert pag.evaluate("() => [...document.querySelectorAll('#menu-enlaces a')].filter(a => a.offsetParent && !a.classList.contains('barra-entrar')).every(a => getComputedStyle(a).textAlign === 'right' && getComputedStyle(a).justifyContent === 'flex-end')")
         assert len({round(t) for *_, t in cajas}) == len(ENLACES), "uno debajo del otro"
-        assert all(w >= 250 for _, w, _, _ in cajas), "a todo el ancho"
+        # la tarjeta es angosta (13 rem), no de borde a borde.
+        assert all(150 <= w < 230 for _, w, _, _ in cajas), "angosto: ni apretado ni a todo el ancho"
+    finally:
+        cerrar()
+
+
+@pytest.mark.parametrize("ancho", [1280, 900, 700, 320])
+@pytest.mark.parametrize("ruta", ["/", "/faqs"])
+def test_B1342_con_la_puerta_de_edictos_abierta_los_cinco_enlaces_entran_sin_desbordar(monkeypatch, ruta, ancho):
+    import politicas
+    monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
+    monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
+    pag, cerrar = _abrir(ruta, ancho)
+    try:
+        if pag.locator(".menu-boton").is_visible():
+            pag.locator(".menu-boton").click()
+        assert pag.evaluate(TEXTOS_ENLACES) == [ENLACES[0], textos.PORTADA_PUERTA_EDICTOS, *ENLACES[1:]]
+        assert pag.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"), "sin desborde horizontal (1.4.10)"
     finally:
         cerrar()

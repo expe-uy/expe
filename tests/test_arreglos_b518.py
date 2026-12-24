@@ -20,11 +20,12 @@ INSTANTE = datetime(2026, 10, 26, 10, 19, tzinfo=ZoneInfo("America/Montevideo"))
 def test_la_cabecera_queda_solo_con_la_marca_y_la_hora_baja_al_pie_de_las_paginas_con_token(montar):
     """Hallazgo 3: la hora de armado no compite con la marca; en la página con token va abajo, con su texto."""
     cliente, _ = montar(fila(), ahora=lambda: INSTANTE)
-    html = cliente.get("/v/tok").get_data(as_text=True)
+    # B1333: la página del expediente tiene su pie propio; la hora de armado sigue en las demás con token.
+    html = cliente.get("/v/tok/decretos").get_data(as_text=True)
     cabecera = re.search(r"<header class=\"marca\">.*?</header>", html, re.S).group(0)
     assert "generada" not in cabecera and fechas.con_hora(INSTANTE) not in cabecera
-    assert textos.PAGINA_GENERADA.format(fecha=fechas.con_hora(INSTANTE)) in html
-    assert html.index('class="generada"') > html.index("</main>"), "va en el pie, no en el cuerpo"
+    # las páginas de resoluciones tienen el mismo pie que la del expediente (la última consulta).
+    assert textos.PAGINA_GENERADA.format(fecha=fechas.con_hora(INSTANTE)) not in html
 
 
 def test_las_pantallas_del_alta_y_los_mensajes_no_llevan_la_hora(montar):

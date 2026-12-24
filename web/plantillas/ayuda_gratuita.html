@@ -1,47 +1,55 @@
 {% extends "base.html" %}
-{# /ayuda-gratuita: el directorio de `recursos.py` por grupo, con la fuente al lado de cada recurso. Ninguno se
-   presenta como verificado: el párrafo de arriba dice de dónde salen los datos y cuándo se copiaron. Qué dato va y cuál
-   no lo decide `recursos.para_la_pagina`, no esta plantilla. Sin teléfonos tocables a propósito: los números traen
-   internos y varias opciones en un mismo renglón, y un `tel:` armado de eso marcaría otro número.
-   Cada grupo va plegado en un `details` con su título como `summary`
-   (abierta entera, la página es larguísima en un teléfono). Sin índice: los cuatro títulos plegados ya son el índice. El
-   título sigue siendo un h2 con su id, así que se navega por encabezados y un enlace a `#clave` sigue llegando. Los
-   rótulos de cada dato van sin negrita, en el color secundario. #}
+{# /ayuda-gratuita: el directorio de `recursos.py` de un departamento (Montevideo si no se elige), agrupado por tipo y con las fuentes juntas al final.
+   Ninguno se presenta como verificado: la línea de arriba dice de cuándo es la información. Qué dato va y cuál no lo decide `recursos`, no esta plantilla.
+   El selector es un formulario GET con su botón: anda sin JavaScript. Cada grupo va plegado en un `details` con su título como `summary`. #}
 {% block titulo %}{{ textos.AYUDA_GRATUITA_TITULO }}{% endblock %}
 {% block contenido %}
   <div class="documento ayuda-gratuita">
   <h1>{{ textos.AYUDA_GRATUITA_TITULO }}</h1>
   <p class="respuesta">{{ textos.AYUDA_GRATUITA_RESPUESTA }}</p>
+  {% macro fila(rotulo, valor, lugar) %}
+    <p><span class="rotulo">{{ rotulo }}:</span> {{ valor|contactos(rotulo in ("Teléfono", "Oficina", "Oficina central", "Cómo pedir hora")) }}
+    {%- if rotulo == "Dirección" and not valor.startswith("consultar") %} <a class="mapa-chico" href="{{ (valor ~ ", " ~ lugar)|enlace_mapa }}" rel="noreferrer" target="_blank" aria-label="{{ textos.JUZGADO_MAPA }}: {{ valor }}">{{ textos.JUZGADO_MAPA_PAGINA }}</a>{% endif %}</p>
+  {% endmacro %}
+  {% if de_donde and grupos %}<p class="revision">{{ de_donde }}</p>{% endif %}
+  <form class="ayuda-departamento" method="get" action="/ayuda-gratuita">
+    <label for="departamento">{{ textos.AYUDA_GRATUITA_DEPARTAMENTO }}</label>
+    <select id="departamento" name="departamento">
+      {% for d in departamentos %}<option{% if d == departamento %} selected{% endif %}>{{ d }}</option>{% endfor %}
+    </select>
+    <button class="boton secundario boton-accion" type="submit">{{ textos.AYUDA_GRATUITA_VER }}</button>
+  </form>
   {% if grupos %}
-  <p class="revision">{{ de_donde }}</p>
-  {% for clave, recursos in grupos %}
+  {% for clave, que_hace, recursos in grupos %}
   <details class="grupo-ayuda">
     <summary><h2 id="{{ clave }}">{{ textos.AYUDA_GRATUITA_GRUPOS[clave] }}</h2></summary>
+    {% if que_hace %}<p>{{ que_hace[0]|upper }}{{ que_hace[1:] }}.</p>{% endif %}
     {% for r in recursos %}
     <article class="recurso" aria-labelledby="r-{{ r.id }}">
       <h3 id="r-{{ r.id }}">{{ r.nombre }}</h3>
-      {% for rotulo, valor in r.datos %}
-      <p><span class="rotulo">{{ rotulo }}:</span> {{ valor }}</p>
-      {% endfor %}
+      {% for rotulo, valor in r.datos %}{{ fila(rotulo, valor, departamento) }}{% endfor %}
       {% if r.sedes %}
       <h4>{{ textos.AYUDA_GRATUITA_SEDES }}</h4>
       <ul>
         {% for sede in r.sedes %}
-        <li>{% if sede.nombre %}<strong>{{ sede.nombre }}</strong>. {% endif %}{% for rotulo, valor in sede.datos %}{{ rotulo }}: {{ valor }}.{% if not loop.last %} {% endif %}{% endfor %}</li>
+        <li>{% if sede.nombre %}<strong>{{ sede.nombre }}</strong>{% endif %}{% for rotulo, valor in sede.datos %}{{ fila(rotulo, valor, departamento) }}{% endfor %}</li>
         {% endfor %}
       </ul>
-      {% endif %}
-      {% if r.fuentes %}
-      <p class="fuente">{{ textos.AYUDA_GRATUITA_FUENTE }}:
-        {% for sitio, url in r.fuentes %}<a href="{{ url }}" rel="noopener noreferrer">{{ sitio }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
       {% endif %}
     </article>
     {% endfor %}
   </details>
   {% endfor %}
+  {% if fuentes %}
+  <p class="fuente">{{ textos.AYUDA_GRATUITA_FUENTE }}:
+    {% for sitio, url in fuentes %}<a href="{{ url }}" rel="noopener noreferrer">{{ sitio }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+  {% endif %}
   {% else %}
   <p>{{ textos.AYUDA_GRATUITA_SIN_DATOS }}</p>
   <p><a href="{{ textos.AYUDA_GRATUITA_SIN_DATOS_ENLACE[1] }}" rel="noopener noreferrer">{{ textos.AYUDA_GRATUITA_SIN_DATOS_ENLACE[0] }}</a></p>
+  {% endif %}
+  {% if volver_a %}
+  <p class="volver"><a class="boton secundario boton-accion" href="{{ volver_a }}">{{ textos.VOLVER_AL_EXPEDIENTE }}</a></p>
   {% endif %}
   </div>
 {% endblock %}

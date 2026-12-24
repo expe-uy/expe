@@ -63,12 +63,12 @@ EDICTOS = "EDICTOS"
 # La búsqueda hacia atrás, que es su propio comando: así quien quiere mirar una
 # sola vez no queda suscripto sin querer.
 BUSCAR_EDICTOS = "BUSCAR_EDICTOS"
-# El seguimiento continuo de un nombre: `/vigilar`. En el menú de Telegram queda
+# El seguimiento continuo de un nombre: `/buscar`. En el menú de Telegram queda
 # al lado de `/buscar_edictos`, y los dos nombres dicen la diferencia entre una vez
 # y para siempre. *Vigilar* es el verbo de lo que queda prendido; *aviso* es lo que
 # mandamos, nunca una acción de la persona. No tiene alias: un comando es un
 # identificador, y un nombre que no está acá se rechaza.
-VIGILAR = "VIGILAR"
+VIGILAR = "BUSCAR"
 # Borrar solo el nombre de edictos: sin tocar los
 # expedientes, que es lo que /borrar_todo no permite.
 BORRAR_NOMBRE = "BORRAR_NOMBRE"
@@ -253,15 +253,15 @@ def parsear(texto):
     if norm[:2] == ["BUSCAR_EDICTOS", "REENVIAR"] and len(norm) == 2:
         return Comando(BUSCAR_EDICTOS, argumento="REENVIAR")
 
-    # El otro del par es una sola palabra, `VIGILAR`, con su argumento opcional
+    # El otro del par es una sola palabra, `BUSCAR`, con su argumento opcional
     # (`CAMBIAR`, `APAGAR`). No hay forma de dos palabras ni alias.
     # Las acciones de la ficha traen la fila, separada por un espacio y no por
-    # dos puntos: `VIGILAR CAMBIAR 7`. Se lee como el argumento
+    # dos puntos: `BUSCAR CAMBIAR 7`. Se lee como el argumento
     # `CAMBIAR:7`, que es como lo atiende el núcleo. Con dos puntos en el botón,
     # el adaptador creería que el 7 es una suscripción.
-    if norm[0] == "VIGILAR" and len(norm) == 3 and norm[2].isdigit():
+    if norm[0] == "BUSCAR" and len(norm) == 3 and norm[2].isdigit():
         return Comando(VIGILAR, argumento=f"{norm[1]}:{norm[2]}")
-    if norm[0] == "VIGILAR" and len(norm) <= 2:
+    if norm[0] == "BUSCAR" and len(norm) <= 2:
         return Comando(VIGILAR, argumento=norm[1] if len(norm) == 2 else "")
 
     # La ficha de un expediente. Llega SOLO de un botón de la lista, con

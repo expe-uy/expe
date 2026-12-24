@@ -207,8 +207,10 @@ def test_cada_consulta_mira_lo_que_su_migracion_deja(base):
         "038_bajas_de_nombre": esquema._modulo("038_bajas_de_nombre").REVERTIR,
         "039_actividad_del_dia": esquema._modulo("039_actividad_del_dia").REVERTIR,
         "041_codigos_inicio": esquema._modulo("041_codigos_inicio").REVERTIR,
+        "045_confirmar_nombre_cada_anio": esquema._modulo("045_confirmar_nombre_cada_anio").REVERTIR,
         "042_edictos_erroneos": esquema._modulo("042_edictos_erroneos").REVERTIR,
         "043_hora_de_los_envios": esquema._modulo("043_hora_de_los_envios").REVERTIR,
+        "044_recordatorio_por_destino": esquema._modulo("044_recordatorio_por_destino").REVERTIR,
         "026_descartar_edictos_rastreos_usados":
             esquema._modulo("026_descartar_edictos_rastreos_usados").REVERTIR,
     }
@@ -224,7 +226,11 @@ def test_cada_consulta_mira_lo_que_su_migracion_deja(base):
                 # después. No es un problema: es lo que pasa con un `check` que
                 # enumera valores, y el mapa existe para decirlo.
                 "007_bienvenida": ["007_bienvenida", "014_borrar_desde_el_correo",
-                                   "025_el_mensaje_a_quien_ya_estaba"]}
+                                   "025_el_mensaje_a_quien_ya_estaba"],
+                # La 044 le suma una columna a la tabla que deja la 032: sin la
+                # tabla falta también la columna (B1291).
+                "032_audiencias_del_decreto": ["032_audiencias_del_decreto",
+                                               "044_recordatorio_por_destino"]}
 
     for nombre, sentencia in borrados.items():
         with base.transaction(force_rollback=True):

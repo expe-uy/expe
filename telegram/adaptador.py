@@ -341,9 +341,9 @@ cuál expediente, confirmar una baja, contestar una pregunta abierta.
         return [[{"text": textos.BOTON_EDICTOS_SEGUIR_ACTIVAR,
                   "callback_data": f"SI@{marca}"},
                  {"text": textos.BOTON_EDICTOS_USAR_OTRO,
-                  "callback_data": f"VIGILAR CAMBIAR{sufijo}"}],
+                  "callback_data": f"BUSCAR CAMBIAR{sufijo}"}],
                 [{"text": textos.BOTON_EDICTOS_BORRAR_NOMBRE,
-                  "callback_data": f"VIGILAR APAGAR{sufijo}"}]]
+                  "callback_data": f"BUSCAR APAGAR{sufijo}"}]]
     if eligiendo == sesion.EDICTOS_CUAL:
         # Los dos botones mandan el comando, no un Sí: elegir de la lista ES la
         # elección, y el comando escrito y el botón entran por el mismo camino.
@@ -366,7 +366,7 @@ cuál expediente, confirmar una baja, contestar una pregunta abierta.
             # Solo con lugar: el tope se dice al intentar el tercero por comando, pero un botón que
             # ofrece algo para contestar que no se puede promete lo que no cumple.
             filas.append([{"text": textos.BOTON_EDICTOS_VIGILAR_OTRO,
-                           "callback_data": "VIGILAR OTRO"}])
+                           "callback_data": "BUSCAR OTRO"}])
         return filas
     if eligiendo == sesion.NOMBRE_FICHA:
         # La ficha de un nombre: sus acciones. «Corregir el nombre» solo con el
@@ -378,18 +378,18 @@ cuál expediente, confirmar una baja, contestar una pregunta abierta.
         fila = []
         if sesion.estado_busqueda(seg) != sesion.BUSQUEDA_HECHA:
             fila.append({"text": textos.BOTON_EDICTOS_CORREGIR,
-                         "callback_data": f"VIGILAR CAMBIAR {seg['id']}"})
+                         "callback_data": f"BUSCAR CAMBIAR {seg['id']}"})
         # «Cambiar el nombre corto» sale siempre: corregir cambia a quién se busca
         # y esto cómo lo llamamos en los avisos, y el alias no toca ningún límite de
         # R8. Con los dos, el de corregir va primero: el que puede gastar algo no
         # queda escondido detrás del que no.
         fila.append({"text": textos.BOTON_EDICTOS_ALIAS,
-                     "callback_data": f"VIGILAR ALIAS {seg['id']}"})
+                     "callback_data": f"BUSCAR ALIAS {seg['id']}"})
         # Dos filas: tres etiquetas largas en una fila se cortan en un teléfono, y
         # un botón destructivo pegado a otros se toca sin querer. Arriba los dos
         # que editan; abajo, el que saca.
         return [fila, [{"text": textos.BOTON_EDICTOS_DEJAR,
-                        "callback_data": f"VIGILAR APAGAR {seg['id']}"}]]
+                        "callback_data": f"BUSCAR APAGAR {seg['id']}"}]]
     if eligiendo == sesion.AYUDA_MENU:
         # La ayuda: un botón por fila, y cada uno manda el comando que ya existe, sin marca de pregunta (no
         # contesta ninguna: tocarlo días después hace lo mismo que escribirlo). «Edictos con mi nombre», solo con

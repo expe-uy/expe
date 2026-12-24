@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}{{ titulo }}{% endblock %}
 {% block contenido %}
-<div class="pantalla-paso">
+<div class="pantalla-paso{% if reenviar %} pantalla-enviado{% endif %}{% if primera_vez %} pantalla-aviso{% endif %}">
   <h1>{{ titulo }}</h1>
     {# `parrafos` y NO `pre-wrap`.
 
@@ -20,6 +20,18 @@
     {{ cuerpo|parrafos }}
   {% endif %}
 
+  {# Con el máximo de expedientes: entrar a ver los que ya se siguen. #}
+  {% if cuenta %}<p><a class="boton boton-accion" href="{{ cuenta }}">{{ textos.ALTA_TOPE_VER }}</a></p>{% endif %}
+
+  {# Para quien nunca siguió nada y espera un correo que no va a llegar: la misma línea de la pantalla de «Entrar». #}
+  {% if primera_vez and (alta_abierta() or puerta_edictos_abierta()) %}
+  <p class="primera-vez">{{ textos.ENTRAR_PRIMERA_VEZ }}
+    {% if alta_abierta() %}<a href="/alta">{{ textos.PORTADA_PUERTA_EXPEDIENTES }}</a>{% endif %}{% if alta_abierta() and puerta_edictos_abierta() %} {{ textos.ENTRAR_PRIMERA_VEZ_O }} {% endif %}{% if puerta_edictos_abierta() %}<a href="/edictos/alta">{{ textos.PORTADA_PUERTA_EDICTOS }}</a>{% endif %}.</p>
+  {% endif %}
+
+  {# Volver a la pantalla donde se pide el correo, para quien lo escribió mal. #}
+  {% if otro_intento %}<p><a class="boton boton-accion" href="{{ otro_intento[0] }}">{{ otro_intento[1] }}</a></p>{% endif %}
+
   {# La 404 no es una pantalla vacía: las formas de empezar, que arma `pagina_de_error` con las llaves de la
      portada. La barra es decorativa, como en la línea de instalar. #}
   {% if salidas %}
@@ -36,20 +48,32 @@
     <a href="/faqs?abrir={{ textos.ANCLA_FAQ_INSTALAR }}#{{ textos.ANCLA_FAQ_IPHONE }}">{{ textos.ALTA_INSTALAR_IPHONE }}</a></p>
   {% endif %}
 
-  {# «Revisá tu correo»: la salida de quien no recibe el correo o tipeó mal la dirección. #}
-  {% if no_llega %}
-  <p class="tenue">{{ textos.ALTA_PEDIDA_NO_LLEGA }} <a href="{{ no_llega }}">{{ textos.ALTA_PEDIDA_OTRA_DIRECCION }}</a></p>
+  {# El correo de confirmación: el mismo enlace, otra vez. Sin «Volver al inicio». #}
+  {% if reenviar %}
+  {% if aviso %}<p class="aviso-reenvio" role="status" tabindex="-1" autofocus>{{ aviso }}</p>{% endif %}
+  <form method="post" action="{{ reenviar_a or '/alta/reenviar' }}" class="reintentar">
+    {% for nombre, valor in reenviar %}<input type="hidden" name="{{ nombre }}" value="{{ valor }}">{% endfor %}
+    <button type="submit" class="boton-accion">{{ textos.ALTA_REENVIAR_BOTON }}</button>
+  </form>
   {% endif %}
 
   {# El correo que no salió: «Probar de nuevo» manda el mismo pedido otra vez, con lo que ya se escribió. Por POST, y el
      número no va en la dirección. #}
   {% if reintentar %}
-  <form method="post" action="{{ reintentar.accion }}" class="reintentar">
+  <form method="post" action="{{ reintentar.accion }}" class="reintentar"{% if reintentar.accion == "/alta" %} data-prueba-de-trabajo{% endif %}>
     {% for nombre, valor in reintentar.campos %}<input type="hidden" name="{{ nombre }}" value="{{ valor }}">{% endfor %}
+    {% if reintentar.accion == "/alta" %}{% include "_prueba_envio.html" %}{% endif %}
     <button type="submit" class="boton-accion">{{ textos.ALTA_NO_SALIO_REINTENTAR }}</button>
   </form>
+  {% if reintentar.accion == "/alta" %}<script src="{{ estatico('prueba_de_trabajo.js') }}" defer></script>{% endif %}
   {% endif %}
 
-  {% include "_volver.html" %}
+  {# Una acción de una sola vez, en secundario (la baja: «Volver a seguirlo»). #}
+  {% if accion_extra %}
+  <form method="post" action="{{ accion_extra[0] }}"><button type="submit" class="secundario boton-accion">{{ accion_extra[1] }}</button></form>
+  {% endif %}
+
+  {# Con token queda «Volver al expediente»; lo que no va es «Volver al inicio». #}
+  {% if not reenviar or token %}{% include "_volver.html" %}{% endif %}
 </div>
 {% endblock %}

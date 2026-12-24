@@ -17,7 +17,7 @@ def _coleccion(extra):
     env = {k: v for k, v in os.environ.items() if not k.startswith("CI_PART")}
     env.update(extra)
     r = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", "-p", "no:xdist",
-                        "tests/test_b1058_ci_partido.py", "tests/test_ci.py", "tests/test_backlog.py"],
+                        "tests/test_b1058_ci_partido.py", "tests/test_ci.py", "tests/test_b725_riesgo_bajo.py"],
                        cwd=RAIZ, env=env, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
     return [l for l in r.stdout.splitlines() if "::" in l]

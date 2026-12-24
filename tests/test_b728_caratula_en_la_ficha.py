@@ -14,6 +14,8 @@ from worker import chequeo
 
 CARATULA = ("INVENTADO EJEMPLO, ANA MARÍA Y OTROS C/ FICTICIO GÓMEZ, BETO ALBERTO - DAÑOS Y PERJUICIOS "
             "POR RESPONSABILIDAD EXTRACONTRACTUAL - PROCESO ORDINARIO")
+# Desde B1319 «C/» sale subrayado como término del glosario; el resto de la carátula, igual.
+CARATULA_HTML = CARATULA.replace(" C/ ", ' <a class="termino" href="#def-c">C/</a> ')
 
 
 @pytest.fixture
@@ -45,14 +47,14 @@ def _texto(html):
 def test_la_caratula_va_debajo_del_nombre_y_del_numero_y_antes_del_juzgado(montar, pj, ruta):
     html = _armar(montar).get(ruta).get_data(as_text=True)
     ficha = html[html.index('class="ficha'):]
-    assert f'<p class="ficha__caratula">{CARATULA}</p>' in ficha, "entera, sin las marcas del Poder Judicial"
+    assert f'<p class="ficha__caratula">{CARATULA_HTML}</p>' in ficha, "entera, sin las marcas del Poder Judicial"
     assert ficha.index('class="iue"') < ficha.index("ficha__caratula") < ficha.index("ficha__juzgado")
 
 
 def test_la_caratula_no_va_en_el_titulo_ni_en_las_metas_y_la_pagina_no_se_indexa(montar, pj):
     r = _armar(montar).get("/v/tok")
     html = r.get_data(as_text=True)
-    assert CARATULA in html
+    assert CARATULA_HTML in html
     cabeza = html[:html.index("</head>")]
     assert "INVENTADO" not in cabeza, "el título, description, og:* y el JSON-LD arman la vista previa del enlace"
     for ld in re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.S):
@@ -69,7 +71,7 @@ def test_ninguna_pagina_sin_token_la_pide_ni_la_muestra(montar, pj, ruta):
 def test_dentro_del_piso_entre_lecturas_se_pide_una_sola_vez(montar, pj):
     cliente = _armar(montar)
     for _ in range(3):
-        assert CARATULA in cliente.get("/v/tok").get_data(as_text=True)
+        assert CARATULA_HTML in cliente.get("/v/tok").get_data(as_text=True)
     assert pj["consultas"] == 1, "tres aperturas seguidas son una consulta, no tres"
 
 

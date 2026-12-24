@@ -42,30 +42,21 @@ def test_ningun_texto_de_usuario_dice_todos_los_dias_sobre_la_cadencia():
     assert not malos, malos
 
 
-def test_la_pregunta_de_frecuencia_dice_de_lunes_a_viernes():
-    cadenas = list(_cadenas(textos.FAQ))
-    i = cadenas.index("¿Con qué frecuencia revisan si mi expediente se movió?")
-    respuesta = " ".join(cadenas[i + 1].split())
-    assert "varias veces al día, de lunes a viernes, y una vez el sábado a la mañana." in respuesta
-    assert politicas.HORA_CORRIDA_SABADO < 12 and politicas.SABADO == 5, "«el sábado a la mañana» sale de la constante (B606)"
-    assert "todos los días" not in respuesta
-
-
 # --- (2), (3) y (4): los puntos de la portada ---------------------------------------------------------
 
 def test_el_primer_punto_dice_monitoreo_automatico_y_no_constante():
     # B928: en llano («Miramos por vos»), sin «monitoreo»; y sigue sin prometer «constante».
     for puntos in (textos.PORTADA_PUNTOS, textos.PORTADA_PUNTOS_CON_CORREO):
-        assert puntos[0][1].startswith("Miramos por vos si se mueve tu expediente")
+        assert puntos[0][1].startswith("Te avisamos cuando se mueve tu expediente")
         assert "constante" not in puntos[0][1] and "onitoreo" not in puntos[0][1]
 
 
 def test_la_portada_no_atribuye_la_accesibilidad_a_agesic_y_no_afirma_que_se_cumple():
-    # B977: la frase pasó del punto «Multicanal y accesible» al paso 2 de «Cómo funciona».
-    for con_correo in (False, True):
-        frase = dict(textos.portada_pasos(con_correo))["Elegí por dónde"]
+    # B1356: la frase pasó del paso 2 de «Cómo funciona» al punto «Accesible» de «¿Por qué expe?».
+    for puntos in (textos.PORTADA_PUNTOS, textos.PORTADA_PUNTOS_CON_CORREO):
+        frase = dict(puntos)["Accesible"]
         assert "AGESIC" not in frase and "pide al Estado" not in frase
-        assert "se construye siguiendo pautas de accesibilidad (WCAG 2.2 nivel AA)." in frase
+        assert "se construye siguiendo las pautas de accesibilidad WCAG 2.2 nivel AA." in frase
         assert not re.search(r"cumple|cumplimos|certific", frase, re.I)
     assert not [n for n, t in _de_usuario() if "AGESIC pide" in t]
 
@@ -113,4 +104,4 @@ def test_el_fallo_del_alta_de_hoy_coincide_con_la_verificacion_de_la_direccion()
 # --- (6) una palabra por concepto -----------------------------------------------------------------------
 
 def test_el_listo_de_edictos_dice_vigilamos_en_las_dos_versiones():
-    assert textos.EDICTOS_WEB_LISTO_TITULO == "Listo, lo vigilamos" == textos.EDICTOS_WEB_LISTO_TITULO_RP
+    assert textos.EDICTOS_WEB_LISTO_TITULO == "Listo, lo buscamos" == textos.EDICTOS_WEB_LISTO_TITULO_RP

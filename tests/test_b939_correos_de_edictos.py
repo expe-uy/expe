@@ -42,8 +42,9 @@ def test_por_nombre_dice_que_hacer_despues_de_que_es_y_no_lleva_ficha(monkeypatc
     for kw in (dict(seguimiento_id=9, motivo="nuevo", publicaciones=[1]),          # 14
                dict(seguimiento_id=9, motivo="rastreo", publicaciones=[1133])):    # 15
         cuerpo, llamadas = _cuerpo(monkeypatch, **kw)
-        assert cuerpo.count(QUE_HACER) == 1, kw
-        assert cuerpo.index(textos.EDICTOS_CORREO_QUE_ES) < cuerpo.index(QUE_HACER) < cuerpo.index(textos.EDICTOS_CORREO_ENLACE)
+        qh = textos.EDICTOS_CORREO_SI_ES_PARA_VOS_NOMBRE   # 23/12/2026: no manda al juzgado sin decir cuál; manda al enlace
+        assert cuerpo.count(qh) == 1 and QUE_HACER not in cuerpo, kw
+        assert cuerpo.index(textos.EDICTOS_CORREO_QUE_ES) < cuerpo.index(qh) < cuerpo.index(textos.EDICTOS_CORREO_ENLACE)
         assert cuerpo.count(textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO) == 1, kw
         # R8: el aviso por nombre no pide la ficha de ningún expediente ni lleva juzgado ni número.
         assert llamadas == [] and "Calle Inventada" not in cuerpo and "1-12345/2025" not in cuerpo, kw

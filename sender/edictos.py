@@ -27,6 +27,7 @@ from datetime import datetime, timedelta
 
 import juzgados
 import marcado
+import metricas
 import politicas
 import textos
 from bot.repositorio import es_alias_automatico
@@ -81,11 +82,11 @@ def _con_alias(texto, alias, solo_busqueda=False):
 
 def con_boton_de_vigilar(botones, solo_busqueda):
     """Los botones del resultado de una búsqueda de una sola vez, con «Avisarme si aparece» abajo: es el mismo botón
-    de `/edictos` y manda `VIGILAR`, que ofrece vigilar el nombre ya buscado con su propia confirmación. Sin la marca de
-    una pregunta: no contesta ninguna, y tocarlo días después hace lo mismo que escribir /vigilar."""
+    de `/edictos` y manda `BUSCAR`, que ofrece vigilar el nombre ya buscado con su propia confirmación. Sin la marca de
+    una pregunta: no contesta ninguna, y tocarlo días después hace lo mismo que escribir /buscar."""
     if not solo_busqueda:
         return botones
-    return list(botones or []) + [[{"text": textos.BOTON_EDICTOS_CUAL_SEGUIR, "callback_data": "VIGILAR"}]]
+    return list(botones or []) + [[{"text": textos.BOTON_EDICTOS_CUAL_SEGUIR, "callback_data": "BUSCAR"}]]
 
 
 def _con_expediente(texto, expediente):
@@ -443,7 +444,8 @@ def armar_correo(aviso, texto, enlace, apagar, remitente, pie, baja=None, base_u
             cuerpo.append(textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO)
         cuerpo.append(textos.EDICTOS_CORREO_QUE_ES)
         # Después de qué es, qué hacer; en un expediente seguido, con la ficha del juzgado (`ficha_del_expediente`).
-        cuerpo.append(textos.EDICTOS_CORREO_SI_ES_PARA_VOS + (f"\n\n{ficha}" if ficha else ""))
+        cuerpo.append((textos.EDICTOS_CORREO_SI_ES_PARA_VOS_NOMBRE if por_nombre else textos.EDICTOS_CORREO_SI_ES_PARA_VOS)
+                      + (f"\n\n{ficha}" if ficha else ""))
         if not por_nombre:
             # El de un expediente seguido suma la Defensoría y el enlace a /ayuda-gratuita (el de un nombre, no).
             cuerpo.append(textos.DEFENSORIA_CORREO)
@@ -452,7 +454,7 @@ def armar_correo(aviso, texto, enlace, apagar, remitente, pie, baja=None, base_u
     solo = solo_busqueda and aviso.get("suscripcion_id") is None
     if solo and enlace and aviso["motivo"] == RASTREO:
         cuerpo.append(textos.EDICTOS_OTRO_PREGUNTA)
-        cuerpo.append(f"{textos.EDICTOS_OTRO_BOTON}:\n{enlace}/vigilar")
+        cuerpo.append(f"{textos.EDICTOS_OTRO_BOTON}:\n{enlace}/buscar-nombre")
     if erroneo:
         # «Edicto erróneo»: solo el de un nombre con las huellas de sus edictos guardadas.
         cuerpo.append(f"{textos.EDICTOS_ERRONEO_CORREO}\n{erroneo}")
@@ -577,6 +579,9 @@ def procesar(conn, transporte, aviso, base_url, repo=Repositorio,
         resultado = transporte_correo.enviar(mensaje)
     else:
         resultado = transporte.enviar((aviso["chat_id"], texto, botones))
+    if not resultado.ok and por_correo:
+        # El mismo contador que el aviso de movimiento (`envio.procesar`): un día con solo edictos y SES caído no puede quedar mudo.
+        metricas.contar(conn, datetime.now(politicas.TZ).date(), metricas.SES_FALLAS_API)
     if resultado.ok:
         repo.marcar_enviado(conn, aviso["id"], resultado.proveedor_id)
         return "enviado"

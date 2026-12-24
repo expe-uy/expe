@@ -150,7 +150,7 @@ def test_por_correo_lleva_el_pie_la_baja_y_un_asunto_sin_alias_ni_iue(base):
     mail = transporte.TransporteFalso()
     _correr(base, {"email": mail}, datetime(2099, 11, 2, 10, 5, tzinfo=TZ))
     msg = mail.enviados[0]
-    assert msg["To"] == "ana@ejemplo.invalid" and msg["Subject"] == "Audiencia mañana a las 10:00"  # B938
+    assert msg["To"] == "ana@ejemplo.invalid" and msg["Subject"] == "expe: Audiencia mañana a las 10:00"  # B938
     assert "mi juicio" not in msg["Subject"] and IUE not in msg["Subject"]
     assert "List-Unsubscribe" in msg
     cuerpo = msg.get_body(preferencelist=("plain",)).get_content()

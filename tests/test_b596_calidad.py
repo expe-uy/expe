@@ -177,6 +177,7 @@ def _correr_main_del_sender(monkeypatch, edictos=None, recordatorios=None):
         raise RuntimeError("falla de prueba")
     monkeypatch.setattr(envio.sender_edictos, "correr", _levanta if edictos else (lambda *a, **k: {}))
     monkeypatch.setattr(envio.sender_recordatorios, "correr", _levanta if recordatorios else (lambda *a, **k: {}))
+    monkeypatch.setattr(envio.sender_confirmar, "correr", lambda *a, **k: {})
     return envio.main()
 
 

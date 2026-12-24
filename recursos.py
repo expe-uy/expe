@@ -45,6 +45,7 @@ un dict de Python con comentarios no se compara.
 
 import json
 import pathlib
+import re
 from datetime import date, timedelta
 from urllib.parse import urlsplit
 
@@ -355,6 +356,45 @@ def para_la_pagina(recursos, hoy=None):
             "id": recurso.get("id"), "nombre": _texto(recurso.get("nombre")),
             "datos": datos, "sedes": sedes, "fuentes": _fuentes(recurso)})
     return [(clave, por_grupo[clave]) for clave, _ in GRUPOS if por_grupo[clave]]
+
+
+DEPARTAMENTOS = ("Montevideo", "Artigas", "Canelones", "Cerro Largo", "Colonia", "Durazno", "Flores", "Florida", "Lavalleja",
+                 "Maldonado", "Paysandú", "Río Negro", "Rivera", "Rocha", "Salto", "San José", "Soriano", "Tacuarembó", "Treinta y Tres")
+_EN_OTRO_DEPARTAMENTO = {"Las Piedras": "Canelones"}
+
+
+def departamentos_de(donde):
+    """Los departamentos donde atiende un recurso según su «Dónde atiende». Sin ninguno reconocible (o «todo el país»), sale en todos."""
+    if not donde or "todo el país" in donde:
+        return DEPARTAMENTOS
+    antes = donde.split("(")[0]
+    hallados = [d for d in DEPARTAMENTOS if d in antes]
+    hallados += [d for lugar, d in _EN_OTRO_DEPARTAMENTO.items() if lugar in antes and d not in hallados]
+    return tuple(hallados) or DEPARTAMENTOS
+
+
+def del_departamento(grupos, departamento):
+    """Lo de `para_la_pagina` que atiende en `departamento`, con «Qué hace» una sola vez por grupo cuando es el mismo en todos.
+    Devuelve `([(clave, que_hace, recursos)], fuentes)`; las fuentes van juntas y sin repetir."""
+    rotulo_donde, rotulo_que = dict(CAMPOS_PAGINA)["cobertura"], dict(CAMPOS_PAGINA)["servicio"]
+    salida, fuentes = [], {}
+    for clave, recursos in grupos:
+        propios = [r for r in recursos if departamento in departamentos_de(dict(r["datos"]).get(rotulo_donde, ""))]
+        if not propios:
+            continue
+        que = {dict(r["datos"]).get(rotulo_que) for r in propios}
+        comun = que.pop() if len(que) == 1 else None
+        filas = []
+        for r in propios:
+            datos = [(k, v) for k, v in r["datos"]
+                     if not (k == rotulo_que and comun)
+                     # El departamento ya se eligió: «Canelones (Pando)» no suma nada. Lo que dice algo más, queda.
+                     and not (k == rotulo_donde and (v == "todo el país" or re.fullmatch(r"(%s)( \([^;,@]*\))?" % "|".join(DEPARTAMENTOS), v)))]
+            filas.append(dict(r, datos=datos))
+            for sitio, url in r["fuentes"]:
+                fuentes.setdefault(sitio, url)   # un enlace por sitio: «gub.uy» ocho veces no dice nada
+        salida.append((clave, comun, filas))
+    return salida, list(fuentes.items())
 
 
 def copiado_el(ruta=None):

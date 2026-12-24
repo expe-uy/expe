@@ -13,11 +13,36 @@ import politicas
 from inactividad import repositorio as inactividad_repositorio
 
 
+# Un aviso corrido es el que se encoló un día ANTES de su `fecha_lote`: `worker.repositorio.encolar_envio`
+# lo pone en el lote del día siguiente cuando el aviso del día ya salió. Ningún otro camino encola un lote futuro
+# (todos usan la fecha de hoy en Montevideo), así que no hace falta una columna. Una sola definición para la barrera
+# de abajo, para `datos` y para la página del aviso.
+_TZ_SQL = "'" + str(politicas.TZ) + "'"
+
+
+def corrido_sql(tabla=""):
+    """La condición de «es un aviso corrido», con el prefijo de la tabla (`"e."`) donde la consulta hace join.
+
+    Solo un aviso de movimiento se corre (`encolar_envio`), y el motivo va en la condición para que ningún otro envío
+    con un lote adelante quede detrás de la barrera."""
+    return ("(" + tabla + "motivo = 'movimiento' and (" + tabla + "creado_at at time zone " + _TZ_SQL + ")::date < "
+            + tabla + "fecha_lote)")
+
+
+CORRIDO = corrido_sql()
+
 # Qué envíos están listos para salir. Una sola definición para `reclamar` y
 # para `hay_envios_esperando`: dos copias del mismo criterio divergen solas
 # y ahí la cola que se cuenta no sería la que se despacha.
-_LISTOS = """(estado = 'pendiente'
-          or (estado = 'reintentar' and proximo_intento_at <= now()))"""
+#
+# La barrera del aviso corrido: no sale antes de las `HORA_AVISO_CORRIDO` de su `fecha_lote` en Montevideo
+# (lo que llega a la noche se avisa a la mañana). Sin ella saldría en la próxima pasada del sender, que sería
+# un segundo aviso en el día. Los demás avisos no esperan.
+_LISTOS = ("""((estado = 'pendiente'
+          or (estado = 'reintentar' and proximo_intento_at <= now()))
+         and (not """ + CORRIDO + """
+              or now() >= (fecha_lote + make_interval(hours => """ + str(politicas.HORA_AVISO_CORRIDO) + """))
+                          at time zone """ + _TZ_SQL + """))""")
 
 
 def hay_envios_esperando(conn):
@@ -29,10 +54,16 @@ def hay_envios_esperando(conn):
 def reclamar(conn, limite=politicas.MAX_ENVIOS_POR_CORRIDA):
     """Toma envíos pendientes y los marca `enviando` en la misma transacción.
 
-    El `skip locked` deja correr dos senders en paralelo sin pisarse, y marcar
-    ANTES de llamar al proveedor es lo que evita el mail duplicado: si el
-    proceso muere entre "el proveedor aceptó" y "guardé el proveedor_id", la
-    fila queda en `enviando` y no vuelve a la cola sola.
+    El `skip locked` deja correr dos senders en paralelo sin pisarse. Marcar
+    ANTES de llamar al proveedor cubre un solo caso: si el proceso muere entre
+    "el proveedor aceptó" y "guardé el proveedor_id", el envío queda en
+    `enviando` y no vuelve a la cola sola (la ve el cuadre al día siguiente).
+
+    No evita todo duplicado. La regla es «al menos una vez»: un timeout
+    de lectura, en que el proveedor pudo haber aceptado y la respuesta no
+    llegó, se trata como una falla blanda y se reintenta, y la persona puede
+    recibir el mismo aviso dos veces. Un aviso repetido es mejor que uno que
+    no llega.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
@@ -89,11 +120,11 @@ def datos(conn, envio_id):
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """
-            select e.id, e.fecha_lote, e.motivo,
+            select e.id, e.fecha_lote, e.motivo, """ + corrido_sql("e.") + """ as corrido,
                    s.id as suscripcion_id, s.alias, s.nivel, s.optin_at,
                    x.id as expediente_id, x.iue, x.ultimo_mov_at, x.ultimo_chequeo_at, x.sede,
                    d.id as destino_id, d.tipo as destino_tipo,
-                   d.valor as destino_valor, d.ultimo_msg_at,
+                   d.valor as destino_valor, d.ultimo_msg_at, d.bloqueado_at,
                    s.usuario_id
               from envios e
               join suscripciones s on s.id = e.suscripcion_id
@@ -116,22 +147,50 @@ def movimientos_del_lote(conn, expediente_id, fecha_lote, tz, optin_at=None):
     Con `optin_at` (cuándo se suscribió ESTA persona) solo entra lo visto desde
     entonces: lo que ya vio en su alta no se le repite en el aviso del mismo día.
     """
+    return _movimientos(conn, expediente_id, fecha_lote, tz, optin_at, None, None)
+
+
+def movimientos_del_corrido(conn, expediente_id, fecha_lote, tz, optin_at, suscripcion_id, destino_id):
+    """Los de un aviso corrido: los del día del lote, más los del día
+    anterior vistos DESPUÉS del `enviado_at` del aviso de ese día, para esa suscripción y ese destino. Así no repite lo
+    que ya se avisó, salvo lo que cae en `politicas.MINUTOS_MARGEN_CORRIDO` antes de ese `enviado_at`: el margen tapa lo
+    visto mientras aquel aviso se mandaba, y lo repite si ya había entrado («al menos una vez»). Si el aviso del día anterior no llegó a `enviado`, no hay corte y del día anterior no entra nada.
+
+    La misma consulta que `movimientos_del_lote`, con la ventana de más: la usan el sender y la página del aviso, así
+    que los dos muestran lo mismo. Es una función aparte y no un parámetro para que los dobles de los tests de avisos,
+    que imitan la firma de `movimientos_del_lote`, no cambien.
+    """
+    return _movimientos(conn, expediente_id, fecha_lote, tz, optin_at, suscripcion_id, destino_id)
+
+
+def _movimientos(conn, expediente_id, fecha_lote, tz, optin_at, suscripcion_id, destino_id):
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """
             select fecha, tipo, decreto
               from movimientos
-             where expediente_id = %s
+             where expediente_id = %(exp)s
                and not historico
-               and (visto_at at time zone %s)::date = %s
-               and (%s::timestamptz is null or visto_at >= %s::timestamptz)
+               and ((visto_at at time zone %(tz)s)::date = %(lote)s
+                    or (%(sus)s::bigint is not null
+                        and (visto_at at time zone %(tz)s)::date = %(lote)s::date - 1
+                        and visto_at > (select max(enviado_at)
+                                          from envios
+                                         where suscripcion_id = %(sus)s
+                                           and destino_id = %(dest)s
+                                           and fecha_lote = %(lote)s::date - 1
+                                           and estado = 'enviado'
+                                           and motivo not in """ + politicas.MOTIVOS_EXENTOS_SQL + """)
+                                      - make_interval(mins => """ + str(politicas.MINUTOS_MARGEN_CORRIDO) + """)))
+               and (%(optin)s::timestamptz is null or visto_at >= %(optin)s::timestamptz)
              -- Dentro del día, por la posición: el `id` es el orden de
              -- inserción, que se equivoca el día que un día recibe
              -- movimientos en dos consultas. `nulls last` por las filas
              -- que no tienen posición.
              order by fecha, posicion nulls last, id desc
             """,
-            (expediente_id, tz, fecha_lote, optin_at, optin_at),
+            {"exp": expediente_id, "tz": tz, "lote": fecha_lote, "optin": optin_at,
+             "sus": suscripcion_id, "dest": destino_id},
         )
         return cur.fetchall()
 

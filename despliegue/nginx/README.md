@@ -28,6 +28,9 @@ propio**, con el formato enmascarado. De ahí salen dos cosas:
 
 ## La instalación
 
+`desplegar.sh` reinstala `expe-log.conf` cuando cambia (con `nginx -t` y vuelta al anterior si falla). Lo de abajo es para
+una máquina nueva.
+
     sudo cp expe-log.conf /etc/nginx/conf.d/
     sudo cp expe.conf /etc/nginx/sites-available/
     sudo ln -sf /etc/nginx/sites-available/expe.conf /etc/nginx/sites-enabled/

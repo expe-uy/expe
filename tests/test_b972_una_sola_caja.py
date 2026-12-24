@@ -48,7 +48,7 @@ def test_prendida_una_sola_caja_con_el_boton_adentro_y_sin_la_de_frases(montar, 
     # B989: el título «En lenguaje llano» sale con la respuesta, no arriba del botón.
     assert textos.EXPLICACION_BOTON_IA in caja and textos.LLANO_IA_TITULO not in caja
     assert 'name="numero" value="3031/2026"' in caja
-    assert html.index('class="resolucion"') < html.index(caja)
+    assert html.index(caja) < html.index('class="resolucion"')
     # La espera (B1223): la dice el propio botón, y la región `status` está vacía al cargar con su texto en el formulario.
     assert '<p class="solo-lector" role="status"></p>' in caja
     assert f'data-llano="{textos.LLANO_IA_ESPERANDO}"' in caja

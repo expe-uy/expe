@@ -1,0 +1,43 @@
+/* Las casillas de aviso de la audiencia se guardan al tocarlas: se manda esa sola (`solo`) a la ruta del formulario y la
+   respuesta se dice en la región `status`. Si no se pudo guardar, la casilla vuelve a como estaba y se dice.
+   Y el nombre del juzgado de la caja lleva a sus datos, que están plegados: se abren. */
+(function () {
+  "use strict";
+  document.addEventListener("change", function (evento) {
+    var casilla = evento.target;
+    var form = casilla.form;
+    // Sin nada guardado todavía, las casillas solo eligen: guarda el botón.
+    if (!form || !form.classList.contains("audiencia__avisos") || form.hasAttribute("data-sin-guardar")) { return; }
+    var estado = form.querySelector("[role=status]");
+    var cuerpo = new URLSearchParams();
+    cuerpo.append("solo", casilla.value);
+    if (casilla.checked) { cuerpo.append("antes", casilla.value); }
+    estado.textContent = "";
+    casilla.disabled = true;
+    function fallo() {
+      casilla.checked = !casilla.checked;
+      estado.textContent = form.getAttribute("data-fallo");
+    }
+    fetch(form.getAttribute("action"), { method: "POST", body: cuerpo, credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) { casilla.checked = !casilla.checked; }
+        estado.textContent = d.texto;
+      }, fallo)
+      .then(function () { casilla.disabled = false; });
+  });
+
+  function abrir(ancla) {
+    var nodo = ancla === "#juzgado-datos" ? document.getElementById("juzgado-datos") : null;
+    var plegado = nodo && nodo.closest("details");
+    if (plegado) { plegado.open = true; return; }
+    var mas = nodo && nodo.parentNode.querySelector("details.juzgado--mas");
+    if (mas) { mas.open = true; }
+  }
+  window.addEventListener("hashchange", function () { abrir(window.location.hash); });
+  document.addEventListener("click", function (evento) {
+    var enlace = evento.target.closest && evento.target.closest(".audiencia a[href$='#juzgado-datos']");
+    if (enlace) { abrir("#juzgado-datos"); }
+  });
+  abrir(window.location.hash);
+})();

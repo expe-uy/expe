@@ -83,7 +83,7 @@ def test_personal_suelto_no_entra_al_glosario():
 def test_la_regla_de_oraciones_cortas_va_en_el_prompt_nuevo():
     assert ("Oraciones cortas: cada una de 30 palabras o menos. Si una idea necesita más, partila en dos."
             in llano_ia.PROMPT)
-    assert llano_ia.VERSION_PROMPT.startswith("b959-13 ")
+    assert llano_ia.VERSION_PROMPT.startswith("b959-16 ")
 
 
 # --- (3) «¿Se entendió?» ------------------------------------------------------------------------------------------
@@ -98,8 +98,8 @@ def test_los_textos_son_los_que_aprobo_el_responsable():
 
 
 def test_la_clave_lleva_la_version_y_la_respuesta_y_nada_mas():
-    assert metricas.llano_entendio("si") == "llano_entendio:b959-13:si"
-    assert metricas.llano_entendio("no") == "llano_entendio:b959-13:no"
+    assert metricas.llano_entendio("si") == "llano_entendio:b959-16:si"
+    assert metricas.llano_entendio("no") == "llano_entendio:b959-16:no"
     for mala in ("", "tal vez", "SI", "si:otra", None):
         with pytest.raises(ValueError):
             metricas.llano_entendio(mala)
@@ -133,7 +133,7 @@ def test_responder_cuenta_una_vez_y_dice_gracias_igual(montar, con_modelo, monke
     r = cliente.post("/v/tok/entendio", data={"respuesta": respuesta})
     # B998: 204 sin cuerpo, el navegador no cambia de página; el mensaje lo pone `llano.js` en el mismo lugar.
     assert r.status_code == 204 and r.get_data() == b""
-    assert contadas == [(f"llano_entendio:b959-13:{respuesta}", 1)]
+    assert contadas == [(f"llano_entendio:b959-16:{respuesta}", 1)]
 
 
 def test_el_formulario_trae_el_mensaje_en_la_region_viva_y_el_script_es_propio(montar, con_modelo):
@@ -156,7 +156,7 @@ def test_responder_no_guarda_texto_resolucion_ni_expediente(montar, con_modelo, 
     contadas = []
     monkeypatch.setattr(metricas, "contar", lambda conn, fecha, clave, cuanto=1: contadas.append(clave))
     cliente.post("/v/tok/entendio", data={"respuesta": "si", "numero": "3031/2026", "texto": RESUMEN})
-    assert contadas == ["llano_entendio:b959-13:si"]
+    assert contadas == ["llano_entendio:b959-16:si"]
     assert not any(c in contadas[0] for c in ("3031", "2026", RESUMEN, "tok"))
 
 

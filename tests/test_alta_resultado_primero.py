@@ -68,13 +68,13 @@ def test_con_la_llave_el_formulario_pide_solo_el_numero_y_va_por_post(montar, ll
     assert 'action="/alta/buscar"' in cuerpo and 'method="post"' in cuerpo
     assert 'name="iue"' in cuerpo and 'name="email"' not in cuerpo
     # B653: sin el título «¿Qué expediente seguimos?»: la etiqueta del campo alcanza
-    assert "¿Qué expediente seguimos?" not in cuerpo and ">Número de expediente<" in cuerpo and ">Seguir este expediente<" in cuerpo
+    assert "¿Qué expediente seguimos?" not in cuerpo and ">Número de expediente<" in cuerpo and ">Buscar expediente<" in cuerpo
     # y el campo trampa y la hora siguen: la defensa contra programas ingenuos no se pierde
     assert 'name="sitio"' in cuerpo and 'name="desde"' in cuerpo
 
 
 def test_el_resultado_muestra_juzgado_y_ultimo_movimiento_sin_caratula_ni_fragmento(montar, llave):
-    """R1 SIN EXCEPCIONES: lo puede pedir cualquiera con un número. Ni la carátula, ni su fragmento, ni el texto de decretos (R2)."""
+    """Lo puede pedir cualquiera con un número: la carátula sale con los nombres tapados, nunca entera, y sin el texto de decretos (R2)."""
     cliente, repo, _, transp = montar(caratula=CARATULA)
     r = cliente.post("/alta/buscar", data=BUSCAR)
     assert r.status_code == 200
@@ -82,10 +82,13 @@ def test_el_resultado_muestra_juzgado_y_ultimo_movimiento_sin_caratula_ni_fragme
     assert repo.consultas == [IUE], "una sola consulta al PJ"
     assert "<h1>Encontramos el expediente</h1>" in cuerpo   # B653
     assert "<dt>Último movimiento</dt><dd>" in cuerpo and "<dt>Juzgado</dt>" in cuerpo and f"<dt>Número de expediente</dt><dd>{IUE}</dd>" in cuerpo
-    for prohibido in ("INVENTADA", "EJEMPLO, LUIS", "DAÑOS", "Inventada", CARATULA[:10]):
+    # para reconocerlo, los nombres tapados (dos letras) y el tipo de juicio si la carátula lo trae; nunca los nombres enteros.
+    partes, tipo = textos.caratula_tapada(CARATULA)
+    assert f"<dt>Carátula</dt><dd>{partes}</dd>" in cuerpo
+    for prohibido in ("INVENTADA", "EJEMPLO, LUIS", "Inventada", CARATULA[:10]):
         assert prohibido not in cuerpo
     # el paso siguiente: el correo, hacia el mismo POST /alta de siempre, con el número oculto
-    assert "¿Te avisamos cuando se mueva?" in cuerpo and ">Avisarme<" in cuerpo   # B653
+    assert textos.ALTA_LINEA_RP in cuerpo and ">Enviar<" in cuerpo
     assert 'action="/alta"' in cuerpo and f'name="iue" value="{IUE}"' in cuerpo and 'name="email"' in cuerpo
     assert transp.enviados == []
 
@@ -222,20 +225,20 @@ def test_B500_el_paso_1_no_dice_elegi_como_solo_con_la_llave_prendida(montar, mo
     monkeypatch.setattr(politicas, "BOT_PUBLICO", False)
     monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
     cliente, *_ = montar()
-    for ruta, con, sin in (("/alta", "Te avisamos cuando se mueva.", "Te avisamos cada vez que se mueva. ¿Por dónde querés los avisos?"),
+    for ruta, con, sin in (("/alta", "Te avisamos cada vez que se mueva el expediente en el Juzgado.", "Te avisamos cada vez que se mueva el expediente en el Juzgado. ¿Por dónde querés que te avisemos?"),
                            # B906 (24/11/2026): la línea de edictos dice buscar y avisar, con la ventana en palabras.
                            ("/edictos/alta", "Buscamos en los edictos del último año y te avisamos si tu nombre aparece en uno nuevo.",
-                            "Buscamos en los edictos del último año y te avisamos si tu nombre aparece en uno nuevo. ¿Por dónde querés los avisos?")):
+                            "Buscamos en los edictos del último año y te avisamos si tu nombre aparece en uno nuevo. ¿Por dónde querés que te avisemos?")):
         apagada = _plano(cliente.get(ruta).get_data(as_text=True))
         assert _plano(sin) in apagada
         monkeypatch.setattr(politicas, "ALTA_RESULTADO_PRIMERO", True)
         prendida = _plano(cliente.get(ruta).get_data(as_text=True))
-        assert _plano(con) in prendida and "por dónde querés los avisos" not in prendida
+        assert _plano(con) in prendida and "por dónde querés que te avisemos" not in prendida
         monkeypatch.setattr(politicas, "ALTA_RESULTADO_PRIMERO", False)
 
 
 def test_B500_la_ayuda_del_iue_dice_pedirlo_y_ningun_texto_dice_pedilo_en_el_juzgado():
-    assert "te lo da tu abogado o el juzgado" in textos.ALTA_AYUDA_IUE   # B653: el texto del responsable
+    assert "pedíselo a tu abogado o en el juzgado" in textos.ALTA_AYUDA_IUE   # B653: el texto del responsable
     import pathlib
     assert "pedilo en el juzgado" not in pathlib.Path(textos.__file__).read_text(encoding="utf-8")
 
@@ -252,7 +255,8 @@ def test_B508_la_linea_dice_elegi_como_solo_cuando_la_pagina_pregunta_por_el_med
     cliente, *_ = montar()
     for ruta in ("/alta", "/edictos/alta"):
         plano = _plano(cliente.get(ruta).get_data(as_text=True))
-        assert ("por dónde querés los avisos" in plano) is con_invitacion, (ruta, correo, bot)
+        # /alta va directo al número: la pregunta del canal solo queda en edictos.
+        assert ("por dónde querés que te avisemos" in plano) is (con_invitacion and ruta == "/edictos/alta"), (ruta, correo, bot)
 
 
 def test_B509_la_busqueda_no_cuenta_en_el_tope_de_diez_por_hora_del_alta(montar, llave, monkeypatch):
@@ -318,3 +322,16 @@ def test_B563_mirar_no_escribe_nada_y_gastar_si():
     assert not [1 for sql, _ in conn.ejecutado if "insert" in sql]
     topes.gastar_consulta_sin_cuenta(conn, "h", topes.EXPEDIENTE, ahora)
     assert len([1 for sql, _ in conn.ejecutado if "insert into topes_por_hora" in sql]) == 2
+
+
+def test_la_caratula_tapada_deja_dos_letras_de_cada_nombre_y_el_tipo_de_juicio():
+    """para reconocer el expediente antes de dar el correo, sin mostrar quiénes son."""
+    partes, tipo = textos.caratula_tapada("PÉREZ, ANA C/ HORNERO S.A. - DIVORCIO POR SOLA VOLUNTAD")
+    assert partes == "PÉ···, AN··· contra HO··· S.A." and tipo == "DIVORCIO POR SOLA VOLUNTAD"
+    assert "ÉREZ" not in partes and "NA" not in partes.split()[1]
+    partes, tipo = textos.caratula_tapada("PÉREZ, ANA C/ HORNERO S.A. Daños y perjuicios.")
+    assert tipo == "" and partes.startswith("PÉ···, AN··· contra HO··· S.A."), "sin « - » no se inventa el tipo"
+    assert textos.caratula_tapada("") == ("", "")
+    # «C/» y «c/» salen como «contra»
+    assert textos.caratula_tapada("PÉREZ, ANA C/ SOSA, LUIS")[0] == "PÉ···, AN··· contra SO···, LU···"
+    assert textos.caratula_tapada("PÉREZ, ANA c/ SOSA, LUIS")[0] == "PÉ···, AN··· contra SO···, LU···"

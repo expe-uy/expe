@@ -23,21 +23,20 @@
      nuevo del mismo expediente. #}
   <p>{{ textos.ALTA_CONFIRMAR_DESTINO.format(email=email) }}</p>
   <div class="acciones">
-    <form method="post" action="{{ accion }}">
+    <form method="post" action="{{ accion }}"{% if accion == "/alta" %} data-prueba-de-trabajo{% endif %}>
       {% if ocultos %}
         <input type="hidden" name="email" value="{{ email }}">
         <input type="hidden" name="iue" value="{{ iue }}">
+        <input type="hidden" name="desde" value="{{ desde }}">
         {% if token_previo %}
           <input type="hidden" name="token_previo" value="{{ token_previo }}">
         {% endif %}
       {% endif %}
+      {% if accion == "/alta" %}{% include "_prueba_envio.html" %}{% endif %}
       <button type="submit" class="boton-accion">{{ boton or textos.ALTA_CONFIRMAR_BOTON }}</button>
     </form>
+    {% if accion == "/alta" %}<script src="{{ estatico('prueba_de_trabajo.js') }}" defer></script>{% endif %}
   </div>
-  {# Solo cuando es cierto: en el paso 3 el mail ya está verificado, y decir
-     "al confirmar te mandamos un mail" sería prometer uno que no sale. #}
-  {% if despues %}<p class="tenue">{{ despues }}</p>{% endif %}
-
   {# Sin salida, quien tipeó mal el número queda encerrado en la
      confirmación de un expediente que no es el suyo. #}
   {% include "_volver.html" %}

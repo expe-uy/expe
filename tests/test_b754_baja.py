@@ -63,8 +63,7 @@ def test_telegram_pide_las_audiencias_de_hoy_en_adelante(monkeypatch):
 
 
 def test_no_afirma_las_notificaciones_ni_los_plazos():
-    for texto in (textos.BORRAR_CUERPO, textos.BOT_BORRAR_CONFIRMAR, textos.BORRAR_AUDIENCIAS_PIE,
-                  textos.BORRAR_EXPEDIENTES_POR_QUE):
+    for texto in (textos.BORRAR_CUERPO, textos.BOT_BORRAR_CONFIRMAR, textos.BORRAR_AUDIENCIAS_PIE):
         bajo = texto.lower()
         assert "notifica" not in bajo and "plazo" not in bajo
 
@@ -83,22 +82,18 @@ def _pagina(base, monkeypatch, con_audiencia):
     return alias, r.get_data(as_text=True), usuario
 
 
-def test_la_pagina_lista_cada_expediente_con_su_numero_antes_del_boton(base, monkeypatch):
+def test_la_pagina_es_el_titulo_una_frase_y_los_dos_botones(base, monkeypatch):
     alias, pagina, usuario = _pagina(base, monkeypatch, con_audiencia=False)
     plano = _plano(pagina)
-    assert (JUICIO + " Antes de borrar, anotá el número de tus expedientes Con ese número y tu "
-            "cédula podés preguntar en el juzgado cómo sigue tu juicio. Después de borrar no te lo podemos mostrar. "
-            f"«{alias}»: {IUE} {DERECHOS} Sí, borrá todo") in plano
-    assert f"<li>«{html.escape(alias, quote=False)}»: {IUE}</li>" in pagina.replace("&#34;", '"')
-    # Abrir no borra: la lista es lo que se muestra, no lo que se ejecuta.
+    assert f"{textos.BORRAR_TITULO} {textos.BORRAR_CUERPO} {textos.BORRAR_BOTON} {textos.BORRAR_NO}" in plano
+    assert IUE not in plano and "Tus derechos" not in plano and "No se puede deshacer" not in plano
+    # Abrir no borra: la página solo se muestra, no se ejecuta.
     assert base.execute("select count(*) from usuarios where id = %s", (usuario,)).fetchone()[0] == 1
 
 
-def test_la_pagina_lista_las_audiencias_que_vienen(base, monkeypatch):
-    alias, pagina, _ = _pagina(base, monkeypatch, con_audiencia=True)
-    plano = _plano(pagina)
-    assert (f"«{alias}»: {IUE} Las audiencias que tenemos registradas {alias} ({IUE}): martes 1 de diciembre de 2099 a las "
-            f"10:30 (según la resolución del 01/10/2099) {PIE} {DERECHOS} Sí, borrá todo") in plano
+def test_la_pagina_no_lista_audiencias_aunque_haya(base, monkeypatch):
+    _, pagina, _ = _pagina(base, monkeypatch, con_audiencia=True)
+    assert "audiencias que tenemos" not in _plano(pagina)
 
 
 def test_la_pagina_sin_audiencias_no_lleva_su_titulo(base, monkeypatch):

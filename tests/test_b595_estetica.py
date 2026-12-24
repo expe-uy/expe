@@ -24,7 +24,7 @@ def test_el_404_y_el_405_son_paginas_de_expe_y_no_las_de_flask(app):
         h = r.get_data(as_text=True)
         assert r.status_code in (404, 405)
         assert 'lang="es"' in h and "Not Found" not in h and "Method Not Allowed" not in h, "ni en inglés ni la de la librería"
-        assert textos.LINK_INVALIDO_TITULO in h and "Volver al inicio" in h and 'class="marca"' in h, "con la marca, el título de siempre y una salida"
+        assert textos.NO_ENCONTRADA_TITULO in h and textos.NO_ENCONTRADA_INICIO in h and 'class="marca"' in h, "con la marca, su título y una salida"
         assert "esta-ruta-no-existe" not in h, "la dirección que falló no se repite"
 
 
@@ -90,7 +90,8 @@ def test_B614_los_controles_de_la_audiencia_llevan_la_base_del_sitio_y_no_la_del
     assert 'input[type="checkbox"] { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; accent-color: var(--acento); }' in css
     assert ".audiencia form > button { margin-top: var(--e-3); }" in css
     audiencia = (pathlib.Path(__file__).resolve().parents[1] / "web/plantillas/_audiencia.html").read_text(encoding="utf-8")
-    assert 'class="boton-accion secundario"' in audiencia and 'type="submit" class="boton-accion">' not in audiencia
+    # con las casillas tildadas y nada guardado, el botón de guardar va lleno y a la vista.
+    assert 'class="boton-accion secundario"' in audiencia and audiencia.count('type="submit" class="boton-accion">') == 1
 
 
 def test_B614_las_tarjetas_del_alta_son_parejas_y_no_dejan_relleno_de_mas():
@@ -123,7 +124,7 @@ def test_B614_la_fecha_de_la_publicacion_del_edicto_va_en_peso_medio():
 
 
 def test_B596_las_reglas_de_estetica_de_gravedad_baja_estan_y_el_hover_solo_va_con_puntero():
-    """B596: interlineado de las preguntas, el dorado que no queda pegado en el teléfono, la espera alineada, la flecha de «Correo» abierta y la hoja de escritorio con aire arriba."""
+    """B596: interlineado de las preguntas, el dorado que no queda pegado en el teléfono, la espera alineada, la flecha de «Correo» abierta."""
     css = _fin_del_css()
     assert "--alto-pregunta: 1.35;" in css and re.search(r"\.faq h3 \{[^}]*line-height: var\(--alto-pregunta\);", css, re.S)
     assert "@media (hover: hover) { details.faq > summary:hover h3 { color: var(--acento); } }" in css
@@ -131,5 +132,3 @@ def test_B596_las_reglas_de_estetica_de_gravedad_baja_estan_y_el_hover_solo_va_c
     assert ".cargando:not([hidden]) { display: flex; align-items: baseline; }" in css and ".cargando .puntos { flex: none; }" in css
     # B653: la flecha de «Correo» se fue (la tarjeta elige, no despliega), y con ella su regla
     assert ".medio-correo[open]" not in css
-    hoja = css[css.index("@media (min-width: 72rem) {"):][:700]
-    assert "margin-block: var(--e-8)" in hoja and "body:not(.portada)" in hoja

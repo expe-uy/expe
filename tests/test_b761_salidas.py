@@ -13,6 +13,7 @@ import re
 import pytest
 
 import politicas
+import textos
 from bot import repositorio as bot_repo
 from sender import transporte
 from tests.test_alta import IUE, montar  # noqa: F401  (fixture)
@@ -21,8 +22,6 @@ from tests.test_cuenta import _cuenta, _vence, cliente  # noqa: F401  (fixture)
 from tests.test_integracion import DSN, base  # noqa: F401  (fixture)
 from web import app as mod_app
 
-NO_LLEGA = "¿No te llegó? Fijate en la carpeta de spam. Si la dirección está mal escrita:"
-OTRA = "Empezar de nuevo con otra dirección"
 
 
 def _plano(t):
@@ -35,30 +34,24 @@ def llave(monkeypatch):
     monkeypatch.setattr(politicas, "ALTA_RESULTADO_PRIMERO", True)
 
 
+def _es_la_pantalla_de_enviado(html):
+    assert _plano(textos.ALTA_PEDIDA_TITULO) in html and all(_plano(p) in html for p in textos.ALTA_PEDIDA.split("\n\n"))
+    assert 'action="/alta/reenviar"' in html and textos.ALTA_REENVIAR_BOTON in html
+    assert "Volver al inicio" not in html and "horas" not in html.lower()
+
+
 def test_revisa_tu_correo_del_expediente_dice_que_hacer_si_no_llega(montar, llave):
     cliente_web, *_ = montar()
     r = cliente_web.post("/alta", data={"iue": IUE, "email": "a@ej.uy", "desde": "0"})
-    html = _plano(r.get_data(as_text=True))
-    assert r.status_code == 200 and "a@ej.uy" in html
-    assert NO_LLEGA in html and f'<a href="/alta">{OTRA}</a>' in html
-    assert "horas" not in html.lower(), "B700: la pantalla no habla de horas"
-    assert "reenvi" not in html.lower(), "no ofrece reenviar: el pendiente bloquea la misma dirección"
+    assert r.status_code == 200
+    _es_la_pantalla_de_enviado(_plano(r.get_data(as_text=True)))
 
 
-def test_revisa_tu_correo_de_edictos_vuelve_al_alta_de_edictos(montar, puerta):  # noqa: F811
+def test_revisa_tu_correo_de_edictos_es_la_misma_pantalla(montar, puerta):  # noqa: F811
     cliente_web, *_ = montar()
     r = cliente_web.post("/edictos/alta", data={**_buscar(), "email": "a@ej.uy"})
-    html = _plano(r.get_data(as_text=True))
     assert r.status_code == 200
-    assert NO_LLEGA in html and f'<a href="/edictos/alta">{OTRA}</a>' in html
-
-
-def test_sin_resultado_primero_la_linea_no_se_repite(montar, monkeypatch):
-    """Con la llave apagada el texto largo ya trae el spam y la dirección mal escrita: la línea chica no sale."""
-    monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
-    cliente_web, *_ = montar()
-    html = _plano(cliente_web.post("/alta", data={"iue": IUE, "email": "a@ej.uy", "desde": "0"}).get_data(as_text=True))
-    assert "mal escrita" in html and NO_LLEGA not in html
+    _es_la_pantalla_de_enviado(_plano(r.get_data(as_text=True)))
 
 
 def _cuenta_vacia(conn):
@@ -86,7 +79,7 @@ def test_con_la_puerta_cerrada_la_cuenta_vacia_no_ofrece_una_ruta_que_redirige(c
 
 # --- El enlace de cuenta vencido (decidido en la bandeja el 25/11/2026, A) ---------------------------------------------
 
-BOTON = "Mandame un enlace nuevo"
+BOTON = "Enviame un enlace nuevo"
 TELEGRAM = "Si usás Telegram, escribile /expedientes al bot."
 
 
@@ -128,7 +121,7 @@ def test_el_boton_manda_el_enlace_solo_a_la_direccion_de_esa_cuenta_y_abre(web):
     _cuenta(conn, "999-99998/2099", "el de B", "b@ejemplo.uy")
     token = _vencida(conn, a)
     r = http.post(f"/m/{token}/nuevo", data={"email": "b@ejemplo.uy"})
-    assert r.status_code == 200 and "Listo, te lo mandamos" in r.get_data(as_text=True)
+    assert r.status_code == 200 and "Listo, te lo enviamos" in r.get_data(as_text=True)
     assert [m["To"] for m in transp.enviados] == ["a@ejemplo.uy"], "solo la dirección verificada de la cuenta del token"
     cuerpo = transp.enviados[0].get_body(preferencelist=("plain",)).get_content()
     nuevo = re.search(r"https://ej\.uy/m/([\w-]+)", cuerpo).group(1)
@@ -153,7 +146,7 @@ def test_repetido_no_pasa_de_tres_por_dia(web):
     token = _vencida(conn, uid)
     respuestas = [http.post(f"/m/{token}/nuevo") for _ in range(4)]
     assert [r.status_code for r in respuestas] == [200, 200, 200, 429]
-    assert "Ya te mandamos varios enlaces hoy" in respuestas[-1].get_data(as_text=True)
+    assert "Ya te enviamos varios enlaces hoy" in respuestas[-1].get_data(as_text=True)
     assert len(transp.enviados) == 3 and _renovaciones(conn) == 3
 
 

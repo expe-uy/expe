@@ -231,6 +231,15 @@ def correos():
             sumar("Recordatorio de una audiencia", "—", [], f"no se pudo armar: {type(e).__name__}: {e}")
         finally:
             mp.undo()
+
+        # --- La pregunta anual de un nombre vigilado: se arma con las funciones de `sender/confirmar_nombres` (elegir a quién necesita una base).
+        from sender import confirmar_nombres
+        for preguntas, cual in ((0, "la primera"), (1, "el último aviso"), (2, "se dejó de vigilar")):
+            enlace = f"{BASE_PRODUCCION}/ev/preguntainventada" if preguntas < 2 else ""
+            asunto, texto = confirmar_nombres._mensaje(preguntas, "mi abuela", enlace, datetime(2026, 11, 3, 12, 0, tzinfo=politicas.TZ))
+            confirmar_nombres._mandar({"tipo": "email", "chat_id": "ana@ejemplo.invalid"}, asunto, texto, enlace,
+                                      {"email": transporte.TransporteFalso()}, REMITENTE_PRODUCCION)
+            sumar("La pregunta anual de un nombre", cual, cap.tomar())
     return salida
 
 
@@ -249,7 +258,7 @@ def _servir_logo(ctx):
     ctx.route(lambda url: not url.startswith(f"{BASE_PRODUCCION}/static/"), lambda ruta: ruta.abort())
 
 
-def _imagenes_correos(navegador, destino, filas):
+def _imagenes_correos(navegador, destino, filas, anchos=(ANCHO_CORREO,)):
     hechas = []
     for n, (nombre, estado, msg, motivo) in enumerate(filas, 1):
         if msg is None:
@@ -257,15 +266,15 @@ def _imagenes_correos(navegador, destino, filas):
             continue
         html = _html_de(msg)
         archivos = []
-        for tema in ("light", "dark"):
-            ctx = navegador.new_context(viewport={"width": ANCHO_CORREO, "height": 900}, color_scheme=tema)
+        for ancho, tema in ((a, t) for a in anchos for t in ("light", "dark")):
+            ctx = navegador.new_context(viewport={"width": ancho, "height": 900}, color_scheme=tema)
             _servir_logo(ctx)
             pag = ctx.new_page()
             pag.set_content(html)
             # El logo tiene que haber cargado: si no, la imagen muestra un correo roto que en producción no existe.
             if "correo-logo.png" in html and not pag.evaluate("[...document.images].every(i => i.complete && i.naturalWidth > 0)"):
                 raise RuntimeError(f"el logo no cargó en el correo {n} ({nombre}, {estado})")
-            archivo = f"correo-{n:02d}-{_slug(nombre)}-{_slug(estado)}-{ANCHO_CORREO}-{'claro' if tema == 'light' else 'oscuro'}.jpg"
+            archivo = f"correo-{n:02d}-{_slug(nombre)}-{_slug(estado)}-{ancho}-{'claro' if tema == 'light' else 'oscuro'}.jpg"
             pag.screenshot(path=str(destino / archivo), full_page=True, type="jpeg", quality=CALIDAD)
             archivos.append(archivo)
             ctx.close()
@@ -359,6 +368,36 @@ def main(destino):
     print(f"{destino}/indice.md: {len(dibujados)} correos dibujados, {len(sin)} sin dibujar, {len(pantallas)} pantallas")
 
 
+def main_correos(destino, anchos):
+    """Solo los correos, a los anchos pedidos (375 y 600 px, un teléfono chico y el ancho máximo de la plantilla), en claro y oscuro."""
+    from playwright.sync_api import sync_playwright
+    destino = Path(destino)
+    destino.mkdir(parents=True, exist_ok=True)
+    filas = correos()
+    with sync_playwright() as pw:
+        navegador = pw.chromium.launch()
+        hechos = _imagenes_correos(navegador, destino, filas, anchos)
+        navegador.close()
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=RAIZ, capture_output=True, text=True).stdout.strip()
+    columnas = [f"{a} {t}" for a in anchos for t in ("claro", "oscuro")]
+    L = [f"# Los correos a {' y '.join(map(str, anchos))} px, claro y oscuro ({date.today():%d/%m/%Y}, commit `{commit}`)", "",
+         f"Generado con `.venv/bin/python scripts/galeria.py --correos={','.join(map(str, anchos))} <carpeta>`. Los mismos correos que la galería "
+         "(salen de los productores reales), datos inventados enteros (R5). Chrome sin red: el logo sale de `web/static/`.", "",
+         "**Lo que NO muestra:** cómo lo dibuja un cliente de correo real (Gmail, Outlook, Apple Mail); eso es el envío real.", "",
+         "| n | correo | estado | asunto | " + " | ".join(columnas) + " |", "|---|---|---|---|" + "---|" * len(columnas)]
+    for n, (nombre, estado, archivos, extra) in enumerate(hechos, 1):
+        if archivos:
+            L.append(f"| {n} | {nombre} | {estado} | {extra} | " + " | ".join(f"[{a}]({a})" for a in archivos) + " |")
+        else:
+            L.append(f"| {n} | {nombre} | {estado} | SIN DIBUJAR: {extra} |" + " — |" * len(columnas))
+    (destino / "indice.md").write_text("\n".join(L) + "\n", encoding="utf-8")
+    print(f"{destino}/indice.md: {sum(1 for h in hechos if h[2])} correos dibujados, {sum(1 for h in hechos if not h[2])} sin dibujar")
+
+
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    main(args[0] if args else f"informes/galeria-{date.today():%Y%m%d}")
+    solo_correos = [a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--correos=")]
+    if solo_correos:
+        main_correos(args[0] if args else f"informes/correos-{date.today():%Y%m%d}", tuple(int(x) for x in solo_correos[0].split(",")))
+    else:
+        main(args[0] if args else f"informes/galeria-{date.today():%Y%m%d}")

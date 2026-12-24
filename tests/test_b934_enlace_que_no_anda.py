@@ -4,7 +4,7 @@ y qué hacer.
 - `/borrar/<token>` que no existe tiene su texto: si lo usó para borrar, ya está borrado; si no, por dónde pedirlo.
 - `/v` y `/m` que no existen no dicen «abrilo de nuevo desde el mensaje» (lo acaba de abrir de ahí) ni «si diste de
   baja ese expediente», que era falso: la baja deja el token vivo. Dicen las causas reales y dónde está lo de hoy.
-- `/e` que no existe, sin «vigilar».
+- `/e` que no existe, sin «buscar».
 - El alta usada o vencida dice cómo saber si quedó hecha: el asunto de la bienvenida.
 - La 404 lleva debajo del título las dos formas de empezar, con las llaves de la portada.
 Los valores se escriben acá y no se leen de `textos` (14.3), salvo los que vienen de otra constante a propósito.
@@ -43,8 +43,8 @@ def test_el_generico_dice_las_causas_reales_y_donde_esta_lo_de_hoy():
     assert "Abrilo de nuevo desde el mensaje" not in t, "lo acaba de abrir de ahí"
     assert "baja" not in t, "dar de baja no invalida el enlace: decirlo es falso"
     assert "aviso viejo" not in t, "un aviso viejo da la página de vencido, no esta"
-    assert "cortada" in t and "borrado tus datos" in t
-    assert "el último aviso que te mandamos" in t and "/expedientes" in t
+    assert "cortada" in t and "borraste tus datos" in t
+    assert "el último aviso que te enviamos" in t and "/expedientes" in t
 
 
 def test_el_comando_que_nombra_existe_en_el_menu_del_bot():
@@ -103,13 +103,7 @@ def test_la_404_ofrece_empezar_con_las_llaves_de_la_portada(monkeypatch, bot, co
     monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", correo)
     monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", edictos)
     html = _app().get("/esta-ruta-no-existe").get_data(as_text=True)
-    hay = 'class="salidas-404"' in html
-    assert hay == bool(esperadas)
-    if hay:
-        linea = html[html.index('class="salidas-404"'):]
-        linea = linea[:linea.index("</p>")]
-        assert "Si querías empezar, podés hacerlo desde acá:" in linea
-        assert [h for h in ("/alta", "/edictos/alta") if f'href="{h}"' in linea] == esperadas
-        assert ">Seguir un expediente</a>" in linea
-        # Debajo del título, antes de la salida de siempre.
-        assert html.index("<h1>") < html.index('class="salidas-404"') < html.index('class="volver"')
+    linea = html[html.index('class="no-encontrada__salidas"'):]
+    linea = linea[:linea.index("</ul>")]
+    assert [h for h in ("/alta", "/edictos/alta") if f'href="{h}"' in linea] == esperadas
+    assert 'href="/"' in linea, "siempre se puede ir al inicio"

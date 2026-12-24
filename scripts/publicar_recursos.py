@@ -141,12 +141,16 @@ def defensorias(extraccion, fichas):
     return salida, apareadas
 
 
+SERVICIO_DEFENSORIA = "asesoramiento y representación en juicio"
+SERVICIO_MEDIACION = "mediación, información, asesoramiento y derivación"
+
+
 def _recurso(ident, nombre, lugar, localidad, direccion, telefono, correos,
-             personas, fuente):
+             personas, fuente, servicio=SERVICIO_DEFENSORIA):
     """Un recurso con los campos que `recursos.CAMPOS` reparte entre los dos
     bloques: lo de contacto se cae junto y las personas por su lado."""
     r = {"id": ident, "nombre": nombre, "tipo": "estatal",
-         "servicio": "asesoramiento y representación en juicio",
+         "servicio": servicio,
          "cobertura": lugar, "fuente_url": fuente}
     if localidad and _norm(localidad) != _norm(lugar):
         r["cobertura"] = f"{lugar} ({localidad})"
@@ -173,7 +177,8 @@ def centros_de_mediacion(fichas):
                      localidad=f.get("localidad"), direccion=f.get("direccion"),
                      telefono=f.get("telefono"),
                      correos=_de_oficina(f.get("correo_electronico")),
-                     personas=[], fuente=FUENTE_GUIA)
+                     personas=[], fuente=FUENTE_GUIA,
+                     servicio=SERVICIO_MEDIACION)
             for f in fichas]
 
 

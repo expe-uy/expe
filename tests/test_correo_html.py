@@ -61,6 +61,7 @@ def sin_viñetas(texto):
 def comparable_texto(plano):
     """B642: el TEXTO PLANO sin lo que la HTML cambia a propósito: la frase corta que antecede a un enlace (se vuelve el texto del botón o del enlace), los enlaces secundarios y
     el «Ver la resolución: https://…» en un renglón, y las direcciones (que en la HTML siguen a la vista, pero con su línea de respaldo)."""
+    import textos
     lineas, salida = plano.splitlines(), []
     for i, l in enumerate(lineas):
         siguiente = lineas[i + 1].strip() if i + 1 < len(lineas) else ""
@@ -71,7 +72,7 @@ def comparable_texto(plano):
         if re.fullmatch(r"https?://\S*/(m|b)/\S+|https?://\S+/apagar", l.strip()):
             continue
         salida.append(l)
-    return sin_viñetas(re.sub(r"https?://\S+", "", "\n".join(salida)).replace("Muchas gracias,\nexpe\nexpe.com.uy", ""))
+    return sin_viñetas(re.sub(r"https?://\S+", "", "\n".join(salida)).replace(textos.FIRMA_CORREO, "").replace("Muchas gracias,\nexpe\nexpe.com.uy", ""))
 
 
 def comparable_html(html):
@@ -261,9 +262,10 @@ def test_B394_el_resumen_diario_conserva_las_columnas():
 
 
 def test_B394_la_marca_es_aria_hidden_y_es_la_unica_cosa_visible_fuera_del_texto():
+    import textos
     html = _html_de("Hola, esto es todo.")
     assert html.count('aria-hidden="true"') == 1 and 'class="x-marca x-texto" aria-hidden="true"' in html
-    assert visible(html) == "Hola, esto es todo. Muchas gracias, expe expe.com.uy"   # B651: la firma, siempre
+    assert visible(html) == f"Hola, esto es todo. Muchas gracias, expe expe.com.uy"   # B651: la firma, siempre
 
 
 def test_B394_ningun_correo_pasa_de_los_600_px():
@@ -350,12 +352,12 @@ def correos_de_la_galeria():
 def test_B617_las_seis_invitaciones_son_un_renglon_corto_terminado_en_dos_puntos_justo_antes_del_enlace():
     import textos
     from sender import html_correo
-    cuerpos = (textos.CUERPO_VERIFICACION, textos.CUERPO_VERIFICACION_EDICTOS, textos.CUERPO_VERIFICACION_RP, textos.CUERPO_VERIFICACION_EDICTOS_RP,
+    cuerpos = (textos.CUERPO_VERIFICACION_EDICTOS, textos.CUERPO_VERIFICACION_EDICTOS_RP,
                textos.CUERPO_RENOVACION, textos.CUERPO_BORRAR)
     for c in cuerpos:
         lineas = c.split("{link}")[0].rstrip("\n").split("\n")
         previa = lineas[-1]
-        assert previa.rstrip().endswith(":") and len(previa.strip()) < html_correo.LARGO_DE_CORTE, previa
+        assert previa.rstrip().endswith(":") and (len(previa.strip()) < html_correo.LARGO_DE_CORTE or "/verificar" not in previa and previa.startswith("Para empezar a recibir")), previa
 
 
 # --- B941: el logo sale del origen de expe, nunca del primer enlace si ese es de afuera ---------------------------------
@@ -377,3 +379,22 @@ def test_el_logo_no_sale_del_mapa_del_juzgado_que_va_antes_del_boton():
 def test_sin_boton_el_logo_sale_del_ultimo_enlace_que_es_el_del_pie():
     texto = f"Juzgado Letrado de Ejemplo\nVer en el mapa: {MAPA}\n\nTus expedientes: https://ej.uy/m/tokcuenta"
     assert _origen_del_logo(html_correo.a_html(texto, "A")) == [("https://ej.uy", "https://ej.uy")]
+
+
+def test_el_enlace_para_entrar_dice_entrar_a_expe_y_no_tus_expedientes():
+    """quien solo busca edictos también recibe este enlace; no es «Tus expedientes»."""
+    import textos
+    html = html_correo.a_html(textos.CUERPO_VERIFICACION_YA_TENES_CUENTA.format(link="https://ej.uy/m/abc"), "Entrar")
+    assert ">Entrar a expe</a>" in html and ">Tus expedientes</a>" not in html
+    # En el pie de un aviso sigue siendo «Tus expedientes».
+    assert ">Tus expedientes</a>" in html_correo.a_html("Hola.\n\nhttps://ej.uy/m/abc", "A")
+
+
+def test_el_correo_de_entrar_muestra_la_direccion_completa_y_clickeable_sin_boton():
+    """el enlace de acceso va como dirección completa a la vista y con enlace, no como botón."""
+    import textos
+    url = "https://ej.uy/m/abcdefghijklmnopqrstuvwxyz0123456789"
+    html = html_correo.a_html(textos.CUERPO_ENTRAR.format(link=url), textos.ASUNTO_ENTRAR)
+    assert f'href="{url}"' in html and f">{url}</a>" in html
+    assert 'class="x-boton-a"' not in html.split("</style>")[-1] and textos.CORREO_SI_EL_BOTON_NO_FUNCIONA not in html
+    assert "Este es tu enlace de acceso a expe:" in html

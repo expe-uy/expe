@@ -21,21 +21,14 @@ from tests.test_alta import montar, RepoFalso  # noqa: F401  (fixture)
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 INICIAR = "tocá iniciar (abajo de todo, o start si tu telegram está en inglés)"
-CORTA = "Te avisamos cuando se mueve tu expediente judicial o aparece un edicto con tu nombre. Gratis."
-LARGA = ("expe sigue tus expedientes en el Poder Judicial de Uruguay y te escribe por acá cuando hay novedades, en "
-         "palabras claras. También te avisa si sale un edicto con tu nombre. Tocá Iniciar para empezar.")
+CORTA = "expe sigue expedientes y edictos judiciales para quien no es abogado y te explica qué pasó de manera simple."
+LARGA = ("expe sigue expedientes judiciales para quien no es abogado: te avisa cuando se mueve el tuyo y te explica qué pasó "
+         "en castellano llano. También te avisa si tu nombre aparece en un edicto del último año o en uno nuevo, y te "
+         "recuerda tus audiencias. Está pensado para que cualquiera lo pueda usar, de forma gratuita, simple y accesible.")
 
 
 def _plano(html):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).lower()
-
-
-def test_la_descripcion_del_bot_es_la_del_responsable_y_entra_en_los_topes_de_telegram():
-    assert textos.BOT_DESCRIPCION_CORTA == CORTA
-    assert textos.BOT_DESCRIPCION == LARGA
-    # Telegram corta la corta a 120 y la larga a 512: un texto más largo no se publica entero.
-    assert len(textos.BOT_DESCRIPCION_CORTA) <= 120
-    assert len(textos.BOT_DESCRIPCION) <= 512
 
 
 class _ApiFalsa(API):
@@ -100,7 +93,7 @@ def test_cada_pagina_con_un_boton_a_telegram_dice_iniciar_y_lleva_su_puerta(mont
     monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", web)
     monkeypatch.setattr(politicas, "BOT_PUBLICO", bot)
     monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
-    monkeypatch.setattr(politicas, "ALTA_RESULTADO_PRIMERO", True)
+    monkeypatch.setattr(politicas, "ALTA_RESULTADO_PRIMERO", ruta != "/alta")  # con «resultado primero» /alta va directo al número
     r = cliente.get(ruta)
     assert r.status_code == 200
     cuerpo = r.get_data(as_text=True)

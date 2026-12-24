@@ -93,6 +93,15 @@ def recordar(conn, audiencia_id, suscripcion_id, cuando, ahora):
     return n
 
 
+def quitar(conn, audiencia_id, suscripcion_id, cuales):
+    """Borra los avisos `cuales` que esta suscripción había pedido para esta audiencia y todavía no salieron, así el sender no
+    los manda. No toca los demás ni los de otra audiencia. Devuelve cuántos borró."""
+    return conn.execute(
+        """delete from recordatorios_audiencia
+            where audiencia_id = %s and suscripcion_id = %s and antes = any(%s) and enviado_at is null""",
+        (audiencia_id, suscripcion_id, [c for c in cuales if c in ANTES])).rowcount
+
+
 def a_tiempo(fecha, hora, c, ahora):
     """Si el aviso `c` de una audiencia en `fecha` y `hora` todavía se puede mandar: la misma cuenta que usa `recordar`."""
     return instante(fecha, hora) - ANTES[c] > ahora

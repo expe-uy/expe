@@ -127,11 +127,13 @@ def test_la_pagina_dice_de_donde_salen_los_datos_y_no_los_da_por_verificados(mon
     assert r.status_code == 200
     html = r.get_data(as_text=True)
     plano = _plano(html)
-    assert "Estos datos los copiamos el 2 de octubre de 2026" in plano
-    # B936: el mismo dato, dicho como instrucción (antes «Nadie de expe los comprobó todavía»).
-    assert "y pueden haber cambiado: antes de ir, llamá para confirmar." in plano
+    assert "Información actualizada al 2/10/2026." in plano
     assert not re.search(r"\bverificad[oa]s?\b", plano, re.I), "ninguno se presenta como verificado"
-    assert "Defensoría Pública de Artigas" in plano
+    assert "Defensoría Pública de Artigas" not in plano, "sin elegir se muestra Montevideo"
+    artigas = cliente.get("/ayuda-gratuita?departamento=Artigas").get_data(as_text=True)
+    assert "Defensoría Pública de Artigas" in _plano(artigas)
+    assert '<a href="mailto:defartigas@poderjudicial.gub.uy">' in artigas and '<a href="tel:1907">1907</a> interno 8821' in artigas
+    assert 'aria-label="Mapa: ' in artigas or "google.com/maps" in artigas
     assert 'href="https://www.poderjudicial.gub.uy/guia-de-oficinas"' in html
     assert "wold.fder.edu.uy" not in html
     # un solo h1 y los grupos como h2; desde B976 cada grupo plegado, con el h2 como título, y sin índice aparte
@@ -157,15 +159,14 @@ def test_sin_directorio_la_pagina_lo_dice_y_manda_a_la_guia(montar, monkeypatch)
     html = cliente.get("/ayuda-gratuita").get_data(as_text=True)
     assert textos.AYUDA_GRATUITA_SIN_DATOS in html
     assert f'href="{textos.AYUDA_GRATUITA_SIN_DATOS_ENLACE[1]}"' in html
-    assert "Estos datos los copiamos" not in html
+    assert "Información actualizada" not in html
 
 
 def test_sin_fecha_no_inventa_una(montar, monkeypatch):
     cliente, _ = montar()
     monkeypatch.setattr(recursos, "copiado_el", lambda *a, **k: None)
     plano = _plano(cliente.get("/ayuda-gratuita").get_data(as_text=True))
-    assert " ".join(textos.AYUDA_GRATUITA_DE_DONDE_SIN_FECHA.split()) in plano
-    assert "de 2026 de la página" not in plano
+    assert "Información actualizada" not in plano
 
 
 def test_la_pagina_no_lleva_token_ni_se_indexa(montar):
@@ -181,14 +182,13 @@ def test_la_pagina_no_lleva_token_ni_se_indexa(montar):
 def test_el_pie_de_la_pagina_del_expediente_enlaza_a_la_ayuda(montar):
     cliente, _ = montar(fila(), [mov("Decreto", "5/2026")])
     html = cliente.get("/v/tok").get_data(as_text=True)
-    assert ('<a href="https://expe.com.uy/ayuda-gratuita" rel="noreferrer">Dónde atienden y cómo contactarlos</a>'
-            in html)
-    # el pie que comparten con los avisos no cambia
-    assert " ".join(textos.PIE_PAGINA.split()) in " ".join(html.split())
+    # B1333: es una pregunta que lleva a la página, sin `noreferrer`, para que pueda volver.
+    assert f'<a href="/ayuda-gratuita">{textos.PREGUNTA_SIN_ABOGADO}</a>' in html
 
 
-def test_las_cuatro_paginas_con_el_pie_llevan_el_enlace():
-    for nombre in ("detalle", "un_decreto", "edicto", "decretos"):
+def test_las_paginas_con_el_pie_llevan_el_enlace():
+    # B1333: la del expediente ya no lleva el párrafo: pregunta y enlaza (test_b1333).
+    for nombre in ("edicto",):
         texto = (RAIZ / "web" / "plantillas" / f"{nombre}.html").read_text(encoding="utf-8")
         assert "textos.PIE_PAGINA|parrafos }}\n    {{ textos.PIE_AYUDA_GRATUITA|parrafos }}" in texto, nombre
 

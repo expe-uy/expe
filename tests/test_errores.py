@@ -2,7 +2,7 @@
 
 EL CASO, del 16/10/2026 en producción: una `UniqueViolation` del seguimiento de
 edictos subió hasta el manejador del bucle del bot, que la logueaba con
-`log.exception`, y **el journal quedó con el nombre vigilado al lado del
+`log.exception`, y **el journal quedó con el nombre buscado al lado del
 `usuario_id`**. Eso es la asociación que R8 existe para no guardar, escrita por
 un mensaje de error automático. Los logs son almacenamiento.
 
@@ -56,7 +56,7 @@ def test_ningun_modulo_de_produccion_loguea_una_excepcion_por_su_cuenta():
     `log.exception` y `exc_info=True` dejan que logging formatee la excepción,
     o sea que imprimen su mensaje; y el mensaje de una excepción de base trae el
     `DETAIL` con los valores. El 16/10/2026 eso escribió en el journal del
-    servidor el nombre vigilado al lado del `usuario_id`: **la asociación que R8
+    servidor el nombre buscado al lado del `usuario_id`: **la asociación que R8
     existe para no guardar, escrita por un mensaje de error automático que nadie
     decidió** (R8: los logs son almacenamiento).
 

@@ -10,17 +10,9 @@ def test_borrar_todo_en_telegram_dice_que_el_correo_es_otra_cuenta():
     assert "otra cuenta" in r and "al final de cualquier correo" in r
 
 
-def test_borrar_todo_por_correo_dice_que_telegram_es_otra_cuenta():
-    assert textos.BORRAR_ESTA_CUENTA in textos.BORRAR_CUERPO
-    assert "/borrar_todo" in textos.BORRAR_CUERPO
-    assert "contacto de\nTelegram" not in textos.BORRAR_CUERPO
-    assert "contacto de Telegram" not in textos.BORRAR_CUERPO
-
-
-def test_el_tope_es_por_cuenta_y_lo_dice():
-    for faq in (textos.FAQ_SIN_EDICTOS, textos.FAQ_CON_EDICTOS):
-        plano = " ".join(dict(faq)[textos.PREGUNTA_TOPE].split())
-        assert "por cuenta" in plano and "cuenta aparte" in plano
+def test_borrar_todo_por_correo_es_una_sola_frase():
+    # «es para tontos»; la confirmación es el título, esta frase y los dos botones.
+    assert textos.BORRAR_CUERPO == "Borramos los expedientes que seguís dentro de expe, tu correo y los nombres que buscás."
 
 
 def test_canal_de_aviso_no_junta_los_dos():

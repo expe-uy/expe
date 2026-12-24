@@ -96,36 +96,37 @@ def test_sin_clave_el_worker_y_el_sender_arrancan_igual():
 # --- las dos oraciones ---------------------------------------------------------------------------------------------
 
 _LEER = ("import json, textos; print(json.dumps({"
-         "'faq': textos.LLANO_IA_FAQ in ' '.join(r for _, r in textos.FAQ), "
+         "'faq': 'apretá «' + textos.EXPLICACION_BOTON_IA in ' '.join(' '.join(r for _, r in textos.FAQ).split()), "
          "'priv': any(textos.LLANO_IA_PRIVACIDAD in str(s) for s in textos.PAGINA_PRIVACIDAD_SECCIONES), "
          "'fecha': textos.PRIVACIDAD_ACTUALIZADA}))")
 
 
 def test_con_la_llave_prendida_faqs_y_privacidad_dicen_a_donde_va_el_texto():
     assert json.loads(_importar_con({"EXPE_LLANO_IA": "1"}, _LEER)) == {
-        "faq": True, "priv": True, "fecha": "Última actualización: 28 de noviembre de 2026."}
+        "faq": True, "priv": True, "fecha": "Última actualización: 14 de diciembre de 2026."}
 
 
 def test_con_la_llave_apagada_no_hablan_de_un_boton_que_no_esta():
     assert json.loads(_importar_con({}, _LEER)) == {
-        "faq": False, "priv": False, "fecha": "Última actualización: 26 de noviembre de 2026."}
+        "faq": False, "priv": False, "fecha": "Última actualización: 14 de diciembre de 2026."}
 
 
-def test_las_dos_oraciones_dicen_lo_que_pidio_el_responsable():
+def test_la_oracion_del_proveedor_dice_lo_que_pidio_el_responsable():
     import textos
-    for frase in (textos.LLANO_IA_FAQ, textos.LLANO_IA_PRIVACIDAD):
+    for frase in (textos.LLANO_IA_PRIVACIDAD,):  # B1355: /faqs ya no nombra al proveedor
         assert f"«{textos.EXPLICACION_BOTON_IA}»" in frase
-        assert "el texto de esa resolución" in frase and "proveedor de inteligencia artificial" in frase
-        assert "no guardamos" in frase.lower() or "no se guarda" in frase
-    # «no se guarda» es de expe: ninguna afirma qué guarda o no el proveedor.
-    assert "Anthropic no" not in textos.LLANO_IA_PRIVACIDAD
+    # La privacidad nombra al proveedor, bajo «Qué proveedores usamos».
+    assert "Anthropic" in textos.LLANO_IA_PRIVACIDAD
+    # Del proveedor se afirma solo lo de sus condiciones (bandeja 13/12/2026 19:40), no qué guarda.
+    assert "Anthropic, que según sus condiciones no lo usa para entrenar" in textos.LLANO_IA_PRIVACIDAD
+    assert "Anthropic no guarda" not in textos.LLANO_IA_PRIVACIDAD
 
 
 def test_las_paginas_muestran_las_oraciones_con_la_llave_prendida():
     codigo = ("import web.app as a; app = a.crear_app(dsn='postgresql://falso', sesion_pj=object());"
               "c = app.test_client(); import textos, json;"
               "plano = lambda r: ' '.join(r.get_data(as_text=True).split());"
-              "print(json.dumps([textos.LLANO_IA_FAQ in plano(c.get('/faqs?todas=1')),"
+              "print(json.dumps(['apretá «' + textos.EXPLICACION_BOTON_IA in plano(c.get('/faqs?todas=1')),"
               " textos.LLANO_IA_PRIVACIDAD in plano(c.get('/privacidad'))]))")
     salida = _importar_con({"EXPE_LLANO_IA": "1", "ANTHROPIC_API_KEY": "sk-ant-de-mentira-b967"}, codigo)
     assert json.loads(salida.strip().splitlines()[-1]) == [True, True]

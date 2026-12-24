@@ -69,6 +69,6 @@ def test_el_recibo_del_bot_sale_con_la_lista_y_el_de_mas_no_la_necesita():
 
 
 def test_no_entendimos_repite_el_camino_principal_con_el_ejemplo_de_r5():
-    assert textos.BOT_NO_ENTENDI == ("No entendimos. Si querés seguir un expediente, mandanos el número "
+    assert textos.BOT_NO_ENTENDI == ("No entendimos. Si querés seguir un expediente, envianos el número "
                                      "(por ejemplo: 1-12345/2025). Con /ayuda o ? ves todo lo que podés hacer.")
     assert "Pulsá" not in textos.BOT_NO_ENTENDI

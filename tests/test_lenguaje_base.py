@@ -188,7 +188,8 @@ def test_una_publicacion_que_ya_estaba_leida_no_se_cuenta_otra_vez(base, monkeyp
     import archivo_edictos as ae
     import edictos
     recibidas = []
-    monkeypatch.setattr(ae, "guardar_texto", lambda carpeta, fecha, datos, conn=None: recibidas.append(conn))
+    # Devuelve True como el real cuando extrae: con False el día queda `no_leida` (B1289).
+    monkeypatch.setattr(ae, "guardar_texto", lambda carpeta, fecha, datos, conn=None: recibidas.append(conn) or True)
     monkeypatch.setattr(ae, "se_puede_abrir", lambda d: True)
     monkeypatch.setattr(edictos, "titulos_desconocidos", lambda d: 0)
     monkeypatch.setattr(edictos, "entradas_de_pdf", lambda d: [])

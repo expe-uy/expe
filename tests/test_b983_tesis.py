@@ -56,7 +56,7 @@ def test_prendida_se_ve_con_el_enlace_con_nombre():
     salida = subprocess.run([sys.executable, "-c", _PRENDIDA], cwd=RAIZ, capture_output=True, text=True, timeout=60)
     assert salida.returncode == 0, salida.stderr[-2000:]
     datos = json.loads(salida.stdout.strip().splitlines()[-1])
-    assert PREGUNTA in datos["grupos"]["Quiénes somos"]
+    assert PREGUNTA in datos["grupos"]["Tus datos y contacto"]
     assert PREGUNTA in datos["sin_edictos"]
     html = datos["html"]
     assert f"<h3>{PREGUNTA}</h3>" in html

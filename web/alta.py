@@ -49,7 +49,6 @@ from flask import Blueprint, abort, g, redirect, render_template, request
 import archivo_edictos
 import ataques
 import codigos_inicio
-import dias
 import registro_busquedas
 from worker import reglas
 import edictos
@@ -113,6 +112,18 @@ def error_del_correo(email):
     return textos.ALTA_EMAIL_SERVICIO_INCOMPLETO
 
 
+def motivo_de_la_prueba(conectar, form, ahora):
+    """None si el pedido trae la prueba de trabajo bien resuelta (y la gasta); si no, el texto que dice por qué no salió."""
+    with conectar() as conn:
+        motivo = prueba_de_trabajo.verificar(conn, form.get("desafio"), form.get("solucion"), ahora)
+        if motivo:
+            metricas.contar(conn, ahora.date(), metricas.PRUEBA_TRABAJO_RECHAZADA)
+    if not motivo:
+        return None
+    return {prueba_de_trabajo.FALTA: textos.ALTA_PT_SIN_JS,
+            prueba_de_trabajo.VENCIDA: textos.ALTA_PT_VENCIDA}.get(motivo, textos.ALTA_PT_INVALIDA)
+
+
 def _parece_programa(form, ahora=None):
     """Campo trampa lleno, o el formulario mandado demasiado rápido.
 
@@ -139,19 +150,6 @@ def _parece_programa(form, ahora=None):
     if transcurrido < politicas.SEGUNDOS_MINIMOS_FORMULARIO:
         return metricas.ALTAS_FRENADAS_RAPIDO
     return None
-
-
-def _dias_del_expediente(datos):
-    """Los últimos días del expediente, armados como en su página (`dias.agrupar`), desde lo que el alta acaba de
-    consultar. En el orden de la base (`movimientos_para_ver`): la fecha de la más nueva a la más vieja y, dentro del
-    día, la posición de la más vieja a la más nueva. Sin el texto de los decretos: traerlo serían más consultas al Poder
-    Judicial antes de que la persona diga que sí."""
-    filas = sorted(datos.get("movimientos") or [], key=lambda f: (f[0], -f[5]), reverse=True)
-    movs = [{"fecha": f[0], "tipo": f[1], "decreto": f[2]} for f in filas]
-    jornadas = dias.agrupar(movs, "MAS", actual=dias.donde_esta(movs))[:politicas.DIAS_POR_PAGINA]
-    for jornada in jornadas:
-        jornada.resoluciones = []
-    return jornadas
 
 
 def _datos_del_expediente(sesion_pj, iue):
@@ -192,6 +190,18 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         return sesion.info_encontrado(datos, fechas.corta(datos["ultimo_mov_at"]),
                                       direccion)
 
+    def _con_el_maximo(conn, email):
+        """«Ya estás siguiendo el máximo», con la puerta a «Tus expedientes»: quien llegó acá abrió el enlace de su correo,
+        así que la dirección es suya. El enlace es una credencial: no se loguea. Sin él, la pantalla sale igual."""
+        cuenta = None
+        try:
+            vence = datetime.now(politicas.TZ) + timedelta(days=politicas.TOKEN_VISTA_DIAS)
+            usuario_id = repo.usuario_de_email(conn, email)
+            cuenta = f"/m/{bot_repo.token_de_cuenta(conn, usuario_id, vence, minimo_dias=politicas.DIAS_MINIMOS_ENLACE_CUENTA)}"
+        except Exception as e:
+            log.warning("alta: no se pudo emitir el enlace a la cuenta: %s", type(e).__name__)
+        return mensaje(textos.ALTA_TOPE_TITULO, textos.ALTA_TOPE, 409, cuenta=cuenta)
+
     def _ya_en_el_tope(conn, email):
         """True si esa dirección ya sigue el máximo de expedientes.
 
@@ -222,7 +232,8 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
             token_previo=token, titulo=textos.VERIFICAR_VENCIDO_TITULO,
             info=textos.VERIFICAR_VENCIDO,
             boton=textos.VERIFICAR_VENCIDO_BOTON,
-            despues=textos.ALTA_CONFIRMAR_DESPUES), 410
+            # Sin la hora, el filtro contra programas frenaba el primer toque de este botón y el correo no salía.
+            desde=int(time.time()) - politicas.SEGUNDOS_MINIMOS_FORMULARIO), 410
 
     def _ya_hecho():
         """El enlace ya se usó. El mismo «Listo, ya está», con «ya quedó hecho» y sin el correo ni el número (no se guardan)."""
@@ -378,7 +389,8 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         return render_template(
             "alta_resultado.html", textos=textos, iue=datos.get("iue") or iue,
             medios=_medios_con_codigo(_medios("expediente"), "/alta/telegram", {"iue": iue}),
-            # La ficha de tres datos (número, juzgado, último movimiento con el año completo); sin carátula ni fragmento (R1) ni texto de decretos (R2)
+            # La ficha (número, juzgado, último movimiento con el año completo) y la carátula con los nombres tapados y el tipo de juicio; entera, recién con el correo verificado. Sin texto de decretos (R2)
+            **dict(zip(("caratula", "tipo_juicio"), textos.caratula_tapada(sesion._caratula(datos.get("caratula"))))),
             juzgado="\n".join(filter(None, (juzgados.nombre_legible(datos.get("sede")), direccion))),
             # El formato de fechas es UNO para la persona (`fechas.corta`, dd/mm/aaaa, con el año completo)
             ultimo=fechas.corta(ultimo),
@@ -417,6 +429,10 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
                 metricas.contar(conn, datetime.now(politicas.TZ).date(), frenada)
             return _volver(textos.ALTA_FRENADA, campo=None)
 
+        sin_prueba = motivo_de_la_prueba(conectar, request.form, datetime.now(politicas.TZ))
+        if sin_prueba:
+            return _volver(sin_prueba, campo=None)
+
         token = secrets.token_urlsafe(32)
         ahora = datetime.now(politicas.TZ)
         with conectar() as conn:
@@ -425,9 +441,9 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
             repo.borrar_altas_vencidas(conn, ahora)
             # Un pendiente vigente por dirección. Sin esto el formulario sirve
             # para bombardear una casilla ajena aunque nadie confirme nada.
-            if repo.hay_pendiente_vigente(conn, email, ahora):
-                return mensaje(textos.ALTA_YA_PEDIDA_TITULO,
-                               textos.ALTA_YA_PEDIDA, 429)
+            ya_pedido = repo.pendiente_vigente(conn, email, ahora)
+            if ya_pedido:
+                return _reenviar(conn, ya_pedido, email, ahora)
             # Tope global de mails de verificación por hora: contra
             # un programa repartido en muchas IPs y muchas casillas. Va después
             # del pendiente vigente, para que insistir con la misma dirección
@@ -449,17 +465,14 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         # No pasa por la cola de `envios`: todavía no hay suscripción de la
         # cual colgar el envío. Es la única excepción a la separación entre el
         # envío y la consulta, y está acotada a este flujo.
-        cuerpo = _t(textos.CUERPO_VERIFICACION, textos.CUERPO_VERIFICACION_RP).format(
-            link=f"{base_url.rstrip('/')}/alta/verificar/{token}")
-        r = transporte.enviar(mod_transporte.armar_mensaje_simple(
-            remitente, email, textos.ASUNTO_VERIFICACION, cuerpo))
+        r = _mandar_verificacion(email, token, False)
         if not r.ok:
             # NO se anuncia como enviado: un "revisá tu mail" dejaría a la
             # persona esperando un correo que no existe, y del lado de ella
             # es idéntico a uno que tardó.
             #
             # Y el pendiente se borra, para que pueda reintentar: si quedara,
-            # `hay_pendiente_vigente` le cierra la puerta 48 horas por un
+            # quedaría bloqueando la dirección por un
             # fallo nuestro.
             log.warning("verificación no salió para el dominio %s: %s", email.rpartition("@")[2], _clase_del_error(r.error))
             with conectar() as conn:
@@ -471,10 +484,79 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
                            reintentar={"accion": "/alta", "campos": (
                                ("iue", iue), ("email", email), ("desde", request.form.get("desde") or ""))})
 
-        # Con la llave apagada, `ALTA_PEDIDA` ya trae el spam y la dirección mal escrita: la línea chica sería repetirlo.
-        return mensaje(textos.ALTA_PEDIDA_TITULO,
-                       _t(textos.ALTA_PEDIDA, textos.ALTA_PEDIDA_RP).format(email=email),
-                       no_llega=_t(None, "/alta"))
+        return _enviado(email)
+
+    def _mandar_verificacion(email, token, de_edictos, hay=False):
+        """El correo de confirmación, el primero y los reenvíos: el mismo enlace y el mismo texto."""
+        if not de_edictos:
+            asunto = textos.ASUNTO_VERIFICACION
+            cuerpo = _t(textos.CUERPO_VERIFICACION, textos.CUERPO_VERIFICACION_RP).format(
+                link=f"{base_url.rstrip('/')}/alta/verificar/{token}")
+        else:
+            link = f"{base_url.rstrip('/')}/edictos/alta/verificar/{token}"
+            if hay:
+                asunto, cuerpo = textos.EDICTOS_DETALLE_ASUNTO, textos.CUERPO_VERIFICACION_EDICTOS_DETALLE.format(link=link + "/detalle")
+            else:
+                asunto = textos.ASUNTO_VERIFICACION_EDICTOS
+                cuerpo = _t(textos.CUERPO_VERIFICACION_EDICTOS, textos.CUERPO_VERIFICACION_EDICTOS_RP).format(link=link)
+        cuerpo = _con_la_cuenta(email, cuerpo)
+        return transporte.enviar(mod_transporte.armar_mensaje_simple(remitente, email, asunto, cuerpo))
+
+    def _con_la_cuenta(email, cuerpo):
+        """Si la dirección ya tiene cuenta, el correo suma el enlace para entrar. Solo cambia el correo, nunca la pantalla.
+        El enlace es una credencial: no se loguea. Si no se puede emitir, el correo sale igual."""
+        try:
+            with conectar() as conn:
+                usuario_id = repo.usuario_de_email(conn, email)
+                if usuario_id is None:
+                    return cuerpo
+                token = bot_repo.token_de_cuenta(conn, usuario_id, None)
+        except Exception as e:
+            log.warning("alta: no se pudo emitir el enlace a la cuenta: %s", type(e).__name__)
+            return cuerpo
+        extra = textos.CUERPO_VERIFICACION_YA_TENES_CUENTA.format(link=f"{base_url.rstrip('/')}/m/{token}")
+        antes = "Si no lo pediste"
+        return cuerpo.replace(antes, f"{extra}\n\n{antes}", 1)
+
+    def _enviado(email, hay=False, aviso=None, codigo=200):
+        """La pantalla de «enviado», con el botón que vuelve a mandar el correo."""
+        return mensaje(textos.ALTA_PEDIDA_TITULO, textos.ALTA_PEDIDA_A.format(email=email) + "\n\n" + textos.ALTA_PEDIDA, codigo, aviso=aviso,
+                       reenviar=(("email", email), ("hay", "1" if hay else "")))
+
+    def _reenviar(conn, pendiente, email, ahora, hay=False):
+        """Vuelve a mandar el enlace del pedido que ya está esperando, sin crear otro."""
+        tope = topes.permitir_reenvio(conn, email, ahora)
+        if tope:
+            return _enviado(email, hay, textos.ALTA_REENVIO_PRONTO if tope == topes.PRONTO else textos.ALTA_REENVIO_DIA, 429)
+        if not topes.permitir_mail(conn, topes.MAILS_VERIFICACION, politicas.MAX_MAILS_VERIFICACION_HORA,
+                                   metricas.TOPE_MAILS_VERIFICACION):
+            topes.devolver_reenvio(conn, email, ahora)
+            return mensaje(textos.ALTA_MAILS_TOPE_TITULO, textos.ALTA_MAILS_TOPE, 503)
+        de_edictos = pendiente["iue"] is None
+        r = _mandar_verificacion(email, pendiente["token"], de_edictos, hay and de_edictos)
+        if not r.ok:
+            log.warning("reenvío de verificación no salió para el dominio %s: %s",
+                        email.rpartition("@")[2], _clase_del_error(r.error))
+            topes.devolver_reenvio(conn, email, ahora)
+            return mensaje(textos.ALTA_NO_SALIO_TITULO, textos.ALTA_NO_SALIO, 502,
+                           reintentar={"accion": "/alta/reenviar",
+                                       "campos": (("email", email), ("hay", "1" if hay else ""))})
+        return _enviado(email, hay, textos.ALTA_REENVIADO)
+
+    @bp.post("/alta/reenviar")
+    def reenviar():
+        """El botón «Volver a mandar el correo», de las dos altas."""
+        limitar_ip()
+        email = (request.form.get("email") or "").strip().lower()
+        if not RE_EMAIL.match(email):
+            return redirect("/", code=303)
+        ahora = datetime.now(politicas.TZ)
+        with conectar() as conn:
+            repo.borrar_altas_vencidas(conn, ahora)
+            pendiente = repo.pendiente_vigente(conn, email, ahora)
+            if pendiente is None:
+                return mensaje(textos.ALTA_SIN_PEDIDO_TITULO, textos.ALTA_SIN_PEDIDO, 410)
+            return _reenviar(conn, pendiente, email, ahora, request.form.get("hay") == "1")
 
     @bp.get("/alta/verificar/<token>")
     def verificar_confirmar(token):
@@ -495,7 +577,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         # puede consumirlo. Lo libera la búsqueda, que es un POST.
         with conectar() as conn:
             if _ya_en_el_tope(conn, pendiente["email"]):
-                return mensaje(textos.ALTA_TOPE_TITULO, textos.ALTA_TOPE, 409)
+                return _con_el_maximo(conn, pendiente["email"])
         # El enlace lleva directo a la página del expediente: probar el canal es abrir este enlace, y desde acá se ve lo
         # que expe hace. Un escáner de correo que lo abre solo gasta una consulta, con los mismos topes que una persona,
         # y no suscribe a nadie: suscribirse es el POST del «Sí».
@@ -521,7 +603,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
             # Acá sí se libera el pedido: con ese número no hay nada que seguir.
             if _ya_en_el_tope(conn, pendiente["email"]):
                 repo.borrar_alta_pendiente(conn, token)
-                return mensaje(textos.ALTA_TOPE_TITULO, textos.ALTA_TOPE, 409)
+                return _con_el_maximo(conn, pendiente["email"])
             if topes.permitir_consulta(conn) is not None:
                 return mensaje(textos.ALTA_CONSULTAS_TOPE_TITULO,
                                textos.ALTA_CONSULTAS_TOPE, 503)
@@ -580,7 +662,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         return render_template(
             "alta_reconocer.html", textos=textos, alta_token=token,
             titulo_reconocer=_t(textos.ALTA_RECONOCER_TITULO, textos.ALTA_RECONOCER_TITULO_RP), resultado_primero=politicas.ALTA_RESULTADO_PRIMERO,
-            email=pendiente["email"], dias=_dias_del_expediente(datos),
+            email=pendiente["email"],
             alias=alias, error_alias=error_alias, max_alias=politicas.MAX_ALIAS,
             iue=datos.get("iue") or pendiente["iue"], info=_info(datos)), (409 if error_alias else 200)
 
@@ -656,7 +738,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
             if (len(bot_repo.suscripciones(conn, usuario_id))
                     >= politicas.TOPE_EXPEDIENTES):
                 repo.borrar_alta_pendiente(conn, token)
-                return mensaje(textos.ALTA_TOPE_TITULO, textos.ALTA_TOPE, 409)
+                return _con_el_maximo(conn, email)
 
             # Lo que el alta consultó se guarda, igual que en el bot: sin movimientos el núcleo no sella
             # `historial_cargado_at`, y la primera corrida del worker marcaría como histórico lo que el Poder
@@ -696,7 +778,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
                 # hecho.
                 log.info("alta rechazada por el tope (dominio %s)", email.rpartition("@")[2])
                 repo.borrar_alta_pendiente(conn, token)
-                return mensaje(textos.ALTA_TOPE_TITULO, textos.ALTA_TOPE, 409)
+                return _con_el_maximo(conn, email)
             except psycopg.Error as e:
                 # Cualquier otro fallo se dice: un "Listo, ya está" le
                 # prometería avisos sin que quede ninguna suscripción.
@@ -934,6 +1016,10 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
                 metricas.contar(conn, datetime.now(politicas.TZ).date(), frenada)
             return _volver(textos.ALTA_FRENADA, campo=None)
 
+        sin_prueba = motivo_de_la_prueba(conectar, request.form, datetime.now(politicas.TZ))
+        if sin_prueba:
+            return _volver(sin_prueba, campo=None)
+
         token = secrets.token_urlsafe(32)
         ahora = datetime.now(politicas.TZ)
         with conectar() as conn:
@@ -942,9 +1028,9 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
             # tope es de correos a esa casilla, así que pedir un expediente y
             # un nombre serían dos correos por el mismo camino que la tabla
             # existe para cerrar.
-            if repo.hay_pendiente_vigente(conn, email, ahora):
-                return mensaje(textos.ALTA_YA_PEDIDA_TITULO,
-                               textos.ALTA_YA_PEDIDA, 429)
+            ya_pedido = repo.pendiente_vigente(conn, email, ahora)
+            if ya_pedido:
+                return _reenviar(conn, ya_pedido, email, ahora, hay)
             if not topes.permitir_mail(conn, topes.MAILS_VERIFICACION,
                                        politicas.MAX_MAILS_VERIFICACION_HORA,
                                        metricas.TOPE_MAILS_VERIFICACION):
@@ -955,16 +1041,10 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
                 ahora + timedelta(hours=HORAS_VERIFICACION))
             metricas.contar(conn, ahora.date(), PEDIDAS)
 
-        link = f"{base_url.rstrip('/')}/edictos/alta/verificar/{token}"
-        if hay:
-            asunto, cuerpo = textos.EDICTOS_DETALLE_ASUNTO, textos.CUERPO_VERIFICACION_EDICTOS_DETALLE.format(link=link + "/detalle")
-        else:
-            asunto = textos.ASUNTO_VERIFICACION_EDICTOS
-            cuerpo = _t(textos.CUERPO_VERIFICACION_EDICTOS, textos.CUERPO_VERIFICACION_EDICTOS_RP).format(link=link)
-        r = transporte.enviar(mod_transporte.armar_mensaje_simple(remitente, email, asunto, cuerpo))
+        r = _mandar_verificacion(email, token, True, hay)
         if not r.ok:
             # Ni se anuncia como enviado ni queda el pendiente: si quedara,
-            # `hay_pendiente_vigente` le cierra la puerta 48 horas por un fallo
+            # quedaría bloqueando la dirección por un fallo
             # nuestro. **El nombre no va al log** (R8).
             log.warning("verificación de edictos no salió para el dominio %s: %s",
                         email.rpartition("@")[2], _clase_del_error(r.error))
@@ -973,10 +1053,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
             return mensaje(textos.ALTA_NO_SALIO_TITULO,
                            textos.ALTA_NO_SALIO, 502)
 
-        return mensaje(textos.ALTA_PEDIDA_TITULO,
-                       (textos.ALTA_PEDIDA_EDICTOS_RP if politicas.ALTA_RESULTADO_PRIMERO
-                        else textos.ALTA_PEDIDA).format(email=email),
-                       no_llega=_t(None, "/edictos/alta"))
+        return _enviado(email, hay)
 
     def _edictos_pendiente(token):
         """La fila del pedido, o None si venció o no es de edictos.
@@ -1026,11 +1103,11 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
             return _edictos_listo_ya_hecho(detalle)
         pendiente = _edictos_pendiente(token)
         if pendiente is None:
-            # El mismo texto que el de expedientes, que ya cubre sus causas sin
-            # mentir en ninguna: el enlace venció, o el pedido ya se usó.
+            # El enlace venció o el pedido ya se usó. El texto es el de edictos: el de expedientes pide un número.
+            # El formulario de esta página manda el correo para que le avisen: no busca.
             return render_template("alta_edictos.html", textos=textos, email="",
-                                   apellidos="", nombres="",
-                                   error=textos.VERIFICAR_VENCIDO_SIN_DATOS), 410
+                                   apellidos="", nombres="", boton=textos.ALTA_RP_AVISAME_BOTON,
+                                   error=textos.VERIFICAR_VENCIDO_SIN_DATOS_EDICTOS), 410
         nombre = f"{pendiente['nombres']} {pendiente['apellidos']}"
         _, aviso = edictos.validar(pendiente["apellidos"], pendiente["nombres"])
         return render_template("alta_edictos_confirmar.html", textos=textos,
@@ -1085,9 +1162,10 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
             return _edictos_listo_ya_hecho(detalle)
         pendiente = _edictos_pendiente(token)
         if pendiente is None:
+            # El formulario de esta página manda el correo para que le avisen: no busca.
             return render_template("alta_edictos.html", textos=textos, email="",
-                                   apellidos="", nombres="",
-                                   error=textos.VERIFICAR_VENCIDO_SIN_DATOS), 410
+                                   apellidos="", nombres="", boton=textos.ALTA_RP_AVISAME_BOTON,
+                                   error=textos.VERIFICAR_VENCIDO_SIN_DATOS_EDICTOS), 410
         email = pendiente["email"]
         nombre = f"{pendiente['nombres']} {pendiente['apellidos']}"
         with conectar() as conn:

@@ -26,7 +26,7 @@ def _edicto(dia):
 
 def _lo_nuevo(html):
     desde = html.index('class="ficha__nuevo"')
-    return html[desde:html.index("</ul>", desde)]
+    return html[desde:html.index("</section>", desde)]
 
 
 def test_en_lo_nuevo_la_audiencia_va_primero(montar, monkeypatch):

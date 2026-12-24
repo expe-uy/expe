@@ -15,6 +15,7 @@ sys.path.insert(0, str(RAIZ / "scripts"))
 import galeria            # noqa: E402
 import textos             # noqa: E402
 from tests.test_b617_correos import _mandar  # noqa: E402
+from sender.transporte import con_marca
 
 
 @pytest.fixture(scope="module")
@@ -59,7 +60,7 @@ def test_el_aviso_sin_resolucion_sale_con_su_asunto_y_los_mismos_botones_que_el_
     """`html_correo` elige «Ver movimientos» y «Dejar de seguir» por el asunto: con dos asuntos, los dos tienen que darlos.
     Si mirara uno solo, el aviso sin resolución saldría sin el botón y nada fallaría."""
     for asunto in textos.ASUNTOS_DEL_MOVIMIENTO:
-        hallados = [h for h, msg in los_correos if msg["Subject"] == asunto]
+        hallados = [h for h, msg in los_correos if msg["Subject"] == con_marca(asunto)]
         assert hallados, f"la galería no dibuja un aviso con el asunto {asunto!r}"
         for html in hallados:
             caja, legal = html.split('class="x-legal-fila"')
@@ -69,10 +70,10 @@ def test_el_aviso_sin_resolucion_sale_con_su_asunto_y_los_mismos_botones_que_el_
 
 
 def test_el_edicto_de_un_expediente_seguido_dice_si_salio_y_el_tope_y_la_demora_no_lo_afirman():
-    assert _mandar(suscripcion_id=5, motivo="nuevo", publicaciones=[1])["Subject"] == textos.EDICTOS_ASUNTO_EXPEDIENTE
+    assert _mandar(suscripcion_id=5, motivo="nuevo", publicaciones=[1])["Subject"] == con_marca(textos.EDICTOS_ASUNTO_EXPEDIENTE)
     for motivo in ("tope", "demora"):
         asunto = _mandar(suscripcion_id=5, motivo=motivo, publicaciones=[])["Subject"]
-        assert asunto == textos.EDICTOS_ASUNTO_EXPEDIENTE_SIN_EDICTO and "edicto" not in asunto, (motivo, asunto)
+        assert asunto == con_marca(textos.EDICTOS_ASUNTO_EXPEDIENTE_SIN_EDICTO) and "edicto" not in asunto, (motivo, asunto)
 
 
 def test_el_aviso_por_nombre_dice_si_salio_y_el_tope_y_la_demora_no_lo_afirman():
@@ -81,10 +82,10 @@ def test_el_aviso_por_nombre_dice_si_salio_y_el_tope_y_la_demora_no_lo_afirman()
     for motivo, publicaciones, esperado in (("nuevo", [1], textos.EDICTOS_ASUNTO_NOMBRE),
                                             ("rastreo", [1133], textos.EDICTOS_ASUNTO_NOMBRE),
                                             ("rastreo", [], textos.EDICTOS_ASUNTO_NOMBRE_SIN)):
-        assert _mandar(seguimiento_id=9, motivo=motivo, publicaciones=publicaciones)["Subject"] == esperado, motivo
+        assert _mandar(seguimiento_id=9, motivo=motivo, publicaciones=publicaciones)["Subject"] == con_marca(esperado), motivo
     for motivo in ("tope", "demora"):
         asunto = _mandar(seguimiento_id=9, motivo=motivo, publicaciones=[])["Subject"]
-        assert asunto == textos.EDICTOS_ASUNTO_NOMBRE_SIN_EDICTO and "edicto" not in asunto.lower(), (motivo, asunto)
+        assert asunto == con_marca(textos.EDICTOS_ASUNTO_NOMBRE_SIN_EDICTO) and "edicto" not in asunto.lower(), (motivo, asunto)
 
 
 def test_el_segundo_aviso_de_inactividad_dice_ultimo_aviso_y_la_fecha_del_cuerpo():
@@ -95,8 +96,8 @@ def test_el_segundo_aviso_de_inactividad_dice_ultimo_aviso_y_la_fecha_del_cuerpo
             hallados.setdefault(estado, []).append(msg)
     assert set(hallados) == {"primer aviso", "segundo aviso"}, hallados
     for msg in hallados["primer aviso"]:
-        assert msg["Subject"] == textos.ASUNTOS[textos.INACTIVIDAD]
+        assert msg["Subject"] == con_marca(textos.ASUNTOS[textos.INACTIVIDAD])
     for msg in hallados["segundo aviso"]:
-        m = re.fullmatch(r"Último aviso: el (\d{2}/\d{2}/\d{4}) dejás de seguir este expediente", msg["Subject"])
+        m = re.fullmatch(r"expe: Último aviso: el (\d{2}/\d{2}/\d{4}) dejás de seguir este expediente", msg["Subject"])
         assert m, msg["Subject"]
         assert f"el {m.group(1)} dejamos de seguirlo" in msg.get_body(preferencelist=("plain",)).get_content()

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{# La respuesta del botón «Explicar este edicto» cuando no hay JavaScript (con JavaScript, `llano.js` toma solo la caja). #}
+{% block titulo %}{{ textos.EDICTO_LLANO_TITULO }}{% endblock %}
+{% block contenido %}
+  <h1>{{ textos.EDICTO_LLANO_TITULO }}</h1>
+  {% set caja_id = "en-llano-edicto" %}{% include "_en_llano_edicto.html" %}
+  <p><a class="boton secundario boton-accion" href="/e/{{ token }}?completo=1">{{ textos.EDICTO_LLANO_VOLVER }}</a></p>
+{% endblock %}

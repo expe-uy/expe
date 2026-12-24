@@ -21,11 +21,6 @@ def _plano(texto):
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", texto)).split())
 
 
-def test_privacidad_sigue_diciendo_lo_aprobado():
-    seccion = dict(textos.PAGINA_PRIVACIDAD_SECCIONES)["Tus derechos y cómo usarlos"]
-    assert seccion[0] == LEY and seccion[-1] == URCDP
-
-
 def test_telegram_nombra_los_derechos_en_una_linea_con_el_enlace():
     """Desde B933 (26/11/2026) el párrafo no se repite: una línea, después de las salidas, que lleva a /privacidad."""
     crudo = str(responder(RepoFalso(activas=[sus(1, "divorcio")]), "borrar todo",
@@ -36,15 +31,13 @@ def test_telegram_nombra_los_derechos_en_una_linea_con_el_enlace():
     assert r.index("Si solo querés dejar de seguir un expediente") < r.index("Tus derechos sobre tus datos")
 
 
-def test_la_pagina_del_correo_nombra_los_derechos_antes_del_boton(base, monkeypatch):
+def test_la_pagina_del_correo_no_repite_los_derechos(base, monkeypatch):
+    # los derechos están en /privacidad; la confirmación no los repite.
     cliente, _, _, enlace = _borrar_hasta_el_correo(base, monkeypatch)
     r = cliente.get(enlace)
     assert r.status_code == 200
-    pagina = r.get_data(as_text=True)
-    assert '<a href="/privacidad">Tus derechos sobre tus datos</a>' in pagina
-    plano = _plano(pagina)
-    assert LEY not in plano and URCDP not in plano
-    assert plano.index("Tus derechos sobre tus datos") < plano.index(textos.BORRAR_BOTON)
+    plano = _plano(r.get_data(as_text=True))
+    assert "Tus derechos sobre tus datos" not in plano and LEY not in plano and URCDP not in plano
 
 
 def test_no_afirma_notificaciones_ni_plazos_del_juicio():

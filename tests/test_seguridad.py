@@ -252,7 +252,7 @@ from test_web import fila, montar  # noqa: E402,F401  (el fixture entra por nomb
 # montaje: traerla acá habría pedido un segundo repositorio falso (14.4).
 INSTANTE = datetime(2026, 10, 17, 15, 50, tzinfo=politicas.TZ)
 RUTAS_CON_TOKEN = [
-    "/v/{t}", "/v/{t}/actual", "/v/{t}/decretos", "/v/{t}/vigilar",
+    "/v/{t}", "/v/{t}/actual", "/v/{t}/decretos", "/v/{t}/buscar-nombre",
     "/b/{t}", "/borrar/{t}", "/s/{t}",
 ]
 
@@ -393,7 +393,7 @@ def test_las_cabeceras_que_protegen_el_token_estan_en_toda_pagina(montar):
 
 CALLBACKS_CON_ID = [
     "BAJA:{id}", "ULTIMOS:{id}", "VER_EXPEDIENTE:{id}", "VER_NOMBRE {id}",
-    "VIGILAR ALIAS {id}", "VIGILAR APAGAR {id}", "VIGILAR CAMBIAR {id}",
+    "BUSCAR ALIAS {id}", "BUSCAR APAGAR {id}", "BUSCAR CAMBIAR {id}",
 ]
 
 
@@ -524,7 +524,12 @@ def test_la_app_dibuja_la_hora_del_reloj_que_se_le_inyecta(montar):
     """Sin esto los dos tests de arriba podrían pasar con el reloj real."""
     # B518: la hora pasó de la cabecera al pie de las páginas CON token, así que la página de un token que no
     # existe ya no la lleva; se mira una que sí.
-    cliente, _ = montar(fila(), ahora=lambda: INSTANTE)
-    assert fechas.con_hora(INSTANTE) in cliente.get("/v/tok").data.decode()
-    cliente, _ = montar(None, ahora=lambda: INSTANTE)
-    assert fechas.con_hora(INSTANTE) not in cliente.get("/v/" + secrets.token_urlsafe(32)).data.decode()
+    # B1333: el pie dice la hora de la última consulta, no la de ahora. El reloj inyectado se ve en el aviso de atraso:
+    # con una consulta de hace una hora no sale, y con el mismo dato dos días después sí.
+    chequeo = INSTANTE - timedelta(hours=1)
+    aviso = textos.sin_consultar_desde(chequeo, False)
+    cliente, _ = montar(fila(ultimo_chequeo_at=chequeo), ahora=lambda: INSTANTE)
+    html = cliente.get("/v/tok").data.decode()
+    assert textos.consultado_al_pie(chequeo) in html and aviso not in html
+    cliente, _ = montar(fila(ultimo_chequeo_at=chequeo), ahora=lambda: INSTANTE + timedelta(days=2))
+    assert aviso in cliente.get("/v/tok").data.decode()

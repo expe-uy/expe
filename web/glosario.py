@@ -214,7 +214,13 @@ TERMINOS = [
     ),
     Termino(
         "estese a lo dispuesto",
-        "El juzgado remite a lo que ya resolvió antes sobre el mismo tema.",
+        "El juzgado se remite a lo que ya había decidido sobre ese tema. Eso sigue valiendo y no hay una decisión nueva.",
+    ),
+    # Solo en el glosario y sin `linea`, así no entra al prompt ni es frase fija; qué
+    # falta pedir queda para el abogado (CGP art. 3).
+    Termino(
+        "estese al impulso procesal",
+        "El juzgado no da un paso nuevo por su cuenta: espera que alguien del juicio pida lo que sigue. No quiere decir que el juicio terminó. Qué falta pedir lo sabe el abogado.",
     ),
     Termino(
         "a sus antecedentes",
@@ -531,6 +537,28 @@ def resaltar(texto):
             encontrados.append(termino)
     partes.append(escapado[ultimo:])
     return "".join(partes), [(_ancla(t), t) for t in encontrados]
+
+
+# «C/» de la carátula, subrayado como palabra, para explicarlo a quien lo pida. No va en TERMINOS: se marca solo en la carátula, no en el texto de una resolución. Solo «C/» o «c/»
+# como palabra entera entre espacios; ninguna otra abreviatura de la carátula.
+CONTRA = Termino("C/", "«C/» quiere decir «contra».")
+_RE_CONTRA = re.compile(r"(?<!\S)[Cc]/(?!\S)")
+
+
+def resaltar_caratula(caratula):
+    """(html, terminos) de la carátula, con «C/» marcado igual que las palabras de una resolución.
+
+    La carátula se marca al mostrarla, sobre el texto que se trae en vivo: no se guarda (R1). Se escapa antes de
+    insertar el enlace, como en `resaltar`. Sin carátula, ("", []).
+    """
+    from html import escape
+
+    from markupsafe import Markup
+
+    escapado = escape(caratula or "")
+    marcado, cuantos = _RE_CONTRA.subn(
+        lambda m: f'<a class="termino" href="#{_ancla(CONTRA)}">{m.group(0)}</a>', escapado)
+    return Markup(marcado), ([(_ancla(CONTRA), CONTRA)] if cuantos else [])
 
 
 def resaltar_varios(textos):

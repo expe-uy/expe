@@ -64,27 +64,27 @@ def test_por_nombre_la_pagina_dice_el_tipo_y_que_es_debajo(montar, monkeypatch):
     assert "Tipo de edicto: EMPLAZAMIENTOS " + EMPLAZAMIENTO in plano
 
 
-def test_la_pagina_dice_que_es_un_edicto_a_quien_llama_que_llevar_y_que_no_creer(montar, monkeypatch):
+def test_la_pagina_ya_no_explica_que_es_un_edicto_y_dice_que_llevar(montar, monkeypatch):
+    """«sacar que es un edicto»: quien llega a la página ya sabe por qué. Queda lo que hay que llevar."""
     html = _pagina(montar, monkeypatch)
-    assert "<h2>Qué es un edicto</h2>" in html, "con su encabezado, para quien navega por encabezados"
+    assert "Qué es un edicto" not in html
     plano = _plano(html)
-    assert "Qué es un edicto " + " ".join((QUE_ES, CITA_Y_EMPLAZA, A_QUIEN, QUE_LLEVAR)) in plano
+    assert QUE_ES not in plano and QUE_LLEVAR in plano
     # B1055 (el responsable, 02/12/2026 12:48, «quitar los dos»): la advertencia de no creer ya no está en la página.
     assert "desconfiá" not in plano
-    assert plano.count(QUE_ES) == 1
 
 
 def test_por_iue_tambien(montar, monkeypatch):
     plano = _plano(_pagina(montar, monkeypatch, tipo="REMATES", suscripcion_id=1, iue=IUE_EDICTO, motivo="nuevo"))
     assert "Tipo de edicto: REMATES " + REMATE in plano
-    assert QUE_ES in plano and "desconfiá" not in plano
+    assert QUE_ES not in plano and "desconfiá" not in plano
 
 
 def test_con_la_lectura_en_segundo_plano_el_bloque_ya_esta(montar, monkeypatch):
     """El bloque general va fuera del cuerpo que llega después: la página que se arma enseguida ya lo trae."""
     cliente, *_ = _con_edicto(montar, monkeypatch, ficha=_ficha("EMPLAZAMIENTOS"))
     plano = _plano(cliente.get("/e/tok").get_data(as_text=True))
-    assert QUE_ES in plano and QUE_LLEVAR in plano
+    assert QUE_ES not in plano and QUE_LLEVAR in plano
 
 
 def test_sin_tipo_reconocido_no_explica_ningun_tipo(montar, monkeypatch):
@@ -94,7 +94,7 @@ def test_sin_tipo_reconocido_no_explica_ningun_tipo(montar, monkeypatch):
     plano = _plano(_pagina(montar, monkeypatch, tipo=None))
     assert "Tipo de edicto:" not in plano and "Tipo de edicto RUBRO INVENTADO" in plano
     assert not any(v in plano for v in textos.EDICTOS_TIPO_EXPLICA.values())
-    assert QUE_ES in plano, "lo que vale para cualquier edicto sale igual"
+    assert QUE_LLEVAR in plano, "lo que vale para cualquier edicto sale igual"
 
 
 def test_ninguno_dice_un_plazo_ni_que_pasa_si_no_se_presenta():

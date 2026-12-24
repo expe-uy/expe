@@ -60,9 +60,8 @@ def test_el_correo_de_desaparicion_dice_la_fecha_las_causas_y_que_el_juicio_sigu
     cuerpo = _aviso(monkeypatch, textos.DESAPARICION)
     assert cuerpo.startswith(
         "El expediente «divorcio» dejó de aparecer en la consulta pública del Poder Judicial el 08/09/2026.\n\n"
-        "Puede haber pasado a otro sistema que todavía no podemos consultar, haber pasado a ser reservado, o ser una "
-        "falla técnica. Que no aparezca no quiere decir que el juicio haya terminado. No lo damos de baja: si vuelve a "
-        "aparecer, seguimos avisándote.\n\n"
+        "Puede haber cambiado de sistema, haber pasado a ser reservado o ser una falla. Si vuelve a aparecer, te "
+        "escribiremos cuando tenga un movimiento nuevo.\n\n"
         "Para saber qué pasó, consultá en el juzgado.\n\n"
         # B940: la Defensoría con el enlace a /ayuda-gratuita (sin datos de la sede, sin la ficha: test_b940_como_llegar).
         "Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n"
@@ -74,10 +73,12 @@ def test_telegram_de_desaparicion_lleva_la_fecha_y_niega_que_haya_terminado(monk
     texto = _aviso(monkeypatch, textos.DESAPARICION, "telegram")
     assert texto.startswith("Un expediente que seguís dejó de aparecer en la consulta pública del Poder\n"
                             "Judicial el 08/09/2026.\n\n")
-    assert ("No quiere decir que el juicio haya terminado. Lo más común es que haya pasado\na otro sistema del Poder "
-            "Judicial que todavía no podemos consultar, o bien es\nuna falla técnica. También puede haber pasado a ser "
-            "reservado.") in texto
-    assert f"te lo pueden decir.\n\n{PREGUNTAR}\n\n" in texto
+    # B1237: sí a la propuesta de PREGUNTA-B1237.md tal cual.
+    assert ("\n\nPuede haber pasado a otro sistema que todavía no podemos consultar, haber pasado a ser reservado, o ser "
+            "una falla técnica. No quiere decir que el juicio haya terminado.\n\n"
+            "No lo damos de baja: si vuelve a aparecer, seguimos avisándote. Para saber qué pasó, consultá en el juzgado "
+            f"o preguntale a un abogado.\n\n{PREGUNTAR}\n\n") in texto
+    assert "Lo más común" not in texto
 
 
 @pytest.mark.parametrize("canal", ["email", "telegram"])

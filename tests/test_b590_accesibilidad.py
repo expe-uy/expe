@@ -104,7 +104,7 @@ def test_el_titulo_de_la_pestana_dice_que_hay_que_corregir_cuando_hay_un_error(m
 def test_la_audiencia_de_la_pagina_de_la_resolucion_tiene_su_encabezado():
     h = (PLANTILLAS / "_audiencia.html").read_text(encoding="utf-8")
     assert '<h3 class="audiencia__titulo">{{ textos.AUDIENCIA_ENCABEZADO }}</h3>' in h
-    assert textos.AUDIENCIA_ENCABEZADO == "Audiencia"
+    assert textos.AUDIENCIA_ENCABEZADO == "Importante"  # B1329
 
 
 def test_en_la_pagina_del_edicto_el_foco_va_a_la_primera_respuesta():
@@ -120,11 +120,6 @@ def test_la_portada_no_se_desborda_a_320_px_con_el_texto_al_200_por_ciento():
     angosto = html[html.index("@media (max-width: 52rem)"):]
     assert "flex-wrap: wrap" in botones and "flex-wrap: wrap" in html[html.index(".px-barra__fila {"):].split("}")[0]
     assert "white-space: normal" in angosto and "overflow-wrap: anywhere" in angosto and "max-width: 100%" in angosto
-
-
-def test_la_pregunta_de_edictos_viene_antes_que_la_de_abuso_en_las_preguntas_frecuentes():
-    titulos = [p for p, _ in textos._CON_EDICTOS_PLANA]
-    assert titulos.index("¿Qué es un edicto judicial y por qué me sirve buscarlo?") < titulos.index(textos.PREGUNTA_ATAQUES)
 
 
 def test_la_busqueda_de_expedientes_que_no_encuentra_nada_ofrece_la_direccion_del_poder_judicial_como_enlace(montar, monkeypatch):

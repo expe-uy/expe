@@ -28,15 +28,6 @@ def test_ninguna_pagina_las_muestra(montar, ruta):
     assert "juez ordena" not in html and "salen de Uruguay" not in html
 
 
-def test_el_texto_de_cambios_es_el_mismo_en_terminos_y_en_privacidad(montar):
-    cliente, _ = montar()
-    assert textos.CAMBIOS_DE_ESTA_PAGINA.startswith("Si en algún momento cambiamos algo de esta información")
-    for ruta, titulo in (("/terminos", "Si estos términos cambian"), ("/privacidad", "Si esto cambia")):
-        html = cliente.get(ruta).get_data(as_text=True)
-        seccion = html[html.index(f"<h2>{titulo}</h2>"):]
-        assert textos.CAMBIOS_DE_ESTA_PAGINA in seccion[:seccion.index("</p>")], ruta
-
-
 @pytest.mark.parametrize("ruta", ["/privacidad", "/terminos", "/sobre-expe"])
 def test_las_tres_tienen_la_forma_de_documento(montar, ruta):
     cliente, _ = montar()

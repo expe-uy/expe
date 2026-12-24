@@ -2,9 +2,9 @@
 
 > Seguimiento de expedientes judiciales y edictos de Uruguay, explicado en castellano llano.
 
-**expe** avisa cuando se mueve un expediente judicial que estás siguiendo y te explica qué pasó, sin jerga. También avisa si
-un nombre aparece en los edictos que publica el Poder Judicial. Está pensado para la persona que tiene un juicio y no es
-abogada: con o sin abogado, desde un teléfono barato, con lector de pantalla, o ayudando a un familiar.
+**expe** sigue expedientes judiciales para quien no es abogado: te avisa cuando se mueve el tuyo y te explica qué pasó en
+castellano llano. También te avisa si tu nombre aparece en un edicto del último año o en uno nuevo, y te recuerda tus
+audiencias. Está pensado para que cualquiera lo pueda usar, de forma gratuita, simple y accesible.
 
 Funciona en [expe.com.uy](https://expe.com.uy) y por Telegram. Un expediente o un nombre se empieza a seguir desde la web o
 desde el bot de Telegram, y los avisos llegan por correo o por Telegram. Es gratuito, independiente y sin fines de lucro.

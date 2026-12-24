@@ -14,6 +14,11 @@ Dos decisiones que cambian qué pasa cuando algo falla, y se escriben acá:
     pasa se BORRA y se cuenta (`RECORDATORIOS_AUDIENCIA_VENCIDOS`), y el resumen diario lo muestra con alerta: sin eso, un sender caído no dejaría ningún rastro de lo que no mandó.
   - **Al menos una vez, no a lo sumo una**: se marca enviado DESPUÉS de mandar. Si el proceso muere en el medio, el próximo pase lo repite. Para una audiencia, uno de más es mejor
     que uno de menos.
+
+El sello es POR DESTINO:`destinos_enviados` guarda por dónde ya salió, y a ese destino no se le vuelve a mandar. `enviado_at` se pone
+recién cuando ningún destino quedó con una falla blanda, así que si Telegram salió y el correo falló, el correo se reintenta en la pasada
+siguiente y Telegram no se repite. Un destino bloqueado, o sin transporte o sin remitente, no deja pendiente al recordatorio: reintentarlo
+no lo arregla.
 """
 import logging
 from datetime import datetime, timedelta
@@ -38,12 +43,17 @@ def descartar_vencidos(conn, ahora):
     # tiempo»: en el resumen sería una ALERTA falsa que manda a revisar un sender sano. Se borran igual.
     filas = conn.execute(
         f"""delete from recordatorios_audiencia r where r.enviado_at is null and r.enviar_at + ({_VIDA}) < %s
-            returning (select s.activa from suscripciones s where s.id = r.suscripcion_id)""",
+            returning (select s.activa from suscripciones s where s.id = r.suscripcion_id), cardinality(r.destinos_enviados) > 0""",
         (v["semana"], v["dia"], v["hora"], ahora)).fetchall()
-    n = sum(1 for (activa,) in filas if activa)
+    # El que salió por un canal y no por otro no es un recordatorio «que no salió»: ya se contó como enviado. Su canal
+    # que falló deja su línea, y la falla de SES ya la cuenta `SES_FALLAS_API`.
+    n = sum(1 for (activa, salio) in filas if activa and not salio)
+    a_medias = sum(1 for (activa, salio) in filas if activa and salio)
     if n:
         metricas.contar(conn, ahora.date(), metricas.RECORDATORIOS_AUDIENCIA_VENCIDOS, n)
         log.warning("recordatorios de audiencia vencidos sin mandar: %d", n)
+    if a_medias:
+        log.warning("recordatorios de audiencia vencidos con algún canal sin salir: %d", a_medias)
     return n
 
 
@@ -51,7 +61,7 @@ def _siguiente(conn, ahora, ya):
     """UN recordatorio vencido de hora (y sus datos), trabado para que otro proceso no lo tome a la vez; None si no hay."""
     return conn.execute(
         """select r.id, r.antes, a.fecha, a.hora, a.anio_inferido, a.decreto_fecha,
-                  s.id as suscripcion_id, s.alias, s.usuario_id, x.sede, x.iue, a.uid
+                  s.id as suscripcion_id, s.alias, s.usuario_id, x.sede, x.iue, a.uid, r.destinos_enviados
              from recordatorios_audiencia r
              join audiencias a on a.id = r.audiencia_id
              join suscripciones s on s.id = r.suscripcion_id
@@ -96,8 +106,13 @@ def _juzgado(conn, sede, ahora):
 
 
 def _mandar(conn, fila, transportes, base_url, remitente, ahora):
-    """Manda un recordatorio a cada destino entregable. Devuelve cuántos salieron."""
-    (_id, antes, fecha, hora, inferido, decreto_fecha, suscripcion_id, alias, usuario_id, sede, iue, uid) = fila
+    """Manda un recordatorio a cada destino entregable por el que todavía no salió.
+
+    Devuelve `(los destinos por los que salió en esta pasada, cuántos fallaron blando)`."""
+    (_id, antes, fecha, hora, inferido, decreto_fecha, suscripcion_id, alias, usuario_id, sede, iue, uid, ya_salio) = fila
+    faltan = [d for d in _destinos(conn, usuario_id) if d[0] not in set(ya_salio)]
+    if not faltan:
+        return [], 0
     despues = _resoluciones_despues(conn, suscripcion_id, decreto_fecha)
     aud = {"fecha": fecha, "hora": hora, "decreto_fecha": decreto_fecha, "despues": despues}
     # «Ver la resolución» abre la resolución que citó a la audiencia (`/v/<token>/decreto/<n>`), no la lista.
@@ -116,8 +131,8 @@ def _mandar(conn, fila, transportes, base_url, remitente, ahora):
     texto = textos.audiencia_recordatorio(antes, alias, aud, iue, juzgado, mapa, agendar, enlace, correo=True)
     texto_telegram = textos.audiencia_recordatorio(antes, alias, aud, iue, juzgado)
     botones = textos.botones_audiencia(mapa, agendar, enlace)
-    salieron = 0
-    for destino_id, tipo, valor, ultimo_msg_at in _destinos(conn, usuario_id):
+    salieron, blandas = [], 0
+    for destino_id, tipo, valor, ultimo_msg_at in faltan:
         transp = transportes.get(tipo)
         if transp is None:
             log.warning("recordatorio sin transporte para %s", tipo)
@@ -135,15 +150,19 @@ def _mandar(conn, fila, transportes, base_url, remitente, ahora):
             mensaje = mod_transporte.armar_mensaje(remitente, valor, textos.audiencia_recordatorio_asunto(antes, hora),
                                                    f"{texto}\n\n{textos.FIRMA_CORREO}\n\n{textos.BAJA.format(link_baja=link_baja)}\n\n{textos.PIE}", link_baja)
         resultado = transp.enviar(mensaje)
+        if not resultado.ok and tipo == "email":
+            # El mismo contador que el aviso de movimiento (`envio.procesar`).
+            metricas.contar(conn, ahora.date(), metricas.SES_FALLAS_API)
         repo.marcar_ultimo_mensaje(conn, destino_id)
         if resultado.ok:
-            salieron += 1
+            salieron.append(destino_id)
         elif resultado.permanente and resultado.bloquea:
             log.warning("destino %s bloqueado: %s", destino_id, resultado.error)
             repo.bloquear_destino(conn, destino_id)
         else:
+            blandas += 1
             log.info("recordatorio no salió (%s): %s", tipo, resultado.error)
-    return salieron
+    return salieron, blandas
 
 
 def correr(conn, transportes, base_url, remitente, ahora=None, limite=politicas.MAX_ENVIOS_POR_CORRIDA):
@@ -160,12 +179,19 @@ def correr(conn, transportes, base_url, remitente, ahora=None, limite=politicas.
                 if fila is None:
                     break
                 ya.add(fila[0])
-                if _mandar(conn, fila, transportes, base_url, remitente, ahora):
+                antes_salio = bool(fila[-1])
+                salieron, blandas = _mandar(conn, fila, transportes, base_url, remitente, ahora)
+                if salieron:
+                    conn.execute("update recordatorios_audiencia set destinos_enviados = destinos_enviados || %s::bigint[] where id = %s",
+                                 (salieron, fila[0]))
+                if (antes_salio or salieron) and not blandas:
                     conn.execute("update recordatorios_audiencia set enviado_at = %s where id = %s", (ahora, fila[0]))
+                if salieron and not antes_salio:
+                    # Se cuenta una vez por recordatorio, cuando sale por el primer canal.
                     metricas.contar(conn, ahora.date(), metricas.RECORDATORIOS_AUDIENCIA_ENVIADOS)
                     total["enviados"] += 1
-                else:
-                    total["sin_salir"] += 1  # Sin destino o con el canal caído: queda pendiente hasta que se le pase la vida
+                if blandas or not (antes_salio or salieron):
+                    total["sin_salir"] += 1  # Sin destino o con un canal caído: queda pendiente hasta que se le pase la vida
         except Exception as e:
             errores.loguear(log, "recordatorio de audiencia falló", e)
             total["error"] += 1

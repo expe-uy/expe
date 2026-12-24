@@ -10,6 +10,7 @@ LOS NÚMEROS SALEN DE `politicas`, que los trae con su medición; acá se bajan 
 """
 import io
 import logging
+import pathlib
 import sys
 import zlib
 from datetime import date
@@ -210,3 +211,10 @@ def test_el_log_de_un_decreto_que_no_se_pudo_traer_lleva_solo_la_clase(monkeypat
     monkeypatch.setattr(decreto.pj, "consultar_decreto", consultar)
     assert decreto.traer(Rota(), "1-12345/2025", "1/2026").estado == decreto.CAIDO
     assert "TEXTO-DEL-DECRETO" not in caplog.text and "ValueError" in caplog.text
+
+
+def test_el_padre_y_el_hijo_no_se_pasan_pickle():
+    """Lo que sale del hijo viene de leer un PDF ajeno: se transporta como JSON, nunca con pickle."""
+    for modulo in ("edictos.py", "pdf_hijo.py"):
+        fuente = (pathlib.Path(__file__).resolve().parents[1] / modulo).read_text(encoding="utf-8")
+        assert "import pickle" not in fuente and "pickle.loads" not in fuente, modulo

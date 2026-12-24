@@ -7,15 +7,8 @@
   <p class="volver-arriba">
     <a href="/v/{{ token }}">{{ volver }}</a></p>
 
-  {# La hora de generación va en el pie, una sola vez para toda
-     la página. Acá va la identidad del expediente y nada más. #}
-  <div class="ficha ficha--compacta">
-    <div class="cabezal">
-      <h1>{{ sus.alias }}</h1>
-      <span class="iue">{{ sus.iue }}</span>
-      {% if sus.sede %}<p class="tenue">{{ sus.sede | sede_legible }}</p>{% endif %}
-    </div>
-  </div>
+  {# La misma cabecera que la página del expediente. #}
+  {% set sin_estado = true %}{% include "_ficha.html" %}
 
   {# Solo la LISTA. El texto de cada resolución se trae cuando la persona
      abre una: traer todas de golpe serían decenas de consultas al PJ por
@@ -35,19 +28,10 @@
     <p>{{ textos.DECRETOS_VACIO }}</p>
   {% endif %}
 
-  <div class="nota-abogado">
-    {# Primero a quién consultar, después el botón del PJ, que es la acción de
-       menor prioridad: arriba, lo que dice a quién consultar quedaría debajo
-       de algo que saca a la persona de la página.
-
-       La página no aclara que es el texto del expediente: el decreto ya se ve
-       como cita del juzgado, y la frase quedaría lejos del texto que describe. Los requisitos de la Defensoría están en la pregunta de
-       `/faqs`, y el pie enlaza ahí. #}
-    {{ textos.PIE_PAGINA|parrafos }}
-    {{ textos.PIE_AYUDA_GRATUITA|parrafos }}
-    {% if contactos %}<p>{{ contactos }}</p>{% endif %}
-    {% set iue = sus.iue %}{% include "_boton_pj.html" %}
-
-  </div>
+  {% include "_glosario.html" %}
+  {% include "_preguntas_finales.html" %}
+  <script src="{{ estatico('copiar.js') }}" defer></script>
 {% endblock %}
-{% block pie_generada %}{% include "_generada.html" %}{% endblock %}
+{% block pie_sitio %}{% if consultado %}<footer class="pie-sitio">
+  <p class="pie-sitio__actualizada">{{ consultado }}</p>
+</footer>{% endif %}{% endblock %}

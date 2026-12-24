@@ -19,7 +19,7 @@ LEER = ("import politicas, textos\n"
         "print(politicas.MESES_NOMBRE_EDICTOS, politicas.DIAS_NOMBRE_EDICTOS,\n"
         "      politicas.MESES_ARCHIVO_EDICTOS)\n"
         "print(' '.join(textos.EDICTOS_BUSQUEDA_HACIA_ATRAS.split()))\n"
-        "print(' '.join(dict(textos.FAQ_CON_EDICTOS)['Si aparece un edicto en la búsqueda, ¿significa que todavía estoy a tiempo?'].split()))\n")
+        "print(' '.join(dict(textos.FAQ_CON_EDICTOS)['¿Qué es un edicto y cómo lo busco?'].split()))\n")
 
 
 def correr(**entorno):
@@ -45,7 +45,7 @@ def test_un_mes_con_base_de_prueba_y_el_texto_lo_dice():
     primera, hacia_atras, guardan = r.stdout.splitlines()[:3]
     assert primera == f"1 {365 // 12} 1", "la prueba baja LAS DOS ventanas"
     for texto in (hacia_atras, guardan):
-        assert "del último mes" in texto
+        assert "último mes" in texto
         assert "seis meses" not in texto, "el texto sigue al valor, sin salvedad"
 
 

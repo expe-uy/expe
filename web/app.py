@@ -25,6 +25,7 @@ import re
 import tempfile
 import threading
 import time
+import types
 from collections import defaultdict, deque
 
 import psycopg
@@ -52,6 +53,7 @@ import politicas
 import precalculo_edictos
 import recursos
 import version
+import direcciones
 import textos
 import dias
 import topes
@@ -60,6 +62,7 @@ from bot import repositorio as bot_repo
 from bot import sesion as bot_sesion
 from worker import reglas
 from sender import envio as sender_envio
+from sender import transporte as mod_transporte
 from worker import chequeo
 from web import alta
 from web import contacto
@@ -457,6 +460,17 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
     # «Seguir un expediente» en la barra, con la llave de la puerta de la portada y de `/alta`. Se lee en cada
     # página y no al crear la app: así la barra ofrece lo mismo que la ruta, aunque cambie un interruptor.
     app.jinja_env.globals["alta_abierta"] = lambda: bool(politicas.ALTA_WEB_ACTIVA or politicas.BOT_PUBLICO)
+    # La misma llave que la puerta de edictos de la portada: el menú no ofrece una página que redirige.
+    app.jinja_env.globals["puerta_edictos_abierta"] = lambda: bool(
+        (politicas.ALTA_WEB_ACTIVA or politicas.BOT_PUBLICO) and politicas.EDICTOS_ACTIVO)
+    # La entrada a la cuenta es por correo: sin el alta por correo no hay a quién mandarle el enlace.
+    app.jinja_env.globals["entrar_abierta"] = lambda: bool(politicas.ALTA_WEB_ACTIVA)
+
+    def _enlace_de_la_cuenta():
+        """Dentro de la cuenta (`/m/<token>…`), el «Entrar» del menú es «Mi cuenta» y vuelve al tablero, no pide el correo."""
+        token = (request.view_args or {}).get("token") if request.path.startswith("/m/") else None
+        return f"/m/{token}" if token else None
+    app.jinja_env.globals["enlace_de_la_cuenta"] = _enlace_de_la_cuenta
     app.jinja_env.globals["fuente_expedientes"] = fuentes_pj.EXPEDIENTES
     app.jinja_env.globals["fuente_edictos"] = fuentes_pj.EDICTOS
     # Los enlaces a las tres páginas, con el título de cada una: portada, `/faqs`
@@ -536,6 +550,19 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             return None
         return f"{partes['anio']}{int(partes['numero']):06d}{int(partes['sede']):04d}"
 
+    # Los números del directorio de ayuda gratuita: fijos, 0800, celulares y los centrales 19XX seguidos de su interno.
+    numero_suelto = re.compile(r"(?<![\d$./])(0800 ?\d{4}|0\d{2} \d{3} \d{3}|[24]\d{3}[ .]\d{4}|19\d{2}(?=\s*(?:[Ii]nt|opci|$)))(?![\d])")
+    correo_suelto = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+    @app.template_filter("contactos")
+    def contactos(valor, con_telefonos=False):
+        """Cada correo como `mailto:` y, donde el renglón es de teléfono, cada número como `tel:`. El interno queda como texto."""
+        from markupsafe import Markup, escape
+        html = str(escape(valor))
+        if con_telefonos:
+            html = numero_suelto.sub(lambda m: f'<a href="tel:{re.sub(r"[ .]", "", m.group(1))}">{m.group(1)}</a>', html)
+        return Markup(correo_suelto.sub(lambda m: f'<a href="mailto:{m.group(0)}">{m.group(0)}</a>', html))
+
     @app.template_filter("telefono")
     def telefono(t):
         """"Tel: 1907 Interno 7771", con el enlace en la central, desde las
@@ -580,6 +607,12 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
     # OFGECEN, con la misma función que el bot.
     app.template_filter("linea_horario")(
         lambda juzgado: juzgados.linea_horario(juzgado, textos))
+
+    @app.template_filter("con_enlaces")
+    def con_enlaces(texto):
+        """Un texto de una línea (un ítem de lista) con sus enlaces, sin párrafo alrededor."""
+        from markupsafe import Markup, escape
+        return Markup(_con_enlaces(escape(texto)))
 
     @app.template_filter("parrafos")
     def parrafos(texto):
@@ -644,6 +677,11 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
 
         def _uno(m):
             host = (urlsplit(m.group(2)).hostname or "").lower()
+            # `mailto:` solo a una dirección nuestra, exacta: nunca a una que haya escrito alguien.
+            if m.group(2).startswith("mailto:"):
+                if m.group(2)[len("mailto:"):] == direcciones.HOLA.direccion:
+                    return f'<a href="{m.group(2)}">{m.group(1)}</a>'
+                return m.group(0)
             if m.group(2) in textos.ENLACES_DE_AFUERA_EXACTOS:  # la dirección exacta, no el sitio
                 return f'<a href="{m.group(2)}" rel="noreferrer">{m.group(1)}</a>'
             if host in propios or (politicas.CODIGO_URL and m.group(2) == politicas.CODIGO_URL):
@@ -701,6 +739,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
     # El alta también manda mails, y a direcciones que todavía no confirmaron
     # nada. Mismo criterio que la renovación.
     por_ip_alta = Limite(ALTAS_POR_IP_HORA, VENTANA_HORA_SEG)
+    por_cuenta_entrada = Limite(3, 24 * VENTANA_HORA_SEG)
 
     @app.before_request
     def _solo_del_mismo_origen():
@@ -758,7 +797,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         # línea y porque el día que haya una página sin token —la portada ya lo
         # es— el argumento no vale.
         resp.headers["Content-Security-Policy"] = (
-            "default-src 'none'; style-src 'self'; base-uri 'none';"
+            "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none';"
             " frame-ancestors 'none'; manifest-src 'self'")
         # La página del edicto suma `connect-src 'self'`: su script trae lo del
         # Poder Judicial después de dibujar. Propio y en un archivo: nada en línea
@@ -771,9 +810,10 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         # traen el suyo. Ninguno pide nada a ningún lado.
         else:
             resp.headers["Content-Security-Policy"] += "; script-src 'self'"
-            # Salvo, con la llave prendida, las que traen el botón de explicar: `llano.js` pide la explicación a
-            # la ruta del propio formulario y la pone donde se tocó, sin cambiar de página.
-            if llano_activo and request.endpoint in ("vista", "vista_actual", "un_decreto", "explicacion"):
+            # Salvo las que muestran las casillas de aviso de una audiencia (`audiencia.js` guarda cada una) o, con la
+            # llave prendida, el botón de explicar (`llano.js`): las dos piden a la ruta del propio formulario.
+            if request.environ.get("expe.casillas") or (
+                    llano_activo and request.endpoint in ("vista", "vista_actual", "un_decreto", "explicacion")):
                 resp.headers["Content-Security-Policy"] += "; connect-src 'self'"
         return resp
 
@@ -819,43 +859,83 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                     return None
                 if aud.hora is None and g["nueva"]:  # Una vez por audiencia, no por cada vez que se abre la página
                     metricas.contar(conn, _ahora().date(), metricas.AUDIENCIA_SIN_HORA)
+            if g["hora"] is not None:
+                request.environ["expe.casillas"] = True
             # `en_persona` sale del texto recién traído y vive lo que dura la página: no va a la base (R2, R7).
             # `decreto`: el número de la resolución, para el enlace del evento; vive lo que dura la página, la base no lo guarda.
             return {**g, "decreto": numero, "frase": textos.audiencia_frase(g), "con_hora": g["hora"] is not None,
+                    **textos.audiencia_renglones(g),
                     "cuando": textos.audiencia_corta(g),
                     "en_persona": audiencia_decreto.pide_ir_en_persona(res.texto), **_avisos_de_la_caja(g, fila)}
         except Exception as e:
             log.warning("audiencia del decreto no disponible: %s", type(e).__name__)
             return None
 
+    def _audiencias_guardadas(fila, ya_vistas):
+        """Las audiencias que vienen de este expediente (solo fecha y hora, R2) y que ninguna resolución visible muestra,
+        listas para la misma caja. Sin el número de la resolución ni si pide ir en persona: eso se lee del texto, y el
+        texto no se guarda. Nunca lanza."""
+        try:
+            with _conectar() as conn:
+                guardadas = audiencias_db.de_la_suscripcion(conn, fila["suscripcion_id"], _ahora().date())
+            salida = []
+            for g in guardadas:
+                if g["uid"] in ya_vistas:
+                    continue
+                if g["hora"] is not None:
+                    request.environ["expe.casillas"] = True
+                salida.append({**g, "decreto": None, "frase": textos.audiencia_frase(g), "con_hora": g["hora"] is not None,
+                               **textos.audiencia_renglones(g), "cuando": textos.audiencia_corta(g),
+                               "en_persona": False, **_avisos_de_la_caja(g, fila)})
+            return salida
+        except Exception as e:
+            log.warning("audiencias guardadas no disponibles: %s", type(e).__name__)
+            return []
+
     def _avisos_de_la_caja(g, fila):
-        """El canal por el que sale el recordatorio y los avisos ya guardados de esta audiencia, para que la caja
-        diga por dónde avisamos y, con avisos guardados, cuáles en vez del formulario. Sin hora no hay recordatorio y no se
-        lee nada. Si la lectura falla, la caja muestra el formulario con «el medio que elegiste»: guardar de nuevo no
-        duplica (`recordar` es `on conflict do nothing`), y queda la línea en el log."""
+        """Los avisos ya guardados de esta audiencia, para que las casillas salgan como están. Sin hora no hay recordatorio
+        y no se lee nada. Si la lectura falla salen sin marcar: marcar de nuevo no duplica (`recordar` es `on conflict do
+        nothing`), una casilla sin marcar no saca nada, y queda la línea en el log."""
         if g["hora"] is None:
             return {}
         try:
             with _conectar() as conn:
-                tipos = repo.tipos_de_destino(conn, fila.get("usuario_id")) if fila.get("usuario_id") else None
-                pedidos = audiencias_db.avisos_pedidos(conn, g["id"], fila["suscripcion_id"])
+                return {"avisos_pedidos": audiencias_db.avisos_pedidos(conn, g["id"], fila["suscripcion_id"])}
         except Exception as e:
             log.warning("avisos de la audiencia no disponibles: %s", type(e).__name__)
-            return {"canal": textos.canal_de_aviso(None), "avisos": "", "avisos_pedidos": []}
-        return {"canal": textos.canal_de_aviso(tipos), "avisos_pedidos": pedidos,
-                "avisos": textos.audiencia_avisos_listos(pedidos) if pedidos else ""}
+            return {"avisos_pedidos": []}
 
-    def _mensaje(titulo, cuerpo, codigo=200, token=None, instalar=False, no_llega=None, volver_texto=None, salidas=(),
-                 reintentar=None, sin_documento=None):
+    def _mensaje(titulo, cuerpo, codigo=200, token=None, instalar=False, volver_texto=None, salidas=(),
+                 reintentar=None, reenviar=None, reenviar_a=None, aviso=None,
+                 sin_documento=None, cuenta=None, otro_intento=None, primera_vez=False, accion_extra=None):
         # `sin_documento`: la ficha del edicto cuyo documento no se pudo traer; reemplaza a `cuerpo` por el bloque de
         # «no pudimos consultar» de la página del edicto, que arma el enlace.
-        # `no_llega`: la ruta del alta a la que vuelve quien tipeó mal la dirección («Revisá tu correo»).
+        # `reenviar`: los campos de «Volver a mandar el correo»; `aviso`: lo que pasó con ese pedido, anunciado como estado.
         # `volver_texto`: el rótulo del botón de volver cuando no es «Volver al expediente» (el recordatorio).
         # `reintentar`: los campos del formulario que se manda otra vez con «Probar de nuevo» (el correo que no salió).
         return render_template("mensaje.html", titulo=titulo, cuerpo=cuerpo, volver_texto=volver_texto,
-                               textos=textos, token=token, instalar=instalar, no_llega=no_llega,
+                               textos=textos, token=token, instalar=instalar, reenviar=reenviar, reenviar_a=reenviar_a, aviso=aviso,
                                salidas=salidas, reintentar=reintentar, sin_documento=sin_documento,
-                               estados=resultado_edictos), codigo
+                               estados=resultado_edictos, cuenta=cuenta, otro_intento=otro_intento, primera_vez=primera_vez,
+                               accion_extra=accion_extra), codigo
+
+    def _estado_del_nombre(estado, solo_busqueda):
+        """Los renglones de la caja de un nombre vigilado. «No lo encontramos» solo sale si la búsqueda hacia atrás se hizo
+        y no quedan días sin leer."""
+        if not estado:
+            return {"ver": None, "hallado": None, "renglones": []}
+        renglones, hallado = [], None
+        if estado["token"]:
+            hallado = textos.CUENTA_EDICTO_HALLADO.format(fecha=fechas.corta(estado["hallado_at"].astimezone(politicas.TZ)))
+        elif estado["rastreo_hecho_at"] and not estado["sin_leer"]:
+            desde = estado["nombre_desde"]
+            renglones.append(textos.CUENTA_EDICTO_NADA_DESDE.format(fecha=fechas.corta(desde)) if desde
+                             else textos.CUENTA_EDICTO_NADA.format(dias=politicas.DIAS_NOMBRE_EDICTOS))
+        if not solo_busqueda:
+            dias = (_ahora().astimezone(politicas.TZ).date() - estado["activado_at"].astimezone(politicas.TZ).date()).days
+            renglones.append(textos.CUENTA_EDICTO_HOY if dias < 1 else textos.CUENTA_EDICTO_HACE_UNO if dias == 1
+                             else textos.CUENTA_EDICTO_HACE.format(dias=dias))
+        return {"ver": f"/e/{estado['token']}" if estado["token"] else None, "hallado": hallado, "renglones": renglones}
 
     def _vencido(fila):
         return fila["vence_at"] is not None and fila["vence_at"] < _ahora()
@@ -925,12 +1005,38 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         except Exception as e:
             errores.loguear(log, "no se pudo despachar en el acto; sale en la corrida del sender", e)
 
+    def _solo_por_correo(conn, usuario_id):
+        """El destino de correo si es el ÚNICO canal de la cuenta, o None: con Telegram, la pantalla no habla de la casilla."""
+        if repo.tipos_de_destino(conn, usuario_id) != {"email"}:
+            return None
+        return repo.destino_de_correo(conn, usuario_id)
+
+    def _enviado(titulo, cuerpo, aviso=None, codigo=200, token=None):
+        """La pantalla de «enviado» con «Volver a mandar el correo», que repite el mismo POST marcado como reenvío."""
+        if aviso is None and request.form.get("reenvio"):
+            aviso = textos.ALTA_REENVIADO
+        return _mensaje(titulo, cuerpo, codigo, token=token, reenviar=(("reenvio", "1"),), reenviar_a=request.path, aviso=aviso)
+
+    def _frenar_reenvio(conn, destino, titulo, cuerpo, token=None):
+        """La respuesta del freno si el botón se tocó antes de tiempo o de más, o None. Los topes son los de las altas."""
+        if not destino or not request.form.get("reenvio"):
+            return None
+        tope = topes.permitir_reenvio(conn, f"destino:{destino}", _ahora().astimezone(politicas.TZ))
+        if not tope:
+            return None
+        aviso = textos.ALTA_REENVIO_PRONTO if tope == topes.PRONTO else textos.ALTA_REENVIO_DIA
+        return _enviado(titulo, cuerpo, aviso, 429, token)
+
     def _lote_o_ultimo(conn, fila):
         """Los movimientos del aviso que abrió la persona.
 
         Si el token no tiene envío atado, no hay aviso que mostrar: devuelve todo lo que sabemos del expediente
         (`movimientos_para_ver`) y la página dice que es el estado actual.
         """
+        if fila.get("lote") is not None and fila.get("lote_corrido"):
+            # El aviso corrido mostró también lo del día anterior que llegó después de aquel aviso.
+            return repo.movimientos_del_corrido(conn, fila["expediente_id"], fila["lote"], str(politicas.TZ),
+                                                fila.get("optin_at"), fila["suscripcion_id"], fila["lote_destino_id"])
         if fila.get("lote") is not None:
             return repo.movimientos_del_lote(conn, fila["expediente_id"],
                                              fila["lote"], str(politicas.TZ), fila.get("optin_at"))
@@ -1003,11 +1109,11 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                     _contar_lenguaje(res.texto)
                     resaltados.append(len(encontrados))
                 en_llano = None
-                if explicar is not None and nro == explicar and res.estado == mod_decreto.OK:
+                if explicar is not None and dias.numero_para_leer(nro) == dias.numero_para_leer(explicar) and res.estado == mod_decreto.OK:
                     en_llano, explicada = _explicar(res), True
                 jornada.resoluciones.append({"res": res, "html": html, "audiencia":
                                              _audiencia_del_decreto(res, fila, jornada.fecha, nro),
-                                             "llano": _llano(res), "numero": nro, "en_llano": en_llano})
+                                             "llano": _llano(res), "numero": dias.numero_para_leer(nro), "en_llano": en_llano})
                 for par in encontrados:
                     if par not in terminos:
                         terminos.append(par)
@@ -1028,24 +1134,32 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         # Lo nuevo, arriba de todo: la resolución, el edicto y la audiencia de los días de esta página. Solo datos
         # que ya están extraídos; un expediente que dejó de aparecer no tiene nada «nuevo» que anunciar.
         lo_nuevo = None
+        audiencias_aparte = []
         if desde == 0 and not desaparecido:
             audiencias = [r["audiencia"] for j in vistas for r in j.resoluciones if r["audiencia"]]
+            # Las que vienen y ya están guardadas, aunque la resolución que las convocó no sea de las que se ven: sin
+            # esto una audiencia citada hace unos días desaparece de la página cuando entran resoluciones nuevas.
+            audiencias_aparte = _audiencias_guardadas(fila, {a["uid"] for a in audiencias})
+            audiencias = audiencias + audiencias_aparte
             audiencia = min(audiencias, key=lambda a: (a["fecha"], str(a["hora"] or "")), default=None)
             lo_nuevo = {"resolucion": next((j for j in vistas if j.decretos), None),
                         "edicto": next((j for j in vistas if j.edicto), None),
                         "audiencia": textos.audiencia_corta(audiencia) if audiencia else "",
                         "audiencia_uid": audiencia["uid"] if audiencia else ""}
-        # Cuándo consultamos va al pie; arriba solo si pasó más de un día sin poder consultar.
+        # Cuándo consultamos va siempre al pie; si pasó más de un día sin poder consultar, además se avisa arriba.
         cuando = None if desaparecido else fila.get("ultimo_chequeo_at")
         from datetime import timedelta
         atrasado = bool(cuando) and _ahora() - cuando > timedelta(hours=politicas.HORAS_SIN_CONSULTAR_PARA_AVISAR)
+        # «C/» de la carátula, subrayado como las palabras de las resoluciones; va primero porque está arriba.
+        caratula, de_caratula = glosario.resaltar_caratula(_caratula(fila))
+        terminos = de_caratula + terminos
         return render_template(
-            "detalle.html", sus=fila, dias=vistas, terminos=terminos, caratula=_caratula(fila),
-            ubicacion=ubicacion, coletilla=coletilla, juzgado=juzgado,
+            "detalle.html", sus=fila, dias=vistas, terminos=terminos, caratula=caratula,
+            ubicacion=ubicacion, coletilla=coletilla, juzgado=juzgado, audiencias_aparte=audiencias_aparte,
             paso=paso, paso_oficinas=dias.frase_paso(paso[0]) if paso else "",
             lo_nuevo=lo_nuevo, recorridos=recorridos,
             atrasado=textos.sin_consultar_desde(cuando, bool(fila.get("activa"))) if atrasado else "",
-            consultado="" if atrasado else textos.consultado_al_pie(cuando),
+            consultado=textos.consultado_al_pie(cuando),
             mirar_pj=bool(cuando),
             desaparecido=(textos.desaparecido_desde(fila.get("estado_avisado_at")) if desaparecido else ""),
             # Los edictos encontrados hoy: la banda de la ficha sale solo el día
@@ -1187,6 +1301,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         """La web instalable. Sin token ni dato de nadie."""
         cuerpo = {
             "name": textos.TITULO_SITIO, "short_name": textos.TITULO_SITIO,
+            "description": textos.QUE_ES_EXPE,
             "lang": "es", "start_url": "/", "scope": "/",
             "display": "standalone",
             "background_color": "#f7f5f2", "theme_color": "#f7f5f2",  # el fondo claro de la portada
@@ -1312,6 +1427,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             puerta_expedientes=_hay_medio,
             puerta_edictos=_hay_medio and politicas.EDICTOS_ACTIVO,
             por_ahora=_por_ahora,
+            llano=politicas.LLANO_IA_ACTIVO,
             # El correo se nombra como canal con el MISMO interruptor que la línea de arriba
             puntos=textos.PORTADA_PUNTOS_CON_CORREO if politicas.ALTA_WEB_ACTIVA else textos.PORTADA_PUNTOS,
             # Los tres pasos de «Cómo funciona» nombran el correo con el mismo interruptor.
@@ -1326,24 +1442,32 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         return {"telegram": textos.bot_telegram_url("edictos") if politicas.BOT_PUBLICO else None,
                 "correo": politicas.ALTA_WEB_ACTIVA}
 
-    def _pagina_publica(titulo, respuesta, secciones, fuentes, documento=False, buscar_edictos=False):
+    def _pagina_publica(titulo, respuesta, secciones, fuentes, documento=False, buscar_edictos=False,
+                       revisada=textos.PAGINA_REVISADA_EL):
         def vista():
             return render_template(
                 "pagina_publica.html", textos=textos, token=None,
                 titulo=titulo, respuesta=respuesta, secciones=secciones,
-                fuentes=fuentes, documento=documento,
+                fuentes=fuentes, documento=documento, revisada=revisada,
                 buscar=_botones_buscar_edictos() if buscar_edictos else None)
         return vista
 
     for _endpoint, (_ruta, _t, _d, _r, _s, _f) in PAGINAS_PUBLICAS.items():
         # «Sobre expe» se lee entera, como privacidad y términos, y lleva su misma forma de documento.
         app.add_url_rule(_ruta, _endpoint, _pagina_publica(_t, _r, _s, _f, documento=_endpoint == "sobre_expe",
-                                                           buscar_edictos=_endpoint == "edictos_info"))
+                                                           buscar_edictos=_endpoint == "edictos_info",
+                                                           revisada=textos.PAGINA_SOBRE_REVISADA_EL if _endpoint == "sobre_expe"
+                                                           else textos.PAGINA_REVISADA_EL))
 
     @app.get("/privacidad")
     def privacidad():
         """Qué datos guarda expe, para qué, con quién, cuánto tiempo y cómo se borran. Sin token: no habla de ningún expediente."""
         return render_template("privacidad.html", textos=textos, token=None)
+
+    @app.get("/licencia")
+    def licencia():
+        """Qué es el código abierto y el texto de la EUPL v. 1.2. Sin token: no habla de ningún expediente."""
+        return render_template("licencia.html", textos=textos, token=None)
 
     @app.get("/terminos")
     def terminos():
@@ -1352,7 +1476,8 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             desde = metricas.terminos_rigen_desde(conn)
         actualizada, secciones = textos.TERMINOS_ACTUALIZADA, textos.PAGINA_TERMINOS_SECCIONES
         if desde and _ahora().date() >= desde:
-            actualizada = textos.TERMINOS_ACTUALIZADA_NUEVA.format(fecha=f"{fechas.dia_de_mes(desde)} de {desde.year}")
+            if desde > textos.TERMINOS_ACTUALIZADA_EL:
+                actualizada = textos.TERMINOS_ACTUALIZADA_NUEVA.format(fecha=f"{fechas.dia_de_mes(desde)} de {desde.year}")
             secciones = textos.PAGINA_TERMINOS_SECCIONES_NUEVAS
         return render_template("terminos.html", textos=textos, token=None, titulo=textos.PAGINA_TERMINOS_TITULO,
                                actualizada=actualizada, respuesta=textos.PAGINA_TERMINOS_RESPUESTA, secciones=secciones)
@@ -1372,11 +1497,35 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         ningún expediente. Se lee el archivo en cada pedido, como el calendario: corregir un dato es cambiar
         `datos/recursos_legales.json`, sin reiniciar. Sin directorio, la página lo dice y manda a la guía del Poder
         Judicial en vez de quedar vacía."""
-        grupos = recursos.para_la_pagina(recursos.cargar())
+        departamento = request.args.get("departamento")
+        if departamento not in recursos.DEPARTAMENTOS:
+            departamento = recursos.DEPARTAMENTOS[0]
+        grupos, fuentes = recursos.del_departamento(recursos.para_la_pagina(recursos.cargar()), departamento)
         copiado = recursos.copiado_el()
-        de_donde = (textos.AYUDA_GRATUITA_DE_DONDE.format(fecha=f"{fechas.dia_de_mes(copiado)} de {copiado.year}")
-                    if copiado else textos.AYUDA_GRATUITA_DE_DONDE_SIN_FECHA)
-        return render_template("ayuda_gratuita.html", textos=textos, token=None, grupos=grupos, de_donde=de_donde)
+        de_donde = (textos.AYUDA_GRATUITA_DE_DONDE.format(fecha=f"{copiado.day}/{copiado.month}/{copiado.year}")
+                    if copiado else None)
+        return render_template("ayuda_gratuita.html", textos=textos, token=None, grupos=grupos, fuentes=fuentes,
+                               departamentos=recursos.DEPARTAMENTOS, departamento=departamento, de_donde=de_donde,
+                               volver_a=_expediente_de_donde_vino())
+
+    def _expediente_de_donde_vino():
+        """La ruta del expediente desde el que se llegó, según el Referer del propio sitio, o None. No se guarda ni se
+        loguea (lleva el token). `/explicacion` solo acepta POST: se vuelve a la página del aviso."""
+        origen = urlsplit(request.headers.get("Referer") or "")
+        propios = {request.host, urlsplit(app.config.get("BASE_URL") or "").netloc} - {""}
+        ruta = re.fullmatch(r"(/v/[A-Za-z0-9_-]+)(/actual|/explicacion)?", origen.path)
+        if origen.netloc not in propios or not ruta:
+            return None
+        return ruta[1] + ("/actual" if ruta[2] == "/actual" else "")
+
+    def _volver_a_la_cuenta():
+        """«Volver a tus expedientes» si se llegó desde esa página, según el Referer del propio sitio (la cuenta no viaja en
+        la dirección del expediente: es una credencial). No se guarda ni se loguea. Si no, None."""
+        origen = urlsplit(request.headers.get("Referer") or "")
+        propios = {request.host, urlsplit(app.config.get("BASE_URL") or "").netloc} - {""}
+        if origen.netloc not in propios or not re.fullmatch(r"/m/[A-Za-z0-9_-]+", origen.path):
+            return None
+        return {"href": origen.path, "texto": textos.CUENTA_VOLVER}
 
     @app.get("/faqs")
     def faqs():
@@ -1442,7 +1591,48 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         Una cuenta SOLO ve lo suyo: el usuario sale del token y nunca de la dirección."""
         return _pagina_cuenta(token)
 
-    def _pagina_cuenta(token, accion=None):
+    def _lo_ultimo_de(conn, e):
+        """Lo mismo que «Lo último» de la página del expediente, para la caja de «Tus expedientes»: la audiencia que viene, el
+        edicto y la resolución más nuevos, y la oficina donde está. Sale de lo que ya está guardado (nada del texto de los
+        decretos, R2) y mira el expediente entero, como la página sin aviso."""
+        todos = repo.movimientos_para_ver(conn, e["expediente_id"])
+        ubicacion = dias.donde_esta(todos)
+        paso = None if ubicacion else dias.paso_por(todos)
+        edictos = repo.edictos_del_expediente(conn, e["suscripcion_id"])
+        vistas = dias.con_edictos(dias.agrupar(todos, "MAS", actual=ubicacion), edictos)[:politicas.DIAS_POR_PAGINA]
+        desaparecido = reglas.dejo_de_aparecer(e.get("estado"))
+        audiencias = [] if desaparecido else audiencias_db.de_la_suscripcion(conn, e["suscripcion_id"], _ahora().date())
+        audiencia = min(audiencias, key=lambda a: (a["fecha"], str(a["hora"] or "")), default=None)
+        lo_nuevo = None
+        if not desaparecido:
+            lo_nuevo = {"resolucion": next((j for j in vistas if j.decretos), None),
+                        "edicto": next((j for j in vistas if j.edicto), None),
+                        "audiencia": textos.audiencia_corta(audiencia) if audiencia else "",
+                        "audiencia_uid": audiencia["uid"] if audiencia else ""}
+        return {"lo_nuevo": lo_nuevo, "ubicacion": ubicacion, "paso": paso,
+                "paso_oficinas": dias.frase_paso(paso[0]) if paso else ""}
+
+    @app.get("/m/<token>/edictos")
+    def cuenta_edictos(token):
+        """La solapa «Tus edictos» de la cuenta."""
+        return _pagina_cuenta(token, solapa="edictos")
+
+    @app.get("/m/<token>/configuracion")
+    def cuenta_configuracion(token):
+        """La solapa «Configuración»: el enlace personal y borrar todo."""
+        return _pagina_cuenta(token, solapa="configuracion")
+
+    def _caratulas_de(filas):
+        """{suscripcion_id: carátula} de varios expedientes, pedidas a la vez para que la página no espere de a una."""
+        if not filas:
+            return {}
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=len(filas)) as pool:
+            hechas = pool.map(lambda e: _caratula({"expediente_id": e["expediente_id"], "iue": e["iue"],
+                                                   "iue_original": e.get("iue_original")}), filas)
+            return {e["suscripcion_id"]: c for e, c in zip(filas, hechas)}
+
+    def _pagina_cuenta(token, accion=None, solapa="expedientes"):
         """La página de la cuenta, y lo que la persona hace en ella. `accion(conn, usuario_id, expedientes)` corre con la
         cuenta ya abierta y devuelve (recibo, error, alias_pedido, suscripcion_id): el recibo sale arriba, como `status`; el
         error, junto al campo del expediente que lo tuvo. La cuenta sale SIEMPRE del token, y la acción solo puede tocar
@@ -1462,23 +1652,56 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                     conn, fila["usuario_id"], repo.expedientes_de_la_cuenta(conn, fila["usuario_id"]))
             from datetime import timedelta
             vence = _ahora() + timedelta(days=politicas.TOKEN_VISTA_DIAS)
+            filas = repo.expedientes_de_la_cuenta(conn, fila["usuario_id"])
+            # La carátula, tal como la da el Poder Judicial y como se ve en la página del expediente: se pide en vivo, de a
+            # varios a la vez, y no se guarda (R1). Si no contesta, la caja sale sin ella. Solo en la solapa que la muestra.
+            caratulas_vivas = _caratulas_de(filas) if solapa == "expedientes" else {}
             expedientes = [
-                {"id": e["suscripcion_id"], "alias": e["alias"],
+                {"id": e["suscripcion_id"], "alias": e["alias"], "caratula": caratulas_vivas.get(e["suscripcion_id"], ""),
                  "enlace": f"/v/{bot_repo.token_de_vista(conn, e['suscripcion_id'], vence, minimo_dias=1)}",
-                 # El número, la sede (con su nombre entero) y el último movimiento, para distinguir un expediente de otro
-                 # La carátula no va: no se guarda (R1).
                  "iue": e.get("iue"),
                  "sede": juzgados.nombre_legible(e.get("sede")) if e.get("sede") else None,
                  "ultimo": fechas.corta(e["ultimo_mov_at"]) if e.get("ultimo_mov_at") else None,
                  "menos": e.get("nivel") == reglas.MENOS,
+                 **(_lo_ultimo_de(conn, e) if solapa == "expedientes" else {}),
                  "error": error if e["suscripcion_id"] == sid_error else None,
                  "alias_pedido": alias_pedido if e["suscripcion_id"] == sid_error else None}
-                for e in repo.expedientes_de_la_cuenta(conn, fila["usuario_id"])]
-            import audiencias_db
-            audiencias = audiencias_db.del_usuario(conn, fila["usuario_id"], _ahora().date())
-        return render_template("cuenta.html", textos=textos, expedientes=expedientes, token=None, cuenta=token,
-                               recibo=recibo, audiencias=textos.audiencias_lineas(audiencias),
+                for e in filas]
+            audiencias = audiencias_db.del_usuario(conn, fila["usuario_id"], _ahora().date()) if solapa == "expedientes" else []
+            dejados = repo.expedientes_dejados_de_la_cuenta(conn, fila["usuario_id"]) if solapa == "expedientes" else []
+            # Los nombres que vigila en los edictos. Esta página es la de la persona y solo se abre con su enlace: acá sí
+            # se le muestra su propio nombre (a ella, nunca en una lista ni en un aviso). Sin alias propio, el nombre
+            # hace de título. Cambiarlos o sumar otro: la página de edictos que ya existe, con el enlace de vista de su
+            # primer expediente (de ahí sale la cuenta).
+            vigilados = []
+            enlace_edictos = None
+            # «Borrar todo» no depende de que la puerta de edictos esté abierta.
+            tiene_nombres = solapa == "configuracion" and bool(bot_repo.nombres_vigilados(conn, fila["usuario_id"]))
+            puerta_edictos = _puerta_nombre()
+            if puerta_edictos:
+                for v in bot_repo.nombres_vigilados(conn, fila["usuario_id"]):
+                    entero = bot_repo.nombre_vigilado(conn, fila["usuario_id"], v["id"]) if solapa == "edictos" else None
+                    propio = not bot_repo.es_alias_automatico(v["alias"])
+                    nombre = f"{entero['nombres'].strip()} {entero['apellidos'].strip()}" if entero else ""
+                    estado = bot_repo.estado_vigilado(conn, fila["usuario_id"], v["id"]) if solapa == "edictos" else None
+                    vigilados.append({**_estado_del_nombre(estado, v["solo_busqueda"]),
+                                      "id": v["id"], "alias": v["alias"] if propio else "", "nombre": nombre,
+                                      "alias_actual": v["alias"], "solo_busqueda": v["solo_busqueda"]})
+                if expedientes:
+                    enlace_edictos = expedientes[0]["enlace"] + "/buscar-nombre"
+                elif politicas.ALTA_WEB_ACTIVA:
+                    # Sin expedientes no hay enlace de vista: el alta de edictos, que confirma por correo a la misma cuenta.
+                    enlace_edictos = "/edictos/alta"
+        enlace_nuevo = por_correo_nuevo = None
+        if recibo is None and request.args.get("nuevo") == "1":
+            recibo = textos.CUENTA_ENLACE_NUEVO_HECHO
+            enlace_nuevo = f"{_base()}/m/{token}"
+            por_correo_nuevo = request.args.get("correo") == "1"
+        return render_template("cuenta.html", textos=textos, enlace_nuevo=enlace_nuevo, por_correo_nuevo=por_correo_nuevo, expedientes=expedientes, token=None, cuenta=token,
+                               solapa=solapa, puerta_edictos=puerta_edictos,
+                               recibo=recibo, audiencias=textos.audiencias_lineas(audiencias), dejados=dejados,
                                lo_que_avisa=reglas.lo_que_avisa(reglas.MENOS), max_alias=politicas.MAX_ALIAS,
+                               tope=politicas.TOPE_EXPEDIENTES, vigilados=vigilados, tiene_nombres=tiene_nombres, enlace_edictos=enlace_edictos, puede_otro_nombre=len(vigilados) < politicas.MAX_NOMBRES_VIGILADOS, max_nombres=politicas.MAX_NOMBRES_VIGILADOS,
                                puerta_alta=politicas.ALTA_WEB_ACTIVA or politicas.BOT_PUBLICO), (409 if error else 200)
 
     def _cuenta_vencida(conn, fila, token):
@@ -1521,6 +1744,11 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         sid = request.form.get("expediente", type=int)
         return next((e for e in expedientes if e["suscripcion_id"] == sid), None)
 
+    def _vigilado_pedido(conn, usuario_id):
+        """El nombre vigilado del formulario, solo si es de esta cuenta; si no, None."""
+        sid = request.form.get("edicto", type=int)
+        return next((v for v in bot_repo.nombres_vigilados(conn, usuario_id) if v["id"] == sid), None)
+
     @app.post("/m/<token>/nivel")
     def cuenta_nivel(token):
         """Menos o más avisos de un expediente: lo que en Telegram son /menos y /mas, con el mismo `cambiar_nivel` y el
@@ -1535,6 +1763,144 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                 return textos.CUENTA_NIVEL_MAS.format(alias=e["alias"]), None, None, None
             return textos.CUENTA_NIVEL_MENOS.format(alias=e["alias"], avisa=reglas.lo_que_avisa(reglas.MENOS)), None, None, None
         return _pagina_cuenta(token, accion)
+
+    @app.get("/mis-expedientes")
+    def mis_expedientes():
+        """Cómo llegar por primera vez al enlace de «Tus expedientes»: se pide con el correo y llega por correo."""
+        return render_template("mis_expedientes.html", textos=textos, error=None, email="")
+
+    @app.post("/mis-expedientes")
+    def mis_expedientes_pedir():
+        """Manda el enlace de la cuenta al correo escrito, si sigue algún expediente. Responde lo MISMO exista o no: la
+        página no confirma de quién es un correo. Reusa el envío del enlace nuevo, con sus topes."""
+        if not por_ip_renovacion.permite(request.remote_addr or "?"):
+            abort(429)
+        email = (request.form.get("email") or "").strip().lower()
+        if not alta.RE_EMAIL.match(email) or len(email) > 254:
+            return render_template("mis_expedientes.html", textos=textos, error=textos.MIS_EXPEDIENTES_ERROR,
+                                   email=email), 400
+        # Manda un correo a la dirección escrita: pasa por la misma prueba de trabajo que el alta.
+        sin_prueba = alta.motivo_de_la_prueba(_conectar, request.form, _ahora())
+        if sin_prueba:
+            return render_template("mis_expedientes.html", textos=textos, error=sin_prueba, email=email), 400
+        with _conectar() as conn:
+            usuario = repo.usuario_de_email(conn, email)
+            if usuario:
+                _mandar_entrada(conn, usuario, email)
+        # nada de «Volver a enviar correo» (repetía un correo mal escrito): lo que se ofrece es volver a pedir el acceso.
+        return _mensaje(textos.ENTRAR_ENVIADO_TITULO, textos.ENTRAR_ENVIADO, primera_vez=True)
+
+    def _mandar_entrada(conn, usuario_id, email):
+        """El enlace para entrar a la cuenta (el tablero, no un expediente), para quien sigue expedientes o vigila nombres. No dice
+        nada a quien lo pidió: la pantalla es la misma haya o no cuenta."""
+        if (repo.destino_de_correo(conn, usuario_id) is None
+                or not por_cuenta_entrada.permite(usuario_id)
+                or not topes.permitir_mail(conn, topes.MAILS_RENOVACION, politicas.MAX_MAILS_RENOVACION_HORA,
+                                           metricas.TOPE_MAILS_RENOVACION)):
+            return False
+        enlace = f"{_base()}/m/{bot_repo.token_de_cuenta(conn, usuario_id, None)}"
+        try:
+            enviado = transporte.enviar(mod_transporte.armar_mensaje_simple(
+                app.config["REMITENTE"], email, textos.ASUNTO_ENTRAR, textos.CUERPO_ENTRAR.format(link=enlace)))
+        except Exception as e:
+            errores.loguear(log, "no se pudo mandar el enlace para entrar", e)
+            return False
+        return bool(getattr(enviado, "ok", True))
+
+    @app.post("/m/<token>/baja")
+    def cuenta_baja(token):
+        """«Dejar de seguir»: lo que en Telegram es /baja, con el mismo `baja`. Pide confirmar en la misma tarjeta."""
+        def accion(conn, usuario_id, expedientes):
+            e = _expediente_pedido(expedientes)
+            if e is None:
+                return None, None, None, None
+            bot_repo.baja(conn, e["suscripcion_id"])
+            return textos.CUENTA_BAJA_HECHA.format(alias=e["alias"]), None, None, None
+        return _pagina_cuenta(token, accion)
+
+    @app.post("/m/<token>/volver")
+    def cuenta_volver(token):
+        """«Volver a seguir» un expediente que se dio de baja. Solo uno de esta cuenta; con el tope de siempre."""
+        def accion(conn, usuario_id, expedientes):
+            sid = request.form.get("expediente", type=int)
+            if sid is None or len(expedientes) >= politicas.TOPE_EXPEDIENTES:
+                return (textos.CUENTA_MAXIMO.format(n=politicas.TOPE_EXPEDIENTES) if sid is not None else None), None, None, None
+            alias = repo.volver_a_seguir(conn, usuario_id, sid)
+            return (textos.CUENTA_VOLVER_HECHO.format(alias=alias) if alias else None), None, None, None
+        return _pagina_cuenta(token, accion)
+
+    @app.post("/m/<token>/edicto/baja")
+    def cuenta_edicto_baja(token):
+        """«Dejar de vigilar» un nombre desde la cuenta: el mismo `apagar_edictos` de la página de edictos. El id sale del
+        formulario y se valida contra los nombres de esta cuenta (R8)."""
+        def accion(conn, usuario_id, expedientes):
+            v = _vigilado_pedido(conn, usuario_id)
+            if v is None:
+                return None, None, None, None
+            bot_repo.apagar_edictos(conn, usuario_id, v["id"])
+            return textos.CUENTA_EDICTO_BAJA_HECHA, None, None, None
+        return _pagina_cuenta(token, accion, solapa="edictos")
+
+    @app.post("/m/<token>/edicto/alias")
+    def cuenta_edicto_alias(token):
+        """El nombre corto con el que la persona llama a un nombre vigilado. No cambia qué se busca."""
+        def accion(conn, usuario_id, expedientes):
+            v = _vigilado_pedido(conn, usuario_id)
+            if v is None:
+                return None, None, None, None
+            alias, error = bot_sesion.alias_valido(conn, bot_repo, usuario_id, request.form.get("alias") or "",
+                                                   excluir=v["id"])
+            if error:
+                return error, None, None, None
+            if alias and alias != v["alias"]:
+                bot_repo.cambiar_alias_vigilado(conn, usuario_id, v["id"], alias)
+                return textos.CUENTA_ALIAS_HECHO.format(alias=alias), None, None, None
+            return None, None, None, None
+        return _pagina_cuenta(token, accion, solapa="edictos")
+
+    @app.post("/m/<token>/borrar")
+    def cuenta_borrar(token):
+        """«Borrar todo» desde la cuenta. NO BORRA: manda el correo que lo confirma, con el mismo pedido y los mismos topes
+        que el enlace de baja de un aviso (`/b/<token>/borrar`); el que ejecuta es `/borrar/<token>`."""
+        _limitar(token)
+        with _conectar() as conn:
+            fila = repo.cuenta_token(conn, token)
+            if fila is None or _vencido(fila):
+                return _mensaje(textos.LINK_INVALIDO_TITULO, textos.LINK_INVALIDO, 404)
+            expedientes = repo.expedientes_de_la_cuenta(conn, fila["usuario_id"])
+            destino = repo.destino_de_correo(conn, fila["usuario_id"])
+            # Sin expedientes no hay correo de confirmación (cuelga de una suscripción): con solo nombres vigilados
+            # se confirma en la propia página.
+            if (not expedientes and request.form.get("confirmar") == "si"
+                    and bot_repo.nombres_vigilados(conn, fila["usuario_id"])):
+                bot_repo.borrar_todo(conn, fila["usuario_id"])
+                return _mensaje(textos.BORRAR_HECHO_TITULO, textos.BORRAR_HECHO)
+            if not expedientes or destino is None:
+                return _mensaje(textos.BORRAR_SIN_CORREO_TITULO, textos.BORRAR_SIN_CORREO)
+            hoy = _ahora().astimezone(politicas.TZ).date()
+            if repo.pedidos_de_borrar(conn, fila["usuario_id"], hoy) >= politicas.MAX_PEDIDOS_BORRAR_DIA:
+                return _mensaje(textos.BORRAR_TOPE_TITULO, textos.BORRAR_TOPE, 429)
+            envio_id = repo.encolar_borrar(conn, expedientes[0]["suscripcion_id"], destino, hoy)
+            metricas.contar(conn, hoy, metricas.BORRAR_PEDIDOS)
+            _despachar_en_el_acto(conn, [envio_id])
+        return _enviado(textos.BORRAR_PEDIDO_TITULO, textos.BORRAR_PEDIDO)
+
+    @app.post("/m/<token>/enlace-nuevo")
+    def cuenta_enlace_renovado(token):
+        """«Generar un enlace nuevo»: anula todos los enlaces de esta cuenta y abre la página con el nuevo."""
+        _limitar(token)
+        with _conectar() as conn:
+            fila = repo.cuenta_token(conn, token)
+            if fila is None or _vencido(fila):
+                return _mensaje(textos.LINK_INVALIDO_TITULO, textos.LINK_INVALIDO, 404)
+            bot_repo.anular_enlaces_de_cuenta(conn, fila["usuario_id"])
+            nuevo = bot_repo.token_de_cuenta(conn, fila["usuario_id"], None)
+            # El enlace nuevo también por correo, si la cuenta tiene uno verificado (con los topes de «Entrar»).
+            fila_correo = conn.execute("select valor from destinos where usuario_id = %s and tipo = 'email'"
+                                       " and verificado_at is not null and bloqueado_at is null order by id limit 1",
+                                       (fila["usuario_id"],)).fetchone()
+            por_correo = bool(fila_correo) and _mandar_entrada(conn, fila["usuario_id"], fila_correo[0])
+        return redirect(f"/m/{nuevo}/configuracion?nuevo=1" + ("&correo=1" if por_correo else ""), code=303)
 
     @app.post("/m/<token>/alias")
     def cuenta_alias(token):
@@ -1575,11 +1941,15 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             # Sin envío atado no estamos mostrando el lote de ningún aviso,
             # estamos mostrando lo último. Decir "esto es lo que decía el
             # aviso que abriste" sería falso, y no hay a dónde enlazar.
-            return _render_detalle(fila, movs, None, None, desde=desde, explicar=explicar)
+            return _render_detalle(fila, movs, _volver_a_la_cuenta(), None, desde=desde, explicar=explicar)
 
         # La página del aviso: la cabecera dice qué es, y la salida nuestra va al
         # pie, que es el único botón lleno.
-        return _render_detalle(fila, movs, None, f"/v/{token}/actual", desde=desde,
+        # «Ver el expediente completo» solo si hay algo más que lo que ya se ve: si el aviso trae todo lo registrado, el botón
+        # llevaba a una página igual y quien lo tocaba creía que no había pasado nada.
+        with _conectar() as conn:
+            hay_mas = len(repo.movimientos_para_ver(conn, fila["expediente_id"])) > len(movs)
+        return _render_detalle(fila, movs, _volver_a_la_cuenta(), f"/v/{token}/actual" if hay_mas else None, desde=desde,
                                lote=movs, explicar=explicar)
 
     # ------------------------------------------------- Vigilar un nombre
@@ -1639,7 +2009,12 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                 accion=f"/v/{token}/renovar"), 410)
         return fila, None
 
-    @app.get("/v/<token>/vigilar")
+    def _a_mi_cuenta(usuario_id):
+        """«Volver a mi cuenta» para la pantalla que sale de un envío de formulario (no se puede copiar como enlace): el tablero,
+        con el token de la cuenta. Nunca en una página que se abre con GET, porque esas se comparten."""
+        with _conectar() as conn:
+            return (f"/m/{bot_repo.token_de_cuenta(conn, usuario_id, None)}", textos.CUENTA_VOLVER_A_MI_CUENTA)
+    @app.get("/v/<token>/buscar-nombre")
     def vigilar_nombre(token):
         """La LISTA de los nombres que vigila, o el formulario si no vigila
         ninguno.
@@ -1667,7 +2042,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             tope=textos.EDICTOS_TOPE_NOMBRES.format(
                 n=textos.nombres_en_palabras(politicas.MAX_NOMBRES_VIGILADOS)))
 
-    @app.post("/v/<token>/vigilar")
+    @app.post("/v/<token>/buscar-nombre")
     def vigilar_nombre_confirmar(token):
         """El nombre a la vista, antes de guardar nada (R8: lo que frena el
         error de tipeo). Mismas validaciones que el bot y el alta web."""
@@ -1684,7 +2059,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         _, aviso = edictos.validar(apellidos, nombres)
         return _vigilar_confirmacion(token, apellidos, nombres, aviso, usuario_id=fila["usuario_id"])
 
-    @app.post("/v/<token>/vigilar/confirmar")
+    @app.post("/v/<token>/buscar-nombre/confirmar")
     def vigilar_nombre_activar(token):
         fila, error = _vigilar_abrir(token)
         if error:
@@ -1704,10 +2079,9 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                                 textos.EDICTOS_TOPE_NOMBRES.format(
                                     n=textos.nombres_en_palabras(
                                         politicas.MAX_NOMBRES_VIGILADOS)), 409)
-            # Si ya hay un nombre, no se pisa: cambiarlo tiene sus límites (R8)
-            # y su propio camino. Una pestaña vieja no puede saltearlos.
-            if _nombre_vigilado(conn, fila["usuario_id"]):
-                return redirect(f"/v/{token}/vigilar", code=303)
+            # Un segundo nombre se suma (hay lugar para dos: el tope de arriba manda). El mismo nombre dos veces
+            # lo frena `activar_edictos` (`ACTIVADO_YA_VIGILADO`), más abajo. Antes una guarda de «ya hay un nombre»
+            # devolvía a la lista sin guardar nada: el segundo nombre nunca entraba.
             # El alias se valida con la misma función que el bot: un alias
             # no puede ser un número ni una IUE ni repetir otro de la cuenta, y
             # dos copias de esa regla divergirían. Los textos también son los
@@ -1723,6 +2097,8 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             estado = bot_sesion.edictos_activar(
                 conn, bot_repo, fila["usuario_id"], apellidos, nombres,
                 alias=alias)
+            if estado == bot_sesion.ACTIVADO_YA_VIGILADO:
+                return redirect(f"/v/{token}/buscar-nombre", code=303)
             if estado == bot_sesion.ACTIVADO_TOPE_CAMBIOS:
                 return _mensaje(textos.EDICTOS_WEB_TOPE_TITULO,
                                 bot_sesion.tope_de_cambios(conn, bot_repo, fila["usuario_id"]), 409)
@@ -1745,9 +2121,9 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             cuerpo = textos.EDICTOS_WEB_VIGILAR_LISTO.format(
                 nombre=nombre, busqueda=busqueda,
                 salida=textos.EDICTOS_WEB_VIGILAR_PARA_DEJAR)
-        return _mensaje(textos.EDICTOS_WEB_VIGILAR_LISTO_TITULO, cuerpo)
+        return _mensaje(textos.EDICTOS_WEB_VIGILAR_LISTO_TITULO, cuerpo, otro_intento=_a_mi_cuenta(fila["usuario_id"]))
 
-    @app.post("/v/<token>/vigilar/apagar")
+    @app.post("/v/<token>/buscar-nombre/apagar")
     def vigilar_nombre_apagar(token):
         """Deja de vigilar ESE nombre y lo borra (R8). Es un POST: nunca un get.
 
@@ -1770,9 +2146,9 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             seg = (bot_repo.nombre_vigilado(conn, fila["usuario_id"], seg_id)
                    if seg_id else None)
             if seg is None:
-                return redirect(f"/v/{token}/vigilar", code=303)
+                return redirect(f"/v/{token}/buscar-nombre", code=303)
             bot_repo.apagar_edictos(conn, fila["usuario_id"], seg_id)
-        return _mensaje(textos.EDICTOS_APAGADO_WEB_TITULO, textos.EDICTOS_APAGADO_WEB)
+        return _mensaje(textos.EDICTOS_APAGADO_WEB_TITULO, textos.EDICTOS_APAGADO_WEB, otro_intento=_a_mi_cuenta(fila["usuario_id"]))
 
     @app.get("/v/<token>/actual")
     def vista_actual(token):
@@ -1813,6 +2189,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             # TODAS, sin límite: es adonde manda el «Para ver todos» del bot
             # cuando recorta, y la nota de la página dice «todas».
             filas = bot_repo.decretos(conn, fila["expediente_id"])
+            cabecera, terminos = _cabecera(conn, fila)
         # El link dice a dónde va de verdad: con un token sin envío atado (el que
         # crean DECRETOS y ULTIMOS desde el bot) el destino muestra el estado
         # actual, no un aviso.
@@ -1820,7 +2197,21 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                   else textos.VER_ESTADO_ACTUAL)
         return render_template("decretos.html", sus=fila, decretos=filas,
                                token=token, textos=textos, volver=volver,
-                               contactos=app.config["CONTACTOS"])
+                               terminos=terminos, **cabecera)
+
+    def _cabecera(conn, fila):
+        """Lo que la cabecera y el pie de la página del expediente necesitan, para las de resoluciones: son la misma."""
+        cuando = fila.get("ultimo_chequeo_at")
+        from datetime import timedelta
+        atrasado = bool(cuando) and _ahora() - cuando > timedelta(hours=politicas.HORAS_SIN_CONSULTAR_PARA_AVISAR)
+        caratula, terminos = glosario.resaltar_caratula(_caratula(fila))
+        datos = {"caratula": caratula,
+                 "juzgado": juzgados.ficha(conn, _ahora().date(), sede=fila.get("sede")),
+                 "edictos_hoy": hallados_hoy(repo.edictos_del_expediente(conn, fila["suscripcion_id"]), _ahora().date()),
+                 "atrasado": textos.sin_consultar_desde(cuando, bool(fila.get("activa"))) if atrasado else "",
+                 "consultado": textos.consultado_al_pie(cuando),
+                 "mirar_pj": bool(cuando)}
+        return datos, terminos
 
     @app.get("/v/<token>/decreto/<path:numero>")
     def un_decreto(token, numero):
@@ -1847,11 +2238,17 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             metricas.contar(conn, _ahora().date(), metricas.llano_ia_resultado(estado))
             if en_llano.sin_explicar:
                 metricas.contar(conn, _ahora().date(), metricas.LLANO_PUNTOS_SIN_EXPLICAR, en_llano.sin_explicar)
+            # Para el vigía: la API contestó (hay tokens) o rechazó por la cuenta. Solo la hora.
+            marca = int(_ahora().timestamp())
+            if en_llano.entrada or en_llano.salida:
+                metricas.maximo(conn, _ahora().date(), metricas.LLANO_API_ULTIMO_OK, marca)
+            if en_llano.estado == llano_ia.FALLO and en_llano.cuenta:
+                metricas.maximo(conn, _ahora().date(), metricas.llano_api_falla(en_llano.cuenta), marca)
         return en_llano
 
     def _pagina_decreto(token, fila, numero, pedir_llano=False):
-        """La página de una resolución. Con `pedir_llano` (el botón) le suma el bloque «En llano» debajo de la
-        cita; el resumen se genera acá, vive lo que dura la respuesta y no se guarda (R2, condición 4 de R3)."""
+        """La página de una resolución. Con `pedir_llano` (el botón) le suma el bloque «En llano» arriba del
+        texto; el resumen se genera acá, vive lo que dura la respuesta y no se guarda (R2, condición 4 de R3)."""
         with _conectar() as conn:
             # La pertenencia va primero: con un número que no es de este expediente no se lee nada más, ni de la base
             # ni del Poder Judicial.
@@ -1865,10 +2262,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             fecha = next((d["fecha"] for d in
                           bot_repo.decretos(conn, fila["expediente_id"])
                           if d["decreto"] == numero), None)
-            juzgado = juzgados.ficha(conn, _ahora().date(), sede=fila.get("sede"))
-            # La ficha es la misma que la del expediente, con el mismo nombre legible del juzgado, sin «Último
-            # movimiento» (no es de esta resolución, y ya se leyó en el expediente).
-            edictos = repo.edictos_del_expediente(conn, fila["suscripcion_id"])
+            cabecera, de_caratula = _cabecera(conn, fila)
         res = mod_decreto.traer(sesion, fila["iue"], numero)
         html, terminos = ("", [])
         if res.estado == mod_decreto.OK:
@@ -1885,15 +2279,9 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                                llano=_llano(res),
                                en_llano=en_llano, llano_ia=llano_ia, llano_activo=llano_activo,
                                pedido=pedir_llano and llano_activo,
-                               caratula=_caratula(fila),
-                               juzgado=juzgado,
-                               visto=textos.visto(fila.get("ultimo_chequeo_at"),
-                                                  ficha=True),
-                               edictos_hoy=hallados_hoy(edictos, _ahora().date()),
                                fecha=fecha, res=res, html=html,
-                               terminos=terminos,
-                               token=token, decreto=mod_decreto, textos=textos,
-                               contactos=app.config["CONTACTOS"])
+                               terminos=de_caratula + terminos,
+                               token=token, decreto=mod_decreto, textos=textos, **cabecera)
 
     def _ficha_para_ics(conn, sede):
         """La ficha del juzgado para el `.ics`, o None. Nunca frena el archivo: sin ficha sale con el nombre de la sede."""
@@ -1933,12 +2321,22 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
 
     @app.post("/v/<token>/audiencia/<uid>/recordar")
     def audiencia_recordar(token, uid):
-        """Los recordatorios que la persona pide (semana, día y hora antes, combinables)."""
+        """Los recordatorios que la persona pide o saca (semana, día y hora antes, combinables).
+
+        Con `solo` (`audiencia.js`, al tocar una casilla) se guarda o se saca ese aviso y nada más, y contesta JSON. Sin
+        `solo` (sin JavaScript) se guardan los marcados y se sacan los que venían con la casilla puesta (`estaba`) y se desmarcaron."""
         _limitar(token)
         fila, error = _abrir_vista(token)
         if error:
             return error
         cuando = [c for c in request.form.getlist("antes") if c in audiencias_db.ANTES]
+        solo = request.form.get("solo")
+        solo = solo if solo in audiencias_db.ANTES else None
+        if solo:
+            cuando = [c for c in cuando if c == solo]
+            sacar = [] if cuando else [solo]
+        else:
+            sacar = [c for c in request.form.getlist("estaba") if c in audiencias_db.ANTES and c not in cuando]
         with _conectar() as conn:
             f = next((a for a in audiencias_db.de_la_suscripcion(conn, fila["suscripcion_id"], _ahora().date())
                       if a["uid"] == uid), None)
@@ -1948,9 +2346,23 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                 abort(400)  # Sin hora no hay recordatorio: la plantilla no lo ofrece y un POST directo tampoco lo crea
             ahora = _ahora()
             tarde = [c for c in cuando if not audiencias_db.a_tiempo(f["fecha"], f["hora"], c, ahora)]
+            if sacar:
+                audiencias_db.quitar(conn, f["id"], fila["suscripcion_id"], sacar)
             n = audiencias_db.recordar(conn, f["id"], fila["suscripcion_id"], cuando, ahora)
             # Lo que quedó es lo que la base tiene pendiente, no lo que se marcó: incluye los que ya estaban pedidos.
             pedidos = audiencias_db.avisos_pedidos(conn, f["id"], fila["suscripcion_id"]) if n else []
+        if solo:
+            if sacar:
+                return jsonify(ok=True, texto=textos.audiencia_aviso_cambiado(solo, puesto=False))
+            if n:
+                return jsonify(ok=True, texto=textos.audiencia_aviso_cambiado(solo, puesto=True))
+            return jsonify(ok=False, texto=textos.audiencia_aviso_tarde(solo))
+        if sacar:
+            lineas = [textos.audiencia_aviso_cambiado(c, puesto=False) for c in sacar]
+            if n:
+                lineas.append(textos.audiencia_avisos_listos(pedidos, tarde))
+            return _mensaje(textos.AUDIENCIA_RECORDATORIOS_LISTOS_TITULO, "\n\n".join(lineas), 200, token=token,
+                            volver_texto=textos.VOLVER)
         if n:
             # «Listo», cuáles quedaron y cuál no llega a tiempo; nada más.
             return _mensaje(textos.AUDIENCIA_RECORDATORIOS_LISTOS_TITULO,
@@ -1981,6 +2393,10 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         """Encola y despacha el enlace nuevo de una suscripción, a los destinos verificados de SU cuenta. Lo usan el enlace
         de expediente vencido y el de cuenta vencido, con los mismos topes: el de la IP lo mira quien llama, antes de
         abrir nada; acá van el global por hora y el de tres por día por suscripción, que pone el trigger de la base."""
+        por_correo = _solo_por_correo(conn, repo.usuario_de(conn, suscripcion_id))
+        frenado = _frenar_reenvio(conn, por_correo, textos.RENOVACION_PEDIDA_TITULO, textos.ENLACE_POR_CORREO)
+        if frenado:
+            return frenado
         # Tope global de mails de link nuevo por hora, además
         # del de tres por día que impone la base por suscripción.
         if not topes.permitir_mail(conn, topes.MAILS_RENOVACION,
@@ -1999,6 +2415,8 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         # En el acto: quien tocó «mandame un correo nuevo» lo está
         # esperando.
         _despachar_en_el_acto(conn, encolados)
+        if por_correo:
+            return _enviado(textos.RENOVACION_PEDIDA_TITULO, textos.ENLACE_POR_CORREO)
         return _mensaje(textos.RENOVACION_PEDIDA_TITULO, textos.RENOVACION_PEDIDA)
 
     @app.post("/v/<token>/edicto/<int:aviso>/nuevo")
@@ -2028,11 +2446,17 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             if aviso not in propios:
                 return _mensaje(textos.LINK_INVALIDO_TITULO, textos.LINK_INVALIDO,
                                 404)
+            por_correo = _solo_por_correo(conn, fila.get("usuario_id"))
+            frenado = _frenar_reenvio(conn, por_correo, textos.EDICTOS_ENLACE_NUEVO_TITULO, textos.ENLACE_POR_CORREO, token)
+            if frenado:
+                return frenado
             if not repo.reenviar_aviso_edictos(conn, aviso, None):
                 # El aviso no está en un estado desde el que se pueda mandar:
                 # o está en camino, o lo está mandando el sender ahora.
                 return _mensaje(textos.EDICTOS_ENLACE_EN_CAMINO_TITULO,
                                 textos.EDICTOS_ENLACE_EN_CAMINO, token=token)
+        if por_correo:
+            return _enviado(textos.EDICTOS_ENLACE_NUEVO_TITULO, textos.ENLACE_POR_CORREO, token=token)
         return _mensaje(textos.EDICTOS_ENLACE_NUEVO_TITULO,
                         textos.EDICTOS_ENLACE_NUEVO, token=token)
 
@@ -2124,10 +2548,16 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             if fila is None:
                 return _mensaje(textos.LINK_INVALIDO_TITULO,
                                 textos.EDICTOS_ENLACE_INVALIDO, 404)
+            por_correo = _solo_por_correo(conn, fila["usuario_id"])
+            frenado = _frenar_reenvio(conn, por_correo, textos.EDICTOS_ENLACE_NUEVO_TITULO, textos.ENLACE_POR_CORREO)
+            if frenado:
+                return frenado
             if not repo.reenviar_aviso_edictos(
                     conn, fila["aviso_id"], politicas.MAX_REENVIOS_ENLACE_EDICTOS):
                 return _mensaje(textos.EDICTOS_ENLACE_NUEVO_TOPE_TITULO,
                                 textos.EDICTOS_ENLACE_NUEVO_TOPE, 429)
+        if por_correo:
+            return _enviado(textos.EDICTOS_ENLACE_NUEVO_TITULO, textos.ENLACE_POR_CORREO)
         return _mensaje(textos.EDICTOS_ENLACE_NUEVO_TITULO,
                         textos.EDICTOS_ENLACE_NUEVO)
 
@@ -2201,14 +2631,14 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                 bot_repo.seguir_ademas_de_buscar(conn, seg_id)
         if seg_id is not None and not ejecutar:
             return render_template("confirmar.html", titulo=textos.EDICTOS_OTRO_PREGUNTA, cuerpo=textos.EDICTOS_OTRO_LISTO,
-                                   boton=textos.EDICTOS_OTRO_BOTON, accion=f"/e/{token}/vigilar")
+                                   boton=textos.EDICTOS_OTRO_BOTON, accion=f"/e/{token}/buscar-nombre")
         return _mensaje(textos.EDICTOS_WEB_VIGILAR_LISTO_TITULO, textos.EDICTOS_OTRO_LISTO)
 
-    @app.get("/e/<token>/vigilar")
+    @app.get("/e/<token>/buscar-nombre")
     def edicto_vigilar_confirmar(token):
         return _avisos_del_edicto(token, ejecutar=False)
 
-    @app.post("/e/<token>/vigilar")
+    @app.post("/e/<token>/buscar-nombre")
     def edicto_vigilar(token):
         return _avisos_del_edicto(token, ejecutar=True)
 
@@ -2415,6 +2845,34 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             estados=resultado_edictos, token=token, diferido=diferido,
             seguir=seguir)
         return jsonify(listo=True, html=html)
+
+    @app.post("/e/<token>/explicacion")
+    def edicto_explicacion(token):
+        """«Explicar este edicto» en lenguaje llano (R3), solo con la llave prendida y solo si la persona lo pidió.
+
+        El texto se vuelve a leer de las publicaciones en el pedido y vive lo que dura la respuesta: no se guarda ni se
+        loguea (R2, R8). El número del edicto viene del formulario y no es confiable: solo se explica uno de los que
+        este aviso trae. Se cuenta cuántos pedidos y cómo terminó cada uno, sin nada del contenido.
+        """
+        _limitar(token)
+        if not llano_activo:
+            abort(404)
+        ahora = _ahora()
+        with _conectar() as conn:
+            fila = repo.edicto_token(conn, token)
+            if fila is None:
+                return _mensaje(textos.LINK_INVALIDO_TITULO, textos.EDICTOS_ENLACE_INVALIDO, 404)
+            if _vencido(fila):
+                return _mensaje(textos.LINK_VENCIDO_TITULO, textos.EDICTOS_ENLACE_VENCIDO, 410)
+            metricas.contar(conn, ahora.date(), metricas.explicacion_pedida("edicto"))
+            detalles, _, _ = _leer_aviso(conn, fila, ahora, diferible=False)
+        numero = request.form.get("edicto", "")
+        texto = next((d.grupo.ficha.texto for d in detalles if str(d.grupo.edicto) == numero and d.grupo.ficha.texto), None)
+        if texto is None:
+            return _mensaje(textos.LINK_INVALIDO_TITULO, textos.EDICTOS_ENLACE_INVALIDO, 404)
+        en_llano = _explicar(types.SimpleNamespace(texto=texto))
+        return render_template("edicto_explicacion.html", textos=textos, token=token, edicto=numero, en_llano=en_llano,
+                               llano_ia=llano_ia)
 
     @app.get("/e/<token>/pj")
     def edicto_pj(token):
@@ -2980,6 +3438,9 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             if destino is None:
                 return _mensaje(textos.BORRAR_SIN_CORREO_TITULO, textos.BORRAR_SIN_CORREO)
             hoy = _ahora().astimezone(politicas.TZ).date()
+            frenado = _frenar_reenvio(conn, destino, textos.BORRAR_PEDIDO_TITULO, textos.BORRAR_PEDIDO)
+            if frenado:
+                return frenado
             if repo.pedidos_de_borrar(conn, usuario, hoy) >= politicas.MAX_PEDIDOS_BORRAR_DIA:
                 return _mensaje(textos.BORRAR_TOPE_TITULO, textos.BORRAR_TOPE, 429)
             envio_id = repo.encolar_borrar(conn, fila["suscripcion_id"], destino, hoy)
@@ -2987,7 +3448,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             # En el acto: es lo único irreversible y la persona está
             # esperando este correo para seguir.
             _despachar_en_el_acto(conn, [envio_id])
-        return _mensaje(textos.BORRAR_PEDIDO_TITULO, textos.BORRAR_PEDIDO)
+        return _enviado(textos.BORRAR_PEDIDO_TITULO, textos.BORRAR_PEDIDO)
 
     @app.get("/borrar/<token>")
     def borrar_confirmar(token):
@@ -3000,25 +3461,11 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                 return _mensaje(textos.LINK_INVALIDO_TITULO, textos.BORRAR_ENLACE_INVALIDO, 404)
             if _vencido(fila) or fila["usado_at"] is not None:
                 return _mensaje(textos.BORRAR_VENCIDO_TITULO, textos.BORRAR_VENCIDO, 410)
-            # Antes del botón, lo que la persona pierde de vista al borrar: el número de cada expediente, para
-            # preguntar en el juzgado, y las audiencias que vienen, que después no le recordamos.
-            usuario = repo.usuario_de(conn, fila["suscripcion_id"])
-            expedientes = [textos.BORRAR_EXPEDIENTE_ITEM.format(alias=s["alias"], iue=s["iue"])
-                           for s in bot_repo.suscripciones(conn, usuario)]
-            audiencias = textos.audiencias_lineas(
-                audiencias_db.del_usuario(conn, usuario, _ahora().astimezone(politicas.TZ).date()))
-        listas = []
-        if expedientes:
-            listas.append({"titulo": textos.BORRAR_EXPEDIENTES_TITULO, "antes": textos.BORRAR_EXPEDIENTES_POR_QUE,
-                           "filas": expedientes})
-        if audiencias:
-            listas.append({"titulo": textos.BORRAR_AUDIENCIAS_TITULO, "filas": audiencias,
-                           "pie": textos.BORRAR_AUDIENCIAS_PIE})
+        # la confirmación es el título, una frase y los dos botones; sin listas ni avisos de más.
         return render_template("confirmar.html", titulo=textos.BORRAR_TITULO,
                                cuerpo=textos.BORRAR_CUERPO, boton=textos.BORRAR_BOTON,
                                no=textos.BORRAR_NO, no_href=f"/borrar/{token}/no", irreversible=True,
-                               accion=f"/borrar/{token}", listas=listas,
-                               derechos={"texto": textos.BORRAR_TUS_DERECHOS, "href": "/privacidad"})
+                               accion=f"/borrar/{token}")
 
     @app.get("/borrar/<token>/no")
     def borrar_no(token):
@@ -3064,9 +3511,49 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                             metricas.BAJAS_LINK)
             solo_correo = (politicas.ALTA_WEB_ACTIVA and fila.get("usuario_id") is not None
                            and _solo_correo(conn, fila["usuario_id"]))
-        return _mensaje(textos.BAJA_HECHA_TITULO, textos.BAJA_HECHA_CORREO if solo_correo else textos.BAJA_HECHA)
+        cuerpo = textos.BAJA_HECHA_EXPEDIENTE.format(iue=fila["iue"]) + "\n\n" + (
+            textos.BAJA_HECHA_CORREO if solo_correo else textos.BAJA_HECHA)
+        # «Volver a seguirlo» ahí mismo, solo si hay una cuenta a la que reactivarle la suscripción.
+        extra = ((f"/b/{token}/volver", textos.BAJA_VOLVER_BOTON) if fila.get("usuario_id") is not None else None)
+        return _mensaje(textos.BAJA_HECHA_TITULO, cuerpo, accion_extra=extra)
+
+    @app.post("/b/<token>/volver")
+    def baja_volver(token):
+        """Deshace la baja de recién desde la misma página: reactiva ESA suscripción de la cuenta del token, con el tope de siempre
+        y un consentimiento nuevo (los avisos cuentan desde ahora). El token de baja no vence, así que no se mira el vencimiento."""
+        _limitar(token)
+        with _conectar() as conn:
+            fila = repo.resolver(conn, token, "baja")
+            if fila is None or fila.get("usuario_id") is None:
+                return _mensaje(textos.LINK_INVALIDO_TITULO, textos.LINK_INVALIDO, 404)
+            if len(repo.expedientes_de_la_cuenta(conn, fila["usuario_id"])) >= politicas.TOPE_EXPEDIENTES:
+                return _mensaje(textos.BAJA_HECHA_TITULO, textos.BAJA_VOLVER_NO, 409)
+            alias = repo.volver_a_seguir(conn, fila["usuario_id"], fila["suscripcion_id"])
+        if not alias:
+            return _mensaje(textos.BAJA_HECHA_TITULO, textos.BAJA_VOLVER_NO, 409)
+        return _mensaje(textos.BAJA_VOLVER_BOTON, textos.BAJA_VOLVER_HECHO.format(iue=fila["iue"]))
 
     # --------------------------------------------------------------- Seguir
+    @app.get("/ev/<token>")
+    def nombre_confirmar(token):
+        """La pregunta anual de un nombre vigilado. El GET solo muestra el botón: que un antivirus abra el enlace no puede renovar la vigilancia."""
+        _limitar(token)
+        with _conectar() as conn:
+            alias = repo.nombre_a_confirmar(conn, token)
+        if alias is None:
+            return _mensaje(textos.LINK_INVALIDO_TITULO, textos.LINK_INVALIDO, 404)
+        return render_template("confirmar.html", titulo=textos.CONFIRMAR_NOMBRE_TITULO,
+                               cuerpo=textos.CONFIRMAR_NOMBRE_CUERPO.format(alias=alias), boton=textos.CONFIRMAR_NOMBRE_BOTON,
+                               no=textos.CONFIRMAR_NOMBRE_NO, accion=f"/ev/{token}")
+
+    @app.post("/ev/<token>")
+    def nombre_confirmado(token):
+        _limitar(token)
+        with _conectar() as conn:
+            if not repo.confirmar_nombre(conn, token):
+                return _mensaje(textos.LINK_INVALIDO_TITULO, textos.LINK_INVALIDO, 404)
+        return _mensaje(textos.CONFIRMAR_NOMBRE_HECHO_TITULO, textos.CONFIRMAR_NOMBRE_HECHO)
+
     @app.route("/s/<token>", methods=["GET", "POST"])
     def seguir(token):
         """Acá el GET sí ejecuta, al revés que la baja, porque la dirección de
@@ -3123,7 +3610,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             salidas.append(("/alta", textos.PORTADA_PUERTA_EXPEDIENTES))
             if politicas.EDICTOS_ACTIVO:
                 salidas.append(("/edictos/alta", textos.PORTADA_PUERTA_EDICTOS))
-        return _mensaje(textos.LINK_INVALIDO_TITULO, "", e.code, salidas=salidas)
+        return render_template("no_encontrada.html", textos=textos, token=None, salidas=salidas), e.code
 
     @app.errorhandler(500)
     def algo_fallo(e):

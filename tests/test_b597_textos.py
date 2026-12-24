@@ -12,15 +12,6 @@ def test_H8_la_nota_de_la_puerta_de_edictos_es_la_de_responsable():
     assert textos.EDICTOS_ALTA_AYUDA_MEDIOS == "Con Telegram, tocá Iniciar (abajo de todo, o Start si tu Telegram está en inglés) y te pedimos el nombre ahí. Con correo, lo completás acá."
 
 
-def test_H9_el_pedido_de_verificacion_dice_cuando_se_borra_lo_buscado_y_no_que_no_se_guarda():
-    horas = textos.politicas.HORAS_ALTA_PENDIENTE
-    assert horas == textos.politicas.HORAS_VERIFICACION_ALTA + textos.politicas.HORAS_GRACIA_ALTA
-    for t in (textos.ALTA_PEDIDA_RP, textos.ALTA_PEDIDA_EDICTOS_RP):
-        assert "y no guardamos lo que buscaste" not in _plano(t)
-        # B700 (2): la pantalla queda en dos frases; los plazos viven en las preguntas frecuentes y en la privacidad.
-        assert "horas" not in _plano(t)
-
-
 def test_H11_audiencias_vacio_no_dice_que_ninguna_resolucion_la_cita():
     t = textos.AUDIENCIAS_VACIO
     # El texto vigente es el de B592 parte 1 (main): dice que las audiencias se buscan en las resoluciones que se abren y que puede haber una que no encontramos.

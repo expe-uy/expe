@@ -49,7 +49,9 @@ def _abrir(nombre_escenario, ancho=390, tema="light"):
     return pag, lambda: (nav.close(), pw.stop(), srv.shutdown(), mp.undo())
 
 
-PAGINAS = ["el expediente", "lista de resoluciones", "un decreto", "edicto que nombra un expediente que la persona no sigue"]
+# B1333: «el expediente» ya no lleva la nota ni la hora de apertura.
+# las de resoluciones terminan como el expediente, con las dos preguntas.
+PAGINAS = ["edicto que nombra un expediente que la persona no sigue"]
 
 
 @pytest.mark.parametrize("escenario", PAGINAS)
@@ -73,15 +75,11 @@ def test_B640_la_linea_del_abogado_es_una_nota_sin_caja_con_su_raya_y_hay_un_sol
         cerrar()
 
 
-def test_B640_el_pie_dice_expe_y_debajo_la_hora_pegada_alineados_a_la_izquierda():
-    pag, cerrar = _abrir("el expediente")
+def test_B640_el_pie_dice_la_hora_alineada_a_la_izquierda_y_sin_enlaces():
+    pag, cerrar = _abrir("lista de resoluciones")
     try:
-        texto = pag.locator(".pie-sitio__texto").bounding_box()
-        hora = pag.locator(".pie-sitio .generada").bounding_box()
-        assert texto["y"] < hora["y"], "primero el texto de expe y debajo la hora"
-        assert abs(texto["x"] - hora["x"]) <= 1, "los dos alineados a la izquierda"
-        assert hora["y"] - (texto["y"] + texto["height"]) <= 12, "pegada debajo"
-        assert pag.locator(".pie-sitio .generada").inner_text().startswith("Abriste esta página el ")
+        assert pag.locator(".pie-sitio .pie-sitio__actualizada").inner_text()
+        assert not pag.locator(".pie-sitio__enlaces").count(), "los enlaces van solo en la portada"
         assert pag.locator(".pie-sitio").evaluate("e => getComputedStyle(e).textAlign") in ("left", "start")
     finally:
         cerrar()

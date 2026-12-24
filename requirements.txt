@@ -8,7 +8,7 @@ flask==3.1.3              # la web
 boto3==1.43.90            # SES, el envío de correo en producción
 gunicorn==23.0.0          # servidor WSGI de producción (`flask run` es el de desarrollo)
 cryptography==50.0.1      # verificar la firma de los eventos de SNS (web/ses.py)
-pypdf==6.21.4             # lee los títulos de los edictos; versión fijada por avisos de seguridad de `pip-audit`
+pypdf==7.2.0             # lee los títulos de los edictos; versión fijada por avisos de seguridad de `pip-audit`
 pypdfium2==5.13.0         # el texto de las publicaciones de edictos (más rápido que pypdf)
 certifi==2026.10.19       # transitiva de `requests` y `boto3`, fijada por un aviso de seguridad
 urllib3==2.8.0            # transitiva de `requests` y `botocore`, fijada por avisos de seguridad

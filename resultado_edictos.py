@@ -97,6 +97,10 @@ class Ficha:
     # Si la coincidencia es una persona o solo palabras cercanas.
     # Una débil no se dibuja como un edicto: la página la pliega (`plegar_debiles`).
     fuerte: bool = True
+    # La huella de la entrada (`edictos.huella_de`), la misma que guardó el aviso. El ancla del bloque sale de acá: con la
+    # IUE de la ficha, que es otra pregunta (una sola IUE en todo el texto), un edicto que nombra un segundo expediente
+    # quedaba con un ancla distinta de la que lleva el enlace «ver».
+    huella: str | None = None
 
 
 def publicacion(carpeta, numero, fecha, cliente, permitir=None):
@@ -198,7 +202,7 @@ def fichas_de_entradas(entradas, fecha, numero, buscador):
                 + [e for e in encontradas if not e.fuerte][:politicas.MAX_RESULTADOS_EDICTOS])
     fichas = [Ficha(fecha, numero, e.edicto, e.ultima, iue_de(e),
                     edictos.reflujo(edictos.sin_restos_de_pdf(edictos.cuerpo_sin_firma(e))), len(iues_en(e.texto)),
-                    tuple(iues_en(e.texto)), buscador.zona(e), e.tipo, e.fuerte)
+                    tuple(iues_en(e.texto)), buscador.zona(e), e.tipo, e.fuerte, edictos.huella_de(e))
               for e in elegidas]
     return fichas, len(encontradas)
 
@@ -398,7 +402,7 @@ class Grupo:
         **Y es un hash (R8):** el fragmento no viaja al servidor y no dice nada
         que la página no muestre ya a quien tiene el token.
         """
-        return edictos.huella(self.edicto, self.ficha.iue)
+        return self.ficha.huella or edictos.huella(self.edicto, self.ficha.iue)
 
 
 def agrupar(fichas):

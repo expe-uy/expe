@@ -54,6 +54,8 @@ def test_ninguna_plantilla_escribe_la_caratula():
     """Las páginas del alta reciben el bloque ya armado (`info`); ninguna lo arma ni lo nombra como variable. (La ficha de
     la página del expediente, `_ficha.html`, la trae en vivo detrás del token desde antes: es otro lugar y otra regla.)"""
     for p in sorted((RAIZ / "web" / "plantillas").glob("alta*.html")):
+        if p.name == "alta_resultado.html":
+            continue  # lleva la carátula con los nombres tapados (`textos.caratula_tapada`); la fija test_alta_resultado_primero
         for expresion in re.findall(r"\{\{[^}]*\}\}", p.read_text(encoding="utf-8")):
             assert "caratula" not in expresion and "fragmento" not in expresion, (p.name, expresion)
 

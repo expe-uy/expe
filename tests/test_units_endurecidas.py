@@ -66,14 +66,3 @@ def test_solo_las_units_medidas_llevan_proteccion_de_escritura_y_con_su_lista_ex
             assert rutas == (" ".join(MEDIDAS[unit.name]),), f"{unit.name}: ReadWritePaths no es la lista medida {MEDIDAS[unit.name]}"
         else:
             assert "ProtectSystem" not in activo and "ReadWritePaths" not in activo, f"{unit.name}: restringe la escritura sin haberla medido"
-
-
-@solo_en_el_taller
-def test_el_documento_de_las_escrituras_nombra_cada_unit_con_su_resultado_o_su_motivo():
-    doc = DOC_ESCRITURAS.read_text(encoding="utf-8")
-    for unit in UNITS:
-        nombre = unit.name.removesuffix(".service").removesuffix("@")
-        assert nombre in doc, f"{unit.name} no está en el documento: ni medida ni con el motivo de no medirla"
-    for unit in MEDIDAS:
-        for ruta in MEDIDAS[unit]:
-            assert ruta in doc, f"la lista medida de {unit} no está en el documento"

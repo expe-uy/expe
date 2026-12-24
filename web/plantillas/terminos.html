@@ -7,12 +7,12 @@
   <div class="privacidad documento">
   <h1>{{ titulo }}</h1>
   {% if actualizada %}<p class="revision">{{ actualizada }}</p>{% endif %}
-  {% if respuesta %}<p class="respuesta">{{ respuesta }}</p>{% endif %}
+  {% if respuesta %}<p class="respuesta">{{ respuesta|con_enlaces }}</p>{% endif %}
   {% for subtitulo, bloques in secciones %}
     <h2>{{ subtitulo }}</h2>
     {% for bloque in bloques %}
       {% if bloque is string %}{{ bloque|parrafos }}
-      {% else %}<ul>{% for item in bloque %}<li>{% if item is string %}{{ item }}{% else %}<strong>{{ item[0] }}</strong>{{ item[1] }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+      {% else %}<ul>{% for item in bloque %}<li>{% if item is string %}{{ item|con_enlaces }}{% else %}<strong>{{ item[0] }}</strong>{{ item[1] }}{% endif %}</li>{% endfor %}</ul>{% endif %}
     {% endfor %}
   {% endfor %}
   </div>

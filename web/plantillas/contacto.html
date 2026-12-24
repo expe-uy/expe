@@ -2,7 +2,7 @@
 
 {# El formulario de contacto. La misma forma que `alta.html` y `alta_edictos.html` (un formulario en tarjeta con etiquetas visibles y el error asociado a su campo), no una maquetación propia.
    Las tres líneas de arriba, los cuatro campos y la suma salen de `textos`. LA SUMA: el campo es de texto con la pregunta como etiqueta (nombre accesible); la ficha firmada viaja oculta. La prueba de trabajo es la de la
-   búsqueda por nombre (`prueba_de_trabajo.js`) con textos propios del envío: sin ella el servidor lo dice y el `<noscript>` lo adelanta. #}
+   búsqueda por nombre (`prueba_de_trabajo.js`) con textos propios del envío: sin ella el servidor lo dice. #}
 {% block faqs_href %}/faqs{% endblock %}
 
 {% block titulo %}{% if error %}{{ textos.TITULO_CORREGIR }}: {% endif %}{{ textos.CONTACTO_TITULO }}{% endblock %}
@@ -62,9 +62,9 @@
     </div>
     <input type="hidden" name="desafio" value="{{ desafio_pow() }}">
     <input type="hidden" name="solucion" value="">
-    <noscript><p class="tenue">{{ textos.CONTACTO_PT_SIN_JS_PREVIO|parrafos }}</p></noscript>
     <p class="tenue" id="estado-busqueda" role="status" data-espera="{{ textos.CONTACTO_PT_ESPERA }}" data-error="{{ textos.CONTACTO_PT_ERROR }}" data-sin-soporte="{{ textos.CONTACTO_PT_SIN_SOPORTE }}"></p>
     <button type="submit" class="boton-accion">{{ textos.CONTACTO_BOTON }}</button>
+    {% include "_privacidad_linea.html" %}
   </form>
   <script src="{{ estatico('prueba_de_trabajo.js') }}" defer></script>
 

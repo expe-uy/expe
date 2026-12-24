@@ -37,22 +37,22 @@ def test_el_aviso_dice_el_dia_de_la_semana_y_el_anio():
 
 def test_la_caja_de_la_resolucion_dice_el_dia_de_la_semana_y_el_anio():
     aud = {"fecha": MARTES, "hora": time(10, 30), "anio_inferido": False, "decreto_fecha": DECRETO}
-    assert textos.audiencia_frase(aud).startswith("Esta resolución convoca a una audiencia el martes 3 de noviembre de 2099 a las 10:30.")
-    assert textos.audiencia_frase({**aud, "hora": None}).startswith(
-        "Esta resolución convoca a una audiencia el martes 3 de noviembre de 2099. No pudimos leer la hora")
+    assert textos.audiencia_renglones(aud) == {"fecha_texto": "martes 3 de noviembre de 2099", "hora_texto": "10:30 horas"}
+    assert textos.audiencia_renglones({**aud, "hora": None})["hora_texto"].startswith("No pudimos leer la hora")
 
 
 def test_con_el_anio_inferido_se_ve_el_anio_y_la_salvedad():
     """El año que ponemos es nuestro cuando la resolución no lo dice: va a la vista, y la salvedad sigue."""
     aud = {"fecha": MARTES, "hora": time(10, 30), "anio_inferido": True, "decreto_fecha": DECRETO}
-    assert ("el martes 3 de noviembre de 2099 a las 10:30 (la resolución no indica el año; tomamos el próximo 3 de noviembre)."
-            in textos.audiencia_frase(aud))
+    assert textos.audiencia_renglones(aud)["fecha_texto"] == (
+        "martes 3 de noviembre de 2099 (la resolución no indica el año; tomamos el próximo 3 de noviembre)")
 
 
 def test_la_prorroga_dice_la_fecha_nueva_entera():
     aud = {"fecha": date(2099, 11, 20), "hora": time(15, 30), "anio_inferido": False, "decreto_fecha": DECRETO,
            "fecha_anterior": MARTES}
-    assert textos.audiencia_frase(aud).startswith("La audiencia del 3 de noviembre se pasó al viernes 20 de noviembre de 2099 a las 15:30,")
+    assert "La audiencia del 3 de noviembre se pasó a esta fecha" in textos.audiencia_frase(aud)
+    assert textos.audiencia_renglones(aud)["fecha_texto"] == "viernes 20 de noviembre de 2099"
 
 
 def test_el_aviso_dice_el_dia_de_la_semana_por_los_dos_canales():
