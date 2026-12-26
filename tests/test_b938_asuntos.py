@@ -24,7 +24,7 @@ def los_correos():
 
 
 def test_los_asuntos_son_los_decididos():
-    assert textos.asunto_movimiento(True) == "El juzgado escribió algo en un expediente que seguís"
+    assert textos.asunto_movimiento(True) == "Nueva resolución del juzgado"
     assert textos.asunto_movimiento(False) == "Se movió un expediente que seguís"
     assert (textos.ASUNTOS[textos.INACTIVIDAD] == textos.ASUNTOS[textos.INACTIVIDAD_ARCHIVO]
             == "Si no nos decís nada, dejás de seguir un expediente")
@@ -32,7 +32,7 @@ def test_los_asuntos_son_los_decididos():
     assert textos.EDICTOS_ASUNTO_NOMBRE == "Salió un edicto con el nombre que nos diste"
     assert textos.EDICTOS_ASUNTO_NOMBRE_SIN == "No salieron edictos con el nombre que nos diste"
     assert textos.ASUNTOS[textos.RENOVACION] == "Tu nuevo enlace para ver el expediente"
-    assert textos.CUERPO_RENOVACION_CORREO.startswith("El enlace anterior venció. Tu seguimiento sigue igual.\n\n")
+    assert textos.CUERPO_RENOVACION.startswith("El enlace anterior venció. Tu seguimiento sigue igual.\n\n")
 
 
 @pytest.mark.parametrize("antes, hora, asunto", [
@@ -57,14 +57,14 @@ def test_ningun_asunto_nuevo_lleva_numero_ni_juzgado():
 
 
 def test_el_aviso_sin_resolucion_sale_con_su_asunto_y_los_mismos_botones_que_el_de_con_resolucion(los_correos):
-    """`html_correo` elige «Ver movimientos» y «Dejar de seguir» por el asunto: con dos asuntos, los dos tienen que darlos.
+    """`html_correo` elige «Ver expediente» y «Dejar de seguir» por el asunto: con dos asuntos, los dos tienen que darlos.
     Si mirara uno solo, el aviso sin resolución saldría sin el botón y nada fallaría."""
     for asunto in textos.ASUNTOS_DEL_MOVIMIENTO:
         hallados = [h for h, msg in los_correos if msg["Subject"] == con_marca(asunto)]
         assert hallados, f"la galería no dibuja un aviso con el asunto {asunto!r}"
         for html in hallados:
             caja, legal = html.split('class="x-legal-fila"')
-            assert ">Ver movimientos</a>" in caja
+            assert ">Ver expediente</a>" in caja
             assert re.search(r'/b/[^"]*"[^>]*>Dejar de seguir</a>', legal)
             assert "<h1" in caja and "Novedad en «" in caja, "el título del aviso sigue siendo el apodo"
 

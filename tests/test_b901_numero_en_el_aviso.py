@@ -71,7 +71,7 @@ def test_el_renglon_sin_numero_es_vacio_y_el_aviso_sale_como_antes():
     _, cuerpo = textos.armar(textos.RENOVACION, None, "email", alias="mi juicio", link="https://ej.uy/v/x")
     # B938: el cuerpo empieza diciendo que el anterior venció; el resto, como antes.
     assert cuerpo.startswith("El enlace anterior venció. Tu seguimiento sigue igual.\n\n"
-                             "Este es tu nuevo enlace para ver el expediente «mi juicio».\n\nVer mi expediente:\n")
+                             "Este es tu nuevo enlace para ver el expediente «mi juicio».\n\nVer expediente:\n")
     assert "{expediente}" not in cuerpo
 
 
@@ -88,7 +88,7 @@ def test_el_recordatorio_y_el_ics_sin_juzgado_salen_con_el_alias_como_antes():
     # B1068: sin número el aviso sale sin su segunda línea; con él, la primera no cambia (R1).
     sin = textos.audiencia_recordatorio("dia", "mi juicio", aud)
     con = textos.audiencia_recordatorio("dia", "mi juicio", aud, IUE)
-    assert con == sin.replace("\n", f"\nExpediente Nº {IUE}\n", 1)
+    assert con == sin.replace("\n", f"\nNúmero de expediente: {IUE}\n", 1)
     assert con.split("\n", 1)[0] == sin.split("\n", 1)[0] and IUE not in con.split("\n", 1)[0]
 
 

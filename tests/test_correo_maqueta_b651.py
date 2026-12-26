@@ -127,7 +127,7 @@ def test_la_bienvenida_tiene_el_texto_del_responsable_y_dejar_de_seguir_es_un_bo
     plano = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
     assert re.search(r"Listo: ya estás siguiendo un expediente, bajo el nombre «[^»]+»\.", plano)
     assert "Te escribimos cuando haya un movimiento nuevo en el expediente." in plano
-    assert "Ver mi expediente" in plano
+    assert "Ver expediente" in plano
     secundario = re.search(r'<td class="x-boton-2" style="([^"]*)"><a class="x-boton-2-a[^"]*" href="[^"]*/b/[^"]*" style="([^"]*)">Dejar de seguirlo</a>', html)
     assert secundario, "«Dejar de seguirlo» tiene que ser un botón secundario"
     assert "border:1.5px solid #d6c9a4" in secundario.group(1) and "color:#1f1e1a" in secundario.group(2)   # B651: la maqueta aprobada
@@ -170,11 +170,11 @@ def test_el_logo_sale_de_los_mismos_hexagonos_que_la_web():
 
 
 def test_los_botones_del_aviso_son_cortos_apilados_y_sin_ancho_minimo_fijo(los_correos):
-    """B651 (el responsable, 11/11/2026): «Ver movimientos» y «Dejar de seguir», uno debajo del otro; el ancho sale del texto más largo, nunca de un ancho mínimo fijo en ningún correo."""
+    """B651 (el responsable, 11/11/2026): «Ver expediente» y «Dejar de seguir», uno debajo del otro; el ancho sale del texto más largo, nunca de un ancho mínimo fijo en ningún correo."""
     html, _ = _correo(los_correos, textos.ASUNTOS[textos.MOVIMIENTO])
-    assert re.search(r'href="[^"]*/v/[^"/]+/actual"[^>]*>Ver movimientos</a>', html)
+    assert re.search(r'href="[^"]*/v/[^"/]+/actual"[^>]*>Ver expediente</a>', html)
     assert re.search(r'href="[^"]*/b/[^"]*"[^>]*>Dejar de seguir</a>', html)
-    assert html.index("Ver movimientos") < html.index(">Dejar de seguir<")
+    assert html.index(">Ver expediente<") < html.index(">Dejar de seguir<")
     assert html.count('<table role="presentation" align="left"') >= 2
     for _, _, h, _ in los_correos:
         assert "min-width" not in h, "ningún botón de correo lleva ancho mínimo fijo"

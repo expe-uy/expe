@@ -57,12 +57,15 @@ class Armado:
     link_baja: str
     link_vista: str = ""
     hay_decreto: bool = False
+    varios_decretos: bool = False
     # El correo de borrar todo sale SIN cabeceras de baja (`armar_mensaje_simple`): no es un aviso del que haya que darse de baja.
     sin_baja: bool = False
     # En Telegram la dirección con token va en un botón de URL y no escrita (el lector la deletrea). `(texto, dirección)`.
     boton_url: tuple = None
     # Si el teclado lleva además «Menos avisos» y «Dejar de seguir»: no corresponden en una renovación ni en un aviso de inactividad.
     con_acciones: bool = True
+    # «Menos avisos» no corresponde en un expediente reservado ni en uno que dejó de aparecer.
+    con_menos: bool = True
 
 
 def _boton(botones, motivo, url, con_acciones=True):
@@ -83,7 +86,15 @@ def _meses_entre(desde, hasta):
 
 
 def armar(conn, d, base_url, canal="email"):
-    """Devuelve un `Armado`, o None si no hay nada que decir.
+    """Devuelve un `Armado`, o None si no hay nada que decir. En Telegram el cuerpo lleva arriba el asunto del correo."""
+    armado = _armar_piezas(conn, d, base_url, canal)
+    if armado is not None and canal == "telegram":
+        armado.cuerpo = textos.con_asunto(armado.asunto, armado.cuerpo)
+    return armado
+
+
+def _armar_piezas(conn, d, base_url, canal):
+    """Las piezas del aviso de `armar`, sin el asunto adentro del cuerpo.
 
     `canal` decide qué partes del cuerpo se arman como texto y cuáles quedan
     para los botones. Es la misma partición que usa CONSULTA: el texto
@@ -174,20 +185,7 @@ def armar(conn, d, base_url, canal="email"):
                    for j in jornadas]
         # Un día que se queda sin título y sin líneas no deja un bloque vacío.
         bloques = [b for b in bloques if b]
-        # Qué es cada oficina que nombra la línea de ubicación: entre paréntesis en la frase o en un renglón propio
-        # debajo (`_linea_ubicacion`). En el correo, sin las que su día ya explica en un renglón propio (Archivo, el
-        # casillero de audiencias); el bot no escribe esos detalles.
-        # Los nombres, como los elige `_linea_ubicacion`: el recorrido del día si lo hay, si no la oficina donde está.
-        _paso = dias.paso_por(mostrados)
-        _donde = None if _paso else dias.donde_esta(mostrados)
-        nombrados = _paso[0] if _paso else ([_donde[0]] if _donde else [])
-        explicaciones = []
-        if nombrados:
-            ya = (set() if botones else
-                  set().union(*(dias.claves_explicadas_en_el_correo(j, _sin_titulo(j)) for j in jornadas)))
-            explicaciones = dias.explicaciones_del_aviso(nombrados, ya)
-        ubicacion = _linea_ubicacion(mostrados, marcar=botones, consultado=d.get("ultimo_chequeo_at"),
-                                     explicaciones=explicaciones)
+        ubicacion = _linea_ubicacion(mostrados, marcar=botones, consultado=d.get("ultimo_chequeo_at"))
         # La audiencia que cita una resolución del aviso, si el worker la leyó: va al final de la lista.
         bloques += _lineas_de_audiencia(conn, d["expediente_id"], jornadas)
         lista = (marcado.unir("\n\n", bloques) if botones
@@ -212,7 +210,7 @@ def armar(conn, d, base_url, canal="email"):
         # El asunto dice si el juzgado escribió algo o si solo se movió (`html_correo` mira los dos).
         asunto = textos.asunto_movimiento(hay_decreto)
         return Armado(asunto, cuerpo, link_baja, link_vista,
-                      hay_decreto=hay_decreto)
+                      hay_decreto=hay_decreto, varios_decretos=sum(len(j.decretos) for j in jornadas) > 1)
 
     if d["motivo"] == textos.RENOVACION:
         # El envío de renovación lleva el `fecha_lote` del aviso original, así
@@ -234,9 +232,9 @@ def armar(conn, d, base_url, canal="email"):
                                  vence_vista, envio_id=d["id"])
         # La fecha es la del lote: el día que el worker vio que no estaba, el mismo que sella `estado_avisado_at` y que
         # dice la página de lo último registrado.
-        # El correo dice «consultá en el juzgado» y da cómo llegar, con la ficha de la última sede que registramos
-        # (y entonces el renglón del expediente va sin el juzgado, como en la reserva). Telegram no la lleva.
-        ficha = "" if botones else juzgados.bloque_aviso(_juzgado(conn, d.get("sede")), textos, canal)
+        # El aviso dice «consultá en el juzgado» y da cómo llegar, con la ficha de la última sede que registramos
+        # (y entonces el renglón del expediente va sin el juzgado, como en la reserva).
+        ficha = juzgados.bloque_aviso(_juzgado(conn, d.get("sede")), textos, canal)
         return Armado(*textos.armar(textos.DESAPARICION,
                                     None if botones else link_baja, canal, enlace_cuenta=enlace_cuenta,
                                     alias=_alias(d["alias"], botones), fecha=fechas.corta(d["fecha_lote"]),
@@ -244,7 +242,7 @@ def armar(conn, d, base_url, canal="email"):
                                     juzgado=textos.juzgado_de_la_desaparicion(ficha),
                                     audiencias=_audiencias_que_conociamos(conn, d),
                                     link=_link(base_url, "v", token)),
-                      link_baja=link_baja, **_boton(botones, textos.DESAPARICION, _link(base_url, "v", token)))
+                      link_baja=link_baja, con_menos=False, **_boton(botones, textos.DESAPARICION, _link(base_url, "v", token)))
 
     if d["motivo"] == textos.BIENVENIDA:
         # Lleva el enlace de baja, que es el motivo por el que existe, y también el del expediente (abajo).
@@ -254,7 +252,7 @@ def armar(conn, d, base_url, canal="email"):
                                     None if botones else link_baja, canal, enlace_cuenta=enlace_cuenta,
                                     alias=_alias(d["alias"], botones), expediente=_expediente(d),
                                     link=_link(base_url, "v", token)),
-                      link_baja=link_baja)
+                      link_baja=link_baja, **_boton(botones, textos.BIENVENIDA, _link(base_url, "v", token)))
 
     if d["motivo"] == textos.BORRAR:
         # El enlace que confirma borrar todo. El token se crea AL MANDAR
@@ -282,7 +280,7 @@ def armar(conn, d, base_url, canal="email"):
                                     alias=_alias(d["alias"], botones), expediente=_expediente(d, con_juzgado=not ficha),
                                     audiencias=_audiencias_que_conociamos(conn, d),
                                     juzgado=ficha),
-                      link_baja=link_baja)
+                      link_baja=link_baja, con_menos=False)
 
     if d["motivo"] == textos.INACTIVIDAD:
         # Archivado no es lo mismo que inactivo. "No registra
@@ -396,13 +394,9 @@ def _alias(alias, botones, titulo=False):
     return marcado.subrayado(negrita) if titulo else negrita
 
 
-def _linea_ubicacion(movs, marcar=False, consultado=None, explicaciones=()):
-    """La línea de dónde está, con qué es cada oficina y, en su propio renglón, cuándo la consultamos. Si el último día es
-    solo un decreto no hay ubicación, y va la marca sola; vacío si tampoco hay marca.
-
-    `explicaciones` es la salida de `dias.explicaciones_del_aviso`: la que empieza con «Es …» va entre paréntesis
-    después del nombre, en la frase, y las demás en un renglón propio debajo («Nombre: explicación»). Cada oficina se
-    nombra una sola vez.
+def _linea_ubicacion(movs, marcar=False, consultado=None):
+    """La línea de dónde está y, en su propio renglón, cuándo la consultamos. Si el último día es solo un decreto no
+    hay ubicación, y va la marca sola; vacío si tampoco hay marca. Sin explicar qué es cada oficina: se lee en la web.
 
     Devuelve el bloque ya con sus saltos de línea, para que la plantilla no
     tenga que decidir si van o no: un `{ubicacion}` vacío deja el cuerpo sin
@@ -423,24 +417,8 @@ def _linea_ubicacion(movs, marcar=False, consultado=None, explicaciones=()):
                 else f"\n{marca}\n")
     nombres, fecha = ([ubicacion[0]], ubicacion[1]) if ubicacion else paso
     plantilla = textos.BOT_DONDE_ESTA if ubicacion else textos.BOT_PASO_POR
-    # Qué explicación va en la frase, por clave: la oficina que aparece dos veces en el recorrido la lleva la primera vez.
-    en_la_frase, propias = {}, []
-    for nombre, explicacion in explicaciones:
-        corta = dias.explicacion_en_la_frase(explicacion)
-        if corta:
-            en_la_frase[clasificar(nombre)["clave"]] = corta
-        else:
-            propias.append((nombre, explicacion))
     negrita = marcado.negrita if marcar else (lambda n: n)
-    decorados = []
-    for nombre in nombres:
-        corta = en_la_frase.pop(clasificar(nombre)["clave"], None)
-        if corta is None:
-            decorados.append(negrita(nombre))
-        elif marcar:
-            decorados.append(marcado.unir("", [negrita(nombre), f" ({corta})"]))
-        else:
-            decorados.append(f"{nombre} ({corta})")
+    decorados = [negrita(nombre) for nombre in nombres]
     # Sin «hace N días hábiles» en el aviso: con la fecha del movimiento, los días
     # hábiles y la fecha en que consultamos, la línea tiene tres tiempos y hay que
     # leerla dos veces. El que sobra es el del medio, una cuenta nuestra. Sale solo
@@ -453,7 +431,7 @@ def _linea_ubicacion(movs, marcar=False, consultado=None, explicaciones=()):
                               recorrido=dias.frase_paso(decorados, mismo), **datos)
     else:
         linea = plantilla.format(oficina=dias.enumerar(decorados), recorrido=dias.frase_paso(decorados), **datos)
-    renglones = [linea] + [_oficina_explicada(nombre, explicacion, marcar) for nombre, explicacion in propias]
+    renglones = [linea]
     # La marca de cuándo la consultamos, que es lo que dice que esto es lo último que registramos y no lo último que
     # pasó: en su renglón, al final del bloque y más tenue.
     marca = textos.visto(consultado, relativo=False, aviso=True)
@@ -462,18 +440,6 @@ def _linea_ubicacion(movs, marcar=False, consultado=None, explicaciones=()):
     if marcar:
         return marcado.unir("", ["\n", marcado.unir("\n", renglones), "\n"])
     return "\n" + "\n".join(renglones) + "\n"
-
-
-# Vive en `dias`: la ficha del bot escribe la misma línea.
-_en_minuscula = dias.en_minuscula
-
-
-def _oficina_explicada(nombre, explicacion, marcar):
-    """El renglón propio de una oficina cuya explicación no entra entre paréntesis en la frase."""
-    if marcar:
-        return marcado.armar(textos.OFICINA_EXPLICADA, oficina=marcado.negrita(nombre),
-                             explicacion=_en_minuscula(explicacion))
-    return textos.OFICINA_EXPLICADA.format(oficina=nombre, explicacion=_en_minuscula(explicacion))
 
 
 def botones_de_aviso(armado, suscripcion_id):
@@ -486,16 +452,19 @@ def botones_de_aviso(armado, suscripcion_id):
     """
     filas = []
     if armado.link_vista:
-        filas.append([{"text": textos.BOTON_VER if armado.hay_decreto
-                       else textos.BOTON_VER_DETALLE,
-                       "url": armado.link_vista}])
+        ver = (textos.BOTON_VER_DETALLE if not armado.hay_decreto
+               else textos.BOTON_VER_VARIAS if armado.varios_decretos else textos.BOTON_VER)
+        filas.append([{"text": ver, "url": armado.link_vista}])
+        # El segundo botón del correo.
+        filas.append([{"text": textos.CORREO_BOTON_VER_MOVIMIENTOS, "url": armado.link_vista + "/actual"}])
     if armado.boton_url:
         filas.append([{"text": armado.boton_url[0], "url": armado.boton_url[1]}])
         if not armado.con_acciones:
             return filas
     # Un botón por fila. Con la fuente agrandada en un teléfono angosto Telegram corta el rótulo con «…», y «Dejar de seguir» (que saca el
     # expediente de la lista) no queda pegado a «Menos avisos».
-    filas.append([{"text": textos.BOTON_MENOS, "callback_data": f"MENOS:{suscripcion_id}"}])
+    if armado.con_menos:
+        filas.append([{"text": textos.BOTON_MENOS, "callback_data": f"MENOS:{suscripcion_id}"}])
     filas.append([{"text": textos.BOTON_BAJA, "callback_data": f"BAJA:{suscripcion_id}"}])
     return filas
 
@@ -832,7 +801,7 @@ def main():
             except Exception as e:
                 errores.loguear(log, "los recordatorios de audiencia fallaron", e)
                 fallos.append("recordatorios de audiencia")
-            # La pregunta anual de los nombres vigilados. Borra el nombre de quien no contesta: un error acá tiene que verse.
+            # La pregunta anual de los nombres buscados. Borra el nombre de quien no contesta: un error acá tiene que verse.
             try:
                 total["nombres"] = sender_confirmar.correr(conn, transportes, os.environ["BASE_URL"], os.environ.get("REMITENTE"))
             except Exception as e:

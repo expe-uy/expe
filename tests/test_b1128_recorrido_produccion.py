@@ -62,9 +62,9 @@ def test_b1130b_el_resultado_llega_con_el_correo_ya_elegido(montar, puerta, arch
     cliente, *_ = montar()
     assert '<input type="hidden" name="medio" value="correo">' in cliente.get("/edictos/alta").get_data(as_text=True)
     html = cliente.post("/edictos/alta/buscar", data={**rp._buscar(), "medio": "correo"}).get_data(as_text=True)
-    assert html.count('aria-pressed="true"') == 1 and '<div id="formulario-correo" class="formulario-correo">' in html
+    assert html.count('aria-expanded="true"') == 1 and '<div id="formulario-correo" class="formulario-correo">' in html
     sin_elegir = cliente.post("/edictos/alta/buscar", data=rp._buscar()).get_data(as_text=True)
-    assert 'aria-pressed="true"' not in sin_elegir and '<div id="formulario-correo" class="formulario-correo" hidden>' in sin_elegir
+    assert 'aria-expanded="true"' not in sin_elegir and '<div id="formulario-correo" class="formulario-correo" hidden>' in sin_elegir
 
 
 @pytest.mark.parametrize("solo,no", [(None, "No, seguir buscándolo"), (True, "No, no borrarlo")])

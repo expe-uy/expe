@@ -102,8 +102,8 @@ def test_la_primera_linea_de_telegram_tampoco_identifica_el_expediente(motivo):
     corresponde, en vez de copiar un proxy de otra (14.3).
     """
     import re
-    _, cuerpo = textos.armar(motivo, None, canal="telegram", **DATOS[motivo])
-    primera = cuerpo.split("\n")[0]
+    # Lo que sale por Telegram lleva arriba el asunto del correo (`sender.envio.armar`).
+    primera = str(textos.con_asunto(*textos.armar(motivo, None, canal="telegram", **DATOS[motivo]))).split("\n")[0]
     assert "divorcio" not in primera.lower(), primera
     assert not re.search(r"\d+-\d+/\d{4}", primera), primera
 
@@ -321,7 +321,7 @@ def test_el_aviso_dice_como_bajar_el_volumen():
     assert "/menos" not in textos.BOT_ALTA_HECHA
 
     class Armado:
-        link_vista, hay_decreto, boton_url, con_acciones = "https://ej.uy/x", False, None, True
+        link_vista, hay_decreto, boton_url, con_acciones, con_menos = "https://ej.uy/x", False, None, True, True
 
     filas = envio.botones_de_aviso(Armado(), 7)
     assert [{"text": textos.BOTON_MENOS, "callback_data": "MENOS:7"}] in filas
@@ -459,6 +459,11 @@ def test_ningun_texto_anuncia_una_cadencia():
     # B603 (el responsable, 31/10/2026): «Dejá de entrar todos los días a ver si pasó algo.» habla de lo que HACE LA PERSONA, no de cuándo
     # consultamos nosotros: no es una cadencia nuestra. Es la única excepción y va por nombre.
     es_de_la_persona = {"PORTADA_CIERRE_TITULO"}
+    # La búsqueda de un nombre en los edictos sí es diaria y la persona preguntaba si lo era: la cuenta lo
+    # dice. La sostiene el timer, que se mira acá mismo para que el texto no quede mintiendo si cambia.
+    timer = (Path(__file__).resolve().parent.parent / "despliegue" / "systemd" / "expe-edictos-noche.timer").read_text(encoding="utf-8")
+    assert "OnCalendar=*-*-* 20:00:00" in timer
+    es_de_la_persona |= {"CUENTA_EDICTO_TODOS_LOS_DIAS", "CUENTA_EDICTO_ULTIMA"}
     for nombre, valor in textos_de_usuario():
         if nombre in es_de_la_persona:
             continue
@@ -1369,7 +1374,7 @@ def test_ningun_boton_usa_avisar_como_verbo():
 
 def test_seguir_no_lleva_un_nombre_como_objeto():
     """B313 (3): *seguir* es para un expediente; un nombre en los edictos se
-    VIGILA. Son dos productos y cada uno tiene su verbo: sin esto, «el
+    BUSCA. Son dos productos y cada uno tiene su verbo: sin esto, «el
     seguimiento» no dice cuál de los dos es.
 
     UNA SOLA EXCEPCIÓN (10/10/2026, B198, decisión posterior y expresa del

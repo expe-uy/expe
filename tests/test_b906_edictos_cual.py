@@ -10,8 +10,7 @@ from tests.test_b712_botones_viejos import API, _boton, _mensaje, _sin_pj
 from tests.test_integracion import base  # noqa: F401
 
 LITERAL = """\
-Un edicto es un aviso que publica el juzgado cuando no puede encontrar a una persona para notificarla. Si sale a tu \
-nombre, te pueden dar por notificado aunque nunca lo hayas leído.
+Un edicto es un aviso que publica el juzgado cuando no logra ubicar a una persona.
 
 Te ayudamos de dos maneras, y podés usar las dos:
 

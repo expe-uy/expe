@@ -81,7 +81,7 @@ class BotRepoFalso:
         self._nombres = nombres_vigilados
         self.altas = []
 
-    # LA CUENTA DE NOMBRES VIGILADOS (etapa 5 de B269), con la firma del real.
+    # LA CUENTA DE NOMBRES BUSCADOS (etapa 5 de B269), con la firma del real.
     def cuantos_nombres_vigilados(self, conn, usuario_id):
         return self._nombres
 

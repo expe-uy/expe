@@ -689,14 +689,14 @@ def reenviar_resultado_edictos(conn, usuario_id, tope):
 
 # Las columnas de una fila de seguimiento, en un solo lugar: las piden tres
 # funciones de acá y una de la web, y cuatro listas serían cuatro ideas de qué
-# es un nombre vigilado. `id` es la unidad de todas las operaciones porque una
-# cuenta puede vigilar más de uno.
+# es un nombre buscado. `id` es la unidad de todas las operaciones porque una
+# cuenta puede buscar más de uno.
 _COLUMNAS_SEGUIMIENTO = ("id, alias, apellidos, nombres, rastreo_pedido_at,"
                          " rastreo_hecho_at, nombre_desde, solo_busqueda")
 
 
 class TopeDeCambios(Exception):
-    """La cuenta dejó de vigilar un nombre y ya usó los cambios de la ventana.
+    """La cuenta dejó de buscar un nombre y ya usó los cambios de la ventana.
 
     Sin datos, como `YaVigilado`: quien la atrapa arma el texto del tope con
     `sesion.tope_de_cambios`, que lee las fechas de la base.
@@ -704,18 +704,18 @@ class TopeDeCambios(Exception):
 
 
 class YaVigilado(Exception):
-    """Esa cuenta ya vigila ese nombre.
+    """Esa cuenta ya busca ese nombre.
 
     Es una excepción de dominio y no la de psycopg, y ahí está el punto: la
     `UniqueViolation` trae en su mensaje el `DETAIL` **con los valores de la
-    clave**, o sea el nombre vigilado, y eso no puede viajar hacia arriba para
+    clave**, o sea el nombre buscado, y eso no puede viajar hacia arriba para
     que alguien lo loguee (R8: los logs son almacenamiento). Esto no lleva
     ningún dato: el que la atrapa ya sabe de qué nombre estaba hablando.
     """
 
 
 def ya_vigila_el_nombre(conn, usuario_id, apellidos, nombres, excepto=None):
-    """Si esa cuenta ya vigila ese nombre, sin tildes ni mayúsculas.
+    """Si esa cuenta ya busca ese nombre, sin tildes ni mayúsculas.
 
     **Devuelve sí o no y ningún nombre** (R8), y la comparación usa
     `reglas.normalizar`, que es la única definición de «¿es el mismo texto?» que
@@ -744,7 +744,7 @@ def ya_vigila_el_nombre(conn, usuario_id, apellidos, nombres, excepto=None):
 
 
 def nombres_vigilados(conn, usuario_id):
-    """Los nombres que vigila esa cuenta, del más viejo al más nuevo.
+    """Los nombres que busca esa cuenta, del más viejo al más nuevo.
 
     **No devuelve el nombre, y eso es R8**: lo que la lista muestra es el alias,
     que es lo que la persona puso. El nombre sale solo en la ficha de uno
@@ -777,13 +777,14 @@ def nombre_vigilado(conn, usuario_id, seg_id):
 
 
 def estado_vigilado(conn, usuario_id, seg_id):
-    """Lo que la cuenta puede decir de un nombre: desde cuándo se vigila, qué se revisó hacia atrás y el enlace a la última
+    """Lo que la cuenta puede decir de un nombre: desde cuándo se busca, qué se revisó hacia atrás y el enlace a la última
     aparición. Sin nada del resultado: eso lo lee la página `/e/<token>` al abrirla (R8). Una aparición cuyos edictos se
     marcaron todos como erróneos no cuenta."""
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """
-            select s.activado_at, s.rastreo_hecho_at, s.nombre_desde, cardinality(s.dias_por_releer) as sin_leer,
+            select s.activado_at, s.rastreo_hecho_at, s.revisado_at, s.nombre_desde,
+                   cardinality(s.dias_por_releer) as sin_leer,
                    u.token, u.hallado_at
               from edictos_seguimientos s
               left join lateral (
@@ -800,7 +801,7 @@ def estado_vigilado(conn, usuario_id, seg_id):
 
 
 def cuantos_nombres_vigilados(conn, usuario_id):
-    """Cuántos vigila, para el tope de `politicas.MAX_NOMBRES_VIGILADOS`.
+    """Cuántos busca, para el tope de `politicas.MAX_NOMBRES_VIGILADOS`.
 
     Es una cuenta y no `len(nombres_vigilados(...))` porque quien la llama no
     necesita las filas: el tope se mira antes de pedir el nombre, cuando
@@ -896,7 +897,7 @@ def activar_edictos(conn, usuario_id, apellidos, nombres, con_rastreo,
     y por eso las dos van juntas.
 
     **El alias es lo que el aviso puede decir**: con dos
-    nombres vigilados, un aviso que no dice cuál es no se puede usar, y el
+    nombres buscados, un aviso que no dice cuál es no se puede usar, y el
     nombre no viaja (R1).
 
     **Es opcional en la firma y no en el producto**, y conviene decir qué lo
@@ -930,7 +931,7 @@ def activar_edictos(conn, usuario_id, apellidos, nombres, con_rastreo,
 
 
 def _cobrar_baja_pendiente(conn, usuario_id):
-    """Anotar un nombre después de dejar de vigilar otro es un cambio de nombre.
+    """Anotar un nombre después de dejar de buscar otro es un cambio de nombre.
 
     Si la cuenta tiene una baja de la ventana sin cobrar, se consume y suma un
     cambio; con los cambios de la ventana ya usados, `TopeDeCambios` y no se
@@ -1001,7 +1002,7 @@ def _insertar_seguimiento(conn, usuario_id, apellidos, nombres, con_rastreo,
 def seguir_ademas_de_buscar(conn, seg_id):
     """La búsqueda pedida pasa a ser también seguimiento, con el mismo nombre.
 
-    Por fila y no por cuenta: con dos nombres vigilados, uno
+    Por fila y no por cuenta: con dos nombres buscados, uno
     puede ser una búsqueda suelta y el otro un seguimiento, y por `usuario_id`
     esto prendería el que no es.
 
@@ -1029,7 +1030,7 @@ def nueva_busqueda_edictos(conn, seg_id, apellidos, nombres):
     """
     # Los avisos que se van son los de esa fila, y no los de la cuenta:
     # el nombre nuevo reemplaza a ESE, así que los enlaces que mueren son los
-    # suyos. Los de otro nombre vigilado siguen abriendo, que es lo que su
+    # suyos. Los de otro nombre buscado siguen abriendo, que es lo que su
     # propio texto promete.
     conn.execute("delete from edictos_avisos where seguimiento_id = %s", (seg_id,))
     usuario_id = conn.execute(
@@ -1037,7 +1038,7 @@ def nueva_busqueda_edictos(conn, seg_id, apellidos, nombres):
         update edictos_seguimientos
            set apellidos = %s, nombres = %s, rastreo_pedido_at = now(),
                rastreo_hecho_at = null, nombre_desde = null,
-               ultima_publicacion_leida = null, dias_por_releer = '{}'
+               ultima_publicacion_leida = null, dias_por_releer = '{}', revisado_at = null
          where id = %s
         returning usuario_id
         """, (apellidos, nombres, seg_id)).fetchone()[0]
@@ -1054,7 +1055,7 @@ def cambiar_nombre_edictos(conn, seg_id, apellidos, nombres, solo_nuevas):
     usuario_id = conn.execute(
         """
         update edictos_seguimientos
-           set apellidos = %s, nombres = %s,
+           set apellidos = %s, nombres = %s, revisado_at = null,
                nombre_desde = case when %s then (now() at time zone %s)::date
                                    else nombre_desde end
          where id = %s
@@ -1068,7 +1069,7 @@ def cambiar_nombre_edictos(conn, seg_id, apellidos, nombres, solo_nuevas):
 
 
 def cambiar_alias_vigilado(conn, usuario_id, seg_id, alias):
-    """Cambia el alias de ese nombre vigilado. Nada más.
+    """Cambia el alias de ese nombre buscado. Nada más.
 
     **No cuenta un cambio de nombre, y es la distinción entera**. `cambiar_nombre_edictos` escribe en `edictos_cambios_nombre`
     porque el tope de R8 existe para que nadie rote NOMBRES BUSCADOS; el alias
@@ -1097,11 +1098,11 @@ def apagar_edictos(conn, usuario_id, seg_id):
     vacía es peor que uno que no abre.
     """
     # Los avisos se van por la cascada de `edictos_avisos.seguimiento_id`, así que borrar la fila
-    # alcanza; un `delete` por `usuario_id` se llevaría los enlaces del otro nombre vigilado.
+    # alcanza; un `delete` por `usuario_id` se llevaría los enlaces del otro nombre buscado.
     # Los avisos por nombre sin fila se van igual, y por eso son dos sentencias:
     # un aviso por nombre puede tener los dos campos en nulo —sin saber de qué
     # nombre es— y, apagado el último, lo que queda es un
-    # enlace que abre una página sin nada que mostrar (R8). Si todavía vigila
+    # enlace que abre una página sin nada que mostrar (R8). Si todavía busca
     # otro nombre no se toca ninguno: con dos, un aviso sin dueño podría ser de
     # cualquiera de los dos.
     # La baja queda pendiente, sin el nombre: si la cuenta anota otro dentro de

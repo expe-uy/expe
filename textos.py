@@ -88,11 +88,11 @@ CORREO_ENLACE_CUENTA = "Tus expedientes"
 CORREO_ENLACE_ENTRAR = "Entrar a expe"
 CORREO_ENLACE_BAJA = "Dejar de seguir este expediente"
 # Los botones secundarios, cortos
-CORREO_BOTON_VER_MOVIMIENTOS = "Ver movimientos"
+CORREO_BOTON_VER_MOVIMIENTOS = "Ver expediente"
 CORREO_BOTON_DEJAR_DE_SEGUIR = "Dejar de seguir"
 CORREO_BOTON_DEJAR_DE_SEGUIRLO = "Dejar de seguirlo"
-CORREO_ENLACE_APAGAR = "Dejar de recibir estos avisos"
-CORREO_ENLACE_ERRONEO = "Edicto erróneo"
+CORREO_ENLACE_APAGAR = "Dejar de buscar"
+CORREO_ENLACE_ERRONEO = "No es sobre mí"
 CORREO_ENLACE_BORRAR = "Borrar todos mis datos"
 # (Frase que precede al enlace, texto del botón): la clave es una expresión sobre
 # la frase, sin mayúsculas ni tildes.
@@ -100,20 +100,19 @@ CONFIRMAR_NOMBRE_BOTON = "Sí, seguir buscando"
 CORREO_BOTONES = (
     (r"confirma tu direccion", "Confirmar dirección de correo"),
     (r"^si, avisame", "Sí, avisame"),  # «Primero el detalle»
-    (r"para confirmarlo", "Sí, borrar mis datos"),
+    (r"^si, borrar mis datos", "Sí, borrar mis datos"),
     (r"^leer la resolucion", "Leer la resolución"),
     (r"^leer las \d+ resoluciones", "Leer las resoluciones"),
     (r"leer la resolucion completa", "Leer la resolución"),
-    (r"^ver el detalle", "Ver el detalle"),
-    (r"^ver lo ultimo que registramos", "Ver lo último que registramos"),
-    (r"^seguir recibiendo avisos", "Seguir recibiendo avisos"),
-    (r"^ver mi expediente", "Ver mi expediente"),
+    (r"^ver novedades", "Ver novedades"),
+        (r"^seguir recibiendo avisos", "Seguir recibiendo avisos"),
+    (r"^ver expediente", "Ver expediente"),
     (r"^ver la resolucion", "Ver la resolución"),
-    (r"para ver el detalle", "Ver el detalle"),
-    (r"lo ultimo que registramos", "Ver lo último que registramos"),
+    (r"para ver el detalle", "Ver novedades"),
+    (r"lo ultimo que registramos", "Ver novedades"),
     (r"queres que lo sigamos", "Seguir recibiendo avisos"),
-    (r"como esta hoy", "Ver mi expediente"),
-    (r"^entra aca", "Ver mi expediente"),
+    (r"como esta hoy", "Ver expediente"),
+    (r"^entra aca", "Ver expediente"),
     (r"para verlo", "Ver el edicto"),
     (r"probar con otro nombre", "Probar con otro nombre"),
     (r"^ver el edicto", "Ver el edicto"),
@@ -131,7 +130,7 @@ CORREO_BOTONES = (
 # `ASUNTO_MOVIMIENTO_SIN_RESOLUCION`, que es cierto en todos los casos (el campo tipo dice dónde está, no qué pasó:
 # «cambió de oficina» no siempre lo es). Quien decide por el asunto (`html_correo`) mira `ASUNTOS_DEL_MOVIMIENTO`.
 ASUNTOS = {
-    MOVIMIENTO: "El juzgado escribió algo en un expediente que seguís",
+    MOVIMIENTO: "Nueva resolución del juzgado",
     DESAPARICION: "Un expediente que seguís dejó de aparecer",
     RESERVA: "Un expediente que seguís dejó de poder consultarse",
     # La persona es el sujeto y la baja se nombra «dejar de SEGUIR», no de avisar
@@ -218,10 +217,6 @@ BOT_PASO_POR = "El {fecha} pasó {recorrido}.{habiles}"
 # entiende, porque muchos nombres del Poder Judicial no son un lugar por el que se pasa. La fecha y el
 # nombre, y qué es se ve al tocarlo en el recorrido. Con varias oficinas sigue la frase de arriba: el orden es dato.
 DIA_PAGINA_UNA_OFICINA = "El {fecha}: {oficina}"
-# Debajo de la línea de ubicación del aviso, una por oficina: qué es ese lugar, con el detalle del diccionario
-# (`dias.explicaciones_del_aviso`). Sin esto el aviso más frecuente dice «pasó de Mesa De Giro a Oficina Actuaria» y
-# nada más.
-OFICINA_EXPLICADA = "{oficina}: {explicacion}"
 # Días seguidos en la misma oficina, en una línea. No dice «sin novedades»: dice
 # dónde estuvo, que es lo único que consta.
 DIA_ESTUVO_EN = "Del {desde} al {hasta} estuvo en {oficina}."
@@ -245,10 +240,11 @@ FICHA_CONSULTADO = "La última revisión en el Poder Judicial fue el {fecha} a l
 DESAPARECIDO_TITULO = "Este expediente dejó de aparecer"
 DESAPARECIDO_DESDE = "Dejó de aparecer en la consulta pública del Poder Judicial el {fecha}."
 DESAPARECIDO_SIN_FECHA = "Dejó de aparecer en la consulta pública del Poder Judicial."
-DESAPARECIDO_QUE_HACER = ("Puede haber pasado a otro sistema que todavía no podemos consultar, haber pasado a ser "
-                          "reservado, o ser una falla técnica. Que no aparezca no quiere decir que el juicio haya "
-                          "terminado: para saber qué pasó, consultá en el juzgado. No lo damos de baja: si vuelve a "
-                          "aparecer y se mueve, te avisamos.")
+DESAPARECIDO_QUE_PASO = ("Puede haber cambiado de sistema, haber pasado a ser reservado o ser una falla. No lo damos de "
+                         "baja: si vuelve a aparecer y se mueve, te avisamos.")
+DESAPARECIDO_PREGUNTAR = "Para saber qué pasó, consultá en el juzgado."
+DESAPARECIDO_QUE_HACER = f"{DESAPARECIDO_QUE_PASO} {DESAPARECIDO_PREGUNTAR}"
+DESAPARECIDO_QUE_HACER_BOT = DESAPARECIDO_QUE_HACER
 DESAPARECIDO_LO_ULTIMO = "Esto es lo último que registramos."
 # Arriba de la ficha del juzgado a la vista: es la sede del último movimiento que vimos, no una que sepamos actual.
 DESAPARECIDO_JUZGADO = "El último juzgado que registramos:"
@@ -265,7 +261,7 @@ BOT_VISTO_ANTES_PEGADO = ", consultado el {fecha} {hora}"
 # La marca del aviso de movimiento, en su propio renglón debajo de la línea de ubicación y más tenue (en el correo, gris;
 # en Telegram, cursiva). Pegada a la línea, con la explicación de cada oficina en la frase, quedaba un párrafo sin
 # punto que mezclaba el movimiento con la consulta. Con la fecha escrita siempre.
-AVISO_VISTO = "Consultamos el listado del juzgado el {fecha} a las {hora}."
+AVISO_VISTO = "Última consulta: {fecha} {hora}."
 
 
 # Lo que ve la persona si entra mientras el poder judicial no responde.
@@ -396,22 +392,7 @@ SANGRIA_DIA = " " * 15
 # Telegram el enlace es un botón y estas frases no salen.
 CTA_CON_DECRETO = "Leer la resolución:"
 CTA_CON_DECRETOS = "Leer las {n} resoluciones:"
-CTA_SIN_DECRETO = "Ver el detalle:"
-
-# `{ubicacion}` es la misma línea del bot y de la página (`BOT_DONDE_ESTA`), y
-# viene vacía cuando el último movimiento del lote es un decreto.
-# El alias no va en la primera línea, en ningún canal: es lo que se lee en la
-# pantalla bloqueada, y un alias puede revelar tanto como la carátula (R1). Va
-# con el sustantivo adelante: un alias suelto como «Cautelar» se lee como jerga.
-CUERPO_MOVIMIENTO = """\
-Hay novedades en un expediente que seguís.
-
-En los avisos aparece como «{alias}».
-{expediente}
-{ubicacion}
-{lista}
-
-{cta}{link}"""
+CTA_SIN_DECRETO = "Ver novedades:"
 
 # El cuerpo de cada aviso dice de qué expediente se trata, con el número y el juzgado, para
 # que la persona pueda ir al juzgado o hablar con su abogado sin abrir nada. Nunca en el asunto ni en la primera
@@ -448,11 +429,8 @@ DEFENSORIA_CORREO = f"Si no tenés abogado, {DEFENSORIA}.\n{AYUDA_GRATUITA_CORRE
 # expediente reservado ni qué pasa con sus plazos: eso es un derecho y un efecto procesal, y espera al responsable.
 DEJO_DE_VERSE_PREGUNTAR = "Mientras no lo podamos ver, no podemos avisarte de una audiencia ni de una resolución."
 # No dice quién decide la reserva: a veces es la ley y a veces el juzgado, y a la persona no le cambia qué hacer.
-RESERVA_QUE_ES = ("Que tenga reserva quiere decir que la consulta pública no lo muestra, para proteger la intimidad "
-                  "de las personas. Pasa seguido en los casos de familia, niñez o violencia doméstica. No quiere "
-                  "decir que el juicio haya terminado.")
-RESERVA_QUE_HACER = ("Para saber cómo sigue, preguntale a tu abogado o consultá en el juzgado, con el número del "
-                     f"expediente y tu cédula. Si no tenés abogado, {DEFENSORIA}.")
+RESERVA_QUE_HACER = ("Para saber cómo sigue, consultá en el juzgado con el número del expediente y tu cédula. "
+                     f"Si no tenés abogado, {DEFENSORIA}.")
 # Las audiencias que el worker leyó de una resolución (`audiencias_db`): fecha y hora, nunca el texto (R2, R7). Que no
 # lo veamos no las cambia, pero si una resolución nueva las cambia no nos enteramos, y eso es lo que hay que decir.
 DEJO_DE_VERSE_AUDIENCIA = ("Teníamos registrada una audiencia el {cuando}. Que no podamos ver el expediente no quiere "
@@ -481,113 +459,19 @@ def audiencias_que_conociamos(auds):
         lista="\n".join(DEJO_DE_VERSE_AUDIENCIA_ITEM.format(cuando=cuando(a)) for a in auds))
 
 
-# «Lo seguimos consultando», sin cadencia: la cadencia es asunto nuestro y
-# cambia; lo que la persona necesita saber es que lo seguimos mirando. El alias
-# no va en la primera línea, por lo mismo que en `CUERPO_MOVIMIENTO`.
-CUERPO_DESAPARICION = """\
-Un expediente que seguís dejó de aparecer en la consulta pública del Poder
-Judicial el {fecha}.
-
-Lo seguís como «{alias}».
-{expediente}
-
-Puede haber pasado a otro sistema que todavía no podemos consultar, haber pasado a ser reservado, o ser una falla técnica. No quiere decir que el juicio haya terminado.
-
-No lo damos de baja: si vuelve a aparecer, seguimos avisándote. Para saber qué pasó, consultá en el juzgado o preguntale a un abogado.
-
-{audiencias}
-
-""" + DEJO_DE_VERSE_PREGUNTAR + """
-
-Lo último que registramos:
-{link}"""
-
-# El alias va adentro porque la persona puede seguir hasta tres, y el número abajo.
-# No lleva link: durante la reserva el WS no devuelve nada, y una página con «lo
-# último que registramos» mostraría un estado viejo con cara de actual. Por eso el
-# juzgado va en el cuerpo (`juzgados.bloque_aviso`): nombre, dirección, mapa y
-# teléfono, que es la única forma de saber qué pasó. Sin datos de la sede, vacío.
-CUERPO_RESERVA = """\
-Un expediente que seguís pasó a ser reservado: ya no se puede consultar en la web del Poder Judicial.
-
-Lo seguís como «{alias}». No podremos avisarte de sus movimientos.
-{expediente}
-
-""" + RESERVA_QUE_ES + """
-
-No lo damos de baja: si vuelve a estar disponible, retomamos los avisos.
-
-{audiencias}
-
-""" + DEJO_DE_VERSE_PREGUNTAR + """
-
-""" + RESERVA_QUE_HACER + """
-
-{juzgado}"""
-
 # Un expediente quieto es algo del juicio, no solo de la suscripción: los dos
 # párrafos los llevan los cuatro cuerpos de inactividad (el de Archivo, solo el
 # segundo: ese dice solo el pase por Archivo). No hablan de qué pasa si sigue
 # quieto: eso es un efecto procesal y espera al responsable. El número para
 # preguntar está más arriba, en el renglón del expediente.
-INACTIVIDAD_QUIETO = ("A veces es normal: el expediente puede estar esperando una pericia, un informe o que "
-                      "el juez dicte sentencia, o pudo haber una feria judicial en el medio. Que esté quieto "
-                      "no quiere decir que el juicio haya terminado, ni que se haya ganado o perdido.")
-INACTIVIDAD_QUE_HACER = ("Si tenés abogado, preguntale si el caso está esperando algo. Podés decirle así: "
-                         "«¿Mi expediente está esperando algo, o hay que hacer algo para que avance?».\n\n"
-                         "Si no tenés abogado, podés preguntar lo mismo en el juzgado, con el número del "
-                         f"expediente y tu cédula. También {DEFENSORIA}.")
+INACTIVIDAD_QUIETO = "A veces es normal."
+INACTIVIDAD_QUE_HACER = ("Si querés saber cómo está, preguntale a tu abogado o consultá en el juzgado.\n\n"
+                         f"Si no tenés abogado, {DEFENSORIA}.")
 
 # La fecha de la baja va en el primer párrafo de los dos avisos, y el segundo empieza diciendo que es el segundo
 # (`{segundo}`, que el sender pasa siempre: vacío en el primero, `INACTIVIDAD_SEGUNDO` en el otro). La primera línea
 # sigue sin decir qué expediente es (R1).
 INACTIVIDAD_SEGUNDO = "Es el segundo aviso que te enviamos. "
-
-CUERPO_INACTIVIDAD = """\
-{segundo}Hace {meses} meses que no hay movimientos registrados en un expediente
-que seguís. Si no hacés nada, el {fecha_baja} dejaremos de seguirlo.
-
-Lo seguís como «{alias}». El último movimiento que registramos es del {fecha_ultimo}.
-{expediente}
-
-""" + INACTIVIDAD_QUIETO + """
-
-""" + INACTIVIDAD_QUE_HACER + """
-
-Si querés que lo sigamos, entrá acá:
-{link_seguir}"""
-
-# El mismo aviso cuando el último día que guardamos es un pase por Archivo. Dice
-# solo eso, sin explicar qué quiere decir, igual en los dos canales. Dice «el último día que registramos» porque el web service no
-# da hora y el orden del día no es nuestro.
-CUERPO_INACTIVIDAD_ARCHIVO = """\
-{segundo}Hace {meses} meses que no hay movimientos registrados en un expediente
-que seguís. Si no hacés nada, el {fecha_baja} dejaremos de seguirlo.
-
-Lo seguís como «{alias}».
-{expediente}
-
-El {fecha_ultimo}, el último día que registramos, pasó por la oficina de Archivo.
-
-""" + INACTIVIDAD_QUE_HACER + """
-
-Si querés que lo sigamos, entrá acá:
-{link_seguir}"""
-
-
-# Reemplazo de link, no un aviso: la persona ya sabe qué pasó, perdió la forma
-# de entrar. Concatenado y no f-string entero: `{alias}` y `{link}` son del
-# `.format` de más abajo y tienen que llegar vivos.
-CUERPO_RENOVACION = """\
-Pediste un enlace nuevo.
-
-Es para el expediente que seguís como «{alias}».
-{expediente}
-
-Entrá acá:
-{link}
-
-Este enlace dura """ + f"{politicas.TOKEN_VISTA_DIAS} días."
 
 # Lo que queda en la casilla al darse de alta. Lo que pesa es la salida: hasta el
 # primer aviso no habría ningún enlace para dejar de recibirlos. Lleva el alias
@@ -605,19 +489,6 @@ Te escribimos cuando haya un movimiento nuevo en el expediente.
 Para ver cómo está hoy, entrá acá:
 {link}"""
 
-# Borrar todo desde el correo: el botón de la página no borra, manda esto, y
-# este enlace muestra qué se borra y lo ejecuta. Sin alias ni expediente: se
-# borra todo, y el correo puede estar en una casilla que otro mira. «Recibimos
-# un pedido» y no «pediste»: lo pudo pedir alguien con un reenvío.
-CUERPO_BORRAR = """\
-Recibimos un pedido para borrar todos tus datos.
-
-Para confirmarlo, entrá acá:
-{link}
-
-El enlace sirve una sola vez y vale """ + f"""{politicas.HORAS_ENLACE_BORRAR} horas. Si no fuiste
-vos, no hagas nada: sin ese paso no se borra nada."""
-
 # El mensaje a quien ya estaba. No ofrece salida porque no hay nada que apagar:
 # seguir un expediente incluye los avisos de edictos, y la salida es dejar de
 # seguirlo. No nombra ningún expediente (R1).
@@ -631,12 +502,12 @@ edicto.
 {EDICTO_QUE_ES}"""
 
 
-# Los cuerpos propios del correo. Los de arriba son la base de los dos canales:
-# cada uno usa el suyo (`CUERPOS_CORREO`, `CUERPOS_TELEGRAM`) si lo tiene, y si
-# no, el de arriba (BIENVENIDA, EDICTOS_YA_ESTABAS). El alias va en la primera
-# línea del cuerpo (el asunto no lo lleva, R1), y la frase que precede a cada
-# enlace es el nombre del botón (`CORREO_BOTONES`).
-CUERPO_MOVIMIENTO_CORREO = """\
+# Un solo cuerpo por aviso, el mismo para los dos canales: los del correo son los que valen. La
+# frase que precede a cada enlace es el nombre del botón (`CORREO_BOTONES`). En Telegram va sin las líneas del enlace
+# (`_ENLACES`), con el asunto como primera línea (`con_asunto`): así el alias nunca queda en la primera (R1).
+# `{ubicacion}` es la misma línea del bot y de la página (`BOT_DONDE_ESTA`), y viene vacía cuando el último
+# movimiento del lote es un decreto.
+CUERPO_MOVIMIENTO = """\
 Novedad en «{alias}»
 
 {expediente}
@@ -647,14 +518,14 @@ Novedad en «{alias}»
 {cta}{link}
 """
 
-CUERPO_DESAPARICION_CORREO = """\
+CUERPO_DESAPARICION = """\
 El expediente «{alias}» dejó de aparecer en la consulta pública del Poder Judicial el {fecha}.
 
 {expediente}
 
-Puede haber cambiado de sistema, haber pasado a ser reservado o ser una falla. Si vuelve a aparecer, te escribiremos cuando tenga un movimiento nuevo.
+""" + DESAPARECIDO_QUE_PASO + """
 
-Para saber qué pasó, consultá en el juzgado.
+""" + DESAPARECIDO_PREGUNTAR + """
 
 {juzgado}
 
@@ -664,45 +535,48 @@ Para saber qué pasó, consultá en el juzgado.
 
 """ + DEJO_DE_VERSE_PREGUNTAR + """
 
-Ver lo último que registramos:
+Ver expediente:
 {link}"""
-
 
 def juzgado_de_la_desaparicion(ficha):
     """La ficha del juzgado en el correo de la desaparición, con el rótulo de la página
     (`DESAPARECIDO_JUZGADO`): es la última sede que registramos y no sabemos si sigue ahí. Sin ficha, vacío."""
-    return f"{DESAPARECIDO_JUZGADO}\n{ficha}" if ficha else ""
+    if not ficha:
+        return ""
+    if isinstance(ficha, marcado.Marcado):
+        return marcado.unir("\n", [DESAPARECIDO_JUZGADO, ficha])
+    return f"{DESAPARECIDO_JUZGADO}\n{ficha}"
 
-CUERPO_RESERVA_CORREO = """\
+# No lleva link: durante la reserva el WS no devuelve nada, y una página con «lo último que registramos» mostraría
+# un estado viejo con cara de actual. Por eso el juzgado va en el cuerpo (`juzgados.bloque_aviso`).
+CUERPO_RESERVA = """\
 El expediente «{alias}» pasó a ser reservado: ya no se puede consultar en la web del Poder Judicial, así que no podemos avisarte de sus movimientos.
 
 {expediente}
-
-""" + RESERVA_QUE_ES + """
 
 No lo damos de baja: si vuelve a estar disponible, retomamos los avisos.
 
 {audiencias}
 
-""" + DEJO_DE_VERSE_PREGUNTAR + """
-
 """ + RESERVA_QUE_HACER + "\n" + AYUDA_GRATUITA_CORREO + """
 
 {juzgado}"""
 
-CUERPO_INACTIVIDAD_CORREO = """\
+# La fecha de la baja va en el primer párrafo de los dos avisos, y el segundo empieza diciendo que es el segundo
+# (`{segundo}`, que el sender pasa siempre: vacío en el primero, `INACTIVIDAD_SEGUNDO` en el otro).
+CUERPO_INACTIVIDAD = """\
 {segundo}Hace {meses} meses que no hay movimientos en el expediente «{alias}». El último que registramos es del {fecha_ultimo}. Si no hacés nada, el {fecha_baja} dejamos de seguirlo.
 
 {expediente}
 
-""" + INACTIVIDAD_QUIETO + """
-
-""" + INACTIVIDAD_QUE_HACER + """
+""" + INACTIVIDAD_QUIETO + " " + INACTIVIDAD_QUE_HACER + """
 
 Seguir recibiendo avisos:
 {link_seguir}"""
 
-CUERPO_INACTIVIDAD_ARCHIVO_CORREO = """\
+# El mismo aviso cuando el último día que guardamos es un pase por Archivo. Dice solo eso, sin explicar qué quiere
+# decir. Dice «el último día que registramos» porque el web service no da hora y el orden del día no es nuestro.
+CUERPO_INACTIVIDAD_ARCHIVO = """\
 {segundo}Hace {meses} meses que no hay movimientos en el expediente «{alias}». Si no hacés nada, el {fecha_baja} dejamos de seguirlo.
 
 {expediente}
@@ -714,39 +588,31 @@ El {fecha_ultimo}, el último día que registramos, pasó por la oficina de Arch
 Seguir recibiendo avisos:
 {link_seguir}"""
 
-# Solo sale desde la página de un enlace vencido (`/v/<token>/renovar`), así que «venció» es cierto siempre.
-CUERPO_RENOVACION_CORREO = """\
+# Reemplazo de link, no un aviso. Solo sale desde la página de un enlace vencido (`/v/<token>/renovar`).
+CUERPO_RENOVACION = """\
 El enlace anterior venció. Tu seguimiento sigue igual.
 
 Este es tu nuevo enlace para ver el expediente «{alias}».
 
 {expediente}
 
-Ver mi expediente:
+Ver expediente:
 {link}
 
 Dura """ + f"{politicas.TOKEN_VISTA_DIAS} días."
 
-CUERPO_BORRAR_CORREO = """\
+# Borrar todo desde el correo (sale solo por correo): el botón de la página no borra, manda esto, y este enlace
+# muestra qué se borra y lo ejecuta. Sin alias ni expediente: el correo puede estar en una casilla que otro mira.
+CUERPO_BORRAR = """\
 Recibimos un pedido para borrar todos tus datos.
 
-Se borran los expedientes que seguís con este correo, tu dirección y el nombre
-que buscamos en los edictos si pediste esa búsqueda. Vas a dejar de recibir nuestros avisos.
+Se borran dentro de expe tus datos de expedientes y edictos, también tu correo con
+el que accedés. A partir de la baja dejarás de recibir nuestros avisos.
 
-Para confirmarlo:
+Sí, borrar mis datos:
 {link}
 
-El enlace sirve una vez y dura """ + f"""{politicas.HORAS_ENLACE_BORRAR} horas. Si no fuiste vos, no hagas nada: sin confirmar, no se borra nada."""
-
-CUERPOS_CORREO = {
-    MOVIMIENTO: CUERPO_MOVIMIENTO_CORREO,
-    BORRAR: CUERPO_BORRAR_CORREO,
-    RENOVACION: CUERPO_RENOVACION_CORREO,
-    DESAPARICION: CUERPO_DESAPARICION_CORREO,
-    RESERVA: CUERPO_RESERVA_CORREO,
-    INACTIVIDAD: CUERPO_INACTIVIDAD_CORREO,
-    INACTIVIDAD_ARCHIVO: CUERPO_INACTIVIDAD_ARCHIVO_CORREO,
-}
+Nota: este enlace sirve una única vez y dura """ + f"""{politicas.HORAS_ENLACE_BORRAR} horas. Si no fuiste vos, no hagas nada: sin confirmar, no se borra nada."""
 
 CUERPOS = {
     MOVIMIENTO: CUERPO_MOVIMIENTO,
@@ -760,36 +626,29 @@ CUERPOS = {
     EDICTOS_YA_ESTABAS: CUERPO_EDICTOS_YA_ESTABAS,
 }
 
-# Telegram no escribe la dirección: un lector de pantalla deletrearía el token.
-# Son los cuerpos de arriba con la frase de la dirección apuntando al botón, por
-# reemplazo: si la frase cambia en el cuerpo y no se encuentra, el import revienta.
-_A_BOTON = (
-    (DESAPARICION, "Lo último que registramos:\n{link}", "Lo último que registramos lo ves en el botón de abajo."),
-    (INACTIVIDAD, "Si querés que lo sigamos, entrá acá:\n{link_seguir}", "Si querés que lo sigamos, tocá el botón de abajo."),
-    (INACTIVIDAD_ARCHIVO, "Si querés que lo sigamos, entrá acá:\n{link_seguir}", "Si querés que lo sigamos, tocá el botón de abajo."),
-    (RENOVACION, "Entrá acá:\n{link}", "Entrá con el botón de abajo."),
-)
-CUERPOS_TELEGRAM = {}
-for _motivo, _antes, _despues in _A_BOTON:
-    assert _antes in CUERPOS[_motivo], (_motivo, _antes)
-    CUERPOS_TELEGRAM[_motivo] = CUERPOS[_motivo].replace(_antes, _despues)
-# La bienvenida de Telegram no lleva el alias en la primera línea: es la vista
-# previa de la notificación (R1).
-CUERPOS_TELEGRAM[BIENVENIDA] = """\
-Listo: ya estás siguiendo tu expediente.
+# Telegram no escribe la dirección: un lector de pantalla deletrearía el token. La frase y su enlace salen del cuerpo
+# y van en un botón. Si la frase cambia en el cuerpo y no se encuentra, el import revienta.
+_ENLACES = {
+    BIENVENIDA: "Para ver cómo está hoy, entrá acá:\n{link}",
+    DESAPARICION: "Ver expediente:\n{link}",
+    INACTIVIDAD: "Seguir recibiendo avisos:\n{link_seguir}",
+    INACTIVIDAD_ARCHIVO: "Seguir recibiendo avisos:\n{link_seguir}",
+    RENOVACION: "Ver expediente:\n{link}",
+}
+assert all(frase in CUERPOS[motivo] for motivo, frase in _ENLACES.items())
 
-Lo seguís como «{alias}».
-{expediente}
 
-Te escribimos cuando haya un movimiento nuevo en el expediente.
+def con_asunto(asunto, cuerpo):
+    """Un aviso de Telegram: el asunto del correo en negrita arriba y el cuerpo debajo."""
+    return marcado.unir("\n\n", [marcado.negrita(asunto), cuerpo])
 
-Para ver cómo está hoy, entrá acá:
-{link}"""
-BOTON_VER_ULTIMO_REGISTRO = "Ver lo último que registramos"
-BOTON_SEGUIR_EXPEDIENTE = "Seguir este expediente"
-BOTON_ABRIR_EXPEDIENTE = "Abrir el expediente"
+
+BOTON_VER_ULTIMO_REGISTRO = "Ver expediente"
+BOTON_SEGUIR_EXPEDIENTE = "Seguir recibiendo avisos"
+BOTON_ABRIR_EXPEDIENTE = "Ver expediente"
 BOTON_DEL_MOTIVO = {DESAPARICION: BOTON_VER_ULTIMO_REGISTRO, INACTIVIDAD: BOTON_SEGUIR_EXPEDIENTE,
-                    INACTIVIDAD_ARCHIVO: BOTON_SEGUIR_EXPEDIENTE, RENOVACION: BOTON_ABRIR_EXPEDIENTE}
+                    INACTIVIDAD_ARCHIVO: BOTON_SEGUIR_EXPEDIENTE, RENOVACION: BOTON_ABRIR_EXPEDIENTE,
+                    BIENVENIDA: BOTON_ABRIR_EXPEDIENTE}
 
 
 # ---------------------------------------------------------------------------
@@ -1145,9 +1004,9 @@ BORRAR_NO = "No, no borres nada"
 BORRAR_NO_HECHO_TITULO = "No borramos nada."
 BORRAR_NO_HECHO = "Tu cuenta sigue como estaba."
 # Lo que nombra es lo que borra `bot_repo.borrar_todo` por cascada: las suscripciones, los seguimientos y búsquedas de
-# edictos, y los destinos. El texto del documento de los 21 se parte en el título y el cuerpo de la página.
-BORRAR_HECHO_TITULO = "Borramos todo: tus expedientes, tus búsquedas y tu contacto."
-BORRAR_HECHO = "Desde ahora no vas a recibir avisos de expe. Si volvés a escribirnos, empezás de cero."
+# edictos, y los destinos.
+BORRAR_HECHO_TITULO = "Datos borrados"
+BORRAR_HECHO = "Desde ahora no vas a recibir avisos de expe.\n\nEsperamos que hayas tenido una buena experiencia con expe."
 BORRAR_VENCIDO_TITULO = "Este enlace ya no sirve"
 BORRAR_VENCIDO = f"""\
 El enlace para confirmar sirve una sola vez y vale {politicas.HORAS_ENLACE_BORRAR} horas. No borramos
@@ -1212,12 +1071,12 @@ def armar(motivo, link_baja, canal="email", enlace_cuenta=None, **datos):
         # se escapan. El resultado se vuelve a envolver en `Marcado` porque una
         # operación de `str` le pierde la marca y el canal lo escaparía otra vez.
         cuerpo = marcado.Marcado(_un_renglon_entre_bloques(
-            marcado.armar(CUERPOS_TELEGRAM.get(motivo, CUERPOS[motivo]), **datos).strip()))
+            marcado.armar(CUERPOS[motivo].replace(_ENLACES.get(motivo, ""), ""), **datos).strip()))
         partes = [cuerpo, PIE_POR_CANAL[canal]]
         if link_baja:
             partes.append(BAJA.format(link_baja=link_baja))
         return ASUNTOS[motivo], marcado.unir("\n\n", [p for p in partes if p])
-    partes = [_un_renglon_entre_bloques(CUERPOS_CORREO.get(motivo, CUERPOS[motivo]).format(**datos).strip()),
+    partes = [_un_renglon_entre_bloques(CUERPOS[motivo].format(**datos).strip()),
               FIRMA_CORREO,
               # El aviso de un movimiento y la bienvenida llevan «Menos avisos», que en Telegram es un botón del aviso y un
               # comando que la bienvenida nombra: por correo abre la página de la cuenta, donde se elige. La línea de la cuenta va antes del pie fijo, solo si quien arma la pasa.
@@ -1286,7 +1145,7 @@ EDICTOS_VER_FUENTES_DESPUES = ""
 # Los dos botones al final de la página del edicto, según la cuenta: si ya sigue
 # ese expediente, lleva a sus movimientos; si no, ofrece seguirlo. El de seguir es
 # también el opt-in que se guarda (`web/app.py`): lo tocado y lo guardado coinciden.
-EDICTO_BOTON_VER_MOVIMIENTOS = "Ver los últimos movimientos"
+EDICTO_BOTON_VER_MOVIMIENTOS = "Ver expediente"
 EDICTO_BOTON_SEGUIR = "Seguir este expediente"
 # La línea junto al botón dice qué recibe quien lo toca, sin la IUE (R1) y sin
 # prometer más que el aviso de lo que se ve en el listado. «Medio» y no «canal»:
@@ -1326,16 +1185,16 @@ No encontramos el expediente {iue} en el sistema del Poder Judicial que
 consultamos. Puede estar en otro sistema que todavía no cubrimos."""
 EDICTOS_AVISO_NUEVO = ("Encontramos algo nuevo que conviene que mires. Lo ves "
                        "con el botón de abajo.")
-# El alias en el aviso por nombre: con dos nombres vigilados, un aviso que no
+# El alias en el aviso por nombre: con dos nombres buscados, un aviso que no
 # dice cuál no se puede usar, y el nombre no viaja (R1). El alias lo puso la
 # persona al dar de alta el nombre.
 EDICTOS_AVISO_NUEVO_NOMBRE = ("Apareció un edicto con un nombre que seguís.\n\n"
                               "En los avisos aparece como «{alias}». Puede ser de otra persona que se llama igual: "
                               "con el botón de abajo ves de qué juicio es y qué juzgado lo publicó.")
 EDICTOS_NOMBRE_ALIAS = "Es el nombre que buscás como «{alias}»."
-# El aviso de una búsqueda de una sola vez no lleva línea propia: no dice «vigilás» ni el alias automático, y la
-# invitación a vigilar va en el botón.
-EDICTOS_BOTON_VER = "Ver lo que encontramos"
+# El aviso de una búsqueda de una sola vez no lleva línea propia: no dice «buscás» ni el alias automático, y la
+# invitación a buscar va en el botón.
+EDICTOS_BOTON_VER = "Ver el edicto"
 # Todavía no pudimos buscar, y se lo decimos: el rastreo hacia atrás espera a
 # que el archivo cubra la ventana, y el silencio se leería como «no salió nada».
 # Sale una vez por episodio, pasadas `politicas.HORAS_RASTREO_TRABADO`. No promete
@@ -1350,8 +1209,6 @@ Mientras tanto, miramos cada publicación nueva."""
 # el tercer día; los postergados van del más viejo primero, y una alerta avisa al
 # 75 % del tope para poder subirlo. No dice el número ni por qué existe.
 EDICTOS_AVISO_TOPE = """\
-Tu búsqueda quedó en espera.
-
 Hoy ya hicimos todas las búsquedas que podemos hacer en un día. La tuya se hace
 en los próximos días y te escribimos por acá con el resultado, encontremos algo
 o no."""
@@ -1372,9 +1229,10 @@ con ese."""
 # botón «Avisarme si aparece» (`BOTON_EDICTOS_CUAL_SEGUIR`), que es la respuesta. Por
 # correo no hay botón, y una pregunta sin cómo contestarla no va.
 EDICTOS_QUERES_QUE_TE_AVISEMOS = "¿Querés que te avisemos si aparece uno nuevo?"
-# Cómo probar con otro nombre, y si era una vigilancia, que seguimos mirando las
+# Cómo probar con otro nombre, y si era una búsqueda, que seguimos mirando las
 # publicaciones nuevas (una búsqueda de una sola vez no mira nada después).
-EDICTOS_PROBAR_OTRO_NOMBRE = "Para probar con otro nombre: /buscar_edictos."
+EDICTOS_COMANDO_BUSCAR = "/buscar_edictos"
+EDICTOS_PROBAR_OTRO_NOMBRE = f"Para probar con otro nombre: {EDICTOS_COMANDO_BUSCAR}."
 # Por CORREO no hay comandos del bot: la línea lleva a la búsqueda de edictos de la web.
 EDICTOS_PROBAR_OTRO_NOMBRE_CORREO = "Para probar con otro nombre, entrá acá:\n{enlace}"
 EDICTOS_CORREO_PROBAR_OTRO_NOMBRE = "Probar con otro nombre:"
@@ -1391,11 +1249,15 @@ aparece algo, te avisamos por acá."""
 # búsqueda que encontró algo) y sin ninguna.
 EDICTOS_ASUNTO_NOMBRE = "Salió un edicto con el nombre que nos diste"
 EDICTOS_ASUNTO_NOMBRE_SIN = "No salieron edictos con el nombre que nos diste"
-# El tope y la demora por nombre no traen un edicto: su asunto no lo afirma y queda el de antes.
-EDICTOS_ASUNTO_NOMBRE_SIN_EDICTO = "Encontramos algo con el nombre que nos diste"
+# El tope y la demora por nombre no traen un edicto: la búsqueda todavía no se hizo, y el asunto dice eso.
+EDICTOS_ASUNTO_NOMBRE_SIN_EDICTO = "Tu búsqueda está en espera"
 # El de un expediente seguido dice qué pasó, con «edicto»: con publicaciones, y la búsqueda inicial sin ninguna
 # (que hoy no se manda).
 EDICTOS_ASUNTO_EXPEDIENTE = "Salió un edicto en un expediente que seguís"
+EDICTOS_ASUNTO_EXPEDIENTE_VARIOS = "Salieron edictos en un expediente que seguís"
+EDICTOS_ASUNTO_NOMBRE_VARIOS = "Salieron edictos con el nombre que nos diste"
+EDICTOS_CORREO_ENCONTRADOS_ALIAS = "Encontramos edictos con el nombre que guardaste como «{alias}»."
+EDICTOS_CORREO_ENCONTRADOS = "Encontramos edictos con el nombre que nos diste."
 EDICTOS_ASUNTO_EXPEDIENTE_SIN = "No salieron edictos en un expediente que seguís"
 # El tope y la demora de un expediente seguido no traen un edicto: su asunto no lo afirma.
 EDICTOS_ASUNTO_EXPEDIENTE_SIN_EDICTO = "Novedades en un expediente que seguís"
@@ -1404,19 +1266,16 @@ EDICTOS_ASUNTO_EXPEDIENTE_SIN_EDICTO = "Novedades en un expediente que seguís"
 EDICTOS_CORREO_ENLACE = "Ver el edicto:"
 # En el correo esta frase de Telegram se saca del cuerpo, que ya trae el enlace.
 EDICTOS_FRASE_BOTON = "Lo ves con el botón de abajo."
-EDICTOS_CORREO_APAGAR = "Dejar de recibir estos avisos:"
+EDICTOS_CORREO_APAGAR = "Dejar de buscar:"
 # El correo de edictos no es el texto de Telegram copiado: sin el 🔎 (ningún
 # correo lleva emoji) y con el apodo adentro de la primera línea, sin la línea
-# suelta «Es el nombre que vigilás como…». Los elige `sender.edictos` según el
+# suelta «Es el nombre que buscás como…». Los elige `sender.edictos` según el
 # motivo, el alias y si es una búsqueda de una sola vez; lo que no tiene forma
 # propia de correo sale con el texto del bot, sin el emoji.
-EDICTOS_CORREO_ENCONTRADO_ALIAS = "Encontramos un edicto con el nombre «{alias}»."
+EDICTOS_CORREO_ENCONTRADO_ALIAS = 'Encontramos un edicto con el nombre que guardaste como «{alias}».'
 EDICTOS_CORREO_ENCONTRADO = "Encontramos un edicto con el nombre que nos diste."
-EDICTOS_CORREO_ENCONTRADO_HOMONIMO = (
-    "Puede ser otra persona con el mismo nombre: buscamos por nombre, no por "
-    "cédula. En el enlace están el juzgado y el número de expediente para "
-    "confirmarlo.")
-EDICTOS_CORREO_SIN_COINCIDENCIAS_ALIAS = "Buscamos «{alias}» en los edictos {ventana} y no apareció."
+EDICTOS_CORREO_ENCONTRADO_HOMONIMO = 'Puede ser otra persona con el mismo nombre: buscamos por nombre, no por cédula.'
+EDICTOS_CORREO_SIN_COINCIDENCIAS_ALIAS = 'Buscamos el nombre que guardaste como «{alias}» en los edictos {ventana} y no apareció.'
 EDICTOS_CORREO_SIN_COINCIDENCIAS = "Buscamos el nombre que nos diste en los edictos {ventana} y no apareció."
 EDICTOS_CORREO_SIN_COINCIDENCIAS_OTRA_FORMA = (
     "Puede figurar escrito de otra forma o con otro apellido, por ejemplo el de "
@@ -1427,8 +1286,7 @@ EDICTOS_CORREO_NUEVO_IUE = "Apareció un edicto en el expediente «{alias}», qu
 # audiencia (`juzgados.bloque_aviso`); el de un nombre no (R8: el juzgado de ese edicto está en la página, que lo
 # consulta, y el correo ya dice que puede ser otra persona).
 EDICTOS_CORREO_SI_ES_PARA_VOS = "Si puede ser para vos, consultá en el juzgado cuanto antes."
-EDICTOS_CORREO_SI_ES_PARA_VOS_NOMBRE = "Si puede ser para vos, abrí el enlace: ahí ves a qué juzgado corresponde y qué número de expediente llevar."
-EDICTOS_CORREO_NUEVO_NOMBRE = "Encontramos un edicto con el nombre «{alias}» que buscás."
+EDICTOS_CORREO_SI_ES_PARA_VOS_NOMBRE = 'Si puede ser para vos, abrí el edicto: ahí ves el juzgado y el número de expediente.'
 
 # La salida desde el correo: sin ella, quien recibe avisos por correo tendría que
 # instalar Telegram para apagarlos. La redacción es la del bot, porque es la misma
@@ -1437,7 +1295,7 @@ EDICTOS_APAGAR_WEB_TITULO = "¿Dejamos de buscar el nombre que nos diste?"
 EDICTOS_APAGAR_WEB_BOTON = "Sí, dejar de buscar"
 EDICTOS_APAGADO_WEB_TITULO = "Listo, dejamos de buscarlo"
 # Debajo de ese título, sin repetirlo. El segundo párrafo es por dónde pedir que se borre todo lo demás: quien
-# solo vigila un nombre no tiene el botón.
+# solo busca un nombre no tiene el botón.
 EDICTOS_APAGADO_WEB = ("Borramos el nombre.\n\n"
                        "Si además querés que borremos todos tus datos, escribinos desde "
                        "[expe.com.uy/contacto](https://expe.com.uy/contacto).")
@@ -1445,7 +1303,7 @@ EDICTOS_APAGADO_WEB = ("Borramos el nombre.\n\n"
 EDICTOS_APAGAR_WEB_NO = "No, seguir buscándolo"
 EDICTOS_BORRAR_BUSCADO_NO = "No, no borrarlo"
 EDICTOS_APAGAR_WEB_BUSCAR_DE_NUEVO = "Si después querés volver a buscar este nombre, cuenta como una búsqueda nueva."
-# Un aviso que no es de ningún nombre vigilado: el enlace de apagar viaja en todo
+# Un aviso que no es de ningún nombre buscado: el enlace de apagar viaja en todo
 # correo de edictos, también en el de un expediente, y «dejamos de vigilarlo»
 # afirmaría una acción que no hicimos.
 EDICTOS_APAGAR_SIN_NOMBRE_TITULO = "Este aviso no viene de un nombre buscado"
@@ -1454,8 +1312,8 @@ Este aviso no es de un nombre que estemos buscando, así que desde este
 enlace no hay nada para dejar de buscar. No borramos nada."""
 
 # «EDICTO ERRÓNEO»: quien recibe el aviso de un edicto por nombre lo marca como que no es suyo y no se le
-# vuelve a avisar de ese edicto; si el nombre se vigila, sigue (`_UNA_VEZ`: búsqueda sin vigilar). Solo qué hacemos nosotros.
-EDICTOS_ERRONEO = "Edicto erróneo"
+# vuelve a avisar de ese edicto; si el nombre se busca, sigue (`_UNA_VEZ`: búsqueda de una sola vez). Solo qué hacemos nosotros.
+EDICTOS_ERRONEO = "No es sobre mí"
 EDICTOS_ERRONEO_CORREO = "Si este edicto no es sobre vos, marcalo y no te avisamos más de él:"
 EDICTOS_ERRONEO_WEB_TITULO = "¿Este edicto no es tuyo?"
 EDICTOS_ERRONEO_WEB_CUERPO = """\
@@ -1526,7 +1384,7 @@ Ya te enviamos este enlace varias veces, así que por ahora no podemos enviarte
 otro. Buscá el último mensaje que te llegó. También podés ver el edicto en la
 consulta de Edictos del Poder Judicial."""
 # El enlace que no existe: con la fila borrada no se distinguen las causas, así
-# que nombra las que la persona puede reconocer, en llano y sin «vigilar»:
+# que nombra las que la persona puede reconocer, en llano y sin «buscar»:
 # los avisos de un nombre se van al cambiarlo o dejar de buscarlo
 # (`bot/repositorio.py`, los `delete from edictos_avisos`), y todos con
 # `borrar_todo`. No dice «el nombre que buscábamos»: por el camino del
@@ -1871,7 +1729,7 @@ def homonimos(un_solo_apellido):
 
 # Tres párrafos; lo demás está donde la persona lo necesita: los dos apellidos en
 # la pregunta, el cambio de nombre en `EDICTOS_CAMBIO_CONFIRMAR`, y cómo dejar de
-# vigilar en el mensaje de después del sí (`/vigilar`). El futuro va en sintético
+# buscar en el mensaje de después del sí (`/vigilar`). El futuro va en sintético
 # («vigilaremos», con test). Cada párrafo es una línea: el reflow del bot solo
 # junta renglones de 60 caracteres o más.
 # No hay un «si ponés el de otra persona, el tuyo no lo buscamos»: se puede buscar
@@ -1885,26 +1743,26 @@ Buscaremos en los edictos: {nombre}.
 {homonimos}
 
 ¿Lo buscamos?"""
-# La pregunta anual de un nombre vigilado. Ni el asunto ni el texto dicen el nombre buscado: dicen el apodo (R1, R8).
+# La pregunta anual de un nombre buscado. Ni el asunto ni el texto dicen el nombre buscado: dicen el apodo (R1, R8).
 CONFIRMAR_NOMBRE_ASUNTO = "¿Seguimos buscando los edictos?"
 CONFIRMAR_NOMBRE_ASUNTO_ULTIMO = "Último aviso: el {fecha} dejamos de buscar los edictos"
 CONFIRMAR_NOMBRE_ASUNTO_FIN = "Dejamos de buscar un nombre en los edictos"
 CONFIRMAR_NOMBRE_PRIMERA = f"""\
-Hace un año nos pediste que buscáramos «{{alias}}» en los edictos. ¿Querés que sigamos?
+Hace un año nos pediste que buscáramos en los edictos el nombre que guardaste como «{{alias}}». ¿Querés que sigamos?
 
 Seguir buscando:
 {{link}}
 
 Si no nos respondés, te lo volvemos a preguntar en {politicas.DIAS_HASTA_BAJA} días. Si no recibimos respuesta, dejamos de buscarlo y borramos la búsqueda."""
 CONFIRMAR_NOMBRE_SEGUNDA = """\
-El {fecha} dejamos de buscar «{alias}» en los edictos y borramos la búsqueda. Si querés que sigamos, tocá el botón.
+El {fecha} dejamos de buscar en los edictos el nombre que guardaste como «{alias}» y borramos la búsqueda. Si querés que sigamos, tocá el botón.
 
 Seguir buscando:
 {link}"""
-CONFIRMAR_NOMBRE_FIN = "Dejamos de buscar «{alias}» en los edictos y borramos la búsqueda. Si querés volver a buscarlo, cargalo de nuevo."
+CONFIRMAR_NOMBRE_FIN = "Dejamos de buscar en los edictos el nombre que guardaste como «{alias}» y borramos la búsqueda. Si querés volver a buscarlo, cargalo de nuevo."
 # Lo que se ve al abrir el enlace.
 CONFIRMAR_NOMBRE_TITULO = "¿Seguimos buscando?"
-CONFIRMAR_NOMBRE_CUERPO = "Vamos a seguir buscando «{alias}» en los edictos."
+CONFIRMAR_NOMBRE_CUERPO = "Vamos a seguir buscando en los edictos el nombre que guardaste como «{alias}»."
 CONFIRMAR_NOMBRE_NO = "No, ahora no"
 CONFIRMAR_NOMBRE_HECHO_TITULO = "Listo, seguimos buscando"
 CONFIRMAR_NOMBRE_HECHO = "Te lo vamos a volver a preguntar dentro de un año."
@@ -1930,7 +1788,7 @@ BUSCAR_EDICTOS_CONFIRMAR = (f"Vamos a buscar {{nombre}} en los edictos {de_la_ve
                             "¿Está bien escrito?")
 # La búsqueda la resuelve un proceso
 # aparte y si el pedido se queda quieto la alerta de rastreos trabados del resumen nos avisa; el «Sí» la dispara en
-# el acto, con el aviso en la misma corrida. Sin /vigilar: la invitación a vigilar va como botón en el resultado
+# el acto, con el aviso en la misma corrida. Sin /vigilar: la invitación a buscar va como botón en el resultado
 # (`sender.edictos.con_boton_de_vigilar`).
 BUSCAR_EDICTOS_PEDIDA = ("Estamos buscando. Tarda menos de un minuto, y te avisamos por acá aunque no aparezca "
                          "nada.")
@@ -2009,7 +1867,7 @@ en una publicación nueva: {nombre}."""
 # /vigilar con una búsqueda ya pedida: escribir el comando ya es decir que quiere
 # seguir. Es una pregunta y no «a partir de hoy te avisaremos»: no queda activa
 # hasta tocar el botón, y quien no recorre los botones (lector de pantalla)
-# creería estar vigilando. Borrar el nombre tiene su comando (/borrar_nombre).
+# creería estar buscando. Borrar el nombre tiene su comando (/borrar_nombre).
 EDICTOS_SEGUIR_OFRECER = """\
 ¿Querés que te avisemos cuando este nombre aparezca en una publicación nueva?
 {nombre}"""
@@ -2055,11 +1913,9 @@ EDICTOS_SOBRE_BUSQUEDA_APARTE = "El resultado de la búsqueda que pediste te lle
 # Para un «no» escrito sobre esa pantalla, que no tiene botón para eso.
 EDICTOS_SOBRE_BUSQUEDA_NO = "Listo, no lo buscamos."
 # `EDICTO_QUE_ES` está arriba, antes de `CUERPO_EDICTOS_YA_ESTABAS`, que la usa.
-# Qué es un edicto y por qué le importa a quien lo lee: abre la página web de edictos. Es la misma afirmación, al
-# nivel del «puede», que `FRASE_DEL_EDICTO` de `tests/test_textos.py` con otra redacción: si una se endurece o se suaviza, las
-# dos se miran juntas.
+# Qué es un edicto: abre la página web de edictos. Sin afirmar efectos procesales.
 EDICTO_QUE_ES_Y_POR_QUE = ("Un edicto es un aviso que publica el juzgado cuando no puede encontrar a una persona para "
-                           "notificarla. Si sale a tu nombre, te pueden dar por notificado aunque nunca lo hayas leído.")
+                           "notificarla.")
 # `/edictos` a secas pregunta cuál de los dos solo cuando hay dos: con el
 # seguimiento activo o la búsqueda ya pedida, el bot hace lo único que se puede.
 # «Edicto» no puede aparecer sin explicar en el primer mensaje de quien llega a
@@ -2067,7 +1923,7 @@ EDICTO_QUE_ES_Y_POR_QUE = ("Un edicto es un aviso que publica el juzgado cuando 
 # página web de edictos. Sin emojis y sin nombrar cada cuánto miramos: «cada
 # edicto nuevo» es cierto con cualquier cadencia. La ventana sale de la misma
 # constante que usa la búsqueda.
-EDICTOS_CUAL = EDICTO_QUE_ES_Y_POR_QUE + f"""
+EDICTOS_CUAL = EDICTO_QUE_ES + f"""
 
 Te ayudamos de dos maneras, y podés usar las dos:
 
@@ -2089,7 +1945,8 @@ Con un solo apellido aparecerán más personas que se llamen igual o similar.
 # **La salida va en un párrafo aparte**: pegada a una primera línea de 77
 # caracteres, el reflow las junta en una. **Y es una constante para los cuatro
 # mensajes de después del sí**: quien cae en cualquiera tiene que saber cómo parar.
-EDICTOS_PARA_DEJAR = "Para dejar de buscarlo: /buscar."
+EDICTOS_PARA_DEJAR = "Para dejar de buscarlo, tocá «Ver mis nombres»."
+BOTON_EDICTOS_MIS_NOMBRES = "Ver mis nombres"
 # Una sola promesa, y que avisamos también si no encontramos nada. La salida va
 # en párrafo aparte (el reflow pega renglones largos).
 EDICTOS_ACTIVADO = ("Listo, buscamos ese nombre. Te avisamos cuando termine la "
@@ -2145,7 +2002,7 @@ BOTON_EDICTOS_CORREGIR = "Corregir el nombre"
 # se borra.
 BOTON_EDICTOS_BORRAR_NOMBRE = "Borrar el nombre"
 BOTON_EDICTOS_DEJAR = "Dejar de buscar"
-# El tope de nombres vigilados; el número sale de `politicas.MAX_NOMBRES_VIGILADOS`
+# El tope de nombres buscados; el número sale de `politicas.MAX_NOMBRES_VIGILADOS`
 # en palabras.
 EDICTOS_TOPE_NOMBRES = ("Podés buscar hasta {n} a la vez. Para agregar otro, "
                         "dejá de buscar uno.")
@@ -2157,14 +2014,14 @@ EDICTOS_ALIAS_CONSEJO = ("Elegí algo corto que solo vos entiendas, porque el av
                          "pantalla bloqueada de tu celular.")
 EDICTOS_PREGUNTA_ALIAS = f"""\
 ¿Cómo querés que lo llamemos en los avisos? {EDICTOS_ALIAS_CONSEJO}"""
-# Un nombre que ya se vigila no es un fallo nuestro: se contesta antes de pedir
+# Un nombre que ya se busca no es un fallo nuestro: se contesta antes de pedir
 # el alias, en vez de dejar que salte el unique de la base.
 EDICTOS_YA_VIGILADO = "Ese nombre ya lo buscás. Lo ves en /edictos."
 EDICTOS_ALIAS_REPETIDO = "Ya estás usando ese nombre corto. Probá con otro."
 # Cambiar el alias no es «Corregir el nombre»: ese cambia a quién se busca (con
 # los límites de R8) y esto cómo lo llamamos en los avisos, así que el botón sale
 # siempre. Dice «alias» porque `/alias` ya es la palabra para los expedientes.
-BOTON_EDICTOS_ALIAS = "Cambiar el alias"
+BOTON_EDICTOS_ALIAS = "Cambiar el nombre corto"
 # La pregunta dice cuál es el de ahora.
 EDICTOS_PREGUNTA_ALIAS_NUEVO = f"""\
 Ahora lo llamamos «{{alias}}». ¿Cómo querés que lo llamemos en los avisos? {EDICTOS_ALIAS_CONSEJO}"""
@@ -2236,7 +2093,7 @@ BOTON_EDICTOS_NO = "No, cancelar"
 # comando, botón ni estado que mostrar (`edictos_avisar` queda en la base para
 # operación). Los dos botones de la ficha:
 BOTON_EXPEDIENTE_BAJA = "Dejar de seguir"
-BOTON_EXPEDIENTE_MOVIMIENTOS = "Ver movimientos"
+BOTON_EXPEDIENTE_MOVIMIENTOS = "Ver expediente"
 
 # LA FICHA. El alias es el título, y debajo lo que define a ese expediente hoy.
 # El edicto en la historia: en cuántas publicaciones y hasta cuándo, porque un
@@ -2434,7 +2291,7 @@ _CODIGO = _textos_codigo(politicas.CODIGO_URL)
 
 
 # Las preguntas frecuentes. Los números salen de `politicas` (el tope de
-# expedientes, los nombres vigilados, los cambios, la ventana), el ejemplo de IUE
+# expedientes, los nombres buscados, los cambios, la ventana), el ejemplo de IUE
 # es `EJEMPLO_IUE` (R5), y `hola@` sale de `direcciones` y solo se escribe
 # mientras esté verificada.
 # «Si algún día tenemos que apagar el servicio, te avisaremos por el mismo canal»
@@ -2628,7 +2485,7 @@ Podés seguir hasta {politicas.TOPE_EXPEDIENTES} expedientes al mismo tiempo."""
 
     ('Los avisos', '¿Me avisan de las audiencias?',
      """\
-Si una resolución del juez cita una audiencia con día y hora, al abrirla podés
+Si una resolución del juzgado cita una audiencia con día y hora, al abrirla podés
 agendarla o pedir que te la recordemos una semana, un día o una hora antes. Para
 ver los datos de la audiencia, siempre tenés que abrir la resolución."""),
 
@@ -2831,7 +2688,7 @@ ANCLAS_ANTERIORES = {
 # Los títulos publicados antes: un enlace a `/faqs#como-borro-todo` tiene que
 # seguir cayendo en su pregunta, así que cada título viejo declara su ancla
 # dentro de la que lo reemplaza (`anclas_anteriores`). El de «cuántas veces puedo
-# buscar» lleva a la de búsqueda y vigilancia, que es lo más cercano.
+# buscar» lleva a la que junta las dos cosas de edictos, que es lo más cercano.
 TITULOS_ANTERIORES = {
     'Puse mi número de expediente y no muestra nada o dice que es reservado, ¿por qué?':
         'Puse el número y no aparece, ¿por qué?',
@@ -3089,7 +2946,7 @@ BOT_COMANDOS = f"""\
 /ultimos - ver los últimos días con movimiento
 /decretos - leer las resoluciones del expediente
 /juzgado - ver los datos de contacto de la sede
-/menos - recibir solo resoluciones del juez y cambios de juzgado
+/menos - recibir solo resoluciones del juzgado y cambios de juzgado
 /mas - recibir todos los movimientos
 /baja - dejar de seguir un expediente
 /audiencias - ver las audiencias que encontramos
@@ -3099,6 +2956,14 @@ BOT_COMANDOS = f"""\
 /preguntas - ver cómo funciona {NOMBRE}
 /consulta - anotarme por si se arma una red de abogados gratuitos
 /ayuda o ? - ver las opciones"""
+
+# Lo que dice /ayuda: los botones hacen lo principal; el resto está en el menú de Telegram (`BOT_COMANDOS`).
+BOT_AYUDA_COMANDOS = f"""\
+/preguntas - ver cómo funciona {NOMBRE}
+/privacidad - ver qué datos guarda {NOMBRE} y cómo se borran
+/borrar_todo - borrar todos mis datos de {NOMBRE}
+
+El resto está en el botón Menú."""
 
 # Los de edictos entran al menú solo con el seguimiento prendido: apagado, el
 # comando contesta «no entendí», y el menú de Telegram no puede enseñar un
@@ -3455,7 +3320,7 @@ BOT_ALIAS_QUE_SIGUE = "Te escribimos por acá cuando haya novedades."
 # solo con el resumen en lenguaje llano prendido (`politicas.LLANO_IA_ACTIVO`), y con el texto exacto del botón de la
 # página (`EXPLICACION_BOTON_IA`).
 BOT_VER_AHORA_PREGUNTA = "¿Querés ver cómo está ahora?"
-BOTON_VER_EXPEDIENTE = "Ver el expediente"
+BOTON_VER_EXPEDIENTE = "Ver expediente"
 BOT_VER_AHORA_ENLACE = "Ahí ves todos los movimientos."
 BOT_VER_AHORA_IA = "En cada resolución podés tocar «Explicar esta resolución»."
 # El «no» a ver el expediente (y, sin la dirección de la web, que solo pasa en desarrollo, lo mismo): cómo verlo después.
@@ -3634,7 +3499,7 @@ BOT_BORRAR_CONFIRMAR = """\
 # tiene sería mandarlo a una pared.
 BOT_BORRAR_ALTERNATIVA = "Si solo querés dejar de seguir un expediente, usá /baja."
 # Lo que se puede hacer con un nombre de edictos sin borrar todo es dejar de
-# buscarlo (con la búsqueda hecha, cambiar el nombre no existe). Sin «vigilar».
+# buscarlo (con la búsqueda hecha, cambiar el nombre no existe). Sin «buscar».
 BOT_BORRAR_ALTERNATIVA_EDICTOS = (
     "Si solo querés que dejemos de buscar un nombre en los edictos, usá /borrar_nombre.")
 
@@ -3646,9 +3511,7 @@ BOT_BORRAR_CANCELADO = "Listo, no borramos nada."
 # Ante cualquier otro texto, una línea y no la pantalla entera otra vez. Los
 # nombres salen de los botones de arriba.
 BOT_BORRAR_TOCA_UN_BOTON = f"Tocá «{BOTON_BORRAR_SI}» o «{BOTON_BORRAR_NO}»."
-BOT_BORRADO = """\
-Listo, borramos todo. Desde ahora no vas a recibir avisos de expe. Si alguna
-vez querés volver, pasanos un número de expediente y arrancamos de nuevo."""
+BOT_BORRADO = f"{BORRAR_HECHO_TITULO}\n\n{BORRAR_HECHO}"
 
 # --- La explicación de una resolución ---------------------------
 # El botón «No entiendo lo que dice» cuenta cuánta gente necesitaría la
@@ -3720,8 +3583,9 @@ EXPLICACION_ANOTADA_CUERPO = (
 
 # Botones de Telegram. Son un atajo de los comandos escritos, no un reemplazo:
 # el `callback_data` produce exactamente el mismo comando que escribirlo.
-BOTON_VER = "Ver la resolución"
-BOTON_VER_DETALLE = "Ver el detalle"
+BOTON_VER = "Leer la resolución"
+BOTON_VER_VARIAS = "Leer las resoluciones"
+BOTON_VER_DETALLE = "Ver novedades"
 # Un botón viejo: "Sí" o "No" de una pregunta que ya no es la abierta.
 BOT_BOTON_VIEJO = ("Ese botón es de una pregunta que ya no está abierta. "
                    "Con /ayuda o ? ves qué podés hacer.")
@@ -3787,7 +3651,6 @@ ALTA_TELEGRAM_BOTON = "Abrir expe en Telegram"
 # pregunta. El título es `TITULO_ALTA` o `EDICTOS_WEB_TITULO`.
 ALTA_LINEA = "Te avisamos cada vez que se mueva el expediente en el Juzgado. ¿Por dónde querés que te avisemos?"
 ALTA_OPCION_TELEGRAM = "Por Telegram"
-ALTA_BOTON_ABRIR_TELEGRAM = "Abrir Telegram"   # La acción, debajo de la elección
 ALTA_PREGUNTA_MEDIOS = "¿Por dónde querés que te avisemos?"
 ALTA_OPCION_CORREO = "Por correo"
 # Telegram abre la página del bot con un botón «Iniciar» («Start» en inglés) que nadie le explicaba a la persona: cada
@@ -3866,7 +3729,7 @@ CUENTA_TITULO_CONFIG = "Configuración"
 CUENTA_BORRAR_TITULO = "Borrar todo"
 CUENTA_BORRAR_AYUDA = "Si querés que borremos todos tus datos, te mandamos un correo para confirmarlo."
 CUENTA_BORRAR_BOTON = "Borrar todo"
-# Quien solo vigila nombres no tiene el correo de confirmación: confirma acá mismo.
+# Quien solo busca nombres no tiene el correo de confirmación: confirma acá mismo.
 CUENTA_BORRAR_NOMBRES_AYUDA = "Si querés que borremos tus nombres y todos tus datos, tocá el botón y confirmá."
 CUENTA_BORRAR_NOMBRES_PREGUNTA = "¿Borrás todo? No se puede deshacer."
 CUENTA_BORRAR_NOMBRES_CONFIRMAR = "Sí, borrá todo"
@@ -3888,9 +3751,9 @@ No compartas ese enlace: quien lo tenga puede ver tu cuenta."""
 CUENTA_EDICTO_HALLADO = "Apareció un edicto con este nombre. Lo encontramos el {fecha}."
 CUENTA_EDICTO_NADA = "No lo encontramos en los edictos de los últimos {dias} días."
 CUENTA_EDICTO_NADA_DESDE = "No lo encontramos en los edictos desde el {fecha}."
-CUENTA_EDICTO_HOY = "Lo buscamos desde hoy."
-CUENTA_EDICTO_HACE_UNO = "Lo buscamos desde ayer."
-CUENTA_EDICTO_HACE = "Lo buscamos hace {dias} días."
+CUENTA_EDICTO_DESDE = "Lo buscás desde el {fecha}."
+CUENTA_EDICTO_TODOS_LOS_DIAS = "Lo buscamos todos los días."
+CUENTA_EDICTO_ULTIMA = CUENTA_EDICTO_TODOS_LOS_DIAS + " La última vez, el {fecha} a las {hora}."
 CUENTA_EDICTO_VER = "Ver edicto"
 CUENTA_EDICTO_BUSQUEDA = "Lo buscamos una vez, sin avisos."
 CUENTA_EDICTO_ETIQUETA = "Nombre corto"
@@ -3931,7 +3794,6 @@ CUENTA_ENLACE_NUEVO_ES = "Tu enlace nuevo:"
 CUENTA_ENLACE_NUEVO_CORREO = "Ya te lo enviamos también por correo."
 CUENTA_ENLACE_NUEVO_GUARDALO = "Guardalo en favoritos para volver a entrar."
 CUENTA_ALIAS_HECHO = "Listo, ahora se llama «{alias}»."
-CUENTA_AUDIENCIAS_TITULO = "Audiencias"
 # La línea del pie de cada correo de aviso, a la página de la cuenta. En
 # Telegram el índice es `/expedientes`.
 CUENTA_PIE = "Tus expedientes: {enlace}"
@@ -4451,8 +4313,8 @@ PORTADA_INICIO_ARIA = "expe, inicio"
 SALTAR_AL_CONTENIDO = "Saltar al contenido"
 # LA DEMOSTRACIÓN DE LA PORTADA: dos pantallas de teléfono fijas, con datos inventados enteros (R5).
 PORTADA_DEMO_ALT = "Así se ven un aviso, un recordatorio de audiencia y un expediente en expe, con datos inventados."
-PORTADA_DEMO_AVISO_TITULO = "El juzgado escribió algo en un expediente que seguís"
-PORTADA_DEMO_AVISO_BOTON = "Ver movimientos"
+PORTADA_DEMO_AVISO_TITULO = "Nueva resolución del juzgado"
+PORTADA_DEMO_AVISO_BOTON = "Ver expediente"
 PORTADA_DEMO_JUZGADO = "Juzgado Letrado en lo Civil de 2º turno"
 PORTADA_DEMO_AVISOS = "Los avisos que llegan, uno por vez"
 PORTADA_DEMO_OTRO_AVISO = "Avisos"
@@ -4693,7 +4555,7 @@ EDICTOS_WEB_SIN_NOMBRE = """\
 Necesitamos los apellidos y los nombres, como figuran en la cédula."""
 
 # Esta pantalla es el alta de `/vigilar`. Una palabra por
-# concepto: buscar es la búsqueda de una sola vez, vigilar es lo que queda prendido.
+# concepto: una búsqueda de una sola vez no es la que queda prendida.
 EDICTOS_WEB_CONFIRMAR_TITULO = "¿Buscamos este nombre?"
 # El nombre a la vista antes de guardar nada frena el error de tipeo: la
 # búsqueda hacia atrás es una por cuenta (R8). Va en su propia línea con una
@@ -4712,7 +4574,7 @@ EDICTOS_WEB_VIGILAR_PARA_DEJAR = (
     + ("; si los avisos te llegan por Telegram, también podés escribirle /buscar al bot."
        if politicas.BOT_PUBLICO else "."))
 # La confirmación de la cuenta dice por qué canal se avisa (`canal_de_aviso`) y
-# una sola forma de dejar de vigilar. El alta por correo sigue con
+# una sola forma de dejar de buscar. El alta por correo sigue con
 # `EDICTOS_WEB_CONFIRMAR_RESTO`: ahí todavía no hay cuenta y el canal es el correo.
 EDICTOS_WEB_CONFIRMAR_CUENTA_RESTO = """\
 {homonimos}
@@ -4741,7 +4603,7 @@ EDICTOS_WEB_CONFIRMAR_BOTON = BOTON_EDICTOS_ACTIVAR
 EDICTOS_WEB_CONFIRMAR_NO = "No, volver"
 # El tope de nombres en la puerta web usa el texto del bot; lo propio es el título.
 EDICTOS_WEB_TOPE_TITULO = "No podemos agregar otro nombre"
-# Lo que el alta hace es vigilar el nombre, no buscarlo una vez.
+# Lo que el alta hace es buscar el nombre, no buscarlo una vez.
 EDICTOS_WEB_LISTO_TITULO = "Listo, lo buscamos"
 EDICTOS_WEB_LISTO = """\
 Buscamos «{nombre}». Cuando terminemos la búsqueda te vamos a escribir a {email}.
@@ -4753,8 +4615,8 @@ Cada aviso lleva un enlace para dejar de buscarlo."""
 # porque el bucle que lo manda no sabe qué comando era.
 BOT_ALGO_FALLO = "Algo falló de nuestro lado. Probá de nuevo en un rato."
 
-# --- Vigilar un nombre desde el enlace ---
-# Quien ya sigue un expediente puede vigilar un nombre desde su enlace sin pasar
+# --- Buscar un nombre desde el enlace ---
+# Quien ya sigue un expediente puede buscar un nombre desde su enlace sin pasar
 # por el correo: el token ya probó el canal. Las preguntas son las del alta web y
 # los avisos los del bot; lo propio es cómo termina cada estado, sin «acá».
 VIGILAR_NOMBRE_TITULO = "Buscar un nombre en los edictos"
@@ -4769,7 +4631,7 @@ EDICTOS_WEB_VIGILAR_SIN_ARCHIVO = f"""\
 Todavía no tenemos las publicaciones {de_la_ventana(politicas.MESES_NOMBRE_EDICTOS)}. Te avisamos cuando las tengamos."""
 EDICTOS_WEB_VIGILAR_DEMORADO = f"""\
 La búsqueda en las publicaciones {de_la_ventana(politicas.MESES_NOMBRE_EDICTOS)} puede demorar: ahora mismo hay búsquedas esperando desde hace horas. Tu pedido queda anotado y te avisamos en cuanto la hagamos."""
-# La lista de los nombres que vigila muestra el alias y nunca el nombre (R8):
+# La lista de los nombres que busca muestra el alias y nunca el nombre (R8):
 # `nombres_vigilados` no devuelve el nombre, para que ninguna pantalla lo muestre
 # por descuido. Los botones son las constantes del bot.
 EDICTOS_WEB_LISTA_TITULO = "Nombres que buscás"
@@ -4993,8 +4855,8 @@ Cada aviso lleva un enlace para dejar de buscarlo."""
 # El mismo «listo» sin las publicaciones de la ventana enteras: ahí no se sabe si apareció.
 EDICTOS_WEB_LISTO_SIN_ARCHIVO_RP = ("Buscamos «{nombre}».\n\n" + f"Todavía no tenemos las publicaciones {de_la_ventana(politicas.MESES_NOMBRE_EDICTOS)}. "
                                   "Cuando las tengamos, te escribimos a {email}.\n\nCada aviso lleva un enlace para dejar de buscarlo.")
-# «PRIMERO EL DETALLE»: con un edicto encontrado, confirmar la dirección manda el edicto y NO vigila nada;
-# recién en ese correo y en la página del edicto va la pregunta de si quiere avisos, y sin el «sí» no se vigila. Sin el nombre
+# «PRIMERO EL DETALLE»: con un edicto encontrado, confirmar la dirección manda el edicto y NO busca nada;
+# recién en ese correo y en la página del edicto va la pregunta de si quiere avisos, y sin el «sí» no se busca. Sin el nombre
 # buscado en ningún correo (R8).
 EDICTOS_DETALLE_PASO_TITULO = "¿Te enviamos el edicto que encontramos?"
 EDICTOS_DETALLE_PASO_BOTON = "Enviarme el edicto"
@@ -5032,8 +4894,8 @@ EDICTOS_OTRO_BOTON = "Sí, avisame"
 EDICTOS_OTRO_LISTO = ("Con tu sí, te avisamos por correo cada vez que aparezca un edicto con ese nombre. "
                       "Cada aviso lleva un enlace para dejar de buscarlo.")
 # La salida cuando solo se buscó: no hay avisos que apagar, hay un nombre guardado que se puede borrar.
-EDICTOS_CORREO_BORRAR_NOMBRE = "Borrar el nombre que buscaste:"
-CORREO_ENLACE_BORRAR_NOMBRE = "Borrar el nombre que buscaste"
+EDICTOS_CORREO_BORRAR_NOMBRE = "Borrar el nombre:"
+CORREO_ENLACE_BORRAR_NOMBRE = "Borrar el nombre"
 EDICTOS_BORRAR_BUSCADO_TITULO = "¿Borramos el nombre que buscaste?"
 EDICTOS_BORRAR_BUSCADO = """\
 Si lo borramos, ya no podrás abrir los edictos que te enviamos. Si necesitás guardar alguno, abrilo y descargalo antes."""
@@ -5099,7 +4961,7 @@ AUDIENCIA_PASADA = "La audiencia del {anterior} se pasó a esta fecha, según la
 AUDIENCIA_AVISO_PRIMERA = {"semana": "Tenés una audiencia el {dia} por «{alias}»",
                            "dia": "Mañana tenés una audiencia por «{alias}»",
                            "hora": "Hoy tenés una audiencia por «{alias}»"}
-AUDIENCIA_AVISO_EXPEDIENTE = "Expediente Nº {iue}"
+AUDIENCIA_AVISO_EXPEDIENTE = "Número de expediente: {iue}"
 AUDIENCIA_AVISO_CUANDO_HORA = "{dia}, {hora} hs"
 AUDIENCIA_AVISO_CUANDO_SIN_HORA = "{dia}"
 AUDIENCIA_AVISO_TEL = "Tel. {numeros}"

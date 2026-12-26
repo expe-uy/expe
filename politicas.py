@@ -147,7 +147,7 @@ MESES_INACTIVIDAD = 8
 DIAS_HASTA_BAJA = 30
 AVISOS_ANTES_DE_LA_BAJA = 2
 
-# Cada cuánto se pregunta si sigue la vigilancia de un nombre en los edictos. Sin respuesta, se vuelve a preguntar a los `DIAS_HASTA_BAJA`, y sin
+# Cada cuánto se pregunta si sigue la búsqueda de un nombre en los edictos. Sin respuesta, se vuelve a preguntar a los `DIAS_HASTA_BAJA`, y sin
 # respuesta a las dos se borra el nombre. Solo se manda entre las horas de abajo (hora de Uruguay).
 MESES_CONFIRMAR_NOMBRE = 12
 HORAS_DE_PREGUNTAR = range(9, 20)
@@ -523,11 +523,11 @@ TRAMOS_BUSQUEDAS_EDICTOS = ((30, 6, 30), (60, 4, 30), (90, 3, 30), (None, 2, 30)
 # primer tramo se gastaría en una tarde.
 MAX_BUSQUEDAS_EDICTOS_DIA = 2
 
-# Cuántos nombres se pueden vigilar a la vez. Es una cantidad simultánea, que
-# baja sola cuando la persona deja de vigilar uno; el tramo de arriba es un cupo
+# Cuántos nombres se pueden buscar a la vez. Es una cantidad simultánea, que
+# baja sola cuando la persona deja de buscar uno; el tramo de arriba es un cupo
 # que se consume y se recupera. Por eso es una constante propia aunque hoy
 # coincida con el último tramo: mover la curva de ritmo no tiene que cambiar
-# cuántos nombres se vigilan. El texto lo dice en palabras desde acá
+# cuántos nombres se buscan. El texto lo dice en palabras desde acá
 # (`textos.nombres_en_palabras`).
 MAX_NOMBRES_VIGILADOS = 2
 

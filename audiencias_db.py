@@ -137,7 +137,7 @@ def de_las_resoluciones(conn, expediente_id, fechas_decreto, hoy):
 
 
 def del_usuario(conn, usuario_id, hoy):
-    """Para `/audiencias` y la página de la cuenta: alias, número, fecha, hora y resolución; sin carátula."""
+    """Para `/audiencias`: alias, número, fecha, hora y resolución; sin carátula."""
     filas = conn.execute(
         """select s.alias, x.iue, a.fecha, a.hora, a.anio_inferido, a.decreto_fecha
              from audiencias a join suscripciones s on s.expediente_id = a.expediente_id

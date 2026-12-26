@@ -163,7 +163,7 @@ def test_sin_coincidencia_el_resultado_es_texto_de_cuerpo_con_el_nombre_como_se_
     assert "otra persona" not in _plano(cuerpo)
     # lo que sigue: el subtítulo, los dos botones y, con Telegram elegido, «Abrir Telegram» con UNA línea de ayuda (B1121)
     assert "<h2>¿Te avisamos si aparece más adelante?</h2>" in cuerpo
-    assert "Se abre Telegram. Tocá Iniciar (abajo de todo, o Start si tu Telegram está en inglés) y seguimos ahí." in cuerpo   # B1121: sin hablar del correo
+    assert "Se abre Telegram. Tocá Iniciar" not in cuerpo   # «Por Telegram» abre Telegram directo, sin texto debajo
     assert "¿No tenés Telegram?" not in cuerpo
 
 

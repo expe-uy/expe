@@ -263,6 +263,13 @@ def _optin_de(texto):
     return textos.OPTIN_TELEGRAM_PRIMER_MENSAJE
 
 
+def _ver_mis_nombres(respuesta):
+    """El botón a la lista de nombres, bajo el mensaje que dice cómo dejar de buscar uno."""
+    if textos.EDICTOS_PARA_DEJAR not in str(respuesta):
+        return None
+    return [[{"text": textos.BOTON_EDICTOS_MIS_NOMBRES, "callback_data": comandos.VIGILAR}]]
+
+
 def botones_pendientes(conn, usuario_id):
     """Los botones que corresponden a lo que el núcleo dejó pendiente en la conversación: elegir sobre
 cuál expediente, confirmar una baja, contestar una pregunta abierta.
@@ -632,7 +639,7 @@ def _procesar_texto(conn, api, chat_id, texto, consultar, refrescar_pj=None):
             respuesta = marcado.unir("\n\n", [textos.BOT_NO_SOMOS_PJ, respuesta])
 
     botones = botones_pendientes(conn, usuario_id) if usuario_id else None
-    api.enviar(chat_id, respuesta, botones)
+    api.enviar(chat_id, respuesta, botones or _ver_mis_nombres(respuesta))
     return respuesta
 
 
@@ -690,7 +697,7 @@ def _procesar_boton(conn, api, callback, consultar, refrescar_pj=None):
                                  # de un aviso viejo no puede volverse el nombre.
                                  explicito=True)
     api.responder_callback(callback["id"])
-    api.enviar(chat_id, respuesta, botones_pendientes(conn, usuario_id))
+    api.enviar(chat_id, respuesta, botones_pendientes(conn, usuario_id) or _ver_mis_nombres(respuesta))
     return respuesta
 
 

@@ -63,7 +63,9 @@ def test_el_correo_dice_que_se_pierde_y_que_no_se_puede_deshacer(base, monkeypat
     cliente, _, _, _ = _borrar_hasta_el_correo(base, monkeypatch)
     cuerpo = cliente.transporte.enviados[0].get_content()
     plano = " ".join(cuerpo.split())
-    esperado = ("Recibimos un pedido para borrar todos tus datos. Se borran los expedientes que seguís con este correo, tu "
-                "dirección y el nombre que buscamos en los edictos si pediste esa búsqueda. Vas a dejar de recibir nuestros avisos. Para confirmarlo:")
+    esperado = ("Recibimos un pedido para borrar todos tus datos. Se borran dentro de expe tus datos de expedientes y "
+                "edictos, también tu correo con el que accedés. A partir de la baja dejarás de recibir nuestros avisos. "
+                "Sí, borrar mis datos:")
     assert esperado in plano
-    assert plano.index("Vas a dejar de recibir") < plano.index("https://ej.uy/borrar/")
+    assert plano.index("dejarás de recibir") < plano.index("https://ej.uy/borrar/")
+    assert "Nota: este enlace sirve una única vez y dura 24 horas. Si no fuiste vos, no hagas nada" in plano

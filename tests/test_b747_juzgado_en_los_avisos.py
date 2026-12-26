@@ -59,7 +59,10 @@ def _recordatorio(base, tipo="telegram"):
     t = _correr(base, {tipo: tr}, AHORA)
     assert t["enviados"] == 1 and len(tr.enviados) == 1
     if tipo == "telegram":
-        return tr.enviados[0][1]
+        # Por Telegram va arriba el asunto del correo; de ahí para abajo, lo que comparan estos tests.
+        asunto, cuerpo = str(tr.enviados[0][1]).split("\n\n", 1)
+        assert asunto == "<b>Audiencia mañana a las 10:00</b>"
+        return cuerpo
     return tr.enviados[0].get_body(preferencelist=("plain",)).get_content()
 
 
@@ -67,13 +70,12 @@ def _recordatorio(base, tipo="telegram"):
 
 
 JUZGADO_AVISO = "Juzgado Letrado de Ejemplo de 2º Turno · Calle Inventada 123, Villa Inventada\nTel. 1907, int. 9901"
-PRIMERAS = f"Mañana tenés una audiencia por «mi juicio»\nExpediente Nº {IUE}\nMartes 3 de noviembre, 10:00 hs"
+PRIMERAS = f"Mañana tenés una audiencia por «mi juicio»\nNúmero de expediente: {IUE}\nMartes 3 de noviembre, 10:00 hs"
 
 
 def test_el_recordatorio_por_telegram_trae_el_juzgado_en_el_cuerpo_y_el_mapa_en_un_boton(base, con_sede):
     # B1068: el juzgado va en dos líneas (nombre · dirección, y el teléfono) y el mapa es un botón, no un enlace en el texto.
     texto = _recordatorio(base)
-    assert not isinstance(texto, marcado.Marcado)
     assert texto == f"{PRIMERAS}\n{JUZGADO_AVISO}"
 
 
@@ -86,7 +88,6 @@ def test_el_recordatorio_por_correo_trae_el_juzgado_y_los_tres_enlaces(base, con
 
 def test_el_recordatorio_sin_datos_de_la_sede_lleva_el_nombre_de_la_sede(base, sin_sede):
     texto = _recordatorio(base)
-    assert not isinstance(texto, marcado.Marcado)
     assert "Calle Inventada" not in texto and "Tel." not in texto
     assert texto == f"{PRIMERAS}\nJuzgado Letrado de Ejemplo de 2º Turno"
 
@@ -103,7 +104,7 @@ def test_la_primera_linea_lleva_el_alias_y_el_numero_va_en_la_segunda(base, con_
     texto = _recordatorio(base)
     primera, resto = texto.split("\n", 1)
     assert primera == "Mañana tenés una audiencia por «mi juicio»"
-    assert IUE not in primera and resto.startswith(f"Expediente Nº {IUE}")
+    assert IUE not in primera and resto.startswith(f"Número de expediente: {IUE}")
 
 
 # ---------------------------------------------------------------- la reserva
@@ -125,9 +126,9 @@ def _reserva(base, canal):
 def test_la_reserva_por_telegram_trae_el_juzgado_al_final_del_cuerpo(base, con_sede):
     cuerpo = _reserva(base, "telegram")
     # B752: lo último antes del juzgado es a quién preguntar, que es para lo que está el juzgado.
-    assert ("Para saber cómo sigue, preguntale a tu abogado o consultá en el juzgado, con el número del expediente y tu "
-            "cédula. Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n\n"
-            f"{FICHA_TELEGRAM}") in cuerpo
+    assert ("Para saber cómo sigue, consultá en el juzgado con el número del expediente y tu cédula. "
+            "Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n"
+            f"Dónde atienden y cómo contactarlos: https://expe.com.uy/ayuda-gratuita\n\n{FICHA_TELEGRAM}") in cuerpo
     # B901: el número, sin el nombre del juzgado, que ya está en la ficha; nunca en la primera línea.
     assert f"{NUMERO}\n" in cuerpo and "Juzgado: " not in cuerpo and IUE not in cuerpo.split("\n", 1)[0]
 
@@ -138,15 +139,9 @@ def test_la_reserva_por_correo_trae_el_juzgado_antes_de_la_firma(base, con_sede)
         "El expediente «mi juicio» pasó a ser reservado: ya no se puede consultar en la web del Poder Judicial, así que no "
         "podemos avisarte de sus movimientos.\n\n"
         f"{NUMERO}\n\n"
-        # B752: qué es la reserva, cuándo preguntar y a quién (sin audiencias registradas, sin su párrafo).
-        "Que tenga reserva quiere decir que la consulta pública no lo muestra, para proteger la intimidad de las "
-        "personas. Pasa seguido en los casos de familia, niñez o violencia doméstica. No quiere decir que el juicio "
-        "haya terminado.\n\n"
+        # B752: a quién preguntar (sin audiencias registradas, sin su párrafo).
         "No lo damos de baja: si vuelve a estar disponible, retomamos los avisos.\n\n"
-        "Mientras no lo podamos ver, no podemos avisarte de una audiencia ni de una resolución.\n\n"
-        "Para saber cómo sigue, preguntale a tu abogado o consultá en el juzgado, con el número del expediente y tu "
-        "cédula. Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n"
-        # B940: el enlace a /ayuda-gratuita, debajo de la Defensoría
+        "Para saber cómo sigue, consultá en el juzgado con el número del expediente y tu cédula. Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n"
         "Dónde atienden y cómo contactarlos: https://expe.com.uy/ayuda-gratuita\n\n"
         f"{FICHA_CORREO}\n\n{textos.FIRMA_CORREO}")
 
@@ -157,14 +152,9 @@ def test_la_reserva_sin_datos_de_la_sede_sale_como_siempre(base, sin_sede):
         "El expediente «mi juicio» pasó a ser reservado: ya no se puede consultar en la web del Poder Judicial, así que no "
         "podemos avisarte de sus movimientos.\n\n"
         f"{NUMERO}\nJuzgado: Juzgado Letrado de Ejemplo de 2º Turno\n\n"
-        # B752: qué es la reserva, cuándo preguntar y a quién (sin audiencias registradas, sin su párrafo).
-        "Que tenga reserva quiere decir que la consulta pública no lo muestra, para proteger la intimidad de las "
-        "personas. Pasa seguido en los casos de familia, niñez o violencia doméstica. No quiere decir que el juicio "
-        "haya terminado.\n\n"
+        # B752: a quién preguntar (sin audiencias registradas, sin su párrafo).
         "No lo damos de baja: si vuelve a estar disponible, retomamos los avisos.\n\n"
-        "Mientras no lo podamos ver, no podemos avisarte de una audiencia ni de una resolución.\n\n"
-        "Para saber cómo sigue, preguntale a tu abogado o consultá en el juzgado, con el número del expediente y tu "
-        "cédula. Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n"
+        "Para saber cómo sigue, consultá en el juzgado con el número del expediente y tu cédula. Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n"
         "Dónde atienden y cómo contactarlos: https://expe.com.uy/ayuda-gratuita\n\n"
         f"{textos.FIRMA_CORREO}")
 

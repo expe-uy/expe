@@ -1,5 +1,5 @@
 """B702 (bandeja 17/11/2026 11:25): la página de la cuenta tiene lo que Telegram tiene con /menos, /mas, /alias y
-/audiencias, y el correo de aviso lleva «Menos avisos» a esa página.
+/audiencias (en la web, en «Lo último» de cada caja), y el correo de aviso lleva «Menos avisos» a esa página.
 
 Contra Postgres real, porque lo que decide es que la acción toque solo un expediente de ESA cuenta. Datos inventados (R5)."""
 from datetime import date, time, timedelta
@@ -72,17 +72,15 @@ def test_el_nombre_se_cambia_con_las_reglas_del_bot(cliente):
         "dejarle el mismo nombre no es repetir otro"
 
 
-def test_la_pagina_muestra_las_audiencias_de_todos_los_expedientes(cliente):
+def test_la_audiencia_va_en_lo_ultimo_de_su_caja_y_no_en_una_lista_aparte(cliente):
     http, conn = cliente
     uid, sid = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
-    # sin audiencias no hay sección que lo diga.
-    sin = http.get(f"/m/{token}").get_data(as_text=True)
-    assert textos.AUDIENCIAS_VACIO not in sin and textos.CUENTA_AUDIENCIAS_TITULO not in sin
+    assert textos.LO_NUEVO_AUDIENCIA not in http.get(f"/m/{token}").get_data(as_text=True)
     exp = conn.execute("select expediente_id from suscripciones where id = %s", (sid,)).fetchone()[0]
     dia = date.today() + timedelta(days=20)
     conn.execute("insert into audiencias (expediente_id, fecha, hora, decreto_fecha, uid) values (%s, %s, %s, %s, %s)",
                  (exp, dia, time(10, 30), date.today(), "b702-prueba"))
     html = http.get(f"/m/{token}").get_data(as_text=True)
-    assert textos.CUENTA_AUDIENCIAS_TITULO in html and "a las 10:30" in html and "mamá" in html
-    assert f"mamá ({IUE}): " in html, "B901: cada audiencia con su número"
+    assert textos.LO_NUEVO_AUDIENCIA in html and "a las 10:30" in html
+    assert ">Audiencias</h2>" not in html and textos.AUDIENCIAS_PIE not in html

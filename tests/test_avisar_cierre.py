@@ -43,7 +43,7 @@ def _usuario(conn, chat, *, verificado=True, bloqueado=False, suscripcion=None,
 
 def _mundo(conn):
     _usuario(conn, "111", suscripcion=True)                       # activa
-    _usuario(conn, "222", seguimiento=False)                      # vigila un nombre
+    _usuario(conn, "222", seguimiento=False)                      # busca un nombre
     _usuario(conn, "333", suscripcion=False)                      # dada de baja
     _usuario(conn, "444", seguimiento=True)                       # solo una búsqueda
     _usuario(conn, "555", suscripcion=True, bloqueado=True)       # bloqueó el bot

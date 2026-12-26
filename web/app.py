@@ -30,7 +30,7 @@ from collections import defaultdict, deque
 
 import psycopg
 import requests
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import quote, urlsplit, urlunsplit
 from flask import Flask, Response, abort, jsonify, redirect, render_template, request,\
     send_from_directory
 
@@ -469,7 +469,19 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
     def _enlace_de_la_cuenta():
         """Dentro de la cuenta (`/m/<token>…`), el «Entrar» del menú es «Mi cuenta» y vuelve al tablero, no pide el correo."""
         token = (request.view_args or {}).get("token") if request.path.startswith("/m/") else None
-        return f"/m/{token}" if token else None
+        if token:
+            return f"/m/{token}"
+        token = (request.view_args or {}).get("token") if request.path.startswith("/v/") else None
+        if not token:
+            return None
+        # Solo con un enlace que existe: la página de un token inventado no lo repite en ninguna dirección.
+        try:
+            with _conectar() as conn:
+                fila = repo.resolver(conn, token, "vista")
+        except Exception as e:                # noqa: BLE001
+            log.warning("el menú no pudo mirar el enlace (%s)", type(e).__name__)   # el menú no tumba una página de error
+            return None
+        return f"/v/{token}/cuenta" if fila and fila.get("usuario_id") is not None else None
     app.jinja_env.globals["enlace_de_la_cuenta"] = _enlace_de_la_cuenta
     app.jinja_env.globals["fuente_expedientes"] = fuentes_pj.EXPEDIENTES
     app.jinja_env.globals["fuente_edictos"] = fuentes_pj.EDICTOS
@@ -920,7 +932,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                                accion_extra=accion_extra), codigo
 
     def _estado_del_nombre(estado, solo_busqueda):
-        """Los renglones de la caja de un nombre vigilado. «No lo encontramos» solo sale si la búsqueda hacia atrás se hizo
+        """Los renglones de la caja de un nombre buscado. «No lo encontramos» solo sale si la búsqueda hacia atrás se hizo
         y no quedan días sin leer."""
         if not estado:
             return {"ver": None, "hallado": None, "renglones": []}
@@ -932,9 +944,13 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             renglones.append(textos.CUENTA_EDICTO_NADA_DESDE.format(fecha=fechas.corta(desde)) if desde
                              else textos.CUENTA_EDICTO_NADA.format(dias=politicas.DIAS_NOMBRE_EDICTOS))
         if not solo_busqueda:
-            dias = (_ahora().astimezone(politicas.TZ).date() - estado["activado_at"].astimezone(politicas.TZ).date()).days
-            renglones.append(textos.CUENTA_EDICTO_HOY if dias < 1 else textos.CUENTA_EDICTO_HACE_UNO if dias == 1
-                             else textos.CUENTA_EDICTO_HACE.format(dias=dias))
+            renglones.append(textos.CUENTA_EDICTO_DESDE.format(
+                fecha=fechas.corta(estado["activado_at"].astimezone(politicas.TZ))))
+            # La última vez: la de la tanda de cada noche o, si todavía no pasó ninguna, la de la búsqueda hacia atrás.
+            ultima = max(filter(None, (estado.get("revisado_at"), estado["rastreo_hecho_at"])), default=None)
+            renglones.append(textos.CUENTA_EDICTO_TODOS_LOS_DIAS if ultima is None else
+                             textos.CUENTA_EDICTO_ULTIMA.format(fecha=fechas.corta(ultima.astimezone(politicas.TZ)),
+                                                                hora=f"{ultima.astimezone(politicas.TZ):%H:%M}"))
         return {"ver": f"/e/{estado['token']}" if estado["token"] else None, "hallado": hallado, "renglones": renglones}
 
     def _vencido(fila):
@@ -1142,7 +1158,8 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             audiencias_aparte = _audiencias_guardadas(fila, {a["uid"] for a in audiencias})
             audiencias = audiencias + audiencias_aparte
             audiencia = min(audiencias, key=lambda a: (a["fecha"], str(a["hora"] or "")), default=None)
-            lo_nuevo = {"resolucion": next((j for j in vistas if j.decretos), None),
+            lo_nuevo = {"resolucion": (next((j for j in vistas if j.decretos), None)
+                                       or _ultima_resolucion(dias.agrupar(todos, "MAS"), vistas)),
                         "edicto": next((j for j in vistas if j.edicto), None),
                         "audiencia": textos.audiencia_corta(audiencia) if audiencia else "",
                         "audiencia_uid": audiencia["uid"] if audiencia else ""}
@@ -1581,6 +1598,20 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
     def que_es_vieja_con_vuelta(token):
         return _a_faqs(f"/v/{token}/faqs")
 
+    @app.get("/v/<token>/cuenta")
+    def vista_cuenta(token):
+        """«Mi cuenta» del menú de un aviso: el token de vista dice de quién es, y de ahí sale el tablero. No consulta al PJ."""
+        _limitar(token)
+        with _conectar() as conn:
+            fila = repo.resolver(conn, token, "vista")
+            if fila is None or fila.get("usuario_id") is None:
+                return _mensaje(textos.LINK_INVALIDO_TITULO, textos.LINK_INVALIDO, 404)
+            if _vencido(fila):
+                return render_template("confirmar.html", titulo=textos.LINK_VENCIDO_TITULO, cuerpo=textos.LINK_VENCIDO,
+                                       boton=textos.LINK_VENCIDO_BOTON, accion=f"/v/{token}/renovar"), 410
+            cuenta = bot_repo.token_de_cuenta(conn, fila["usuario_id"], None)
+        return redirect(f"/m/{cuenta}", 303)
+
     @app.get("/m/<token>")
     def cuenta(token):
         """La página de la CUENTA: el índice de expedientes de quien entra por correo.
@@ -1591,6 +1622,19 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         Una cuenta SOLO ve lo suyo: el usuario sale del token y nunca de la dirección."""
         return _pagina_cuenta(token)
 
+    def _ultima_resolucion(jornadas, vistas):
+        """El día de la resolución más nueva, para «Lo último», o None. Solo números y fecha: el texto no se pide ni se
+        guarda (R2). Si ese día está entre los que muestra la primera página del expediente, el renglón lleva a su caja;
+        si es más viejo (`aparte`), a la página de esa resolución."""
+        dia = next((j for j in jornadas if j.decretos), None)
+        if dia is None:
+            return None
+        aparte = dia not in vistas
+        resoluciones = [{"numero": dias.numero_para_leer(n),
+                         "aparte": f"/decreto/{quote(n, safe='/')}" if aparte else None}
+                        for n in dia.decretos]
+        return {"fecha": dia.fecha, "resoluciones": resoluciones}
+
     def _lo_ultimo_de(conn, e):
         """Lo mismo que «Lo último» de la página del expediente, para la caja de «Tus expedientes»: la audiencia que viene, el
         edicto y la resolución más nuevos, y la oficina donde está. Sale de lo que ya está guardado (nada del texto de los
@@ -1599,13 +1643,14 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         ubicacion = dias.donde_esta(todos)
         paso = None if ubicacion else dias.paso_por(todos)
         edictos = repo.edictos_del_expediente(conn, e["suscripcion_id"])
-        vistas = dias.con_edictos(dias.agrupar(todos, "MAS", actual=ubicacion), edictos)[:politicas.DIAS_POR_PAGINA]
+        jornadas = dias.con_edictos(dias.agrupar(todos, "MAS", actual=ubicacion), edictos)
+        vistas = jornadas[:politicas.DIAS_POR_PAGINA]
         desaparecido = reglas.dejo_de_aparecer(e.get("estado"))
         audiencias = [] if desaparecido else audiencias_db.de_la_suscripcion(conn, e["suscripcion_id"], _ahora().date())
         audiencia = min(audiencias, key=lambda a: (a["fecha"], str(a["hora"] or "")), default=None)
         lo_nuevo = None
         if not desaparecido:
-            lo_nuevo = {"resolucion": next((j for j in vistas if j.decretos), None),
+            lo_nuevo = {"resolucion": _ultima_resolucion(jornadas, vistas),
                         "edicto": next((j for j in vistas if j.edicto), None),
                         "audiencia": textos.audiencia_corta(audiencia) if audiencia else "",
                         "audiencia_uid": audiencia["uid"] if audiencia else ""}
@@ -1667,9 +1712,8 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                  "error": error if e["suscripcion_id"] == sid_error else None,
                  "alias_pedido": alias_pedido if e["suscripcion_id"] == sid_error else None}
                 for e in filas]
-            audiencias = audiencias_db.del_usuario(conn, fila["usuario_id"], _ahora().date()) if solapa == "expedientes" else []
             dejados = repo.expedientes_dejados_de_la_cuenta(conn, fila["usuario_id"]) if solapa == "expedientes" else []
-            # Los nombres que vigila en los edictos. Esta página es la de la persona y solo se abre con su enlace: acá sí
+            # Los nombres que busca en los edictos. Esta página es la de la persona y solo se abre con su enlace: acá sí
             # se le muestra su propio nombre (a ella, nunca en una lista ni en un aviso). Sin alias propio, el nombre
             # hace de título. Cambiarlos o sumar otro: la página de edictos que ya existe, con el enlace de vista de su
             # primer expediente (de ahí sale la cuenta).
@@ -1699,7 +1743,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             por_correo_nuevo = request.args.get("correo") == "1"
         return render_template("cuenta.html", textos=textos, enlace_nuevo=enlace_nuevo, por_correo_nuevo=por_correo_nuevo, expedientes=expedientes, token=None, cuenta=token,
                                solapa=solapa, puerta_edictos=puerta_edictos,
-                               recibo=recibo, audiencias=textos.audiencias_lineas(audiencias), dejados=dejados,
+                               recibo=recibo, dejados=dejados,
                                lo_que_avisa=reglas.lo_que_avisa(reglas.MENOS), max_alias=politicas.MAX_ALIAS,
                                tope=politicas.TOPE_EXPEDIENTES, vigilados=vigilados, tiene_nombres=tiene_nombres, enlace_edictos=enlace_edictos, puede_otro_nombre=len(vigilados) < politicas.MAX_NOMBRES_VIGILADOS, max_nombres=politicas.MAX_NOMBRES_VIGILADOS,
                                puerta_alta=politicas.ALTA_WEB_ACTIVA or politicas.BOT_PUBLICO), (409 if error else 200)
@@ -1745,7 +1789,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         return next((e for e in expedientes if e["suscripcion_id"] == sid), None)
 
     def _vigilado_pedido(conn, usuario_id):
-        """El nombre vigilado del formulario, solo si es de esta cuenta; si no, None."""
+        """El nombre buscado del formulario, solo si es de esta cuenta; si no, None."""
         sid = request.form.get("edicto", type=int)
         return next((v for v in bot_repo.nombres_vigilados(conn, usuario_id) if v["id"] == sid), None)
 
@@ -1791,7 +1835,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         return _mensaje(textos.ENTRAR_ENVIADO_TITULO, textos.ENTRAR_ENVIADO, primera_vez=True)
 
     def _mandar_entrada(conn, usuario_id, email):
-        """El enlace para entrar a la cuenta (el tablero, no un expediente), para quien sigue expedientes o vigila nombres. No dice
+        """El enlace para entrar a la cuenta (el tablero, no un expediente), para quien sigue expedientes o busca nombres. No dice
         nada a quien lo pidió: la pantalla es la misma haya o no cuenta."""
         if (repo.destino_de_correo(conn, usuario_id) is None
                 or not por_cuenta_entrada.permite(usuario_id)
@@ -1831,7 +1875,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
 
     @app.post("/m/<token>/edicto/baja")
     def cuenta_edicto_baja(token):
-        """«Dejar de vigilar» un nombre desde la cuenta: el mismo `apagar_edictos` de la página de edictos. El id sale del
+        """«Dejar de buscar» un nombre desde la cuenta: el mismo `apagar_edictos` de la página de edictos. El id sale del
         formulario y se valida contra los nombres de esta cuenta (R8)."""
         def accion(conn, usuario_id, expedientes):
             v = _vigilado_pedido(conn, usuario_id)
@@ -1843,7 +1887,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
 
     @app.post("/m/<token>/edicto/alias")
     def cuenta_edicto_alias(token):
-        """El nombre corto con el que la persona llama a un nombre vigilado. No cambia qué se busca."""
+        """El nombre corto con el que la persona llama a un nombre buscado. No cambia qué se busca."""
         def accion(conn, usuario_id, expedientes):
             v = _vigilado_pedido(conn, usuario_id)
             if v is None:
@@ -1869,7 +1913,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                 return _mensaje(textos.LINK_INVALIDO_TITULO, textos.LINK_INVALIDO, 404)
             expedientes = repo.expedientes_de_la_cuenta(conn, fila["usuario_id"])
             destino = repo.destino_de_correo(conn, fila["usuario_id"])
-            # Sin expedientes no hay correo de confirmación (cuelga de una suscripción): con solo nombres vigilados
+            # Sin expedientes no hay correo de confirmación (cuelga de una suscripción): con solo nombres buscados
             # se confirma en la propia página.
             if (not expedientes and request.form.get("confirmar") == "si"
                     and bot_repo.nombres_vigilados(conn, fila["usuario_id"])):
@@ -1883,7 +1927,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             envio_id = repo.encolar_borrar(conn, expedientes[0]["suscripcion_id"], destino, hoy)
             metricas.contar(conn, hoy, metricas.BORRAR_PEDIDOS)
             _despachar_en_el_acto(conn, [envio_id])
-        return _enviado(textos.BORRAR_PEDIDO_TITULO, textos.BORRAR_PEDIDO)
+        return _mensaje(textos.BORRAR_PEDIDO_TITULO, textos.BORRAR_PEDIDO)
 
     @app.post("/m/<token>/enlace-nuevo")
     def cuenta_enlace_renovado(token):
@@ -1952,8 +1996,8 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         return _render_detalle(fila, movs, _volver_a_la_cuenta(), f"/v/{token}/actual" if hay_mas else None, desde=desde,
                                lote=movs, explicar=explicar)
 
-    # ------------------------------------------------- Vigilar un nombre
-    # Quien ya sigue un expediente vigila un nombre desde
+    # ------------------------------------------------- Buscar un nombre
+    # Quien ya sigue un expediente busca un nombre desde
     # su propio enlace: el token de vista dice de quién es (`usuario_id`), y el
     # canal está probado. Va detrás de las
     # mismas dos puertas que el alta web de edictos: prender la web es la decisión de
@@ -2016,20 +2060,20 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             return (f"/m/{bot_repo.token_de_cuenta(conn, usuario_id, None)}", textos.CUENTA_VOLVER_A_MI_CUENTA)
     @app.get("/v/<token>/buscar-nombre")
     def vigilar_nombre(token):
-        """La LISTA de los nombres que vigila, o el formulario si no vigila
+        """La LISTA de los nombres que busca, o el formulario si no busca
         ninguno.
 
         Es una lista porque `seguimiento_edictos` devuelve None con varias filas, y
         con dos la página se comportaría como si no hubiera ninguno. La lista es la misma
         forma que el bot —alias y nunca el nombre (R8)— y es lo que hace que
-        «Dejar de vigilar» pueda ser por nombre.
+        «Dejar de buscar» pueda ser por nombre.
         """
         fila, error = _vigilar_abrir(token)
         if error:
             return error
         with _conectar() as conn:
             vigilados = bot_repo.nombres_vigilados(conn, fila["usuario_id"])
-        # «Vigilar otro nombre» llega como `?otro=1`: es el formulario, con la
+        # «Buscar otro nombre» llega como `?otro=1`: es el formulario, con la
         # lista detrás. Con el tope alcanzado no se atiende, porque el botón no
         # sale y una dirección escrita a mano no puede saltear el tope (un
         # botón es un mensaje congelado, y una URL todavía más).
@@ -2125,7 +2169,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
 
     @app.post("/v/<token>/buscar-nombre/apagar")
     def vigilar_nombre_apagar(token):
-        """Deja de vigilar ESE nombre y lo borra (R8). Es un POST: nunca un get.
+        """Deja de buscar ESE nombre y lo borra (R8). Es un POST: nunca un get.
 
         **Por nombre y no «el de la cuenta»**: con dos nombres, «el de la
         cuenta» no existe.
@@ -2617,7 +2661,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         return _mensaje(textos.EDICTOS_APAGADO_WEB_TITULO, textos.EDICTOS_APAGADO_WEB)
 
     # «Primero el detalle»: el «sí» a los avisos, con el edicto ya visto. En dos pasos como apagar: el enlace del correo solo
-    # muestra el botón (los escáneres hacen GET) y el POST es el que empieza a vigilar.
+    # muestra el botón (los escáneres hacen GET) y el POST es el que empieza a buscar.
     def _avisos_del_edicto(token, ejecutar):
         _limitar(token)
         with _conectar() as conn:
@@ -2643,7 +2687,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         return _avisos_del_edicto(token, ejecutar=True)
 
     # «Edicto erróneo»: en dos pasos como apagar, porque los escáneres de correo hacen GET a todos los enlaces. El GET solo muestra
-    # el botón; el POST marca los edictos de ESE aviso (el token vale para su aviso y para nada más) y no toca la vigilancia del nombre.
+    # el botón; el POST marca los edictos de ESE aviso (el token vale para su aviso y para nada más) y no toca la búsqueda del nombre.
     @app.get("/e/<token>/erroneo")
     def edicto_erroneo_confirmar(token):
         _limitar(token)
@@ -3166,7 +3210,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         if fila.get("suscripcion_id") is not None:
             return edictos.PorIue(fila["iue"]) if fila.get("iue") else None
         # El nombre es el de ese aviso y no «el de la cuenta»: con dos
-        # vigilados, buscar el otro no encuentra nada y la página sale vacía sin
+        # buscados, buscar el otro no encuentra nada y la página sale vacía sin
         # error. Sin `seguimiento_id` —un aviso que no sabe de qué nombre
         # es— no se inventa uno: lo que no se puede
         # usar no está.
@@ -3438,9 +3482,6 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             if destino is None:
                 return _mensaje(textos.BORRAR_SIN_CORREO_TITULO, textos.BORRAR_SIN_CORREO)
             hoy = _ahora().astimezone(politicas.TZ).date()
-            frenado = _frenar_reenvio(conn, destino, textos.BORRAR_PEDIDO_TITULO, textos.BORRAR_PEDIDO)
-            if frenado:
-                return frenado
             if repo.pedidos_de_borrar(conn, usuario, hoy) >= politicas.MAX_PEDIDOS_BORRAR_DIA:
                 return _mensaje(textos.BORRAR_TOPE_TITULO, textos.BORRAR_TOPE, 429)
             envio_id = repo.encolar_borrar(conn, fila["suscripcion_id"], destino, hoy)
@@ -3448,7 +3489,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             # En el acto: es lo único irreversible y la persona está
             # esperando este correo para seguir.
             _despachar_en_el_acto(conn, [envio_id])
-        return _enviado(textos.BORRAR_PEDIDO_TITULO, textos.BORRAR_PEDIDO)
+        return _mensaje(textos.BORRAR_PEDIDO_TITULO, textos.BORRAR_PEDIDO)
 
     @app.get("/borrar/<token>")
     def borrar_confirmar(token):
@@ -3536,7 +3577,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
     # --------------------------------------------------------------- Seguir
     @app.get("/ev/<token>")
     def nombre_confirmar(token):
-        """La pregunta anual de un nombre vigilado. El GET solo muestra el botón: que un antivirus abra el enlace no puede renovar la vigilancia."""
+        """La pregunta anual de un nombre buscado. El GET solo muestra el botón: que un antivirus abra el enlace no puede renovar la búsqueda."""
         _limitar(token)
         with _conectar() as conn:
             alias = repo.nombre_a_confirmar(conn, token)

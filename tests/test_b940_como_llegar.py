@@ -7,7 +7,7 @@ el 2 no se saca»): cuando el correo manda al juzgado, da cómo llegar. Los núm
 - 1, 2 y 3 (movimiento): una sola línea final, con resolución o sin ella; nunca «es un trámite interno».
 - 11 (bienvenida): «salvo para preguntarte, si pasan meses sin movimiento, si querés seguir».
 - 22 (una hora antes): «Hoy, en una hora», «Es hoy, …» y «Si no podés ir, llamá ya al juzgado.» debajo de la ficha.
-- Telegram no cambia, salvo la bienvenida (la misma frase en los dos canales).
+- Telegram lleva el mismo texto que el correo, con la Defensoría y su enlace.
 
 Datos inventados (R5). Lo esperado va letra por letra, no armado con la constante (14.3).
 """
@@ -50,12 +50,12 @@ def test_el_4_trae_la_ultima_sede_con_su_rotulo_y_la_defensoria_con_el_enlace(ba
         "El expediente «mi juicio» dejó de aparecer en la consulta pública del Poder Judicial el 02/11/2099.\n\n"
         # Con la ficha, el número solo: el juzgado ya está en la ficha.
         f"{NUMERO}\n\n"
-        "Puede haber cambiado de sistema, haber pasado a ser reservado o ser una falla. Si vuelve a aparecer, te "
-        "escribiremos cuando tenga un movimiento nuevo.\n\n"
+        "Puede haber cambiado de sistema, haber pasado a ser reservado o ser una falla. No lo damos de baja: si "
+        "vuelve a aparecer y se mueve, te avisamos.\n\n"
         "Para saber qué pasó, consultá en el juzgado.\n\n"
         f"El último juzgado que registramos:\n{FICHA_CORREO}\n\n"
         f"{DEFENSORIA}\n\n"
-        "Mientras no lo podamos ver, no podemos avisarte de una audiencia ni de una resolución.\n\nVer lo último que registramos:\n")
+        "Mientras no lo podamos ver, no podemos avisarte de una audiencia ni de una resolución.\n\nVer expediente:\n")
     assert "Juzgado: " not in cuerpo
 
 
@@ -66,27 +66,22 @@ def test_el_4_sin_datos_de_la_sede_no_lleva_rotulo_y_si_el_juzgado_en_su_renglon
     assert f"Para saber qué pasó, consultá en el juzgado.\n\n{DEFENSORIA}\n\nMientras no lo podamos ver" in cuerpo
 
 
-def test_el_4_por_telegram_no_cambia(base, con_sede):  # noqa: F811
+def test_el_4_por_telegram_dice_lo_mismo_que_el_correo(base, con_sede):  # noqa: F811
     texto = _armar(base, textos.DESAPARICION, "telegram")
-    assert "ayuda-gratuita" not in texto and "El último juzgado que registramos" not in texto
-    assert "Calle Inventada" not in texto
-    # Sin ficha, el renglón del juzgado sigue: es lo único que dice dónde preguntar.
-    assert "Juzgado: Juzgado Letrado de Ejemplo de 2º Turno" in texto
+    assert f"{DEFENSORIA}\n\nMientras no lo podamos ver" in texto
+    assert "El último juzgado que registramos:\n" in texto and "Calle Inventada" in texto
 
 
 # ---------------------------------------------------------------- 5: reserva (el 2 de la pregunta NO: la frase queda)
 
-def test_el_5_lleva_el_enlace_debajo_de_la_defensoria_y_conserva_la_frase_de_familia(base, con_sede):  # noqa: F811
+def test_el_5_lleva_el_enlace_debajo_de_la_defensoria_antes_de_la_ficha(base, con_sede):  # noqa: F811
     cuerpo = _armar(base, textos.RESERVA, "email")
-    assert ("Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n"
-            f"{ENLACE}\n\n{FICHA_CORREO}") in cuerpo
-    assert "Pasa seguido en los casos de familia, niñez o violencia doméstica." in cuerpo
+    assert f"{DEFENSORIA}\n\n{FICHA_CORREO}" in cuerpo
+    assert "terminado" not in cuerpo
 
 
-def test_el_5_por_telegram_no_lleva_el_enlace(base, con_sede):  # noqa: F811
-    texto = _armar(base, textos.RESERVA, "telegram")
-    assert "ayuda-gratuita" not in texto
-    assert "Pasa seguido en los casos de familia, niñez o violencia doméstica." in texto
+def test_el_5_por_telegram_lleva_el_enlace_como_el_correo(base, con_sede):  # noqa: F811
+    assert f"{DEFENSORIA}\n\n" in _armar(base, textos.RESERVA, "telegram")
 
 
 # ---------------------------------------------------------------- 17: edicto de un expediente seguido
@@ -124,7 +119,7 @@ def _movimiento(mp, movs, canal="email"):
 def test_con_y_sin_resolucion_el_enlace_cierra_el_aviso_sin_la_linea_de_que_hacer(monkeypatch):
     hoy = date(2026, 9, 3)
     for movs, cta in (([mov(hoy, "Decreto", "5/2026")], "Leer la resolución:"),
-                      ([mov(hoy, "Mesa De Giro"), mov(hoy, "Oficina Actuaria")], "Ver el detalle:")):
+                      ([mov(hoy, "Mesa De Giro"), mov(hoy, "Oficina Actuaria")], "Ver novedades:")):
         cuerpo = _movimiento(monkeypatch, movs)
         antes, despues = cuerpo.split(cta, 1)
         enlace, resto = despues.split("\n\n", 1)

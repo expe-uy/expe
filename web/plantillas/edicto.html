@@ -38,7 +38,7 @@
      párrafo de las dos salvedades («Si es tuyo, consultá cuanto antes…»). El resto queda en texto común. #}
   {% set salvedad = (textos.EDICTOS_PAGINA_SALVEDAD_IUE if por_iue else textos.EDICTOS_PAGINA_SALVEDAD).split("\n\n") %}
   {{ salvedad[0] | parrafos }}
-  {# Cuál de los nombres vigilados es: el alias va en el cuerpo, nunca en un título (R1). #}
+  {# Cuál de los nombres buscados es: el alias va en el cuerpo, nunca en un título (R1). #}
   {% if alias_nombre %}<p>{{ textos.EDICTOS_NOMBRE_ALIAS.format(alias=alias_nombre) }}</p>{% endif %}
   {% if salvedad[1:-1] %}{{ salvedad[1:-1] | join("\n\n") | parrafos }}{% endif %}
   <div class="limite">{{ salvedad[-1] | parrafos }}</div>
@@ -60,7 +60,7 @@
        data-sondeo="{{ sondeo_pj }}" hidden></div>
 {% else %}{% include "_edicto_cuerpo.html" %}{% endif %}
 
-  {# «Primero el detalle»: quien solo buscó decide acá, con el edicto a la vista, si quiere avisos. Sin tocarlo no se vigila nada. #}
+  {# «Primero el detalle»: quien solo buscó decide acá, con el edicto a la vista, si quiere avisos. Sin tocarlo no se busca nada. #}
   {% if ofrecer_avisos %}
   <h2>{{ textos.EDICTOS_OTRO_PREGUNTA }}</h2>
   <form method="post" action="/e/{{ token }}/buscar-nombre" class="ofrecer-avisos">

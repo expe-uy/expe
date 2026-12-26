@@ -49,7 +49,7 @@ def test_escribir_el_nombre_pregunta_si_quiere_ver_el_expediente(monkeypatch):
     estado = repo.estado(None, 1)
     assert estado["eligiendo"] == sesion.VER_AHORA and estado["eligiendo_id"] == 1
     b = _botones(monkeypatch, repo)
-    assert [f[0]["text"] for f in b] == ["Ver el expediente"]
+    assert [f[0]["text"] for f in b] == ["Ver expediente"]
     assert b[0][0]["callback_data"] == f"SI@{sesion.marca_pregunta(estado)}"
 
 

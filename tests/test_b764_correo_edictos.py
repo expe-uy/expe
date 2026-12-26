@@ -47,24 +47,20 @@ def _cuerpo_antes_del_pie(mensaje):
     return mensaje.get_content().split(textos.FIRMA_CORREO)[0]
 
 
-def test_todo_correo_con_un_edicto_dice_que_es_y_el_de_un_nombre_que_puede_ser_otra_persona():
+def test_ningun_correo_explica_que_es_un_edicto_y_el_de_un_nombre_dice_que_puede_ser_otra_persona():
     con_enlace = por_nombre = 0
     for aviso, enlace, mensaje in _correos():
         cuerpo = _cuerpo_antes_del_pie(mensaje)
         homonimos = len(HOMONIMO.findall(cuerpo))
+        assert textos.EDICTOS_CORREO_QUE_ES not in cuerpo, aviso  # Se lee en la página del edicto
         if enlace:
             con_enlace += 1
-            assert textos.EDICTOS_CORREO_QUE_ES in cuerpo, aviso
-            # Antes del enlace: es lo que se lee antes de decidir si abrirlo.
-            assert cuerpo.index(textos.EDICTOS_CORREO_QUE_ES) < cuerpo.index(textos.EDICTOS_CORREO_ENLACE), aviso
             if aviso["suscripcion_id"] is None:
                 por_nombre += 1
                 assert homonimos == 1, (aviso, cuerpo)
             else:
                 assert homonimos == 0, (aviso, cuerpo)
         else:
-            # Sin edicto (el tope, la demora, el fin sin coincidencias) no hay nada que explicar.
-            assert textos.EDICTOS_CORREO_QUE_ES not in cuerpo, aviso
             assert homonimos == 0, (aviso, cuerpo)
     # Que el recorrido pase por los dos caminos y no por uno solo.
     assert con_enlace > 100 and 0 < por_nombre < con_enlace
@@ -77,8 +73,8 @@ def test_el_edicto_nuevo_de_un_nombre_vigilado_dice_que_puede_ser_otra_persona()
     texto, enlace = _texto_y_enlace(aviso, "Mamá", False)
     cuerpo = edictos.armar_correo(aviso, texto, enlace, ENLACE + "/apagar", "expe <hola@ejemplo.invalid>",
                                   textos.PIE, None, "https://ejemplo.invalid/", alias="Mamá").get_content()
-    assert cuerpo.startswith(textos.EDICTOS_CORREO_NUEVO_NOMBRE.format(alias="Mamá") + "\n\n"
-                             + textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO + "\n\n" + textos.EDICTOS_CORREO_QUE_ES)
+    assert cuerpo.startswith(textos.EDICTOS_CORREO_ENCONTRADO_ALIAS.format(alias="Mamá") + "\n\n"
+                             + textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO + "\n\n" + textos.EDICTOS_CORREO_SI_ES_PARA_VOS_NOMBRE)
 
 
 def test_el_reenvio_del_edicto_de_un_expediente_no_se_lee_como_uno_nuevo():

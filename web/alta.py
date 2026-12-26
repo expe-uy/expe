@@ -991,7 +991,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         email = (request.form.get("email") or "").strip().lower()
         apellidos, nombres = _nombre_del_form()
         # «Primero el detalle»: lo manda el formulario del resultado que encontró un edicto. Elige qué se hace en la
-        # propia cuenta (mandar el edicto sin vigilar), así que no hace falta que sea confiable.
+        # propia cuenta (mandar el edicto, sin seguir buscando), así que no hace falta que sea confiable.
         hay = request.form.get("hay") == "1"
 
         def _volver(error, campo="apellidos"):
@@ -1148,7 +1148,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
     def edictos_verificar(token, detalle=False):
         """El «sí»: crea el usuario, el destino verificado y el seguimiento.
 
-        Con `detalle` («primero el detalle») crea solo la búsqueda: manda el edicto y no vigila nada hasta el «sí»
+        Con `detalle` («primero el detalle») crea solo la búsqueda: manda el edicto y no busca nada hasta el «sí»
         del correo o de la página del edicto.
 
         El destino queda verificado porque el correo ya se probó: llegar acá es
@@ -1178,7 +1178,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
                 # El tope de nombres también vale acá: el alta
                 # web es otra puerta al mismo `activar_edictos`, y sin esta guarda
                 # una cuenta con dos nombres crearía el tercero por correo. El pedido
-                # no se borra: si deja de vigilar uno antes de que venza, el mismo
+                # no se borra: si deja de buscar uno antes de que venza, el mismo
                 # enlace sirve.
                 if bot_repo.cuantos_nombres_vigilados(conn, usuario_id) >= \
                         politicas.MAX_NOMBRES_VIGILADOS:
@@ -1188,7 +1188,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
                                            politicas.MAX_NOMBRES_VIGILADOS)), 409)
                 # CON RASTREO: la búsqueda hacia atrás. Sin `detalle`, además los avisos de lo nuevo.
                 # `activar_edictos` cuenta el cupo, igual que por el bot. Este camino no pregunta el
-                # alias, así que queda el automático (`nombre N`); el de vigilar un
+                # alias, así que queda el automático (`nombre N`); el de buscar un
                 # nombre desde la cuenta sí lo pregunta.
                 try:
                     bot_repo.activar_edictos(conn, usuario_id, pendiente["apellidos"],
@@ -1197,7 +1197,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
                     return mensaje(textos.EDICTOS_WEB_TOPE_TITULO,
                                    sesion.tope_de_cambios(conn, bot_repo, usuario_id), 409)
             elif not detalle:
-                # Ya estaba buscado o vigilado: pedir avisos lo prende, sin otra búsqueda.
+                # Ya lo buscaba, una vez o siempre: pedir avisos lo prende, sin otra búsqueda.
                 bot_repo.seguir_ademas_de_buscar(conn, previa["id"])
                 buscar = False
             elif not previa["solo_busqueda"]:

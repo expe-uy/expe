@@ -14,7 +14,6 @@ from tests.test_puertas_lanzamiento import _cuerpo, _llaves
 
 TELEGRAM_RELLENO = 'class="boton boton-accion medio-telegram"'
 TELEGRAM_SECUNDARIO = 'class="boton secundario boton-accion medio-telegram"'
-ELIGE_SECUNDARIO = 'class="boton secundario boton-accion medio-telegram medio-telegram-boton"'
 CORREO_RELLENO = 'class="boton boton-accion medio-correo-boton"'
 CORREO_SECUNDARIO = 'class="boton secundario boton-accion medio-correo-boton"'
 
@@ -25,12 +24,12 @@ ALTAS = {
 
 
 @pytest.mark.parametrize("ruta", list(ALTAS))
-def test_sin_error_no_hay_ninguno_elegido(montar, monkeypatch, ruta):
+def test_sin_error_el_relleno_es_telegram(montar, monkeypatch, ruta):
     _llaves(monkeypatch, True, True)
     cliente, *_ = montar()
     cuerpo = _cuerpo(cliente.get(ruta).get_data(as_text=True))
     assert CORREO_SECUNDARIO in cuerpo and CORREO_RELLENO not in cuerpo
-    assert ELIGE_SECUNDARIO in cuerpo and TELEGRAM_RELLENO not in cuerpo     # B1121 y B1125: nada elegido de entrada
+    assert TELEGRAM_RELLENO in cuerpo and TELEGRAM_SECUNDARIO not in cuerpo
 
 
 @pytest.mark.parametrize("ruta", list(ALTAS))
@@ -41,9 +40,9 @@ def test_con_error_el_relleno_es_correo_y_telegram_queda_secundario(montar, monk
     assert r.status_code == 400
     cuerpo = _cuerpo(r.get_data(as_text=True))
     assert "le falta la @ (arroba)" in cuerpo, "volvió por el error del correo, no por otra cosa"
-    assert CORREO_RELLENO in cuerpo and ELIGE_SECUNDARIO in cuerpo
+    assert CORREO_RELLENO in cuerpo and TELEGRAM_SECUNDARIO in cuerpo
     assert TELEGRAM_RELLENO not in cuerpo and CORREO_SECUNDARIO not in cuerpo
-    assert 'aria-pressed="true"' in cuerpo
+    assert 'aria-expanded="true"' in cuerpo
 
 
 def test_el_script_cambia_el_relleno_al_abrir_y_cerrar():

@@ -87,7 +87,7 @@ class RepoFalso:
         self.escrito = []
         self.pj = {}
 
-    # B1123: la página ofrece los avisos solo a quien buscó sin vigilar.
+    # B1123: la página ofrece los avisos solo a quien buscó una sola vez.
     def busqueda_sin_vigilar(self, conn, aviso_id):
         return None
 
@@ -2019,7 +2019,7 @@ def _montar_edicto(montar, monkeypatch, fila_token):
                         lambda conn, token: repo.escrito.append(("edicto_usado", token)),
                         raising=False)
     # DESDE LA ETAPA 5 LA PÁGINA BUSCA EL NOMBRE DE ESE AVISO (`seguimiento_id`)
-    # y no «el de la cuenta»: con dos vigilados el segundo no existe. La firma es
+    # y no «el de la cuenta»: con dos buscados el segundo no existe. La firma es
     # la de `bot/repositorio.py`, abierta antes de escribir el doble (14.3).
     monkeypatch.setattr(repo, "nombre_vigilado",
                         lambda conn, usuario_id, seg_id: {"id": seg_id,
@@ -2822,7 +2822,7 @@ def test_el_unico_script_del_sitio_es_propio_y_solo_en_la_pagina_del_edicto(mont
     # B626: `base.html` carga `menu.js`, el menú ☰ de la barra.
     # B972: `llano.js` (la espera de «¿Querés que te lo expliquemos?») en `detalle.html` y `un_decreto.html`, solo con la llave prendida.
     # B975: `_glosario.html` carga `glosario.js`, que abre el glosario plegado al tocar una palabra subrayada.
-    assert con_script == ["_glosario.html", "_medios.html", "alta.html", "alta_confirmar.html", "alta_edictos.html", "alta_edictos_resultado.html", "alta_reconocer.html", "alta_resultado.html", "base.html", "contacto.html", "cuenta.html", "decretos.html", "detalle.html", "edicto.html", "mensaje.html", "mis_expedientes.html", "portada.html", "un_decreto.html", "vigilar_nombre.html", "vigilar_nombre_confirmar.html"]   # B618 (5): `foco.js` también en las dos pantallas de vigilar un nombre; B702: y en la cuenta, al recibo o al error
+    assert con_script == ["_glosario.html", "_medios.html", "alta.html", "alta_confirmar.html", "alta_edictos.html", "alta_edictos_resultado.html", "alta_reconocer.html", "alta_resultado.html", "base.html", "contacto.html", "cuenta.html", "decretos.html", "detalle.html", "edicto.html", "mensaje.html", "mis_expedientes.html", "portada.html", "un_decreto.html", "vigilar_nombre.html", "vigilar_nombre_confirmar.html"]   # B618 (5): `foco.js` también en las dos pantallas de buscar un nombre; B702: y en la cuenta, al recibo o al error
 
 
 # --- B130, las cuatro condiciones del responsable (18/09/2026) --------------------

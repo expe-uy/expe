@@ -37,7 +37,7 @@ class Repo:
     def rastreo_edictos_hecho(self, conn, seg_id):
         return False
 
-    # B1123: si el aviso es de una búsqueda sin vigilar, la salida dice «borrar» y no «dejar de vigilar».
+    # B1123: si el aviso es de una búsqueda de una sola vez, la salida dice «borrar» y no «dejar de buscar».
     def busqueda_sin_vigilar(self, conn, aviso_id):
         return None
 

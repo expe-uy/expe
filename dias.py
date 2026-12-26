@@ -286,6 +286,9 @@ def _armar_dia(fecha, movs, clave_actual=None):
                if f["nivel"] != "NULA" and f["clave"] not in SIN_ENFASIS
                and not _destacada(f)]
 
+    # Una oficina por la que pasó dos veces el mismo día se nombra una sola.
+    lineas = list({(l.titulo, l.detalle): l for l in lineas}.values())
+
     # El título de la página lo arma `titulo_pagina`, según lo que tuvo el día
     # (el edicto, la resolución, el rango en la misma oficina, el recorrido o,
     # sin nada de eso, el título de la primera línea):
@@ -322,47 +325,6 @@ def en_minuscula(explicacion):
     if len(explicacion) > 1 and explicacion[1].islower():
         return explicacion[0].lower() + explicacion[1:]
     return explicacion
-
-
-def explicaciones_del_aviso(nombres, ya_explicadas=frozenset()):
-    """[(nombre, explicación)] de las oficinas que nombra la línea de ubicación del aviso, para que «pasó de Mesa De
-    Giro a Oficina Actuaria» no quede en jerga: una vez por oficina, en el orden en que pasó, y sin las que no tienen
-    explicación, ni las que el aviso ya explica en su propio renglón (`ya_explicadas`, por clave), ni las que hablan
-    de un plazo (`HABLAN_DE_UN_PLAZO`: esas quedan en la página). El nombre va crudo,
-    como en el chip de la página, para que la persona lo reconozca en la línea de arriba."""
-    vistas, salida = set(ya_explicadas), []
-    for nombre in nombres:
-        ficha = clasificar(nombre)
-        explicacion = (ficha.get("explicacion") or "").strip()
-        if not explicacion or ficha["clave"] in vistas or ficha["clave"] in movimientos_mod.HABLAN_DE_UN_PLAZO:
-            continue
-        vistas.add(ficha["clave"])
-        salida.append((" ".join(nombre.split()), explicacion))
-    return salida
-
-
-def explicacion_en_la_frase(explicacion):
-    """Lo que va entre paréntesis después del nombre de la oficina en la línea de ubicación del aviso, o None si la
-    explicación no entra ahí y va en su propio renglón («Nombre: explicación»).
-
-    Entra la que empieza con «Es …», que dice qué es el lugar: va su primera oración sin el «Es» y sin el punto
-    («Oficina actuaria (la oficina administrativa del juzgado)»). Lo que sigue a esa oración queda en la página. Las
-    demás («El juzgado escribió…», «Por el nombre, probablemente…», «Un oficio es…») no se leen bien entre paréntesis."""
-    texto = " ".join((explicacion or "").split())
-    if not texto.startswith("Es "):
-        return None
-    primera = re.split(r"(?<=\.)\s", texto, maxsplit=1)[0].rstrip(".").strip()
-    resto = primera[3:].strip()
-    return resto or None
-
-
-def claves_explicadas_en_el_correo(dia, sin_titulo=False):
-    """Las claves de las oficinas cuyo detalle `render_mail` ya escribe ese día, con la misma definición de renglones
-    (`_renglones_aviso`): la línea de ubicación no las repite."""
-    _, lineas = _renglones_aviso(dia, sin_titulo)
-    hecha_titulo = _linea_hecha_titulo(dia, sin_titulo)
-    lineas = lineas + ([hecha_titulo] if _detalle_en_el_correo(hecha_titulo) else [])
-    return {l.clave for l in lineas if l.urgente and l.detalle and l.clave}
 
 
 def oficina_alta(tipo):
@@ -573,29 +535,10 @@ def _renglones_aviso(dia, sin_titulo=False):
     return _titulo_aviso(dia), lineas
 
 
-def _linea_hecha_titulo(dia, sin_titulo=False):
-    """El renglón que `_renglones_aviso` juntó con el título (el día de una sola oficina), o None. Su título ya salió
-    arriba, pero su detalle no: sin esto, «Entró al casillero de edictos» de un día viejo iba al correo sin decir qué es
-    un edicto, y el de Archivo sin negar que el juicio terminó. Sale de `_renglones_aviso` y no de otra copia de su
-    condición: juntó una línea si devolvió una menos."""
-    if dia.titulo or sin_titulo:
-        return None
-    _, quedan = _renglones_aviso(dia)
-    return dia.lineas[1] if len(quedan) < len(dia.lineas) - 1 else None
-
-
-def _detalle_en_el_correo(linea):
-    return bool(linea and linea.urgente and linea.detalle)
-
-
 def render_mail(dia, sin_titulo=False):
-    """El día tal como va al mail.
-
-    Títulos, y detalle SOLO de lo urgente. El mail señala, la página explica;
-    la excepción es lo que no puede esperar a que la persona entre.
+    """El día tal como va al mail: solo los títulos. El aviso señala y la página explica: qué es cada oficina se lee
+    al entrar al expediente.
     """
-    import textwrap
-
     # `sin_titulo`: lo que la línea de ubicación ya dijo no se repite («repite la fecha»). Se omite el TÍTULO y no el día: el título
     # de un día sin decreto es su recorrido, que es lo mismo que dice la
     # ubicación, y las líneas de abajo son otra cosa —el título del diccionario
@@ -605,16 +548,7 @@ def render_mail(dia, sin_titulo=False):
     titulo, lineas = _renglones_aviso(dia, sin_titulo)
     partes = ([textos.LINEA_DIA.format(fecha=fechas.corta(dia.fecha),
                                        titulo=titulo)] if titulo else [])
-    hecha_titulo = _linea_hecha_titulo(dia, sin_titulo)
-    if _detalle_en_el_correo(hecha_titulo):
-        partes += textwrap.wrap(hecha_titulo.detalle, 62, initial_indent=textos.SANGRIA_DIA,
-                                subsequent_indent=textos.SANGRIA_DIA)
-    for linea in lineas:
-        partes.append(textos.SANGRIA_DIA + linea.titulo)
-        if linea.urgente and linea.detalle:
-            partes += textwrap.wrap(linea.detalle, 62,
-                                    initial_indent=textos.SANGRIA_DIA,
-                                    subsequent_indent=textos.SANGRIA_DIA)
+    partes += [textos.SANGRIA_DIA + linea.titulo for linea in lineas]
     return "\n".join(partes)
 
 

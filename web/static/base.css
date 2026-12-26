@@ -1358,6 +1358,8 @@ body:not(.portada) > main, body:not(.portada) > .pie-sitio { width: min(var(--me
 .pantalla-paso .campo { margin: 0 0 var(--e-4); }
 .pantalla-paso .campo label { display: block; margin: 0 0 var(--e-2); font-size: var(--t-base); font-weight: var(--peso-medio); }
 .pantalla-paso .campo input { display: block; box-sizing: border-box; width: 100%; max-width: 20rem; }
+/* El número de expediente más largo (xxxx-xxxxxx/xxxx) son 16 caracteres: la caja no necesita más. */
+input#iue { max-width: 13rem; }
 .pantalla-paso .campo .tenue { display: block; margin: var(--e-2) 0 0; }
 /* El formulario no es una tarjeta más: va directo, debajo de la elección. */
 .pantalla-paso .alta__form.ficha { padding: 0; border: 0; background: none; box-shadow: none; border-radius: var(--radio-chico); }
@@ -1375,15 +1377,12 @@ body:not(.portada) > main, body:not(.portada) > .pie-sitio { width: min(var(--me
 .buscar-edictos { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: var(--e-6) 0; }
 .pantalla-paso .medios:not(.con-medios-js) .medio-correo-boton { display: none; }
 .pantalla-paso .medios:not(.con-medios-js) .formulario-correo[hidden] { display: block; }
-.pantalla-paso .medios:not(.con-medios-js) .medio-telegram-boton { display: none; }
-.pantalla-paso .medios:not(.con-medios-js) .paso-telegram[hidden] { display: block; }
-.pantalla-paso .paso-telegram .acciones-medios { margin-top: var(--e-4); }
 .pantalla-paso .medios .ayuda { margin: 0 0 var(--e-6); max-width: 34em; }
 .pantalla-paso .medio-correo-boton[aria-expanded="true"] { border-color: var(--acento); }
-/* El elegido se marca con un tilde además del color; la pregunta queda pegada a sus dos botones. */
-.pantalla-paso .elegido-marca { display: none; }
-.pantalla-paso [aria-pressed="true"] .elegido-marca { display: inline; }
+/* La pregunta queda pegada a sus dos botones. */
 .pantalla-paso .medios-pregunta { margin: var(--e-4) 0 0; }
+/* Lo que sigue a los dos botones (el enlace a la cuenta, «volver») no queda pegado a ellos, haya o no formulario abierto. */
+.pantalla-paso .medios + * { margin-top: var(--e-6); }
 .pantalla-paso .medios-pregunta + .acciones-medios { margin-top: var(--e-3); }
 /* La ficha de un expediente: SIN CAJA. Una línea fina arriba y otra abajo, la etiqueta de 14 px en gris y el valor de 18 px. */
 .pantalla-paso .ficha-datos { margin: var(--e-4) 0 0; padding: var(--e-3) 0; border: 0; border-top: 1px solid var(--borde); border-bottom: 1px solid var(--borde); background: none; }

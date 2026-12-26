@@ -4,7 +4,7 @@
     DATABASE_URL=postgresql:///expe_banco_prueba python3 scripts/sembrar_banco.py --limpiar
 
 PARA QUÉ. Los bloques 2 y 3 del programa de pruebas de seguridad (aislamiento entre cuentas, R8 bajo
-entrada hostil, carga) necesitan VARIAS cuentas, expedientes y nombres vigilados contra los que
+entrada hostil, carga) necesitan VARIAS cuentas, expedientes y nombres buscados contra los que
 correr, y tienen que correr sin tocar producción ni datos reales (R6). Esto los
 genera.
 
@@ -126,7 +126,7 @@ def main(argv):
         if a.limpiar:
             print("borrado: %d cuentas, %d expedientes huérfanos" % limpiar(conn))
         else:
-            print("sembrado: %d cuentas, %d suscripciones, %d nombres vigilados" % sembrar(conn, generar(a.cuentas, a.semilla)))
+            print("sembrado: %d cuentas, %d suscripciones, %d nombres buscados" % sembrar(conn, generar(a.cuentas, a.semilla)))
     return 0
 
 

@@ -68,8 +68,8 @@ def test_manda_lo_que_vencio_por_telegram_con_la_fecha_la_hora_y_el_enlace(base)
     assert botones[0][0]["url"].startswith(f"{BASE_URL}/v/") and botones[0][0]["url"].endswith(".ics")
     assert botones[1][0]["url"].startswith(f"{BASE_URL}/v/") and botones[1][0]["url"].endswith("/decretos")
     assert "http" not in texto and BASE_URL not in texto
-    assert texto == f"Mañana tenés una audiencia por «mi juicio»\nExpediente Nº {IUE}\nMartes 3 de noviembre, 10:00 hs"
-    assert IUE not in texto.split("\n", 1)[0]
+    assert texto == f"<b>Audiencia mañana a las 10:00</b>\n\nMañana tenés una audiencia por «mi juicio»\nNúmero de expediente: {IUE}\nMartes 3 de noviembre, 10:00 hs"
+    assert IUE not in texto.split("\n", 1)[0] and "mi juicio" not in texto.split("\n", 1)[0]
     assert "decreto" not in texto.lower()
 
 
@@ -95,7 +95,7 @@ def test_la_hora_antes_sale_en_su_pasada_y_no_antes(base):
     tg = transporte.TransporteFalso()
     assert _correr(base, {"telegram": tg}, datetime(2099, 11, 3, 8, 50, tzinfo=TZ))["enviados"] == 0
     assert _correr(base, {"telegram": tg}, datetime(2099, 11, 3, 9, 10, tzinfo=TZ))["enviados"] == 1
-    assert tg.enviados[0][1].splitlines()[0] == "Hoy tenés una audiencia por «mi juicio»"
+    assert str(tg.enviados[0][1]).split("\n\n")[1].splitlines()[0] == "Hoy tenés una audiencia por «mi juicio»"
 
 
 def test_un_recordatorio_que_llega_tarde_no_se_manda_y_se_cuenta(base):
@@ -156,7 +156,7 @@ def test_por_correo_lleva_el_pie_la_baja_y_un_asunto_sin_alias_ni_iue(base):
     cuerpo = msg.get_body(preferencelist=("plain",)).get_content()
     assert "Mañana tenés una audiencia por «mi juicio»" in cuerpo and "no reemplaza las notificaciones del juzgado" in cuerpo
     # B1068: el número en la segunda línea; ni en el asunto ni en la primera. Los enlaces van escritos, uno por párrafo.
-    assert cuerpo.splitlines()[1] == f"Expediente Nº {IUE}" and IUE not in cuerpo.splitlines()[0]
+    assert cuerpo.splitlines()[1] == f"Número de expediente: {IUE}" and IUE not in cuerpo.splitlines()[0]
     assert re.search(r"\n\nAgendar: https://ej\.uy/v/\S+\.ics\n\nMás información: https://ej\.uy/v/\S+/decretos\n", cuerpo)
     # B617 (7) y (8): el alias va en OTRO párrafo y el enlace de baja se VE en el cuerpo, además de la cabecera.
     assert "Para dejar de seguir este expediente:\n" in cuerpo and "/b/" in cuerpo.split("Para dejar de seguir este expediente:")[1]

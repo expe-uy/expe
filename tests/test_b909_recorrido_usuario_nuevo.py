@@ -49,7 +49,7 @@ def test_la_confirmacion_del_alta_dice_que_lo_seguimos_y_nada_de_lo_que_amontona
     assert r.endswith("Si preferís no elegir, aparecerá como «expediente 1».")
 
 
-# --- Punto 6: después de buscar un nombre, la invitación a vigilar es un botón ------------------------------------
+# --- Punto 6: después de buscar un nombre, la invitación a buscar es un botón ------------------------------------
 
 BOTON = [{"text": "Avisarme si aparece", "callback_data": "BUSCAR"}]
 
@@ -60,7 +60,13 @@ def test_el_resultado_de_una_busqueda_suelta_lleva_el_boton_de_vigilar_con_y_sin
         edictos.procesar(None, t, aviso(motivo="rastreo", seguimiento_id=12, **kw), "https://ej.uy/",
                          RepoEdictosFalso([], alias_nombre="nombre 1", solo_busqueda=True))
         botones = t.enviados[0][2]
-        assert botones[-1] == BOTON, botones
+        # Con un edicto encontrado, el botón dice lo mismo que el del correo.
+        otro = BOTON if kw else [{"text": textos.EDICTOS_OTRO_BOTON, "callback_data": "BUSCAR"}]
+        if not kw:
+            # Con un edicto, abajo de todo va la salida, como en el correo.
+            assert botones[-1][0]["text"] == textos.CORREO_ENLACE_BORRAR_NOMBRE, botones
+            botones = botones[:-1]
+        assert botones[-1] == otro, botones
         if not kw:
             # El de ver lo encontrado sigue primero.
             assert botones[0][0]["text"] == textos.EDICTOS_BOTON_VER
@@ -134,9 +140,9 @@ def test_16_la_primera_linea_dice_que_no_encontramos_en_el_ultimo_año_sin_el_no
         cuerpo, _ = _fin_sin_coincidencias(solo)
         plano = marcado.sin_marcas(marcado.a_html(cuerpo))
         primera = plano.split("\n")[0]
-        assert primera == "No encontramos edictos con ese nombre en el último año.", primera
+        assert primera == textos.EDICTOS_ASUNTO_NOMBRE_SIN, primera
         assert "mamá" not in primera and "no hay" not in plano.lower(), "B218 queda: nunca «no hay»"
-        assert "Puede estar escrito de otra forma" in " ".join(plano.split())
+        assert "escrito de otra forma" in " ".join(plano.split())
 
 
 def test_16_la_pregunta_va_solo_en_la_busqueda_de_una_vez_y_pegada_al_boton():

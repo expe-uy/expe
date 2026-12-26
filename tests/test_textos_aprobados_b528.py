@@ -110,16 +110,18 @@ def test_los_cuatro_textos_de_responsable_son_literales():
     # audiencias que conocíamos y cuándo preguntar. B901 le suma el renglón del número y el juzgado
     # debajo del alias. Las oraciones del responsable quedan todas, en el mismo orden.
     assert textos.CUERPO_DESAPARICION == (
-        "Un expediente que seguís dejó de aparecer en la consulta pública del Poder\nJudicial el {fecha}.\n\n"
-        "Lo seguís como «{alias}».\n{expediente}\n\n"
-        # B1237: sí a la versión corta de PREGUNTA-B1237.md, tal cual.
-        "Puede haber pasado a otro sistema que todavía no podemos consultar, haber pasado a ser reservado, o ser una "
-        "falla técnica. No quiere decir que el juicio haya terminado.\n\n"
-        "No lo damos de baja: si vuelve a aparecer, seguimos avisándote. Para saber qué pasó, consultá en el juzgado "
-        "o preguntale a un abogado.\n\n"
+        # Un solo texto para los dos canales, el del correo, sin «no quiere decir que haya terminado».
+        "El expediente «{alias}» dejó de aparecer en la consulta pública del Poder Judicial el {fecha}.\n\n"
+        "{expediente}\n\n"
+        "Puede haber cambiado de sistema, haber pasado a ser reservado o ser una falla. No lo damos de baja: si "
+        "vuelve a aparecer y se mueve, te avisamos.\n\n"
+        "Para saber qué pasó, consultá en el juzgado.\n\n"
+        "{juzgado}\n\n"
+        "Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n"
+        "Dónde atienden y cómo contactarlos: https://expe.com.uy/ayuda-gratuita\n\n"
         "{audiencias}\n\n"
         "Mientras no lo podamos ver, no podemos avisarte de una audiencia ni de una resolución.\n\n"
-        "Lo último que registramos:\n{link}")
+        "Ver expediente:\n{link}")
     assert textos.EDICTOS_PAGINA_SALVEDAD_IUE == (
         "Apareció un edicto de un expediente que seguís.\n\n"
         "Consultá cuanto antes. La publicación de un edicto puede valer como\nnotificación oficial, aunque no te hayas enterado.")

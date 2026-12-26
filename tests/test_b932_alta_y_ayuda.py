@@ -93,6 +93,6 @@ def test_la_ayuda_dice_que_es_expe_antes_de_los_botones():
     # Debajo de la pregunta va la lista de comandos (B1131).
     assert marcado.sin_marcas(responder(RepoFalso(), "?")) == (
         f"Hola, somos expe. {textos.LINEA_EXPE}"
-        f"\n\n¿Qué querés hacer?\n\n{textos.BOT_COMANDOS}")
+        f"\n\n¿Qué querés hacer?\n\n{textos.BOT_AYUDA_COMANDOS}")
     # Borrar todo sigue a mano, en el menú de Telegram.
     assert "/borrar_todo - " in textos.BOT_COMANDOS

@@ -10,31 +10,18 @@ document.querySelectorAll(".medios").forEach(function (seccion) {
   var bajar = function () { formulario.scrollIntoView({ behavior: reducido ? "auto" : "smooth", block: "start" }); };
   // El botón relleno es el del canal que se está usando: con el formulario abierto, «Por correo».
   var telegram = seccion.querySelector(".medio-telegram");
-  // Donde hay `.paso-telegram` es una elección entre dos: «Por Telegram» solo elige y muestra «Abrir Telegram».
-  var paso = seccion.querySelector(".paso-telegram");
   // La línea de ayuda habla de Telegram: con el correo elegido se esconde, y vuelve si se cierra el formulario.
   var ayuda = seccion.querySelector(":scope > .ayuda");
-  var estado = paso ? "aria-pressed" : "aria-expanded";
-  // Elige uno de los dos y muestra lo suyo; tocar el elegido otra vez lo deja elegido.
-  var elegir = function (correo) {
-    boton.setAttribute("aria-pressed", correo ? "true" : "false");
-    telegram.setAttribute("aria-pressed", correo ? "false" : "true");
-    formulario.hidden = !correo;
-    paso.hidden = correo;
-    boton.classList.toggle("secundario", !correo);
-    telegram.classList.toggle("secundario", correo);
-  };
+  var estado = "aria-expanded";
   var abrir = function (abierto) {
-    if (paso) { elegir(abierto); return; }
     boton.setAttribute("aria-expanded", abierto ? "true" : "false");
     formulario.hidden = !abierto;
     if (ayuda) { ayuda.hidden = abierto; }
     boton.classList.toggle("secundario", !abierto);
     if (telegram) { telegram.classList.toggle("secundario", abierto); }
   };
-  if (paso) { telegram.addEventListener("click", function () { abrir(false); }); }
   boton.addEventListener("click", function () {
-    var abrira = paso ? true : boton.getAttribute(estado) !== "true";
+    var abrira = boton.getAttribute(estado) !== "true";
     abrir(abrira);
     if (abrira) { bajar(); var campo = formulario.querySelector("input:not([type=hidden]):not([tabindex='-1'])"); if (campo) { campo.focus({ preventScroll: true }); } }
   });

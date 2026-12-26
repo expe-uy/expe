@@ -65,7 +65,7 @@ EDICTOS = "EDICTOS"
 BUSCAR_EDICTOS = "BUSCAR_EDICTOS"
 # El seguimiento continuo de un nombre: `/buscar`. En el menú de Telegram queda
 # al lado de `/buscar_edictos`, y los dos nombres dicen la diferencia entre una vez
-# y para siempre. *Vigilar* es el verbo de lo que queda prendido; *aviso* es lo que
+# y para siempre. *Buscar* es el verbo de lo que queda prendido; *aviso* es lo que
 # mandamos, nunca una acción de la persona. No tiene alias: un comando es un
 # identificador, y un nombre que no está acá se rechaza.
 VIGILAR = "BUSCAR"
@@ -79,7 +79,7 @@ EDICTOS_EXPEDIENTE = "EDICTOS_EXPEDIENTE"
 # La ficha de un expediente: la pantalla de uno solo, con
 # sus acciones. La manda el botón de la lista, con su suscripción.
 VER_EXPEDIENTE = "VER_EXPEDIENTE"
-# La ficha de un nombre vigilado: la manda el botón de la lista de
+# La ficha de un nombre buscado: la manda el botón de la lista de
 # nombres, con la fila en el argumento. **no viaja como `VER_NOMBRE:7`**: el
 # adaptador lee `<COMANDO>:<id>` como una suscripción y la valida contra las del
 # dueño del chat, y una fila de nombre no es una suscripción.

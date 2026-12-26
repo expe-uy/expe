@@ -218,7 +218,7 @@ def test_activar_de_punta_a_punta(activo):
     assert "Rastrearemos" not in r
     activado = hablar(repo, "si")
     assert activado == textos.EDICTOS_ACTIVADO
-    assert "Para dejar de buscarlo: /buscar." in activado
+    assert "Para dejar de buscarlo, tocá «Ver mis nombres»." in activado
     assert ("activar", "Rodríguez Silva", "María Fernanda", True, False) in repo.hecho
     assert repo.alias_activado == "mamá", "el alias que escribió es el que se guarda"
 
@@ -433,7 +433,7 @@ def test_el_menu_no_queda_colgado_de_otra_respuesta(activo):
 @pytest.mark.parametrize("paso, modo, busqueda, etiquetas", [
     (sesion.EDICTOS_CONFIRMAR, "activar", False, [textos.BOTON_EDICTOS_ACTIVAR, textos.BOTON_EDICTOS_NO]),
     (sesion.EDICTOS_CONFIRMAR, "cambiar", False, [textos.BOTON_EDICTOS_CAMBIAR_SI, textos.BOTON_EDICTOS_NO]),
-    # LA LISTA DE NOMBRES (etapa 5): un botón por alias y, con lugar, «Vigilar
+    # LA LISTA DE NOMBRES (etapa 5): un botón por alias y, con lugar, «Buscar
     # otro nombre». El menú viejo de un solo nombre cae en la misma lista.
     (sesion.NOMBRES_MENU, None, False, ["mamá", textos.BOTON_EDICTOS_VIGILAR_OTRO]),
     (sesion.EDICTOS_MENU, None, False, ["mamá", textos.BOTON_EDICTOS_VIGILAR_OTRO]),
@@ -497,7 +497,7 @@ def test_los_botones_de_cada_paso(monkeypatch, paso, modo, busqueda, etiquetas):
         assert botones[0][0]["callback_data"].startswith("NO@")
     assert [b["text"] for fila in botones for b in fila] == etiquetas
     if paso == sesion.EDICTOS_SOBRE_BUSQUEDA:
-        # B223: «Vigilar» y «Usar otro nombre» van en una fila, y borrar aparte
+        # B223: «Buscar» y «Usar otro nombre» van en una fila, y borrar aparte
         # porque es destructivo; «Usar otro nombre» manda el comando CON SU FILA,
         # no un Sí (un botón es un mensaje congelado, 14.6).
         assert len(botones) == 2
@@ -531,7 +531,7 @@ def test_buscar_de_punta_a_punta_no_deja_seguimiento(activo):
     assert hablar(repo, "Rodríguez Silva") == textos.EDICTOS_PREGUNTA_NOMBRES
     r = hablar(repo, "María Fernanda")
     assert "María Fernanda Rodríguez Silva" in r
-    # B907: la pregunta del documento de los 21, que es la de buscar y no la de vigilar.
+    # B907: la pregunta del documento de los 21, que es la de una búsqueda y no la de seguir buscando.
     assert r.rstrip().endswith("¿Está bien escrito?") and r.startswith("Vamos a buscar"), "es una búsqueda, no una activación"
     # B215/B219 (21/09/2026): la confirmación YA NO dice que es una sola por
     # cuenta, por decisión del responsable (se sacó la frase sin reemplazo). Es
@@ -1564,7 +1564,7 @@ def test_los_mensajes_de_despues_del_si_dicen_como_dejar_de_vigilar():
         assert textos.EDICTOS_PARA_DEJAR in texto, nombre
         assert "/edictos" not in texto.replace("/edictos_", ""), (
             f"{nombre} manda a un comando que ya no existe")
-    assert textos.EDICTOS_PARA_DEJAR == "Para dejar de buscarlo: /buscar."
+    assert textos.EDICTOS_PARA_DEJAR == "Para dejar de buscarlo, tocá «Ver mis nombres»."
 
 
 def test_ningun_texto_de_edictos_llega_cortado_a_mitad_de_frase():
@@ -1643,7 +1643,7 @@ def test_cambiar_el_nombre_con_dos_apellidos_no_advierte(activo):
 # === ETAPA 5 DE B269 (07/10/2026): VARIOS NOMBRES POR CUENTA ====================
 #
 # LAS SEIS DECISIONES DEL RESPONSABLE, cada una con su test: (1) lista →
-# ficha, con el alias y nunca el nombre; (2) «Dejar de vigilar» por nombre;
+# ficha, con el alias y nunca el nombre; (2) «Dejar de buscar» por nombre;
 # (3) «Corregir el nombre» solo antes del rastreo; (4) tope de dos a la vez;
 # (5) alias por nombre, pedido en el alta; (6) el mismo texto al quitar uno.
 
@@ -2006,7 +2006,7 @@ def test_borrar_todo_manda_a_borrar_nombre_y_no_a_edictos(activo):
     repo = _repo_con_dos()
     r = hablar(repo, "borrar todo", explicito=True)
     assert ("Si solo querés que dejemos de buscar un nombre en los edictos, usá /borrar_nombre."
-            in " ".join(str(r).split()))  # B933: sin «vigilar»
+            in " ".join(str(r).split()))  # B933: sin «buscar»
     assert "/edictos" not in r and "cambiar el nombre" not in r
 
 
@@ -2024,10 +2024,10 @@ def test_la_pregunta_del_alias_se_repite_con_el_mismo_texto_ante_un_comando_mal_
 # === B269 (h): CAMBIAR EL NOMBRE CORTO (14/10/2026) ============================
 #
 # Decisión del responsable: «en la ficha de un nombre, botón "Cambiar el alias",
-# mismo flujo que /alias para expedientes, sin tocar el nombre vigilado ni la
+# mismo flujo que /alias para expedientes, sin tocar el nombre buscado ni la
 # búsqueda». Sale de que el alias se pedía en el alta y **no había forma de
 # cambiarlo**: la ficha ofrecía «Corregir el nombre» —solo antes del rastreo— y
-# «Dejar de vigilar».
+# «Dejar de buscar».
 
 
 def _cambiando_el_alias(repo, fila=12):

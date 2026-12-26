@@ -183,7 +183,7 @@ class ConnDemora(dobles.ConexionFalsa):
 
 def seg_demora(**cambios):
     # `id` ES LA UNIDAD DESDE LA ETAPA 5 (B269): las guardas y el aviso miran
-    # esa fila y no la cuenta, porque una cuenta puede vigilar dos nombres.
+    # esa fila y no la cuenta, porque una cuenta puede buscar dos nombres.
     base = dict(id=11, usuario_id=7, destino_id=3, demora_avisada_at=None,
                 rastreo_pedido_at=datetime(2099, 1, 1, tzinfo=politicas.TZ))
     base.update(cambios)
@@ -484,7 +484,7 @@ def test_el_aviso_de_que_hoy_no_entro_sale_una_sola_vez():
     inserts = [(s, p) for s, p in conn.sqls if "insert into edictos_avisos" in s]
     assert len(inserts) == 1
     sql, params = inserts[0]
-    # EL `id` DE LA FILA VA EN EL AVISO (etapa 5): con dos nombres vigilados,
+    # EL `id` DE LA FILA VA EN EL AVISO (etapa 5): con dos nombres buscados,
     # la página y el borrado tienen que saber de cuál es.
     assert "'tope'" in sql and params == (7, 3, 11)
 

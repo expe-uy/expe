@@ -11,7 +11,7 @@ import galeria  # noqa: E402
 # Los archivos de producción que arman correos, y cómo los cubre la galería (el índice dice lo mismo, con los números de línea que salen del código).
 DIBUJADOS = {"sender/envio.py", "sender/edictos.py", "sender/recordatorios.py", "sender/confirmar_nombres.py", "web/alta.py"}
 INTERNOS_NO_DIBUJADOS = {"alertas.py", "resumen/job.py", "resumen/calendario_vencido.py", "web/contacto.py",
-                        "web/app.py"}   # el enlace para entrar de quien solo vigila nombres: texto plano de un párrafo, sin dibujo
+                        "web/app.py"}   # el enlace para entrar de quien solo busca nombres: texto plano de un párrafo, sin dibujo
 
 
 def test_cada_archivo_que_arma_correos_esta_declarado_en_la_galeria():

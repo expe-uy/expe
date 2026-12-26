@@ -124,7 +124,7 @@ def test_el_resultado_dice_solo_hay_o_no_hay_y_NO_el_detalle_ni_el_texto_ni_la_i
         assert no_sale not in cuerpo
     # el paso siguiente es el correo, hacia el alta de siempre, con el nombre oculto
     assert 'action="/edictos/alta"' in cuerpo and f'name="apellidos" value="{APELLIDOS}"' in cuerpo
-    # B1123 («primero el detalle»): con un edicto encontrado se ofrece mandarlo, no vigilar
+    # B1123 («primero el detalle»): con un edicto encontrado se ofrece mandarlo, no buscar
     assert ">Enviarme el edicto<" in cuerpo and "¿Te enviamos el edicto que encontramos?" in cuerpo and 'name="hay" value="1"' in cuerpo
 
 
@@ -473,7 +473,7 @@ def test_B577_el_paso_siguiente_lleva_al_bot_sin_el_nombre_en_ninguna_direccion(
         for dato in (APELLIDOS.split()[0].lower(), "ana", "999-99999"):
             assert dato not in e.lower(), f"{dato!r} en la dirección {e}"
     plano = _plano(cuerpo)
-    assert "se abre telegram. tocá iniciar (abajo de todo, o start si tu telegram está en inglés) y seguimos ahí." in plano   # B653 rehecha: una sola línea de ayuda; el porqué de no enviar el nombre en el enlace va en las preguntas frecuentes
+    assert "se abre telegram. tocá iniciar (abajo de todo, o start si tu telegram está en inglés) y seguimos ahí." not in plano   # con los dos medios, «Por Telegram» abre Telegram directo, sin texto debajo
 
 
 def test_B577_sin_coincidencias_el_paso_siguiente_es_el_de_siempre(montar, puerta, archivo_con, monkeypatch):
@@ -483,7 +483,7 @@ def test_B577_sin_coincidencias_el_paso_siguiente_es_el_de_siempre(montar, puert
     _con_base_compartida(repo, monkeypatch)
     plano = _plano(cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True))
     assert "y no apareció." in plano and "encontramos al menos un edicto" not in plano
-    assert "se abre telegram. tocá iniciar (abajo de todo, o start si tu telegram está en inglés) y seguimos ahí." in plano   # B653 rehecha: la ayuda del responsable
+    assert "se abre telegram. tocá iniciar (abajo de todo, o start si tu telegram está en inglés) y seguimos ahí." not in plano   # con los dos medios, «Por Telegram» abre Telegram directo, sin texto debajo
 
 
 def test_B577_el_script_se_recupera_al_volver_atras_y_distingue_el_navegador_sin_soporte(montar, puerta, monkeypatch):

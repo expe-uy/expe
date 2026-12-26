@@ -88,9 +88,10 @@ def test_la_ayuda_lista_cada_comando_tambien_despues_de_un_aviso(base, monkeypat
     [(texto, botones)] = _conversar(base, "/ayuda")
 
     renglones = marcado.sin_marcas(reflow(texto)).splitlines()
-    nombres = [c["command"] for c in adaptador.comandos_del_menu()]
-    assert "alias" in nombres
-    for nombre in nombres:
+    # La ayuda muestra unos pocos; el resto queda en el menú de Telegram.
+    for nombre in ("preguntas", "privacidad", "borrar_todo"):
         assert sum(r.startswith(f"/{nombre} ") for r in renglones) == 1, nombre
+    assert not any(r.startswith("/alias ") for r in renglones)
+    assert {"alias", "preguntas", "privacidad", "borrar_todo"} <= {c["command"] for c in adaptador.comandos_del_menu()}
     esperados = [textos.BOTON_AYUDA_SEGUIR, textos.BOTON_AYUDA_EXPEDIENTES] + ([textos.BOTON_AYUDA_EDICTOS] if politicas.EDICTOS_ACTIVO else [])
     assert [fila[0]["text"] for fila in botones] == esperados

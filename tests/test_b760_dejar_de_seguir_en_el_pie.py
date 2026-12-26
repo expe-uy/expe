@@ -1,6 +1,6 @@
 """B760 (25/11/2026, tablero de B903, n.º 9): «Dejar de seguir» es un enlace del pie, no un botón de la caja.
 
-En el aviso de novedad era un botón con borde del mismo tamaño que «Ver movimientos», y en el de reserva el único enlace de la
+En el aviso de novedad era un botón con borde del mismo tamaño que «Ver expediente», y en el de reserva el único enlace de la
 caja: en un teléfono chico se toca sin querer, y la acción que más se ve invita a irse. Ahora va fuera de la caja, en la fila
 del aviso legal, junto a «Menos avisos» y «Tus expedientes» y antes del texto legal. La bienvenida no cambia: ahí «Dejar de
 seguirlo» es la salida de quien se anotó por error.
@@ -43,9 +43,9 @@ def test_en_el_aviso_de_novedad_la_baja_es_un_enlace_del_pie_y_ver_movimientos_q
         assert not _BAJA.search(caja), "la baja no va en la caja"
         enlace = re.search(r'<p class="x-legal"[^>]*><a class="x-enlace" href="[^"]*/b/[^"]*"[^>]*>([^<]*)</a></p>', legal)
         assert enlace and enlace.group(1) == "Dejar de seguir"
-        assert ">Ver movimientos</a>" in caja
+        assert ">Ver expediente</a>" in caja
         assert "x-boton-2" not in legal
-        assert len(re.findall(r'class="x-boton-2"', caja)) == 1, "el único secundario es «Ver movimientos»"
+        assert len(re.findall(r'class="x-boton-2"', caja)) == 1, "el único secundario es «Ver expediente»"
 
 
 def test_en_el_aviso_de_reserva_la_baja_sale_de_la_caja(los_correos):

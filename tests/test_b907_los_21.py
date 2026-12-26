@@ -30,9 +30,9 @@ def test_los_textos_literales_del_documento():
     assert textos.BOT_HOLA_DE_NUEVO == "Hola de nuevo. Elegí un expediente para ver cómo está."
     assert textos.BOT_TOPE.format(tope=3) == ("Ya seguís 3 expedientes, que es el máximo. Para agregar este, primero "
                                               "elegí cuál dejar de seguir:")
-    assert textos.BORRAR_HECHO_TITULO + " " + textos.BORRAR_HECHO == (
-        "Borramos todo: tus expedientes, tus búsquedas y tu contacto. Desde ahora no vas a recibir avisos de expe. "
-        "Si volvés a escribirnos, empezás de cero.")
+    assert (textos.BORRAR_HECHO_TITULO, textos.BORRAR_HECHO) == (
+        "Datos borrados", "Desde ahora no vas a recibir avisos de expe.\n\n"
+                          "Esperamos que hayas tenido una buena experiencia con expe.")
 
 
 def test_la_confirmacion_de_buscar_dice_la_ventana_de_la_politica():
@@ -81,8 +81,7 @@ def test_los_textos_de_los_avisos_con_la_primera_linea_sin_alias():
     from datetime import date, time
     assert textos.BOT_DONDE_ESTA.format(oficina="Mesa De Giro", fecha="08/09/2026", habiles="") == (
         "Desde el 08/09/2026 está en Mesa De Giro.")
-    assert textos.CUERPO_MOVIMIENTO.startswith("Hay novedades en un expediente que seguís.\n\n"
-                                               "En los avisos aparece como «{alias}».\n")
+    assert textos.CUERPO_MOVIMIENTO.startswith("Novedad en «{alias}»\n\n")  # En Telegram va debajo del asunto.
     assert textos.EDICTOS_AVISO_NUEVO_NOMBRE.format(alias="mamá") == (
         "Apareció un edicto con un nombre que seguís.\n\nEn los avisos aparece como «mamá». Puede ser de otra persona "
         "que se llama igual: con el botón de abajo ves de qué juicio es y qué juzgado lo publicó.")
@@ -98,8 +97,9 @@ def test_ninguna_primera_linea_de_aviso_lleva_el_alias_ni_el_numero():
     """El control fuerte que pide la bandeja (14:35): la primera línea es la que se ve con el celular bloqueado (R1)."""
     from datetime import date, time
     alias, iue = "ALIASRARO", "1-12345/2025"
-    textos_armados = [textos.CUERPO_MOVIMIENTO.format(alias=alias, expediente=textos.expediente_del_aviso(iue, "Juzgado X"),
-                                                      ubicacion="", lista="", cta="", link=""),
+    cuerpo = textos.CUERPO_MOVIMIENTO.format(alias=alias, expediente=textos.expediente_del_aviso(iue, "Juzgado X"),
+                                             ubicacion="", lista="", cta="", link="")
+    textos_armados = [textos.con_asunto(textos.asunto_movimiento(True), cuerpo),
                       textos.EDICTOS_AVISO_NUEVO_NOMBRE.format(alias=alias)]
     for texto in textos_armados:
         primera, resto = str(texto).split("\n", 1)

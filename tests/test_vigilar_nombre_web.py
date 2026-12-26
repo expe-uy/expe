@@ -343,7 +343,7 @@ def test_la_pantalla_del_nombre_a_la_vista_pregunta_el_alias(web):
     assert 'name="alias"' not in primero
 
 
-# --- B618 (2): la confirmación dice por qué canal se avisa y UNA sola forma de dejar de vigilar ---------
+# --- B618 (2): la confirmación dice por qué canal se avisa y UNA sola forma de dejar de buscar ---------
 
 def _confirmar(web, tipos):
     c, estado = web

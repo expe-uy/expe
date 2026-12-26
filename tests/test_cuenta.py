@@ -552,3 +552,16 @@ def test_entrar_orienta_a_quien_nunca_siguio_nada(cliente, monkeypatch):
     html = http.get("/mis-expedientes").get_data(as_text=True)
     assert textos.ENTRAR_PRIMERA_VEZ in html
     assert 'href="/alta">Seguir un expediente</a>' in html and 'href="/edictos/alta">Buscar un edicto</a>' in html
+
+
+def test_el_menu_de_un_aviso_dice_mi_cuenta_y_lleva_al_tablero(cliente, monkeypatch):
+    monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
+    http, conn = cliente
+    _, sid = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    v = bot_repo.token_de_vista(conn, sid, _vence())
+    html = http.get(f"/v/{v}").get_data(as_text=True)
+    assert f'href="/v/{v}/cuenta">{textos.BARRA_MI_CUENTA}</a>' in html and f">{textos.BARRA_ENTRAR}</a>" not in html
+    r = http.get(f"/v/{v}/cuenta")
+    assert r.status_code == 303 and r.headers["Location"].startswith("/m/")
+    assert http.get(r.headers["Location"]).status_code == 200
+    assert http.get("/v/inventado/cuenta").status_code == 404

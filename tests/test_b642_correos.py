@@ -23,7 +23,7 @@ def test_B642_el_aviso_de_telegram_sigue_con_su_comando():
 
 
 def test_B642_el_correo_de_reserva_dice_que_el_expediente_paso_a_ser_reservado():
-    assert "Un expediente que seguís pasó a ser reservado: ya no se puede consultar en la web del Poder Judicial." in textos.CUERPO_RESERVA
+    assert "pasó a ser reservado: ya no se puede consultar en la web del Poder Judicial" in textos.CUERPO_RESERVA
     assert "pasó a tener reserva" not in textos.CUERPO_RESERVA
 
 
@@ -38,13 +38,13 @@ def test_B642_los_textos_de_los_botones_son_los_que_pidio_el_chat():
     from sender import html_correo
     esperado = {
         "Confirmá tu dirección acá:": "Confirmar dirección de correo",
-        "Para ver cómo está hoy, entrá acá:": "Ver mi expediente",
-        "Entrá acá:": "Ver mi expediente",
-        "Para ver el detalle, entrá acá:": "Ver el detalle",
+        "Para ver cómo está hoy, entrá acá:": "Ver expediente",
+        "Entrá acá:": "Ver expediente",
+        "Para ver el detalle, entrá acá:": "Ver novedades",
         "Para leer la resolución completa, entrá acá:": "Leer la resolución",
-        "Para confirmarlo, entrá acá:": "Sí, borrar mis datos",
+        "Sí, borrar mis datos:": "Sí, borrar mis datos",
         "Para verlo, entrá acá:": "Ver el edicto",
-        "Lo último que registramos:": "Ver lo último que registramos",
+        "Lo último que registramos:": "Ver novedades",
         "Si querés que lo sigamos, entrá acá:": "Seguir recibiendo avisos",
         "Ver la resolución": "Ver la resolución",
     }

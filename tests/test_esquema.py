@@ -208,6 +208,7 @@ def test_cada_consulta_mira_lo_que_su_migracion_deja(base):
         "039_actividad_del_dia": esquema._modulo("039_actividad_del_dia").REVERTIR,
         "041_codigos_inicio": esquema._modulo("041_codigos_inicio").REVERTIR,
         "045_confirmar_nombre_cada_anio": esquema._modulo("045_confirmar_nombre_cada_anio").REVERTIR,
+        "046_ultima_busqueda_de_un_nombre": esquema._modulo("046_ultima_busqueda_de_un_nombre").REVERTIR,
         "042_edictos_erroneos": esquema._modulo("042_edictos_erroneos").REVERTIR,
         "043_hora_de_los_envios": esquema._modulo("043_hora_de_los_envios").REVERTIR,
         "044_recordatorio_por_destino": esquema._modulo("044_recordatorio_por_destino").REVERTIR,

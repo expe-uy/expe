@@ -1,8 +1,8 @@
 """
-La pregunta anual de los nombres vigilados en los edictos.
+La pregunta anual de los nombres buscados en los edictos.
 
 Corre adentro del sender. A los `MESES_CONFIRMAR_NOMBRE` pregunta; sin respuesta vuelve a preguntar a los `DIAS_HASTA_BAJA`; sin respuesta a las
-dos, avisa que se dejó de vigilar y borra el nombre. Nada se borra sin que el último aviso haya salido, salvo que la cuenta no tenga por dónde
+dos, avisa que se dejó de buscar y borra el nombre. Nada se borra sin que el último aviso haya salido, salvo que la cuenta no tenga por dónde
 recibirlo (todos sus destinos bloqueados o sin verificar): ahí nadie puede contestar. El nombre buscado no se lee: el mensaje lleva el apodo (R8).
 """
 

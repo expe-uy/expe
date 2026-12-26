@@ -2765,7 +2765,7 @@ def test_la_ayuda_es_la_pregunta_del_documento_y_debajo_los_comandos():
     del chat del 04/12/2026)."""
     assert textos.BOT_AYUDA == "¿Qué querés hacer?"
     # B932: antes, una línea de qué es expe.
-    assert marcado.sin_marcas(sesion.ayuda()) == f"{textos.BOT_AYUDA_QUE_ES}\n\n{textos.BOT_AYUDA}\n\n{textos.BOT_COMANDOS}"
+    assert marcado.sin_marcas(sesion.ayuda()) == f"{textos.BOT_AYUDA_QUE_ES}\n\n{textos.BOT_AYUDA}\n\n{textos.BOT_AYUDA_COMANDOS}"
     assert "/" not in textos.BOT_AYUDA
 
 
@@ -3368,4 +3368,4 @@ def test_B624_M10_el_enlace_al_poder_judicial_dice_que_escribir_ahi():
 
 def test_B624_M11_caratula_y_edicto_se_explican_donde_aparecen_primero():
     assert textos.ENCONTRADO_CARATULA.startswith("Nombre del juicio (la carátula):")
-    assert textos.EDICTOS_CUAL.startswith(textos.EDICTO_QUE_ES_Y_POR_QUE)
+    assert textos.EDICTOS_CUAL.startswith(textos.EDICTO_QUE_ES) and "notificado" not in textos.EDICTOS_CUAL

@@ -238,7 +238,7 @@ def test_un_dia_es_una_linea_no_una_por_oficina(monkeypatch):
     # nombra UNA vez. Antes (B758, 25/11/2026) iba «pasó de Mesa de giro a Oficina actuaria y por último a Casillero
     # término.» y debajo una línea por oficina («Oficina actuaria: es la oficina administrativa del juzgado»), con
     # cada oficina nombrada dos veces. La que habla de un plazo (Casillero Término) sigue sin explicarse en el aviso.
-    assert ("El 03/09/2026 pasó de Mesa de giro (por donde pasa el expediente cuando va de una oficina a otra dentro del juzgado) a Oficina actuaria (la oficina administrativa del juzgado) y por último a "
+    assert ("El 03/09/2026 pasó de Mesa de giro a Oficina actuaria y por último a "
             "Casillero término.") in plano
     assert plano.count("Oficina actuaria") == 1
     assert plano.count("Mesa de giro") == 1
@@ -594,7 +594,7 @@ def test_el_mail_dice_donde_esta_ahora(monkeypatch):
     _, transp, _ = correr(monkeypatch, {"nivel": "MAS"},
                           [mov(date(2026, 9, 8), "Oficina Actuaria")])
     cuerpo = transp.enviados[0].get_content()
-    assert "Desde el 08/09/2026 está en Oficina actuaria (la oficina administrativa del juzgado)." in cuerpo
+    assert "Desde el 08/09/2026 está en Oficina actuaria." in cuerpo
 
 
 def test_es_la_misma_linea_que_el_bot_y_la_pagina(monkeypatch):
@@ -647,7 +647,7 @@ def test_el_aviso_lleva_cuando_consultamos_con_fecha_escrita(monkeypatch):
     from datetime import timezone
     ahora = datetime.now(timezone.utc)
     local = ahora.astimezone(politicas.TZ)
-    esperado = f"Consultamos el listado del juzgado el {local:%d/%m/%Y} a las {local:%H:%M}."
+    esperado = f"Última consulta: {local:%d/%m/%Y} {local:%H:%M}."
     movs = [mov(date(2026, 9, 8), "Mesa De Giro")]
     _, transp, _ = correr(monkeypatch, {"nivel": "MAS", "ultimo_chequeo_at": ahora}, movs)
     plano = " ".join(transp.enviados[0].get_content().split())
@@ -656,7 +656,7 @@ def test_el_aviso_lleva_cuando_consultamos_con_fecha_escrita(monkeypatch):
     # EN SU PROPIO RENGLÓN, justo debajo de la línea que afirma, que termina en punto.
     renglones = transp.enviados[0].get_content().splitlines()
     i = renglones.index(esperado)
-    assert renglones[i - 1] == "Desde el 08/09/2026 está en Mesa de giro (por donde pasa el expediente cuando va de una oficina a otra dentro del juzgado).", renglones[i - 1]
+    assert renglones[i - 1] == "Desde el 08/09/2026 está en Mesa de giro.", renglones[i - 1]
 
     _, transp, _ = correr(monkeypatch, {"nivel": "MAS", "ultimo_chequeo_at": ahora,
                                         "destino_tipo": "telegram"}, movs)
@@ -691,14 +691,14 @@ def test_con_varias_oficinas_el_aviso_las_nombra_a_todas(monkeypatch):
     movs = [mov(date(2026, 9, 8), "Notificaciones"), mov(date(2026, 9, 8), "Mesa De Giro")]
     _, transp, _ = correr(monkeypatch, {"nivel": "MAS"}, movs)
     plano = " ".join(transp.enviados[0].get_content().split())
-    assert "El 08/09/2026 pasó de Notificaciones (la oficina del juzgado que se encarga de las notificaciones) a Mesa de giro (por donde pasa el expediente cuando va de una oficina a otra dentro del juzgado)." in plano
+    assert "El 08/09/2026 pasó de Notificaciones a Mesa de giro." in plano
     assert "→" not in plano
     assert not re.search(r"Desde el \S+ está en", plano)
 
     _, transp, _ = correr(monkeypatch, {"nivel": "MAS", "destino_tipo": "telegram"}, movs)
     cuerpo = transp.enviados[0][1]
-    assert ("pasó de <b>Notificaciones</b> (la oficina del juzgado que se encarga de las notificaciones) a "
-            "<b>Mesa de giro</b> (por donde pasa el expediente cuando va de una oficina a otra dentro del juzgado)") in cuerpo
+    assert ("pasó de <b>Notificaciones</b> a "
+            "<b>Mesa de giro</b>") in cuerpo
     assert not re.search(r"Desde el \S+ está en", cuerpo)
 
 
@@ -951,7 +951,7 @@ def test_B624_M9_en_telegram_la_direccion_va_en_un_boton_y_no_escrita(monkeypatc
     _, transp, res = correr(monkeypatch, {"motivo": motivo, "destino_tipo": "telegram", "destino_valor": "12345"})
     assert res == "enviado"
     chat, cuerpo, botones = transp.enviados[0]
-    assert "http" not in str(cuerpo) and BASE not in str(cuerpo), cuerpo
+    assert BASE not in str(cuerpo), cuerpo  # la dirección con token; la pública de ayuda gratuita sí va escrita
     urls = [b for fila in botones for b in fila if "url" in b]
     assert [b["text"] for b in urls] == [texto_boton] and urls[0]["url"].startswith(BASE)
     acciones = [b["text"] for fila in botones for b in fila if "callback_data" in b]

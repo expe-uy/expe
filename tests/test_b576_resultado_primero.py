@@ -97,7 +97,7 @@ def test_expediente_con_el_bot_y_el_correo_ofrece_los_dos_y_el_enlace_al_bot_no_
     assert bot and all("start=expediente" in e for e in bot), enlaces
     assert not [e for e in enlaces if IUE in e or IUE.replace("/", "%2F") in e], "el número no va en ninguna dirección"
     plano = _plano(cuerpo)
-    assert "se abre telegram. tocá iniciar (abajo de todo, o start si tu telegram está en inglés) y seguimos ahí." in plano   # B653 rehecha: una sola línea de ayuda
+    assert "se abre telegram. tocá iniciar" not in plano   # B653 rehecha: una sola línea de ayuda
     assert 'action="/alta"' in cuerpo
 
 

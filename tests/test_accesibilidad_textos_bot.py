@@ -22,9 +22,9 @@ pytestmark = pytest.mark.accesibilidad
 
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿⬀-⯿️]")
 GENERICOS = {"ver", "acá", "aca", "aquí", "aqui", "más", "mas", "clic", "click", "tocá", "tocá acá"}
-# UNA PALABRA SUELTA NO ES UNA FALTA: «Cancelar» y «Vigilar» son el verbo de la acción y el
+# UNA PALABRA SUELTA NO ES UNA FALTA: «Cancelar» y «Buscar» son el verbo de la acción y el
 # mensaje de arriba dice sobre qué. Lo que se marca es lo que no dice nada (la lista de arriba).
-# Observación para B347: «Vigilar» (BOTON_EDICTOS_SEGUIR_ACTIVAR) es el más corto de los
+# Observación para B347: «Buscar» (BOTON_EDICTOS_SEGUIR_ACTIVAR) es el más corto de los
 # verbos; con lector de pantalla conviene oírlo en su mensaje antes de decidir si se alarga.
 # Un mismo rótulo para la misma acción en dos pantallas distintas es a propósito.
 FORMATO = re.compile(r"\*\*|(?<!\w)__|`|<b>|<i>|<code>")

@@ -407,7 +407,7 @@ def _avisar_demora(conn, seg, ahora):
         # la lectura y acá la persona pudo apagar el seguimiento.
         # Dos pasos: la marca de «ya avisamos» vive en `usuarios` porque es un hecho de la persona y no
         # del nombre (por nombre, tres nombres pendientes mandarían tres avisos iguales).
-        # Por `id`: con dos nombres vigilados, por `usuario_id` esto
+        # Por `id`: con dos nombres buscados, por `usuario_id` esto
         # contestaría «sigue pendiente» mirando una fila cualquiera, que puede
         # ser la del otro nombre. La marca de «ya avisamos» sí es de la persona
         # y se queda en `usuarios`, abajo: avisarle dos veces que espera es lo
@@ -452,7 +452,7 @@ def _avisar_tope(conn, seg):
         # lectura y acá la persona pudo apagar el seguimiento.
         # Dos pasos: la marca de «ya avisamos» vive en `usuarios` porque es un hecho de la persona y no
         # del nombre (por nombre, tres nombres pendientes mandarían tres avisos iguales).
-        # Por `id`: con dos nombres vigilados, por `usuario_id` esto
+        # Por `id`: con dos nombres buscados, por `usuario_id` esto
         # contestaría «sigue pendiente» mirando una fila cualquiera, que puede
         # ser la del otro nombre. La marca de «ya avisamos» sí es de la persona
         # y se queda en `usuarios`, abajo: avisarle dos veces que espera es lo
@@ -530,7 +530,7 @@ def _columnas(coincidencias, dias):
 
 
 def _descartadas(conn, ids):
-    """{id del nombre vigilado: huellas que la persona marcó como «Edicto erróneo»}. Solo hashes (R8)."""
+    """{id del nombre buscado: huellas que la persona marcó como «Edicto erróneo»}. Solo hashes (R8)."""
     if not ids:
         return {}
     salida = {}
@@ -561,7 +561,7 @@ def _guardar(conn, seg, rastreo, coincidencias, leidos, sin_leer, dias, huellas=
     lectura y acá apagó el seguimiento o cambió el nombre, no se escribe nada.
 
     `releida` es una búsqueda de una sola vez que volvió sobre sus días sin leer: lo que aparezca sale como resultado
-    de la búsqueda (`rastreo`, cuyos textos no afirman ninguna vigilancia), y sin nada nuevo no sale ningún mensaje."""
+    de la búsqueda (`rastreo`, cuyos textos no afirman que se siga buscando), y sin nada nuevo no sale ningún mensaje."""
     with conn.transaction():
         # Por `id` y no por (usuario, nombre): es exacto, y además es la unidad
         # con la que el `update` del final tiene que cerrar.
@@ -611,14 +611,16 @@ def _guardar(conn, seg, rastreo, coincidencias, leidos, sin_leer, dias, huellas=
                 _guardar_huellas(conn, aviso_id, (huellas or {}).get(f, ()))
                 avisos += 1
         ultima = max([seg["ultima_publicacion_leida"] or 0] + numeros_leidos) or None
-        # Por `id` y no por `usuario_id`: con dos nombres vigilados, por usuario pisaría
+        # Por `id` y no por `usuario_id`: con dos nombres buscados, por usuario pisaría
         # `ultima_publicacion_leida` y `rastreo_hecho_at` del OTRO y le daría por hecha una búsqueda que no se hizo.
         conn.execute(
             "update edictos_seguimientos set ultima_publicacion_leida = %s,"
             " dias_por_releer = %s,"
-            " rastreo_hecho_at = case when %s then now() else rastreo_hecho_at end"
+            " rastreo_hecho_at = case when %s then now() else rastreo_hecho_at end,"
+            # Si había días para leer y no se pudo ninguno, no se buscó: la cuenta no dice que sí.
+            " revisado_at = case when %s then now() else revisado_at end"
             " where id = %s",
-            (ultima, sorted(sin_leer), rastreo, seg["id"]))
+            (ultima, sorted(sin_leer), rastreo, bool(leidos) or not sin_leer, seg["id"]))
         return avisos
 
 

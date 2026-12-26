@@ -37,7 +37,7 @@ def test_datos_del_juzgado_en_una_linea_y_los_internos_juntos(juzgado):
 def test_el_aviso_entero_de_telegram_y_sus_botones(juzgado):
     t = textos.audiencia_recordatorio("dia", "Cautelar", AUD, IUE, juzgado)
     assert t == ("Mañana tenés una audiencia por «Cautelar»\n"
-                 "Expediente Nº 1-12345/2025\n"
+                 "Número de expediente: 1-12345/2025\n"
                  "Martes 3 de noviembre, 13:30 hs\n"
                  "Juzgado Letrado de Ejemplo de 2º Turno · Calle Inventada 123, Villa Inventada\n"
                  "Tel. 1907, int. 8761 y 8762")
@@ -48,7 +48,7 @@ def test_el_aviso_entero_de_telegram_y_sus_botones(juzgado):
 def test_el_aviso_entero_del_correo_con_los_tres_enlaces(juzgado):
     t = textos.audiencia_recordatorio("dia", "Cautelar", AUD, IUE, juzgado, MAPA, AGENDAR, RESOLUCION, correo=True)
     assert t == ("Mañana tenés una audiencia por «Cautelar»\n"
-                 "Expediente Nº 1-12345/2025\n"
+                 "Número de expediente: 1-12345/2025\n"
                  "Martes 3 de noviembre, 13:30 hs\n"
                  "Juzgado Letrado de Ejemplo de 2º Turno · Calle Inventada 123, Villa Inventada\n"
                  "Tel. 1907, int. 8761 y 8762\n\n"
@@ -64,7 +64,7 @@ def test_el_aviso_entero_del_correo_con_los_tres_enlaces(juzgado):
 def test_la_primera_linea_lleva_el_alias_y_nunca_el_numero(antes, primera, correo, juzgado):
     t = textos.audiencia_recordatorio(antes, "Cautelar", AUD, IUE, juzgado, MAPA, AGENDAR, RESOLUCION, correo=correo)
     assert t.splitlines()[0] == primera and IUE not in primera
-    assert t.splitlines()[1] == f"Expediente Nº {IUE}"
+    assert t.splitlines()[1] == f"Número de expediente: {IUE}"
     assert not any(f in t for f in FRASES_DE_ANTES)
 
 
@@ -76,7 +76,7 @@ def test_el_asunto_no_lleva_numero_ni_alias():
 
 def test_sin_hora_y_sin_juzgado_el_aviso_no_inventa_nada():
     t = textos.audiencia_recordatorio("dia", "Cautelar", {**AUD, "hora": None}, IUE)
-    assert t == "Mañana tenés una audiencia por «Cautelar»\nExpediente Nº 1-12345/2025\nMartes 3 de noviembre"
+    assert t == "Mañana tenés una audiencia por «Cautelar»\nNúmero de expediente: 1-12345/2025\nMartes 3 de noviembre"
     assert textos.botones_audiencia(None, AGENDAR, RESOLUCION) == [[{"text": "Agendar", "url": AGENDAR}],
                                                                    [{"text": "Más información", "url": RESOLUCION}]]
 

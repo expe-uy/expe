@@ -232,9 +232,9 @@ def correos():
         finally:
             mp.undo()
 
-        # --- La pregunta anual de un nombre vigilado: se arma con las funciones de `sender/confirmar_nombres` (elegir a quién necesita una base).
+        # --- La pregunta anual de un nombre buscado: se arma con las funciones de `sender/confirmar_nombres` (elegir a quién necesita una base).
         from sender import confirmar_nombres
-        for preguntas, cual in ((0, "la primera"), (1, "el último aviso"), (2, "se dejó de vigilar")):
+        for preguntas, cual in ((0, "la primera"), (1, "el último aviso"), (2, "se dejó de buscar")):
             enlace = f"{BASE_PRODUCCION}/ev/preguntainventada" if preguntas < 2 else ""
             asunto, texto = confirmar_nombres._mensaje(preguntas, "mi abuela", enlace, datetime(2026, 11, 3, 12, 0, tzinfo=politicas.TZ))
             confirmar_nombres._mandar({"tipo": "email", "chat_id": "ana@ejemplo.invalid"}, asunto, texto, enlace,

@@ -7,7 +7,7 @@ nombres que intentó buscar. **Lo anterior al choque no existe**: antes de marca
 Los resguardos, y dónde está cada uno:
   - **El servidor no puede leer los nombres**: van en un sobre cifrado con una clave pública (`sobre_sellado`). SIN esa clave no se guarda nada y se cuenta (`ATAQUE_SIN_CLAVE`):
     guardar en claro "mientras tanto" sería la falla silenciosa que esta excepción existe para no tener.
-  - Dos tablas aparte (migración 033), sin referencias a cuentas, suscripciones ni nombres vigilados.
+  - Dos tablas aparte (migración 033), sin referencias a cuentas, suscripciones ni nombres buscados.
   - Se borra a los 90 días (`borrar_vencidos`, en mantenimiento), salvo lo marcado «denuncia».
   - Nunca falla el pedido: cualquier error se loguea por su clase y la búsqueda sigue.
 """

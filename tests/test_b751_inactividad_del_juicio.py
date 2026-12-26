@@ -14,13 +14,9 @@ import textos
 from sender import transporte
 from tests.test_envio import correr
 
-QUIETO = ("A veces es normal: el expediente puede estar esperando una pericia, un informe o que el juez dicte sentencia, "
-          "o pudo haber una feria judicial en el medio. Que esté quieto no quiere decir que el juicio haya terminado, "
-          "ni que se haya ganado o perdido.")
-QUE_HACER = ("Si tenés abogado, preguntale si el caso está esperando algo. Podés decirle así: «¿Mi expediente está "
-             "esperando algo, o hay que hacer algo para que avance?».\n\nSi no tenés abogado, podés preguntar lo mismo en "
-             "el juzgado, con el número del expediente y tu cédula. También la Defensoría Pública y los consultorios "
-             "jurídicos gratuitos atienden sin costo.")
+QUIETO = "A veces es normal."
+QUE_HACER = ("Si querés saber cómo está, preguntale a tu abogado o consultá en el juzgado.\n\n"
+             "Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.")
 ARCHIVO = ["Mesa De Giro", "ARCHIVO"]
 
 
@@ -49,19 +45,19 @@ def test_el_correo_dice_la_fecha_del_ultimo_movimiento_en_la_primera_linea(monke
 
 def test_el_correo_dice_que_a_veces_es_normal_y_que_hacer_antes_de_la_baja(monkeypatch):
     cuerpo = _correo(monkeypatch)
-    assert f"dejamos de seguirlo.\n\n{QUIETO}\n\n{QUE_HACER}\n\nSeguir recibiendo avisos:" in cuerpo
+    assert f"dejamos de seguirlo.\n\n{QUIETO} {QUE_HACER}\n\nSeguir recibiendo avisos:" in cuerpo
 
 
 def test_telegram_lleva_la_fecha_y_los_dos_parrafos(monkeypatch):
     texto = _telegram(monkeypatch)
-    assert "Lo seguís como «<b>divorcio</b>». El último movimiento que registramos es del 08/01/2026." in texto
-    assert f"08/01/2026.\n\n{QUIETO}\n\n{QUE_HACER}\n\nSi querés que lo sigamos" in texto
+    assert "en el expediente «<b>divorcio</b>». El último que registramos es del 08/01/2026." in texto
+    assert f"dejamos de seguirlo.\n\n" in texto and f"{QUIETO} {QUE_HACER}" in texto
 
 
-def test_la_primera_linea_de_telegram_no_cambia(monkeypatch):
-    """La de la pantalla de bloqueo: no nombra el expediente. El resto del primer párrafo es la fecha de la baja."""
-    assert _telegram(monkeypatch).startswith("Hace 8 meses que no hay movimientos registrados en un expediente\nque seguís. "
-                                             "Si no hacés nada, el 07/11/2026 dejaremos de seguirlo.\n\n")
+def test_la_primera_linea_de_telegram_es_el_asunto_del_correo(monkeypatch):
+    """La de la pantalla de bloqueo: no nombra el expediente. Debajo, el mismo texto que el correo."""
+    assert _telegram(monkeypatch).startswith("<b>Si no nos decís nada, dejás de seguir un expediente</b>\n\n"
+                                             "Hace 8 meses que no hay movimientos en el expediente «<b>divorcio</b>».")
 
 
 def test_con_archivo_lleva_la_fecha_y_que_hacer_pero_no_el_parrafo_de_lo_normal(monkeypatch):
@@ -71,7 +67,7 @@ def test_con_archivo_lleva_la_fecha_y_que_hacer_pero_no_el_parrafo_de_lo_normal(
     assert archivo in cuerpo
     assert "A veces es normal" not in cuerpo
     texto = _telegram(monkeypatch, ARCHIVO)
-    assert archivo in texto
+    assert archivo.rstrip() in texto  # En Telegram el enlace es un botón: después no queda renglón.
     for canal in (cuerpo, texto):
         assert "terminado" not in canal and "resuelve el juez" not in canal
     assert QUE_HACER in texto and "A veces es normal" not in texto

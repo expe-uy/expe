@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {# La página de la cuenta, en tres solapas (vínculos de verdad, una página cada una): «Tus expedientes», «Tus edictos» y
-   «Configuración». Lo que en Telegram son /menos, /mas, /alias, /baja y /audiencias. La carátula se pide en vivo y no
+   «Configuración». Lo que en Telegram son /menos, /mas, /alias y /baja. La carátula se pide en vivo y no
    se guarda (R1). #}
 {% block titulo %}{% if solapa == "edictos" %}{{ textos.CUENTA_TITULO_EDICTOS }}{% elif solapa == "configuracion" %}{{ textos.CUENTA_TITULO_CONFIG }}{% else %}{{ textos.TITULO_CUENTA }}{% endif %}{% endblock %}
 {% block contenido %}
@@ -66,11 +66,6 @@
     </ul>
     {% if expedientes|length >= tope %}<p class="tenue">{{ textos.CUENTA_MAXIMO.format(n=tope) }}</p>
     {% elif puerta_alta %}<p class="cuenta-otro"><a class="boton boton-accion" href="/alta">{{ textos.CUENTA_SEGUIR_OTRO }}</a></p>{% endif %}
-    {% if audiencias %}
-      <h2>{{ textos.CUENTA_AUDIENCIAS_TITULO }}</h2>
-      <ul>{% for linea in audiencias %}<li>{{ linea }}</li>{% endfor %}</ul>
-      <p class="tenue">{{ textos.AUDIENCIAS_PIE }}</p>
-    {% endif %}
   {% else %}
     <p>{{ textos.CUENTA_VACIA }}</p>
     {# La salida: con el mismo interruptor que la puerta de la portada, para no ofrecer una ruta que redirige. #}
@@ -161,7 +156,7 @@
   {% else %}<p>{{ textos.EDICTO_QUE_ES }}</p>
   <p>{{ textos.CUENTA_EDICTOS_VACIO }}</p>{% endif %}
   {% if enlace_edictos and puede_otro_nombre %}<p class="cuenta-otro"><a class="boton boton-accion" href="{{ enlace_edictos }}{% if vigilados %}?otro=1{% endif %}">{{ textos.CUENTA_EDICTOS_VIGILAR }}</a></p>
-  {# Con el máximo de nombres no se ofrece «Vigilar nuevo nombre»: se dice por qué y qué hacer. #}
+  {# Con el máximo de nombres no se ofrece «Buscar nuevo nombre»: se dice por qué y qué hacer. #}
   {% elif enlace_edictos %}<p class="tenue cuenta-otro">{{ textos.EDICTOS_TOPE_NOMBRES.format(n=textos.nombres_en_palabras(max_nombres)) }}</p>{% endif %}
   {% else %}
   <h1>{{ textos.CUENTA_TITULO_CONFIG }}</h1>

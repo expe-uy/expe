@@ -129,7 +129,7 @@ def _enlazar(linea, entrar=False):
         url, resto = _partir(m.group(0))
         etiqueta = _texto_del_enlace(url) if _es_secundario(url) and not resto and not linea[m.end():].strip() else None
         if etiqueta == textos.CORREO_ENLACE_CUENTA and entrar:
-            etiqueta = textos.CORREO_ENLACE_ENTRAR  # puede ser de quien solo vigila edictos: no es «Tus expedientes»
+            etiqueta = textos.CORREO_ENLACE_ENTRAR  # puede ser de quien solo busca edictos: no es «Tus expedientes»
         if etiqueta:
             partes = []
             texto_del_enlace = etiqueta
@@ -400,7 +400,7 @@ def a_html(texto, asunto):
     pie_bloques = bloques[corte:]
     enlaces_baja = []
     if asunto == textos.ASUNTOS[textos.BIENVENIDA]:
-        # En la bienvenida «Dejar de seguirlo» es un BOTÓN secundario, centrado, debajo de «Ver mi expediente» (`margin-top:0` en el diseño); sale del pie
+        # En la bienvenida «Dejar de seguirlo» es un BOTÓN secundario, centrado, debajo de «Ver expediente» (`margin-top:0` en el diseño); sale del pie
         for i, b in enumerate(pie_bloques):
             url = next((l.strip() for l in b if _URL.fullmatch(l.strip()) and "/b/" in l and "/borrar" not in l), None)
             if url:
@@ -408,7 +408,7 @@ def a_html(texto, asunto):
                 del pie_bloques[i]
                 break
     elif es_movimiento:
-        # En el aviso, «Ver movimientos» es el botón secundario; «Dejar de seguir» va al pie como enlace (abajo)
+        # En el aviso, «Ver expediente» es el botón secundario; «Dejar de seguir» va al pie como enlace (abajo)
         vista = next((m.group(0) for m in _URL.finditer(texto) if "/v/" in m.group(0) and "/actual" not in m.group(0)), None)
         if vista:
             cuerpo += "\n" + _boton_secundario(vista.rstrip(".,") + "/actual", textos.CORREO_BOTON_VER_MOVIMIENTOS)

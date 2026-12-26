@@ -24,12 +24,8 @@ from tests.test_envio import correr
 from tests.test_integracion import IUE, base  # noqa: F401  (fixture)
 
 PREGUNTAR = "Mientras no lo podamos ver, no podemos avisarte de una audiencia ni de una resolución."
-QUE_ES = ("Que tenga reserva quiere decir que la consulta pública no lo muestra, para proteger la intimidad de las "
-          "personas. Pasa seguido en los casos de familia, niñez o violencia doméstica. No quiere decir que el juicio "
-          "haya terminado.")
-QUE_HACER = ("Para saber cómo sigue, preguntale a tu abogado o consultá en el juzgado, con el número del expediente y tu "
-             "cédula. Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin "
-             "costo.")
+QUE_HACER = ("Para saber cómo sigue, consultá en el juzgado con el número del expediente y tu cédula. Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n"
+             "Dónde atienden y cómo contactarlos: https://expe.com.uy/ayuda-gratuita")
 UNA = ("Teníamos registrada una audiencia el martes 1 de diciembre de 2026 a las 10:30. Que no podamos ver el expediente "
        "no quiere decir que se haya suspendido, pero si la cambian no nos enteramos: confirmala en el juzgado.")
 DOS = ("Teníamos registradas estas audiencias:\n- el martes 1 de diciembre de 2026 a las 10:30\n"
@@ -60,32 +56,30 @@ def test_el_correo_de_desaparicion_dice_la_fecha_las_causas_y_que_el_juicio_sigu
     cuerpo = _aviso(monkeypatch, textos.DESAPARICION)
     assert cuerpo.startswith(
         "El expediente «divorcio» dejó de aparecer en la consulta pública del Poder Judicial el 08/09/2026.\n\n"
-        "Puede haber cambiado de sistema, haber pasado a ser reservado o ser una falla. Si vuelve a aparecer, te "
-        "escribiremos cuando tenga un movimiento nuevo.\n\n"
+        "Puede haber cambiado de sistema, haber pasado a ser reservado o ser una falla. No lo damos de baja: si "
+        "vuelve a aparecer y se mueve, te avisamos.\n\n"
         "Para saber qué pasó, consultá en el juzgado.\n\n"
         # B940: la Defensoría con el enlace a /ayuda-gratuita (sin datos de la sede, sin la ficha: test_b940_como_llegar).
         "Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n"
         "Dónde atienden y cómo contactarlos: https://expe.com.uy/ayuda-gratuita\n\n"
-        f"{PREGUNTAR}\n\nVer lo último que registramos:\n")
+        f"{PREGUNTAR}\n\nVer expediente:\n")
 
 
-def test_telegram_de_desaparicion_lleva_la_fecha_y_niega_que_haya_terminado(monkeypatch):
+def test_telegram_de_desaparicion_dice_lo_mismo_que_el_correo(monkeypatch):
     texto = _aviso(monkeypatch, textos.DESAPARICION, "telegram")
-    assert texto.startswith("Un expediente que seguís dejó de aparecer en la consulta pública del Poder\n"
-                            "Judicial el 08/09/2026.\n\n")
-    # B1237: sí a la propuesta de PREGUNTA-B1237.md tal cual.
-    assert ("\n\nPuede haber pasado a otro sistema que todavía no podemos consultar, haber pasado a ser reservado, o ser "
-            "una falla técnica. No quiere decir que el juicio haya terminado.\n\n"
-            "No lo damos de baja: si vuelve a aparecer, seguimos avisándote. Para saber qué pasó, consultá en el juzgado "
-            f"o preguntale a un abogado.\n\n{PREGUNTAR}\n\n") in texto
-    assert "Lo más común" not in texto
+    assert texto.startswith("<b>Un expediente que seguís dejó de aparecer</b>\n\nEl expediente «<b>divorcio</b>» dejó de "
+                            "aparecer en la consulta pública del Poder Judicial el 08/09/2026.\n\n")
+    assert "Para saber qué pasó, consultá en el juzgado." in texto and PREGUNTAR in texto
+    # Ningún canal dice que no quiere decir que el juicio haya terminado.
+    assert "terminado" not in texto and "Lo más común" not in texto
 
 
 @pytest.mark.parametrize("canal", ["email", "telegram"])
 @pytest.mark.parametrize("motivo", [textos.DESAPARICION, textos.RESERVA])
 def test_las_audiencias_que_conociamos_van_antes_de_preguntar_pronto(monkeypatch, motivo, canal):
-    assert f"{UNA}\n\n{PREGUNTAR}" in _aviso(monkeypatch, motivo, canal, [AUD_1])
-    assert f"{DOS}\n\n{PREGUNTAR}" in _aviso(monkeypatch, motivo, canal, [AUD_1, AUD_2])
+    sigue = QUE_HACER if motivo == textos.RESERVA else PREGUNTAR  # La reserva no repite que no podemos avisar
+    assert f"{UNA}\n\n{sigue}" in _aviso(monkeypatch, motivo, canal, [AUD_1])
+    assert f"{DOS}\n\n{sigue}" in _aviso(monkeypatch, motivo, canal, [AUD_1, AUD_2])
 
 
 @pytest.mark.parametrize("canal", ["email", "telegram"])
@@ -107,8 +101,8 @@ def test_si_las_audiencias_fallan_el_aviso_sale_igual(monkeypatch, motivo):
 @pytest.mark.parametrize("canal", ["email", "telegram"])
 def test_la_reserva_dice_que_es_y_a_quien_preguntar(monkeypatch, canal):
     texto = _aviso(monkeypatch, textos.RESERVA, canal)
-    assert (f"{QUE_ES}\n\nNo lo damos de baja: si vuelve a estar disponible, retomamos los avisos.\n\n"
-            f"{PREGUNTAR}\n\n{QUE_HACER}") in texto
+    assert f"No lo damos de baja: si vuelve a estar disponible, retomamos los avisos.\n\n{QUE_HACER}" in texto
+    assert "terminado" not in texto and PREGUNTAR not in texto
     assert "consultá en la sede" not in texto and "en la sede te lo pueden decir" not in texto
 
 
@@ -122,9 +116,8 @@ def test_no_afirma_el_derecho_ni_los_plazos_ni_lleva_la_iue(monkeypatch, motivo,
 
 def test_la_pagina_y_el_bot_dicen_lo_mismo_de_las_causas():
     assert textos.DESAPARECIDO_QUE_HACER == (
-        "Puede haber pasado a otro sistema que todavía no podemos consultar, haber pasado a ser reservado, o ser una "
-        "falla técnica. Que no aparezca no quiere decir que el juicio haya terminado: para saber qué pasó, consultá en "
-        "el juzgado. No lo damos de baja: si vuelve a aparecer y se mueve, te avisamos.")
+        "Puede haber cambiado de sistema, haber pasado a ser reservado o ser una falla. No lo damos de baja: si vuelve a "
+        "aparecer y se mueve, te avisamos. Para saber qué pasó, consultá en el juzgado.")
 
 
 # ------------------------------------------------- contra Postgres real: la consulta de verdad, no el doble
@@ -143,7 +136,7 @@ def test_con_la_base_real_trae_la_audiencia_del_expediente_que_sigue(base, sin_s
     cuerpo = sender_envio.armar(base, sender_repo.datos(base, envio), BASE_URL, canal="email").cuerpo
     assert ("Teníamos registrada una audiencia el martes 1 de diciembre de 2099 a las 10:30. Que no podamos ver el "
             "expediente no quiere decir que se haya suspendido, pero si la cambian no nos enteramos: confirmala en el "
-            f"juzgado.\n\n{PREGUNTAR}") in cuerpo
+            f"juzgado.\n\n") in cuerpo
     # B901: el número en su párrafo, después del primero; sin sede en la base, sin renglón del juzgado.
     assert cuerpo.split("\n\n")[1] == f"Número de expediente: {IUE}" and IUE not in cuerpo.split("\n", 1)[0]
     if motivo == "desaparicion":

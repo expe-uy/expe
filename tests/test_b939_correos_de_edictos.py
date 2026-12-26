@@ -26,7 +26,7 @@ FICHA = "Juzgado Letrado de Ejemplo de 2º Turno\nCalle Inventada 123, Villa Inv
 def _cuerpo(mp, ficha=(FICHA, textos.expediente_del_aviso("1-12345/2025")), **kw):
     llamadas = []
 
-    def ficha_falsa(conn, sid, hoy):
+    def ficha_falsa(conn, sid, hoy, canal="email"):
         llamadas.append(sid)
         return ficha
     mp.setattr(edictos, "ficha_del_expediente", ficha_falsa)
@@ -44,7 +44,7 @@ def test_por_nombre_dice_que_hacer_despues_de_que_es_y_no_lleva_ficha(monkeypatc
         cuerpo, llamadas = _cuerpo(monkeypatch, **kw)
         qh = textos.EDICTOS_CORREO_SI_ES_PARA_VOS_NOMBRE   # 23/12/2026: no manda al juzgado sin decir cuál; manda al enlace
         assert cuerpo.count(qh) == 1 and QUE_HACER not in cuerpo, kw
-        assert cuerpo.index(textos.EDICTOS_CORREO_QUE_ES) < cuerpo.index(qh) < cuerpo.index(textos.EDICTOS_CORREO_ENLACE)
+        assert textos.EDICTOS_CORREO_QUE_ES not in cuerpo and cuerpo.index(qh) < cuerpo.index(textos.EDICTOS_CORREO_ENLACE)
         assert cuerpo.count(textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO) == 1, kw
         # R8: el aviso por nombre no pide la ficha de ningún expediente ni lleva juzgado ni número.
         assert llamadas == [] and "Calle Inventada" not in cuerpo and "1-12345/2025" not in cuerpo, kw
@@ -54,7 +54,7 @@ def test_expediente_seguido_lleva_que_hacer_y_la_ficha_del_juzgado(monkeypatch):
     cuerpo, llamadas = _cuerpo(monkeypatch, suscripcion_id=5, motivo="nuevo", publicaciones=[1])   # 17
     assert llamadas == [5]
     assert cuerpo.count(QUE_HACER) == 1
-    assert cuerpo.index(textos.EDICTOS_CORREO_QUE_ES) < cuerpo.index(QUE_HACER) < cuerpo.index(FICHA.splitlines()[1])
+    assert textos.EDICTOS_CORREO_QUE_ES not in cuerpo and cuerpo.index(QUE_HACER) < cuerpo.index(FICHA.splitlines()[1])
     assert cuerpo.index(FICHA.splitlines()[1]) < cuerpo.index(textos.EDICTOS_CORREO_ENLACE)
     # Con ficha, el número va sin el renglón del juzgado: la ficha ya lo nombra (como el recordatorio).
     assert "Número de expediente: 1-12345/2025" in cuerpo and "Juzgado: " not in cuerpo
@@ -114,23 +114,19 @@ def _mov(fecha, tipo):
     return {"fecha": fecha, "tipo": tipo, "decreto": None}
 
 
-def test_el_dia_del_casillero_de_edictos_dice_que_es_un_edicto_en_el_correo():
-    """El 3 de la galería: un día viejo con una sola oficina, el casillero de edictos, cuya línea es el título."""
+def test_el_dia_del_casillero_de_edictos_entra_sin_explicar_la_oficina():
+    """El 3 de la galería: un día viejo con una sola oficina, el casillero de edictos, cuya línea es el título. El aviso
+    no explica oficinas: qué es se lee al entrar al expediente."""
     dia = dias.agrupar([_mov(date(2026, 8, 30), "Casillero De Edictos")], "MAS")[0]
     correo = dias.render_mail(dia)
     assert "Entró al casillero de edictos." in correo
-    assert " ".join(correo.split()).count(textos.EDICTO_QUE_ES) == 1
-    assert "casillero de edictos" in dias.claves_explicadas_en_el_correo(dia)
-    # Sin título (lo dice la línea de ubicación), el detalle ya salía debajo de su renglón: no se duplica.
-    assert " ".join(dias.render_mail(dia, sin_titulo=True).split()).count(textos.EDICTO_QUE_ES) == 1
-    # El bot no escribe esos detalles.
+    assert textos.EDICTO_QUE_ES not in " ".join(correo.split())
     assert textos.EDICTO_QUE_ES not in marcado.sin_marcas(dias.render_bot(dia))
 
 
 def test_un_dia_de_una_oficina_sin_detalle_urgente_sale_como_antes():
     dia = dias.agrupar([_mov(date(2026, 8, 31), "Mesa De Giro")], "MAS")[0]
-    assert dias.render_mail(dia).splitlines() == [dias.render_mail(dia).splitlines()[0]]
-    assert dias.claves_explicadas_en_el_correo(dia) == set()
+    assert len(dias.render_mail(dia).splitlines()) == 1
 
 
 def test_el_13_y_el_19():

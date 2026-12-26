@@ -1,5 +1,5 @@
 """B1123 («primero el detalle», el responsable 04/12/2026): quien encontró un edicto con su nombre en la web confirma la dirección, le
-llega el edicto sin que se vigile nada, y recién ahí decide si quiere avisos.
+llega el edicto sin que se busque nada, y recién ahí decide si quiere avisos.
 
 Contra Postgres real, con la publicación INVENTADA (R5) y el transporte de correo falso. La búsqueda que la web lanza en
 otro proceso se corre acá en el mismo: es la misma función (`tanda_edictos.buscar_pedidas`) con su despacho. Se salta sin

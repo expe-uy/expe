@@ -195,17 +195,14 @@ def test_las_paginas_con_el_pie_llevan_el_enlace():
 
 def test_el_enlace_va_solo_en_los_correos_que_mandan_al_juzgado_y_ningun_telefono_del_directorio():
     """B940 (el responsable, 26/11/2026 22:01, B913 contestada: (A)): el enlace va en los correos de la desaparición y de la reserva
-    (y en el del edicto de un expediente seguido, `test_b940_como_llegar`); en ningún otro cuerpo ni asunto, en ningún
-    texto de Telegram, y ningún teléfono del directorio entra a un aviso."""
+    (y en el del edicto de un expediente seguido, `test_b940_como_llegar`); en ningún otro cuerpo ni asunto (el cuerpo es el mismo en los dos canales), y ningún teléfono del directorio entra a un aviso."""
     con_enlace = {textos.DESAPARICION, textos.RESERVA}
-    for motivo, valor in textos.CUERPOS_CORREO.items():
+    for motivo, valor in textos.CUERPOS.items():
         assert ("https://expe.com.uy/ayuda-gratuita" in valor) == (motivo in con_enlace), motivo
-    todos = (list(textos.ASUNTOS.items()) + list(textos.CUERPOS.items()) + list(textos.CUERPOS_TELEGRAM.items())
-             + [(f"correo {m}", v) for m, v in textos.CUERPOS_CORREO.items()])
-    for nombre, valor in todos:
-        if not nombre.startswith("correo "):
+    for nombre, valor in list(textos.ASUNTOS.items()) + list(textos.CUERPOS.items()):
+        if nombre not in con_enlace:
             assert "ayuda-gratuita" not in valor, nombre
         assert "1907" not in valor and "0800 3337" not in valor, nombre
-    # Lo que comparten los dos canales sigue sin el enlace: Telegram no cambia.
+    # Las frases sueltas que comparten la web y los avisos siguen sin el enlace.
     for nombre in ("DEFENSORIA", "RESERVA_QUE_HACER", "INACTIVIDAD_QUE_HACER", "BORRAR_EL_JUICIO_SIGUE", "PIE_PAGINA"):
         assert "ayuda-gratuita" not in getattr(textos, nombre), nombre

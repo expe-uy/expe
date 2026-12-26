@@ -15,13 +15,13 @@ RAIZ = pathlib.Path(__file__).resolve().parents[1]
 montar_web = pytest.fixture(name="montar_web")(test_web.montar.__wrapped__)
 
 
-def test_la_puerta_de_edictos_es_una_eleccion_sin_nada_elegido(montar, puerta, monkeypatch):
+def test_la_puerta_de_edictos_tiene_telegram_directo_y_el_correo_cerrado(montar, puerta, monkeypatch):
     for llave in ("BOT_PUBLICO", "ALTA_WEB_ACTIVA", "ALTA_RESULTADO_PRIMERO"):
         monkeypatch.setattr(politicas, llave, True)
     cliente, *_ = montar()
     html = cliente.get("/edictos/alta").get_data(as_text=True)
-    assert html.count('aria-pressed="false"') == 2 and 'aria-pressed="true"' not in html
-    assert '<div id="paso-telegram" class="paso-telegram" hidden>' in html
+    assert "aria-pressed" not in html and "paso-telegram" not in html
+    assert 'aria-controls="formulario-correo" aria-expanded="false"' in html
     assert '<div id="formulario-correo" class="formulario-correo" hidden>' in html
     assert "Con correo," not in html
 

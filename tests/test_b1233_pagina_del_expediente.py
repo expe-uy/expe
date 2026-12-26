@@ -29,10 +29,10 @@ def _lo_nuevo(html):
     return html[desde:html.index("</section>", desde)]
 
 
-def test_en_lo_nuevo_la_audiencia_va_primero(montar, monkeypatch):
+def test_en_lo_nuevo_va_en_orden_de_fecha_y_la_audiencia_al_final(montar, monkeypatch):
     monkeypatch.setattr(mod_app, "audiencias_db", ta.AudienciasFalsas())
     nuevo = _lo_nuevo(_pagina(montar, edictos=(_edicto(9),), texto=ta.CON_HORA))
-    assert nuevo.index(textos.LO_NUEVO_AUDIENCIA) < nuevo.index('href="#edicto-') < nuevo.index('href="#resolucion-')
+    assert nuevo.index('href="#resolucion-') < nuevo.index('href="#edicto-') < nuevo.index(textos.LO_NUEVO_AUDIENCIA)
 
 
 def test_con_edictos_dice_que_es_un_edicto_una_sola_vez(montar):

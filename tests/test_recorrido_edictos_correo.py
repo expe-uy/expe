@@ -76,7 +76,7 @@ def test_recorrido_de_edictos_por_correo_de_una_sola_cuenta(recorrido, monkeypat
     cliente, falso, conn, carpeta, usuario_id = recorrido
     apellidos, nombres = inventada.APELLIDOS, inventada.NOMBRES
 
-    # 1. la persona vigila un nombre (con la búsqueda hacia atrás) y la tanda lo encuentra
+    # 1. la persona busca un nombre (con la búsqueda hacia atrás) y la tanda lo encuentra
     seguimiento = bot_repo.activar_edictos(conn, usuario_id, apellidos, nombres, True, alias="mamá")
     cuenta = tanda_edictos.correr(conn, HOY, _leer)
     assert cuenta["rastreos"] == 1, "\n".join(f"{k}={v}" for k, v in sorted(cuenta.items()))
@@ -132,7 +132,7 @@ def test_recorrido_de_edictos_por_correo_de_una_sola_cuenta(recorrido, monkeypat
     assert conn.execute("select count(*) from suscripciones where usuario_id = %s and activa",
                         (usuario_id,)).fetchone()[0] == 1
 
-    # 5. apaga: no queda ningún nombre vigilado y la tanda ya no mira
+    # 5. apaga: no queda ningún nombre buscado y la tanda ya no mira
     apagado = cliente.post(f"/e/{token}/apagar")
     assert apagado.status_code in (200, 302), apagado.get_data(as_text=True)[:300]
     assert conn.execute("select count(*) from edictos_seguimientos where usuario_id = %s",

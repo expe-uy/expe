@@ -281,6 +281,8 @@ create table edictos_seguimientos (
   -- pudieron leer y se vuelven a mirar cuando se lean. Fechas, sin nada del día.
   ultima_publicacion_leida  int,
   dias_por_releer           date[] not null default '{}',
+  -- CUÁNDO SE BUSCÓ POR ÚLTIMA VEZ (migración 046): lo pone cada tanda, haya o no publicación nueva. Solo la hora, sin el resultado.
+  revisado_at               timestamptz,
   -- UNA BÚSQUEDA PEDIDA SIN DEJAR SEGUIMIENTO ACTIVO (B179, 20/09/2026). El
   -- comando de buscar y el de seguir se reparten el único rastreo hacia atrás
   -- que tiene cada persona (R8, medida 1), así que los dos entran por acá y lo
@@ -305,7 +307,7 @@ create table edictos_seguimientos (
   -- seguimiento, igual que el nombre.
   -- `demora_avisada_at` se fue a `usuarios` con la 020: es de la persona.
   -- EL ALIAS DE ESTE NOMBRE (migración 027, B269 etapa 5): con dos nombres
-  -- vigilados, el aviso no puede decir cuál es —el nombre no viaja, R1— así que
+  -- buscados, el aviso no puede decir cuál es —el nombre no viaja, R1— así que
   -- lo nombra por el alias, igual que un expediente. **Se pide en el alta**, y
   -- por eso no hay contador: `usuarios.alias_seq` es el de los expedientes, y
   -- compartirlo diría «expediente 3» de un nombre y les saltearía números a
@@ -325,8 +327,8 @@ create table edictos_cambios_nombre (
   cambiado_at timestamptz not null default now()
 );
 
--- LOS NOMBRES QUE LA CUENTA DEJÓ DE VIGILAR, SIN EL NOMBRE (R8, medida 3). Dejar de
--- vigilar uno y anotar otro es cambiar el nombre por otro camino: la fila espera
+-- LOS NOMBRES QUE LA CUENTA DEJÓ DE BUSCAR, SIN EL NOMBRE (R8, medida 3). Dejar de
+-- buscar uno y anotar otro es cambiar el nombre por otro camino: la fila espera
 -- hasta que la cuenta anote un nombre, y ahí se consume y cuenta como un cambio
 -- en `edictos_cambios_nombre`. Una fila es una baja pendiente de cobrar.
 create table edictos_bajas_nombre (
@@ -471,14 +473,14 @@ create table edictos_avisos (
   -- correcto (14.6: lo que no se puede usar no está). `cascade` como las otras
   -- dos: un aviso de un expediente que ya no se sigue no significa nada.
   suscripcion_id     bigint references suscripciones(id) on delete cascade,
-  -- DE QUÉ NOMBRE VIGILADO ES ESTE AVISO (migración 027, B269 etapa 5). Es la
+  -- DE QUÉ NOMBRE BUSCADO ES ESTE AVISO (migración 027, B269 etapa 5). Es la
   -- otra mitad de `suscripcion_id`: con dos nombres por cuenta, la página del
   -- resultado tiene que saber **cuál** buscar adentro de la publicación, y
   -- borrar un nombre tiene que llevarse SUS enlaces y no los del otro (R8).
   -- NULLABLE A PROPÓSITO, igual que el otro: los avisos por IUE no son de
   -- ningún nombre, y los de un nombre que ya se borró tampoco (14.6).
   -- `cascade`: borrar la fila del nombre se lleva sus avisos, que es lo que
-  -- hace que «dejar de vigilar» cumpla lo que su texto dice.
+  -- hace que «dejar de buscar» cumpla lo que su texto dice.
   -- LA RESTRICCIÓN VA NOMBRADA, y eso no es prolijidad: `APLICADA` de la 027
   -- pregunta por ella por nombre, y sin nombrarla acá Postgres le pone
   -- `edictos_avisos_seguimiento_id_fkey` —otro nombre— así que una base creada
@@ -627,7 +629,7 @@ create table edictos_tokens (
 );
 
 -- «EDICTO ERRÓNEO» (migración 042, B1055). Solo hashes (R2, R8): la huella de cada edicto de un aviso por NOMBRE, y las que la persona
--- marcó como erróneas para ese nombre vigilado. Ni nombre, ni IUE, ni texto. Las dos se van por cascada con el aviso y con el nombre.
+-- marcó como erróneas para ese nombre buscado. Ni nombre, ni IUE, ni texto. Las dos se van por cascada con el aviso y con el nombre.
 create table edictos_avisos_huellas (
   aviso_id bigint not null references edictos_avisos(id) on delete cascade,
   huella   text   not null,
@@ -888,7 +890,7 @@ create index if not exists edictos_avisos_suscripcion
   on edictos_avisos (suscripcion_id)
   where suscripcion_id is not null;
 
--- Lo mismo para el nombre (migración 027): sin él, borrar un nombre vigilado
+-- Lo mismo para el nombre (migración 027): sin él, borrar un nombre buscado
 -- recorre la tabla entera de avisos, y buscar los de un nombre recorre los de
 -- la persona.
 create index if not exists edictos_avisos_seguimiento_idx
@@ -928,7 +930,7 @@ create table recordatorios_audiencia (
 create index recordatorios_audiencia_pendientes on recordatorios_audiencia (enviar_at) where enviado_at is null;
 
 -- B587 (migración 033): el registro de ataques a la búsqueda por nombre. EXCEPCIÓN A R8 DECIDIDA POR EL RESPONSABLE. Tablas aparte, sin referencias a
--- usuarios, suscripciones ni nombres vigilados; las cabeceras y los nombres buscados viajan CIFRADOS en `sobre` (clave pública: el servidor no puede leerlos).
+-- usuarios, suscripciones ni nombres buscados; las cabeceras y los nombres buscados viajan CIFRADOS en `sobre` (clave pública: el servidor no puede leerlos).
 create table ataques_conexiones (
   red                text primary key,
   marcada_at         timestamptz not null,

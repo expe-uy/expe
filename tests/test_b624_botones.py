@@ -43,4 +43,4 @@ def test_los_cuatro_teclados_llevan_un_boton_por_fila(monkeypatch):
     # 4. el aviso de movimiento
     armado = envio.Armado("a", "c", "https://ej.uy/b/t", link_vista="https://ej.uy/v/t")
     b = envio.botones_de_aviso(armado, 7)
-    assert [f[0]["text"] for f in b] == [textos.BOTON_VER_DETALLE, textos.BOTON_MENOS, textos.BOTON_BAJA] and all(len(f) == 1 for f in b)
+    assert [f[0]["text"] for f in b] == [textos.BOTON_VER_DETALLE, textos.CORREO_BOTON_VER_MOVIMIENTOS, textos.BOTON_MENOS, textos.BOTON_BAJA] and all(len(f) == 1 for f in b)

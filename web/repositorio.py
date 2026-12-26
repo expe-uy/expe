@@ -105,12 +105,12 @@ def edicto_token(conn, token):
                    -- publicación, que por este camino es el número que la
                    -- propia persona declaró y no el nombre.
                    a.suscripcion_id, e.iue,
-                   -- Y DE QUÉ NOMBRE: con dos nombres vigilados no
+                   -- Y DE QUÉ NOMBRE: con dos nombres buscados no
                    -- existe «el nombre declarado» y la página
                    -- tiene que saber cuál buscar. Nulo en un aviso por IUE.
                    a.seguimiento_id,
                    -- El alias que la persona le puso a ese nombre (B1155). Nulo en una búsqueda de una sola vez:
-                   -- ahí el alias lo puso el sistema y no se vigila nada.
+                   -- ahí el alias lo puso el sistema y no se busca nada.
                    case when g.solo_busqueda then null else g.alias end as alias_nombre
               from edictos_tokens t
               join edictos_avisos a on a.id = t.aviso_id
@@ -143,7 +143,7 @@ def resolver_edicto(conn, token):
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
-            # De qué nombre es el aviso: con dos vigilados, apagar por
+            # De qué nombre es el aviso: con dos buscados, apagar por
             # `usuario_id` apagaría el que no es y se llevaría los enlaces del
             # otro. `null` cuando el aviso es por IUE o no sabe de qué nombre
             # es, y ahí el camino de abajo lo dice.
@@ -165,10 +165,10 @@ def busqueda_sin_vigilar(conn, aviso_id):
 
 
 def descartar_edicto(conn, seg_id, aviso_id):
-    """Marca como «Edicto erróneo» los edictos de ese aviso, para ese nombre vigilado. Devuelve cuántas huellas
+    """Marca como «Edicto erróneo» los edictos de ese aviso, para ese nombre buscado. Devuelve cuántas huellas
     marcó o ya estaban marcadas: 0 es un aviso sin huellas (de antes, o por IUE) y no se marcó nada.
 
-    Solo hashes (R8): copia las huellas del aviso a la tabla de descartadas. La vigilancia no se toca."""
+    Solo hashes (R8): copia las huellas del aviso a la tabla de descartadas. La búsqueda no se toca."""
     conn.execute(
         "insert into edictos_descartados (seguimiento_id, huella)"
         " select %s, h.huella from edictos_avisos_huellas h where h.aviso_id = %s"
@@ -691,12 +691,12 @@ def pj_purgar(conn, dias):
 
 
 def nombre_a_confirmar(conn, token):
-    """El apodo del nombre vigilado que pregunta ese enlace, o None. No trae el nombre buscado (R8)."""
+    """El apodo del nombre buscado que pregunta ese enlace, o None. No trae el nombre buscado (R8)."""
     fila = conn.execute("select alias from edictos_seguimientos where confirmar_token = %s", (token,)).fetchone()
     return None if fila is None else (fila["alias"] if isinstance(fila, dict) else fila[0])
 
 
 def confirmar_nombre(conn, token):
-    """«Sí, seguir vigilando»: empieza otro año y el enlace deja de servir."""
+    """«Sí, seguir buscando»: empieza otro año y el enlace deja de servir."""
     return conn.execute("update edictos_seguimientos set confirmado_at = now(), preguntas = 0, preguntado_at = null, intento_at = null,"
                         " confirmar_token = null where confirmar_token = %s", (token,)).rowcount == 1

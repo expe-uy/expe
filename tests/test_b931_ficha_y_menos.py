@@ -33,11 +33,11 @@ def _mov(dia, tipo, decreto=None):
 
 # --- 1. la ficha --------------------------------------------------------------
 
-def test_la_ficha_dice_donde_esta_y_que_es_esa_oficina():
+def test_la_ficha_dice_donde_esta_sin_explicar_la_oficina():
     r, _ = _ficha([_mov(date(2026, 11, 23), "Oficina Actuaria")])
     plano = _sin_etiquetas(r)
     assert "Está en Oficina actuaria desde el 23/11/2026." in plano, plano
-    assert "Oficina actuaria: es la oficina administrativa del juzgado" in plano, plano
+    assert "oficina administrativa" not in plano, plano
     # La fecha sola, que no decía nada, ya no va cuando hay qué decir.
     assert "Último movimiento: 23/11/2026" not in plano, plano
 

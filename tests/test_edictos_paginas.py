@@ -41,7 +41,7 @@ COLUMNAS_PERMITIDAS = {
     # no pueda cargar otra cosa: lo exige
     # `test_la_columna_del_expediente_no_puede_cargar_nada_mas`.
     "suscripcion_id": "de qué expediente, o null si es de una búsqueda por nombre",
-    # MIGRACIÓN 027 (B269 etapa 5, 07/10/2026): de qué NOMBRE VIGILADO es este
+    # MIGRACIÓN 027 (B269 etapa 5, 07/10/2026): de qué NOMBRE BUSCADO es este
     # aviso, la otra mitad de `suscripcion_id`. **ENTRA A LA LISTA CON SU MOTIVO
     # Y ACOTADA** (14.3), y el motivo lo da la decisión (5) del responsable:
     # con dos nombres por cuenta, la página del resultado tiene que saber cuál

@@ -100,4 +100,7 @@ def test_cada_pagina_con_un_boton_a_telegram_dice_iniciar_y_lleva_su_puerta(mont
     enlaces = re.findall(r'href="(https://t\.me/[^"]*)"', cuerpo)
     assert enlaces, f"{ruta} en modo {modo} no tiene botón a Telegram"
     assert all(e.endswith(f"?start={puerta}") for e in enlaces), enlaces
-    assert INICIAR in _plano(cuerpo)
+    if modo != "ambos":      # con los dos medios, «Por Telegram» abre Telegram directo y no lleva texto debajo
+        assert INICIAR in _plano(cuerpo)
+    else:
+        assert INICIAR not in _plano(cuerpo)

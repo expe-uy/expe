@@ -21,13 +21,13 @@ def _viejo(plano):
     esp = r"\s+"
     m = re.fullmatch(r"Encontramos el nombre que buscabas en un edicto\." + esp + r"Buscamos en las publicaciones del Poder Judicial .*? confirmarlo\.(?:" + esp + r"(?:Es el nombre que buscás como «([^»]*)»|Es la búsqueda que pediste)\.)?", plano.strip(), re.S)
     if m:
-        return (f"Encontramos un edicto con el nombre {'«' + m.group(1) + '»' if m.group(1) else 'que nos diste'}." + "\n\n"
-                "Puede ser otra persona con el mismo nombre: buscamos por nombre, no por cédula. En el enlace están el juzgado y el número de expediente para confirmarlo.")
+        return (f"Encontramos un edicto con el nombre {'que guardaste como «' + m.group(1) + '»' if m.group(1) else 'que nos diste'}." + "\n\n"
+                "Puede ser otra persona con el mismo nombre: buscamos por nombre, no por cédula.")
     m = re.fullmatch(r"No encontramos el nombre que buscabas en ningún edicto\." + esp + r"Buscamos en las publicaciones del Poder Judicial (.*?)\. Puede estar escrito" + esp
                      + r"de otra forma, o con otro apellido, como el de casada; si querés, probá también" + esp + r"con ese\." + esp + r"(Para probar con otro nombre, entrá acá:" + esp + r"\S+)" + esp
                      + r"Seguimos mirando las publicaciones nuevas\.(?:" + esp + r"(?:Es el nombre que buscás como «([^»]*)»|Es la búsqueda que pediste)\.)?", plano.strip())
     if m:
-        return (f"Buscamos {'«' + m.group(3) + '»' if m.group(3) else 'el nombre que nos diste'} en los edictos {m.group(1)} y no apareció." + "\n\n"
+        return (f"Buscamos {'el nombre que guardaste como «' + m.group(3) + '»' if m.group(3) else 'el nombre que nos diste'} en los edictos {m.group(1)} y no apareció." + "\n\n"
                 "Puede figurar escrito de otra forma o con otro apellido, por ejemplo el de casada. Seguimos mirando las publicaciones nuevas." + "\n\n"
                 + m.group(2).replace("Para probar con otro nombre, entrá acá:", textos.EDICTOS_CORREO_PROBAR_OTRO_NOMBRE))
     # B909 (n.º 16): el bot cambió de forma (la ventana en la primera línea) y el correo sigue con la suya.
@@ -36,7 +36,7 @@ def _viejo(plano):
                      + r"Seguimos mirando las publicaciones nuevas\.(?:" + esp + r"(?:Es el nombre que buscás como «([^»]*)»|Es la búsqueda que pediste)\.)?", plano.strip())
     if m:
         ventana = "del " + m.group(1) if m.group(1).startswith("último") else "de los " + m.group(1)
-        return (f"Buscamos {'«' + m.group(3) + '»' if m.group(3) else 'el nombre que nos diste'} en los edictos {ventana} y no apareció." + "\n\n"
+        return (f"Buscamos {'el nombre que guardaste como «' + m.group(3) + '»' if m.group(3) else 'el nombre que nos diste'} en los edictos {ventana} y no apareció." + "\n\n"
                 "Puede figurar escrito de otra forma o con otro apellido, por ejemplo el de casada. Seguimos mirando las publicaciones nuevas." + "\n\n"
                 + m.group(2).replace("Para probar con otro nombre, entrá acá:", textos.EDICTOS_CORREO_PROBAR_OTRO_NOMBRE))
     m = re.fullmatch(r"Encontramos un edicto de un expediente que seguís\." + esp + r"Es el que llamaste «([^»]*)»\.", plano.strip())
@@ -46,7 +46,7 @@ def _viejo(plano):
     m = re.fullmatch(r"Apareció un edicto con un nombre que seguís\.\s+En los avisos aparece como «([^»]*)»\. Puede ser de otra persona "
                      r"que se llama igual: con el botón de abajo ves de qué juicio es y qué juzgado lo publicó\.", plano.strip())
     if m:
-        return f"Encontramos un edicto con el nombre «{m.group(1)}» que buscás."
+        return f"Encontramos un edicto con el nombre que guardaste como «{m.group(1)}»."
     return plano
 
 
@@ -82,6 +82,9 @@ def test_el_correo_dice_lo_mismo_que_con_las_regex():
         # B1124: un edicto nuevo de un nombre sin alias que mostrar dejó de salir con el texto del bot.
         if (aviso["suscripcion_id"] is None and aviso["motivo"] == edictos.NUEVO and not alias and not aviso["reenvios"]):
             antes = "Encontramos un edicto con el nombre que nos diste."
+        # Con varios edictos, la primera línea va en plural.
+        if edictos._varios(aviso):
+            antes = antes.replace("Encontramos un edicto con el nombre", "Encontramos edictos con el nombre")
         despues = edictos._cuerpo_corto(aviso, alias, solo, base)
         if despues is None:
             despues = edictos._plano_del_bot(texto, base).replace("🔎 ", "")
@@ -101,7 +104,7 @@ def test_el_correo_dice_lo_mismo_que_con_las_regex():
     ({"suscripcion_id": 7, "motivo": "nuevo", "publicaciones": ["p"], "dias_sin_leer": False, "huellas": ["a"]},
      "Mamá", False, textos.EDICTOS_CORREO_NUEVO_IUE.format(alias="Mamá")),
     ({"suscripcion_id": None, "motivo": "nuevo", "publicaciones": ["p"], "dias_sin_leer": True},
-     "Mamá", False, textos.EDICTOS_CORREO_NUEVO_NOMBRE.format(alias="Mamá")),
+     "Mamá", False, textos.EDICTOS_CORREO_ENCONTRADO_ALIAS.format(alias="Mamá")),
 ])
 def test_el_correo_lleva_la_constante_de_textos(aviso, alias, solo, esperado):
     texto = _texto_del_bot(aviso, alias, solo)

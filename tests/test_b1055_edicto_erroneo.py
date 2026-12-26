@@ -54,7 +54,7 @@ def test_el_aviso_guarda_la_huella_y_descartar_no_apaga_ni_vuelve_a_avisar(base,
     assert conn.execute("select huella from edictos_avisos_huellas where aviso_id = %s",
                         (aviso,)).fetchall() == [(edictos.huella_de(UNO),)]
 
-    # Marcarlo: queda la huella para ese nombre, y la vigilancia sigue.
+    # Marcarlo: queda la huella para ese nombre, y la búsqueda sigue.
     assert repo_web.descartar_edicto(conn, seg, aviso) == 1
     assert conn.execute("select huella from edictos_descartados where seguimiento_id = %s",
                         (seg,)).fetchall() == [(edictos.huella_de(UNO),)]

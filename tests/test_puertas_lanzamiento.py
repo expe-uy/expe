@@ -42,8 +42,7 @@ PAGINAS = {
                                           "tu nombre como figura en la cédula."),
                           boton_telegram="Empezar por Telegram"),
 }
-QUE_ES_UN_EDICTO = ("Un edicto es un aviso que publica el juzgado cuando no puede encontrar a una persona para notificarla. "
-                    "Si sale a tu nombre, te pueden dar por notificado aunque nunca lo hayas leído.")
+QUE_ES_UN_EDICTO = "Un edicto es un aviso que publica el juzgado cuando no puede encontrar a una persona para notificarla."
 SIN_TELEGRAM = "¿No tenés Telegram? Elegí correo."   # B653: se fue de las pantallas; el test lo sostiene
 SE_FUERON = (PREGUNTA, "expe te avisa cuando hay novedades", "Lo seguís una vez",
              "Si no tenés Telegram, instalalo", "Cuando a una persona no la encuentran", "Enterate cuando se mueva",
@@ -64,13 +63,11 @@ def test_con_los_dos_medios_la_pagina_dice_los_textos_exactos_y_los_que_se_fuero
     assert f"<h1>{d['titulo']}</h1>" in cuerpo and f"<title>{d['titulo']}" in html.replace("\n", "")
     assert f'<p class="entrada">{d["linea"]}</p>' in cuerpo
     assert f'href="https://t.me/ExpeUYbot?start={d["start"]}"' in cuerpo, "el start es el nombre de la puerta"
-    # B653 REHECHA: las dos opciones son DOS BOTONES (maqueta aprobada): «Por Telegram» (enlace, principal, con el avión) y «Por correo» (botón secundario, con el sobre que abre el formulario debajo)
-    # B1121 y B1125: en las dos puertas es una elección entre dos, sin nada elegido
-    for clase, panel, rotulo in (("medio-telegram medio-telegram-boton", "paso-telegram", "Por Telegram"),
-                                 ("medio-correo-boton", "formulario-correo", "Por correo")):
-        assert re.search(rf'<button type="button" class="boton secundario boton-accion {clase}" aria-controls="{panel}" aria-pressed="false">'
-                         rf'<span class="elegido-marca" aria-hidden="true">✓</span><svg [^>]*aria-hidden="true"[^>]*>.*?</svg>{rotulo}</button>', cuerpo, re.S)
-    assert f'<p class="ayuda">{d["ayuda"]}</p>' in cuerpo, "UNA sola línea de ayuda debajo de los dos botones"
+    # Dos botones: «Por Telegram» (enlace directo al bot, con el avión) y «Por correo» (botón secundario, con el sobre, que abre el formulario debajo)
+    assert re.search(r'<a class="boton boton-accion medio-telegram" href="[^"]+" rel="noreferrer noopener"><svg [^>]*aria-hidden="true"[^>]*>.*?</svg>Por Telegram</a>', cuerpo, re.S)
+    assert re.search(r'<button type="button" class="boton secundario boton-accion medio-correo-boton" aria-controls="formulario-correo" aria-expanded="false">'
+                     r'<svg [^>]*aria-hidden="true"[^>]*>.*?</svg>Por correo</button>', cuerpo, re.S)
+    assert d["ayuda"] not in cuerpo, "sin textos de ayuda entre los dos botones"
     assert "tarjeta" not in cuerpo, "las tarjetas de elección se fueron"
     assert SIN_TELEGRAM not in cuerpo, "«¿No tenés Telegram? Elegí correo.» se fue (B653)"
     for fuera in SE_FUERON:
@@ -83,14 +80,14 @@ def test_con_los_dos_medios_la_pagina_dice_los_textos_exactos_y_los_que_se_fuero
 
 
 @pytest.mark.parametrize("ruta", list(PAGINAS))
-def test_la_ayuda_va_en_una_linea_debajo_de_los_dos_botones(montar, monkeypatch, ruta):
+def test_los_dos_botones_van_pegados_y_sin_texto_de_ayuda_entre_ellos(montar, monkeypatch, ruta):
     d = PAGINAS[ruta]
     _llaves(monkeypatch, True, True)
     cliente, *_ = montar()
     cuerpo = _cuerpo(cliente.get(ruta).get_data(as_text=True))
     assert cuerpo.index(d["linea"]) < cuerpo.index("boton-accion medio-telegram") < cuerpo.index("medio-correo-boton")
-    assert cuerpo.index("medio-correo-boton") < cuerpo.index(f'<p class="ayuda">{d["ayuda"]}</p>') < cuerpo.index('id="formulario-correo"')
-    assert cuerpo.count('<p class="ayuda">') >= 1 and cuerpo.count(d["ayuda"]) == 1
+    assert cuerpo.index("medio-correo-boton") < cuerpo.index('id="formulario-correo"')
+    assert d["ayuda"] not in cuerpo
 
 
 @pytest.mark.parametrize("ruta", list(PAGINAS))
@@ -143,7 +140,7 @@ def test_un_formulario_que_vuelve_con_error_viene_abierto(montar, monkeypatch):
     r = cliente.post("/alta", data={"email": "sin-arroba", "iue": "1-12345/2025"})
     assert r.status_code == 400
     html = r.get_data(as_text=True)
-    assert 'aria-pressed="true"' in html and not re.search(r'<div id="formulario-correo" class="formulario-correo" hidden>', html), \
+    assert 'aria-expanded="true"' in html and not re.search(r'<div id="formulario-correo" class="formulario-correo" hidden>', html), \
         "con un error, la persona tiene que ver el formulario y el motivo"
 
 

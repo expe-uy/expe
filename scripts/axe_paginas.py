@@ -162,7 +162,7 @@ def _montar_cuenta(mp, vence_en_dias=10, expedientes=2):
     mp.setattr(mod_app.bot_repo, "estado_vigilado", lambda conn, uid, sid: {
         "activado_at": ahora - timedelta(days=40), "rastreo_hecho_at": ahora, "nombre_desde": None, "sin_leer": 0,
         "token": "edictoinventado" if sid == 1 else None, "hallado_at": ahora - timedelta(days=3)}, raising=False)
-    # Un nombre vigilado, con alias inventado.
+    # Un nombre buscado, con alias inventado.
     mp.setattr(mod_app.bot_repo, "nombres_vigilados",
                lambda conn, uid: [{"id": 1, "alias": "la tía", "solo_busqueda": False},
                                   {"id": 2, "alias": "el primo", "solo_busqueda": False}], raising=False)
@@ -264,7 +264,7 @@ def escenarios():
         ("lo último", "/v/tok/actual", expediente()),
         ("lista de resoluciones", "/v/tok/decretos", expediente()),
         ("un decreto", "/v/tok/decreto/123%2F2026", expediente()),
-        ("vigilar edictos", "/v/tok/buscar-nombre", lambda mp: _montar_vigilar(mp)),
+        ("buscar edictos", "/v/tok/buscar-nombre", lambda mp: _montar_vigilar(mp)),
         ("vigilar edictos, con dos nombres", "/v/tok/buscar-nombre", lambda mp: _montar_vigilar(
             mp, [{"id": 1, "alias": "Nombre 1"}, {"id": 2, "alias": "Nombre 2"}])),
         ("preguntas frecuentes con token", "/v/tok/faqs", expediente()),

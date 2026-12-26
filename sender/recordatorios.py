@@ -129,7 +129,8 @@ def _mandar(conn, fila, transportes, base_url, remitente, ahora):
     juzgado = juzgados.datos_aviso(_juzgado(conn, sede, ahora), textos, sede)
     mapa = juzgado["mapa"] if juzgado else None
     texto = textos.audiencia_recordatorio(antes, alias, aud, iue, juzgado, mapa, agendar, enlace, correo=True)
-    texto_telegram = textos.audiencia_recordatorio(antes, alias, aud, iue, juzgado)
+    texto_telegram = textos.con_asunto(textos.audiencia_recordatorio_asunto(antes, hora),
+                                       textos.audiencia_recordatorio(antes, alias, aud, iue, juzgado))
     botones = textos.botones_audiencia(mapa, agendar, enlace)
     salieron, blandas = [], 0
     for destino_id, tipo, valor, ultimo_msg_at in faltan:

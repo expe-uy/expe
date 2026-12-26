@@ -3677,7 +3677,7 @@ def test_apagar_la_vigilancia_de_una_cuenta_no_toca_los_contadores_de_LA_OTRA(ba
         assert vigilancias(cuentas[quien]["usuario"]) == (0, 0), quien
         # Y SUS DOS CONTADORES QUEDAN, que es la primera lectura de la propiedad.
         assert contadores(cuentas[quien]["usuario"]) == (1, 1), quien
-        # LO DEL OTRO, EXACTAMENTE IGUAL: contadores y vigilancia.
+        # LO DEL OTRO, EXACTAMENTE IGUAL: contadores y búsqueda.
         assert (contadores(cuentas[otro]["usuario"]),
                 vigilancias(cuentas[otro]["usuario"])) == antes_del_otro, (
             f"apagar en la cuenta {quien} tocó algo de la cuenta {otro}")
@@ -3796,7 +3796,7 @@ def test_el_SI_de_vigilar_un_nombre_de_punta_a_punta_y_el_nombre_repetido(base, 
 
     # --- el repetido, con OTRA CAJA: el unique no lo vería ------------------
     # CON UN NOMBRE YA VIGILADO, `vigilar` CONTESTA LA LISTA y el segundo nombre
-    # entra por el botón «Vigilar otro nombre», que es el argumento `OTRO`: es el
+    # entra por el botón «Buscar otro nombre», que es el argumento `OTRO`: es el
     # camino exacto que recorrió el responsable el 16/10.
     contestar("buscar OTRO", explicito=True)
     contestar(apellidos.upper())

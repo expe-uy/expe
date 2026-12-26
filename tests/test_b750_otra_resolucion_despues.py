@@ -47,7 +47,7 @@ def test_con_otra_resolucion_lo_dice_despues_de_la_primera_linea_y_abre_la_lista
     _mov(base, m["sus"], date(2099, 10, 20), "15", 2)
     _, texto, botones = _uno(base)
     # B1068: el aviso de otra resolución va justo después del bloque de la audiencia.
-    assert texto == f"Mañana tenés una audiencia por «mi juicio»\nExpediente Nº {IUE}\nMartes 3 de noviembre, 10:00 hs\n\n{UNA}"
+    assert texto == f"<b>Audiencia mañana a las 10:00</b>\n\nMañana tenés una audiencia por «mi juicio»\nNúmero de expediente: {IUE}\nMartes 3 de noviembre, 10:00 hs\n\n{UNA}"
     assert botones[-1][0]["url"].endswith("/decretos"), "la lista tiene la que citó y la nueva"
 
 
@@ -74,7 +74,7 @@ def test_por_correo_tambien_y_antes_del_enlace(base):
     m = _mundo(base, tipo="email", pedidos=("dia",))
     _mov(base, m["sus"], date(2099, 10, 20), "15", 2)
     cuerpo = _uno(base, "email").get_body(preferencelist=("plain",)).get_content()
-    assert cuerpo.startswith(f"Mañana tenés una audiencia por «mi juicio»\nExpediente Nº {IUE}\nMartes 3 de noviembre, 10:00 hs\n\n{UNA}\n\nAgendar: ")
+    assert cuerpo.startswith(f"Mañana tenés una audiencia por «mi juicio»\nNúmero de expediente: {IUE}\nMartes 3 de noviembre, 10:00 hs\n\n{UNA}\n\nAgendar: ")
     assert cuerpo.index("Atención") < cuerpo.index("Más información:")
     assert cuerpo.split("Más información: ", 1)[1].split()[0].endswith("/decretos")
 
@@ -84,7 +84,7 @@ def test_el_texto_no_lleva_el_numero_de_la_resolucion_y_la_iue_solo_en_su_renglo
     m = _mundo(base, pedidos=("dia",))
     _mov(base, m["sus"], date(2099, 10, 20), "15", 2)
     _, texto, _b = _uno(base)
-    assert texto.count(IUE) == 1 and f"Expediente Nº {IUE}" in texto
+    assert texto.count(IUE) == 1 and f"Número de expediente: {IUE}" in texto
     assert "15" not in texto.replace("15 minutos", "")
 
 

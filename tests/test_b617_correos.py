@@ -106,7 +106,7 @@ def test_el_correo_de_borrar_todo_sale_sin_cabeceras_de_baja_y_sin_la_baja_de_es
     msg = _correo(monkeypatch, textos.BORRAR)
     assert "List-Unsubscribe" not in msg
     cuerpo = _texto_del(msg)
-    assert "Para dejar de seguir este expediente" not in cuerpo and "Para confirmarlo:" in cuerpo
+    assert "Para dejar de seguir este expediente" not in cuerpo and "Sí, borrar mis datos:" in cuerpo
 
 
 def test_el_correo_de_edictos_ya_estabas_lleva_la_linea_de_la_cuenta_y_no_la_baja_de_este_expediente(monkeypatch):

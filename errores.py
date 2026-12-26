@@ -2,7 +2,7 @@
 
 Psycopg pone en el mensaje de una `UniqueViolation` un `DETAIL` **con los
 valores de la clave**. Si esa excepción se loguea entera, el journal del
-servidor queda con el nombre vigilado al lado del `usuario_id`: **la asociación
+servidor queda con el nombre buscado al lado del `usuario_id`: **la asociación
 que R8 existe para no guardar, escrita por un mensaje de error automático que
 nadie decidió.**
 

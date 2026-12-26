@@ -15,7 +15,7 @@ Se hablan sobre todo a través de la base: el worker anota, el sender lee lo ano
 | Sender | `sender/` | Toma lo anotado, arma el aviso y lo manda por el canal de cada persona. |
 | Bot | `bot/` + `telegram/` | `bot/` es el núcleo (qué se responde a cada mensaje); `telegram/` lo conecta con Telegram. |
 | Web | `web/` | La portada, el alta, la ficha de cada expediente, la página de cada resolución y la baja. |
-| Edictos | `archivo_edictos.py`, `tanda_edictos.py`, `consulta_edictos.py` | Baja la publicación diaria de edictos, la guarda y avisa a quien pidió que se vigile un nombre o un expediente. |
+| Edictos | `archivo_edictos.py`, `tanda_edictos.py`, `consulta_edictos.py` | Baja la publicación diaria de edictos, la guarda y avisa a quien pidió que se busque un nombre o un expediente. |
 | Otros | `inactividad/`, `resumen/`, `vigia.py`, `latido.py` | Aviso de expediente quieto, resumen diario para quien administra, alerta de servidor caído. |
 
 `despliegue/` tiene las unidades de systemd y los scripts para instalarlo en un servidor Linux.
@@ -56,7 +56,7 @@ Son las que más importan y están escritas en el código, con su motivo.
 - **R8, los edictos no se indexan por nombre.** `archivo_edictos.py` guarda las publicaciones tal como las publica el Poder Judicial;
   `partes_edictos.py` decide cuándo una coincidencia es una persona y no dos palabras cercanas; `topes.py`, `registro_busquedas.py`
   y `ataques.py` acotan cuánto se puede buscar. Nunca se guarda la asociación entre un nombre y una cuenta fuera de lo que la
-  persona misma pidió vigilar.
+  persona misma pidió buscar.
 - **R8, extensión: la consulta del edicto encontrado.** El edicto que aparece por nombre es de un expediente que la persona no
   sigue; la página puede preguntarle al Poder Judicial el juzgado y dónde más se publicó, y bajar el PDF, con los topes de
   `politicas.MAX_PREGUNTAS_EDICTO_HORA` y `MAX_PDF_EDICTO_DIA`. La dirección que se toca es del cliente y no es confiable: todo se

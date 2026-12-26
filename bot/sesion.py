@@ -56,7 +56,7 @@ EDICTOS_NOMBRES = "EDICTOS_NOMBRES"
 EDICTOS_ALIAS = "EDICTOS_ALIAS"
 EDICTOS_CONFIRMAR = "EDICTOS_CONFIRMAR"
 EDICTOS_APAGAR = "EDICTOS_APAGAR"
-# La lista de nombres vigilados y la ficha de uno.
+# La lista de nombres buscados y la ficha de uno.
 # La lista no lleva `eligiendo_id`, igual que `EXPEDIENTES_MENU`: cada botón
 # trae su propia fila, porque son varios y un botón es un mensaje congelado en
 # el tiempo. La ficha sí, que es lo que deja que sus botones no tengan
@@ -208,7 +208,7 @@ _PARA_VOLVER = {
     EDICTOS_APAGAR: ("apagar el seguimiento de edictos", "buscar"),
     # El cambio de alias vuelve a `/vigilar`, igual que el resto de la ficha
     # es desde donde se llega a este paso.
-    NOMBRE_ALIAS: ("cambiar el nombre corto de un nombre que vigilás", "buscar"),
+    NOMBRE_ALIAS: ("cambiar el nombre corto de un nombre que buscás", "buscar"),
     EDICTOS_SOBRE_BUSQUEDA: ("activar el seguimiento de edictos", "buscar"),
     EDICTOS_CUAL: ("hacer algo con los edictos", "edictos"),
 }
@@ -640,7 +640,7 @@ def _que_borra(activas, nombres=(), con_correo=True):
 
 
 def _nombres_completos(conn, repo, usuario_id):
-    """Los nombres que vigila la cuenta, CON el nombre, para las pantallas que
+    """Los nombres que busca la cuenta, CON el nombre, para las pantallas que
     la persona abrió a propósito y tienen que decir qué se pierde.
 
     Dos pasos y no una sola consulta: `nombres_vigilados` no devuelve el nombre
@@ -956,7 +956,7 @@ def bloque_ultimos_donde_esta(movs, visto_at, linea_caido="", desaparecido=(Fals
     lineas = []
     if desaparecido[0]:
         # Dejó de aparecer: «Consultado hoy» y «está en» afirmarían una consulta que no lo trajo. Va lo que pasó y lo último registrado.
-        return marcado.unir("\n", [marcado.negrita(textos.desaparecido_desde(desaparecido[1])), textos.DESAPARECIDO_QUE_HACER,
+        return marcado.unir("\n", [marcado.negrita(textos.desaparecido_desde(desaparecido[1])), textos.DESAPARECIDO_QUE_HACER_BOT,
                                     textos.DESAPARECIDO_LO_ULTIMO])
     if visto_at is not None:
         lineas.append(marcado.cursiva(textos.visto(visto_at, ultimos=True)))
@@ -1189,7 +1189,7 @@ def _atender_ayuda(p):
 def ayuda():
     """El texto de la ayuda: qué es expe en una línea, la pregunta de los botones y la lista de comandos (la misma del
     menú de Telegram: quien no encuentra el menú la ve acá, B1131), con la línea del banco de pruebas si este es el banco."""
-    return con_entorno(f"{textos.BOT_AYUDA_QUE_ES}\n\n{textos.BOT_AYUDA}\n\n{textos.BOT_COMANDOS}")
+    return con_entorno(f"{textos.BOT_AYUDA_QUE_ES}\n\n{textos.BOT_AYUDA}\n\n{textos.BOT_AYUDA_COMANDOS}")
 
 
 def con_entorno(texto):
@@ -1613,9 +1613,8 @@ def _ficha_que_paso(conn, repo, expediente_id):
     """Qué fue el último día y dónde está, para la ficha. Lista de renglones, vacía sin movimientos.
 
     De la BASE, como el alta (`bloque_donde_esta`): abrir la ficha no le pide nada al Poder Judicial. La línea de
-    dónde está es la misma del alta; debajo, qué es cada oficina que nombra, con la misma selección del aviso
-    (`dias.explicaciones_del_aviso`: sin las que hablan de un plazo, que quedan en la página). Si el último día
-    trajo una resolución, va primero: es lo que la persona quiere saber de ese día.
+    dónde está es la misma del alta, sin explicar qué es cada oficina: eso se lee al entrar al expediente. Si el
+    último día trajo una resolución, va primero: es lo que la persona quiere saber de ese día.
     """
     movs = repo.dias_con_actividad(conn, expediente_id, politicas.DIAS_ULTIMOS)
     if not movs:
@@ -1632,13 +1631,6 @@ def _ficha_que_paso(conn, repo, expediente_id):
     linea = linea_donde_esta(movs, repo.visto_at(conn, expediente_id))
     if linea is not None:
         renglones.append(linea)
-        # Las oficinas que nombra esa línea, elegidas como ella: dónde está, y si no hay un lugar, el recorrido.
-        donde = dias.donde_esta(movs)
-        paso = None if donde else dias.paso_por(movs)
-        nombrados = [donde[0]] if donde else (paso[0] if paso else [])
-        renglones += [marcado.armar(textos.OFICINA_EXPLICADA, oficina=marcado.negrita(nombre),
-                                    explicacion=dias.en_minuscula(explicacion))
-                      for nombre, explicacion in dias.explicaciones_del_aviso(nombrados)]
     return renglones
 
 
@@ -2250,7 +2242,7 @@ def _atender_edictos_expediente(p):
 
 
 def _lista_nombres(p):
-    """Los nombres que vigila, con el alias de cada uno.
+    """Los nombres que busca, con el alias de cada uno.
 
     **El mismo patrón que `/expedientes`**: lista, tocar uno, ficha con
     sus acciones. Y el renglón lleva **solo el alias**: el único otro dato sería
@@ -2325,7 +2317,7 @@ def alias_valido(conn, repo, usuario_id, texto, excluir=None):
 
 
 def _ficha_nombre(p, seg):
-    """La pantalla de UN nombre vigilado: su alias, el nombre y sus acciones.
+    """La pantalla de UN nombre buscado: su alias, el nombre y sus acciones.
 
     **El nombre se muestra, y eso no toca R1**: es una pantalla que la persona
     abrió a propósito, igual que la confirmación de `/borrar_nombre`, y es donde
@@ -2335,7 +2327,7 @@ def _ficha_nombre(p, seg):
     **Vuelve acá después de cada acción, no a la lista**: quien entró a
     este nombre sigue en este nombre.
 
-    **Una búsqueda suelta no es un nombre que vigilamos**, y decir «miramos cada
+    **Una búsqueda suelta no es un nombre que buscamos**, y decir «miramos cada
     publicación nueva» de ella sería falso. Ocupa un lugar del tope igual
     —es una fila— y por eso tiene su ficha, pero con el ofrecimiento de siempre:
     prenderla, usar otro nombre o borrarla.
@@ -2361,7 +2353,7 @@ def _ficha_nombre(p, seg):
 
 
 def _atender_ver_nombre(p):
-    """El botón de la lista que abre la ficha de un nombre vigilado."""
+    """El botón de la lista que abre la ficha de un nombre buscado."""
     if not politicas.EDICTOS_ACTIVO:
         return textos.BOT_NO_ENTENDI
     seg_id = p.cmd.argumento
@@ -2375,12 +2367,12 @@ def _atender_ver_nombre(p):
 
 
 def _atender_vigilar(p):
-    """/vigilar: la lista de nombres vigilados, o el alta del primero.
+    """/vigilar: la lista de nombres buscados, o el alta del primero.
 
     **La pantalla de entrada es la lista**: con
     dos nombres posibles, un menú que habla de «este nombre» no dice de cuál. Con
     ninguno hace lo de siempre, que es pedirlo. Y con uno también es la lista:
-    es donde está «Vigilar otro nombre», y sin ella no habría cómo agregar el
+    es donde está «Buscar otro nombre», y sin ella no habría cómo agregar el
     segundo (el tope es de dos a la vez, no de uno).
 
     **Las acciones traen la fila** (`cambiar:7`, `APAGAR:7`): un botón es un
@@ -2430,7 +2422,7 @@ def _atender_vigilar(p):
                          {"modo": "cambiar", "seguir": bool(seg["solo_busqueda"]),
                           "seg": seg["id"]})
         return textos.EDICTOS_PREGUNTA_APELLIDOS
-    # «Vigilar otro nombre» de la lista, y el tope de nombres por cuenta.
+    # «Buscar otro nombre» de la lista, y el tope de nombres por cuenta.
     if accion == "OTRO":
         tope = _tope_nombres(conn, repo, usuario_id)
         if tope:
@@ -2457,7 +2449,7 @@ def _atender_vigilar(p):
 def edictos_con_nombre(conn, repo, usuario_id, apellidos, nombres):
     """El nombre que llegó por un código de la web: sigue la máquina de `/edictos`, sin pedir de nuevo lo ya escrito.
 
-    Pasa por los mismos frenos que el camino escrito (el interruptor, el tope de nombres y el nombre ya vigilado), y el «Sí» de la
+    Pasa por los mismos frenos que el camino escrito (el interruptor, el tope de nombres y el nombre ya buscado), y el «Sí» de la
     confirmación es el de siempre, así que la búsqueda y el seguimiento cuentan en todos los topes de R8 (`activar_edictos`) igual
     que si la persona hubiera escrito el nombre. Lo único que se salta es repetir las dos preguntas del nombre.
     """
@@ -2496,7 +2488,7 @@ def _seguimiento_en_curso(conn, repo, usuario_id, estado):
 
 
 def _seguimiento_de_datos(conn, repo, usuario_id, datos):
-    """El nombre vigilado que señalan los datos de la conversación (`seg`), o el único que haya."""
+    """El nombre buscado que señalan los datos de la conversación (`seg`), o el único que haya."""
     seg_id = datos.get("seg")
     if seg_id is not None:
         return repo.nombre_vigilado(conn, usuario_id, seg_id)
@@ -2504,7 +2496,7 @@ def _seguimiento_de_datos(conn, repo, usuario_id, datos):
 
 
 def _tope_nombres(conn, repo, usuario_id):
-    """El texto del tope de nombres vigilados, o None si todavía queda lugar.
+    """El texto del tope de nombres buscados, o None si todavía queda lugar.
 
     **NO LLEVA `_nota_prueba`**: esa nota dice que en el banco el límite no
     corre, y este SÍ corre ahí. Es un tope de producto y no uno de los tres de R8 que el banco apaga; probar
@@ -2526,9 +2518,9 @@ def _edictos_escrito(p, paso):
     # y se vuelve a pedir; cortar la pregunta antes dejaría a la persona sin saber
     # por qué ese alias no servía.
     if paso == NOMBRE_ALIAS:
-        # Cambiar el alias de un nombre que ya se vigila: un paso
+        # Cambiar el alias de un nombre que ya se busca: un paso
         # solo, porque la fila ya está elegida —se entró por su ficha— y lo
-        # único que falta es el alias nuevo. **No toca el nombre vigilado ni la
+        # único que falta es el alias nuevo. **No toca el nombre buscado ni la
         # búsqueda**, así que no pasa por los límites de R8: lo que esos límites
         # frenan es rotar nombres BUSCADOS, y acá no cambia qué se busca.
         seg = _seguimiento_en_curso(p.conn, p.repo, p.usuario_id, p.estado)
@@ -2572,7 +2564,7 @@ def _edictos_escrito(p, paso):
         _edictos_guardar(p, EDICTOS_NOMBRES, datos)
         return textos.EDICTOS_PREGUNTA_NOMBRES
     datos["nombres"] = texto
-    # Ya vigilado se contesta acá, antes de pedir el alias: «nadie tiene que elegir un nombre corto para
+    # Ya buscado se contesta acá, antes de pedir el alias: «nadie tiene que elegir un nombre corto para
     # algo que ya tiene». Compara NORMALIZADO, así que agarra el mismo nombre
     # escrito con otra tilde o en minúscula, que el unique dejaría pasar.
     # Y el unique sigue siendo la red: entre esta pregunta y el `insert` hay
@@ -2589,7 +2581,7 @@ def _edictos_escrito(p, paso):
         datos["busqueda"] = estado_busqueda(seg) if seg else None
     if datos.get("modo") == "activar":
         # El alias se pide antes de la confirmación, y no después del «sí»: así
-        # el «sí» confirma todo junto y no queda un nombre vigilado sin alias,
+        # el «sí» confirma todo junto y no queda un nombre buscado sin alias,
         # que es con lo que el aviso lo va a nombrar.
         _edictos_guardar(p, EDICTOS_ALIAS, datos)
         return textos.EDICTOS_PREGUNTA_ALIAS
@@ -2698,11 +2690,11 @@ def _edictos_confirmado(p):
 ACTIVADO, ACTIVADO_SOLO_NUEVAS = "activado", "solo_nuevas"
 ACTIVADO_SIN_ARCHIVO, ACTIVADO_DEMORADO = "sin_archivo", "demorado"
 # El quinto, y es el de la red: el unique rechazó el nombre porque la
-# cuenta ya lo vigila. Entra acá y no en un `except` de cada canal para que la
+# cuenta ya lo busca. Entra acá y no en un `except` de cada canal para que la
 # decisión siga viviendo una sola vez: el bot y la página del enlace
 # dicen lo mismo sin repetir la lógica.
 ACTIVADO_YA_VIGILADO = "ya_vigilado"
-# Dejó de vigilar un nombre y ya usó los cambios de la ventana.
+# Dejó de buscar un nombre y ya usó los cambios de la ventana.
 ACTIVADO_TOPE_CAMBIOS = "tope_cambios"
 _TEXTO_ACTIVADO = {
     ACTIVADO: textos.EDICTOS_ACTIVADO,
@@ -2859,7 +2851,7 @@ def _edictos_apagado(p):
 
     La fila sale del estado: la confirmación la guardó con su
     `eligiendo_id`, así que el «sí» actúa sobre el nombre que la pantalla
-    nombró. Sin eso, con dos vigilados borraría el que el estado tuviera.
+    nombró. Sin eso, con dos buscados borraría el que el estado tuviera.
     """
     seg = _seguimiento_en_curso(p.conn, p.repo, p.usuario_id, p.estado)
     p.repo.guardar_estado(p.conn, p.usuario_id)
