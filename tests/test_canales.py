@@ -1,4 +1,4 @@
-"""B706 (bandeja 17/11/2026 11:30): la paridad entre canales es un test, no una auditoría (`canales.py`)."""
+"""La paridad entre canales es un test, no una auditoría (`canales.py`)."""
 import canales
 from bot import sesion
 from web import app as mod_app

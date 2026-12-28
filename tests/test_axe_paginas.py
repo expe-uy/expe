@@ -1,12 +1,5 @@
-"""axe-core sobre la página del resultado de edictos (B430, 24/10/2026).
-
-HERRAMIENTA DE TALLER: necesita `playwright` y Chromium, que viven solo en la Mac
-(`requirements-dev.txt`). SIN ELLOS EL TEST SE SALTA CON SU MOTIVO, y el motivo dice
-qué falta (sin saltarlo en silencio, 14.1). Lo que se afirma es lo que el responsable
-pidió: cero `critical` y `serious` en las tres páginas de edictos.
-
-LO QUE ESTO NO AFIRMA: que la página sea accesible. Axe ve una parte de los problemas
-(`scripts/axe_paginas.py` dice cuáles no ve).
+"""axe-core sobre las páginas de edictos: cero `critical` y `serious`. Necesita playwright y Chromium; sin ellos se salta con su
+motivo. No prueba que la página sea accesible.
 """
 
 import pytest
@@ -71,7 +64,7 @@ def _hallazgos(por_pagina):
 
 
 def test_resultado_de_edictos_sin_violaciones_wcag_a_ni_aa_a_320_y_a_1280():
-    """B570 (28/10/2026): cero violaciones de CUALQUIER impacto, de las reglas WCAG 2.0, 2.1 y 2.2 de nivel A y AA que axe sabe mirar.
+    """Cero violaciones de CUALQUIER impacto, de las reglas WCAG 2.0, 2.1 y 2.2 de nivel A y AA que axe sabe mirar.
     LO QUE NO AFIRMA: que la página cumpla WCAG; axe no ve el orden del foco real ni si un texto describe bien."""
     axe_paginas, lista = _resultado_de_edictos()
     por_pagina, sin_auditar = axe_paginas.revisar(lista, None, anchos=(320, 1280),
@@ -81,7 +74,7 @@ def test_resultado_de_edictos_sin_violaciones_wcag_a_ni_aa_a_320_y_a_1280():
 
 
 def test_resultado_de_edictos_con_el_texto_al_200_por_ciento_no_se_sale_del_ancho():
-    """B570: WCAG 1.4.4 (texto al 200 %) y 1.4.10 (reflujo a 320 px). Cubre las dos combinaciones: 1280 px y 320 px, con el texto al doble."""
+    """WCAG 1.4.4 (texto al 200 %) y 1.4.10 (reflujo a 320 px). Cubre las dos combinaciones: 1280 px y 320 px, con el texto al doble."""
     axe_paginas, lista = _resultado_de_edictos()
     por_pagina, sin_auditar = axe_paginas.revisar(lista, None, anchos=(320, 1280), temas=("light",),
                                                   etiquetas=axe_paginas.ETIQUETAS_WCAG_A_AA, texto_al_200=True)
@@ -90,7 +83,7 @@ def test_resultado_de_edictos_con_el_texto_al_200_por_ciento_no_se_sale_del_anch
 
 
 def test_los_estados_despues_de_apretar_no_tienen_violaciones():
-    """B1168: la página del edicto plegada, abierta y con el Poder Judicial en error, y «Explicar esta resolución» con resumen,
+    """La página del edicto plegada, abierta y con el Poder Judicial en error, y «Explicar esta resolución» con resumen,
     sin resumen y cargando, a 1280 y 375 px en los dos temas. Cero violaciones de cualquier impacto."""
     from scripts import axe_paginas
     lista = axe_paginas.estados()

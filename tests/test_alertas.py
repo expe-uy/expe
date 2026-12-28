@@ -1,10 +1,9 @@
 """
-El canal de avisos a quien opera (B273, 25/09/2026).
+El canal de avisos a quien opera.
 
 El envío vivía dentro de `vigia.py` y ahora lo usa también la tanda de edictos.
 Lo que se verifica acá es lo que hace cuando NO puede avisar, que es la parte
-que se ve igual que no tener nada que decir (14.1, y el caso de `avisar.py` en
-B264: ocho días sin mandar nada y nada podía notarlo).
+que se ve igual que no tener nada que decir.
 """
 
 import pytest
@@ -15,7 +14,7 @@ import alertas
 class ApiFalsa:
     """Imita `telegram.api.API.enviar`: anota a quién y qué.
 
-    Y DEVUELVE LO QUE DEVUELVE EL REAL (B340): la respuesta de Telegram del
+    Y DEVUELVE LO QUE DEVUELVE EL REAL: la respuesta de Telegram del
     último trozo, con su `message_id`. Antes devolvía None, así que el test no
     podía ver un id que el código descartaba (14.3: mirar la firma en vez de
     suponerla).
@@ -36,7 +35,7 @@ ENTORNO = {"ALERTAS_TELEGRAM_TOKEN": "123456:<token>", "ALERTAS_CHAT_ID": "77"}
 
 
 def test_avisa_al_chat_de_alertas_Y_DEVUELVE_EL_ID(caplog):
-    """EL ID ES LA ÚNICA AFIRMACIÓN POSITIVA de que el aviso salió (B340): lo
+    """EL ID ES LA ÚNICA AFIRMACIÓN POSITIVA de que el aviso salió: lo
     demás es la ausencia del error, que no se puede cotejar contra el chat."""
     api = ApiFalsa(mid=4321)
     with caplog.at_level("INFO"):

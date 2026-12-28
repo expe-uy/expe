@@ -1,7 +1,7 @@
-"""B748: la fecha de una audiencia va con el día de la semana y el año, en todo lo que la persona lee.
+"""La fecha de una audiencia va con el día de la semana y el año, en todo lo que la persona lee.
 
 «el 2 de diciembre» solo no dice qué día cae ni de qué año es, y es el día en que la persona tiene que estar en un lugar
-(B902, situaciones 1 y 2). Las esperas van escritas letra por letra y no armadas con `fechas.larga`: un test que arma lo
+. Las esperas van escritas letra por letra y no armadas con `fechas.larga`: un test que arma lo
 esperado con la misma función que verifica no puede fallar (14.3).
 """
 
@@ -56,7 +56,7 @@ def test_la_prorroga_dice_la_fecha_nueva_entera():
 
 
 def test_el_aviso_dice_el_dia_de_la_semana_por_los_dos_canales():
-    """B1068: la forma del responsable lleva el día de la semana y el día del mes, sin el año («Martes 3 de noviembre, 10:00 hs»)."""
+    """La forma del responsable lleva el día de la semana y el día del mes, sin el año («Martes 3 de noviembre, 10:00 hs»)."""
     aud = {"fecha": MARTES, "hora": time(10, 0), "decreto_fecha": DECRETO}
     for correo in (False, True):
         t = textos.audiencia_recordatorio("dia", "mi juicio", aud, correo=correo)

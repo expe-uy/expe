@@ -1,5 +1,5 @@
 """Los tipos que todavía no clasificamos: una sola tabla, y sin nivel avisan
-en los tres (14/09/2026).
+en los tres.
 
 Explicar no es clasificar. Un tipo con explicación y sin nivel sigue avisando
 en los tres niveles hasta que conteste el abogado (sección 5). La explicación
@@ -15,7 +15,7 @@ from scripts import movimientos
 from scripts.movimientos import MOVIMIENTOS, SIN_NIVEL, clasificar
 from worker import reglas
 
-# LA LISTA SALE DE LA TABLA Y NO DE ACÁ (16/09/2026). Estaba escrita a mano con
+# LA LISTA SALE DE LA TABLA Y NO DE ACÁ. Estaba escrita a mano con
 # los 16 de la muestra y los 2 de edictos, y al clasificar tres el test los
 # seguía exigiendo sin clasificar: una lista hecha a mano no tiene verificación,
 # y esta vivía adentro del instrumento (14.5). Derivada, clasificar un tipo lo
@@ -29,14 +29,13 @@ CLASIFICADOS_CON_FUENTE = {
     # Manual para Actuarios del SECAP: es una ubicación de guarda en la sede, y
     # no hay nada que la persona pueda hacer con eso. El único que bajó.
     "Casillero Letra": movimientos.NULA,
-    # Ejecuta fuera del juzgado un embargo, un desalojo o una intimación. B634 (el responsable, 02/11/2026): bajó de ALTA a MEDIA.
+    # Ejecuta fuera del juzgado un embargo, un desalojo o una intimación. Bajó de ALTA a MEDIA.
     "Alguacil": movimientos.MEDIA,
-    # Un cedulón sin entregar es una comunicación esperando. B634: bajó de ALTA a MEDIA.
+    # Un cedulón sin entregar es una comunicación esperando. Bajó de ALTA a MEDIA.
     "Casillero Cedulón para Retirar": movimientos.MEDIA,
 }
-# Ni lectura tentativa: se le inventaría un significado. En Confianza estaba
-# acá y salió el 14/09/2026, con el Manual para Actuarios y el CGP art. 107.
-# Casillero Tributos Impagos salió el 28/11/2026 (B957), con la Tabla Única de Giros y el texto aprobado.
+# Ni lectura tentativa: se le inventaría un significado. En Confianza estaba acá y salió, con el Manual para
+# Actuarios y el CGP art. 107. Casillero Tributos Impagos salió, con la Tabla Única de Giros y el texto aprobado.
 SIN_EXPLICACION = set()
 
 
@@ -94,7 +93,7 @@ def test_sin_nivel_asignado_avisa_en_los_tres(monkeypatch):
 def test_explicar_no_es_clasificar(tipo):
     ficha = clasificar(tipo)
     assert ficha["conocido"] is False
-    # B523 (mejora 2): el título dice por dónde pasó, no «Novedad».
+    # El título dice por dónde pasó, no «Novedad».
     assert ficha["titulo"] == f"Pasó por «{tipo}»"
     for nivel in ("MAS", "CLAVE", "MENOS"):
         assert reglas.avisa(tipo, nivel), (tipo, nivel)
@@ -117,8 +116,8 @@ def test_la_deduccion_va_marcada_como_probable():
 
 
 def test_la_marca_de_pais_decide_si_es_respaldo_uruguayo():
-    """Cedulón está marcado "Ur." en el diccionario de la RAE. Alguacil no lo
-    estaba, y el 14/09/2026 la RAE se reemplazó por una fuente uruguaya."""
+    """Cedulón está marcado "Ur." en el diccionario de la RAE. Alguacil no lo estaba, y la RAE se reemplazó por una
+    fuente uruguaya."""
     cedulon = MOVIMIENTOS["casillero cedulon para retirar"]["procedencia"]
     alguacil = MOVIMIENTOS["alguacil"]["procedencia"]
     assert movimientos.DPEJ_UR in cedulon
@@ -140,14 +139,11 @@ def test_lo_que_tiene_fuente_uruguaya_la_nombra():
 
 
 def test_alguacil_dice_lo_que_hace_con_la_fuente_del_concurso():
-    """Si el alguacil actúa, alguien va a ir a un domicilio (14/09/2026).
+    """Si el alguacil actúa, alguien va a ir a un domicilio.
 
-    LA POLICÍA SALIÓ DE LA LISTA el 01/10/2026 (decisión del responsable): la
-    frase está en el material del concurso y es cierta, pero **alarma y no le
-    da a la persona nada que hacer**. Lo que la reemplaza en el texto es la
-    salvedad de que no sabemos cuál de las tres cosas pasó, que es lo que la
-    regla de redacción del diccionario pide.
-    """
+    LA POLICÍA SALIÓ DE LA LISTA: la frase está en el material del concurso y es cierta, pero **alarma y no le da a
+    la persona nada que hacer**. Lo que la reemplaza en el texto es la salvedad de que no sabemos cuál de las tres
+    cosas pasó, que es lo que la regla de redacción del diccionario pide."""
     ficha = MOVIMIENTOS["alguacil"]
     assert movimientos.CONCURSO_ALGUACIL in ficha["procedencia"]
     for palabra in ("juez", "domicilio"):
@@ -160,7 +156,7 @@ def test_el_cedulon_no_se_presenta_como_notificacion_personal_siempre():
     noticia" (concurso de Alguacil, p. 13)."""
     detalle = MOVIMIENTOS["casillero cedulon para retirar"]["detalle"]
     assert "con el que se notifica a alguien" not in detalle
-    # El texto aprobado el 19/09/2026 (B139) no dice para quién es.
+    # El texto aprobado no dice para quién es.
     assert "El sistema no dice para quién es" in detalle
 
 
@@ -173,30 +169,18 @@ def test_ningun_texto_dice_notificar_ni_trae_un_plazo_ni_una_oracion_larga():
             assert len(oracion.split()) <= 30, (clave, oracion)
 
 
-# LAS FÓRMULAS QUE NO EXPLICAN NADA (20/09/2026, B93). La lista es de lo que se
-# prohíbe y no de lo que pasa, que es la forma más débil (14.3), y acá se puede:
-# medido sobre la tabla entera, las seis formas dan UNA sola coincidencia, así
-# que no hay ruido que desactive la regla. "Trámite interno" ya se había sacado
-# de todos los textos el 14/09/2026 por el mismo motivo.
+# LAS FÓRMULAS QUE NO EXPLICAN NADA (20/09/2026, B93). La lista es de lo que se prohíbe y no de lo que pasa, que
+# es la forma más débil (14.3), y acá se puede: medido sobre la tabla entera, las seis formas dan UNA sola
+# coincidencia, así que no hay ruido que desactive la regla. "Trámite interno" ya se había sacado de todos los
+# textos por el mismo motivo.
 FORMULAS_VACIAS = ("movimiento administrativo", "trámite interno", "tramite interno",
                    "trámite administrativo", "paso administrativo", "movimiento interno")
 
 
 def test_ninguna_explicacion_de_senal_alta_es_una_formula_vacia():
-    """Explicar que no sabemos no es explicar (sección 7), y en un tipo de señal
-    alta cuesta el doble: `dias._armar_dia` le da línea propia CON detalle en el
-    correo, así que una fórmula vacía ocupa dos renglones del aviso para decir
-    menos que el título que tiene encima.
-
-    EL CASO: `casillero solicitudes etec` decía "Movimiento administrativo
-    asociado al equipo técnico", y cae el mismo día que `etec`, así que el aviso
-    traía esa nada justo arriba de la explicación de verdad.
-
-    LO QUE ESTE TEST NO CUBRE: que la explicación sea correcta, ni que diga algo
-    que la anterior no dijera. Solo agarra las fórmulas de relleno ya vistas.
-    """
+    """Las explicaciones de señal alta no son fórmulas de relleno (solo las ya vistas)."""
     for clave, ficha in MOVIMIENTOS.items():
-        # B634: la línea propia con detalle ya no sale del nivel sino de `destacar`; este test mira a los que la llevan.
+        # La línea propia con detalle ya no sale del nivel sino de `destacar`; este test mira a los que la llevan.
         if ficha["nivel"] is not dias.ALTA and not ficha.get("destacar"):
             continue
         detalle = (ficha.get("detalle") or "").lower()

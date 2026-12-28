@@ -1,10 +1,5 @@
-"""B564 (28/10/2026): el diagnóstico del servidor compara el sitio de nginx instalado con el del repo y cuenta `X-Real-IP`.
-
-Detrás de nginx `REMOTE_ADDR` es siempre 127.0.0.1 y la app toma `X-Real-IP`: si el instalado no la pisa, cualquiera
-la manda inventada y se saltea el tope por IP. Se corre el bloque real del script con un `git` falso que devuelve
-`despliegue/nginx/expe.conf`, contra un instalado con la línea (IGUAL) y otro sin ella (DISTINTO).
-LO QUE NO CUBRE: el servidor real; eso lo corre el responsable en el cuarto despliegue. Certbot agrega líneas de TLS al instalado;
-por eso se comparan solo las `proxy_set_header`.
+"""El diagnóstico compara el nginx instalado con el del repo y cuenta `X-Real-IP`, sin la cual se saltea el tope por IP. Solo las
+`proxy_set_header`, porque certbot agrega líneas.
 """
 import os
 import pathlib

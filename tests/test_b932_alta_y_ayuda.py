@@ -1,14 +1,5 @@
-"""B932 (auditoría de Telegram con una usuaria externa, bandeja 26/11/2026 14:00): el alta y la ayuda del bot, sin trabas.
-
-1. `/start`: «Ingresá» y no «Pasanos» (la regla del tono, 24/11/2026 20:55), y «edicto» no queda sin explicar.
-2. La pantalla del número hacía dos preguntas («¿Es este tu expediente?» y «¿Es el que estás buscando?»): queda una sola,
-   al final. «Último movimiento» va en su párrafo, no pegado a la carátula, y se dice qué hace «No estoy seguro».
-3. La pregunta del nombre no asusta con «el celular bloqueado»: dice para qué sirve y pide escribirlo.
-4. Después del nombre, qué sigue.
-5. «?» dice qué es expe antes de los botones, y «Borrar todo» sale de los botones (sigue en /borrar_todo).
-
-Los textos van escritos enteros y no leídos de `textos` (14.3): comparar contra la constante que se verifica no puede
-fallar. Los números son de ejemplo (R5).
+"""Alta y ayuda del bot: «Ingresá», una sola pregunta del número, último movimiento en su párrafo, el nombre pide escribirlo y «?»
+explica qué es expe. Textos enteros; números de ejemplo (R5).
 """
 import marcado
 import politicas
@@ -56,24 +47,19 @@ def test_la_web_deja_la_caratula_y_la_fecha_en_el_mismo_bloque():
         "Nombre del juicio (la carátula): «INVENTADA, ANA C/ OTRO, LUIS»\n\nÚltimo movimiento: 03/09/2026")
 
 
-def test_se_dice_que_hace_no_estoy_seguro_y_es_lo_que_hace():
+def test_no_estoy_seguro_no_sigue_y_no_manda_a_otro_sitio():
     r = marcado.sin_marcas(_hallazgo())
-    assert ("Si tocás «No estoy seguro», no lo seguimos y te decimos dónde comprobarlo en el sistema del Poder "
-            "Judicial.") in r
-    # Y lo cumple: no da de alta y manda al Poder Judicial.
+    assert "Si tocás" not in r and "en el sistema del Poder Judicial" not in r
     repo = RepoFalso(iue_pendiente=IUE_PRUEBA, eligiendo=sesion.RECONOCE)
     no = marcado.sin_marcas(responder(repo, "NO", explicito=True, enlace_pj=comandos.enlace_pj))
     assert not [h for h in repo.hecho if h[0] == "alta"]
-    assert "Poder Judicial" in no
+    assert no == textos.BOT_NO_RECONOCE
 
 
 def test_la_pregunta_del_nombre_dice_para_que_sirve_sin_asustar_y_pide_escribirlo():
     repo = RepoFalso(iue_pendiente=IUE_PRUEBA, eligiendo=sesion.RECONOCE)
     r = marcado.sin_marcas(responder(repo, "sí"))
-    assert r.endswith(
-        "¿Con qué nombre querés verlo en los avisos? Elegí uno que no diga de qué es el juicio: así, si alguien ve "
-        "tus notificaciones, no se entera de qué se trata.\n\nEscribí el nombre acá abajo. Si preferís no elegir, "
-        "aparecerá como «expediente 1».")
+    assert r.endswith("¿Con qué nombre querés verlo en los avisos? Elegí uno que no diga de qué es el juicio.\n\nSi no elegís, aparece como «expediente 1».")
     assert "bloqueado" not in r
 
 
@@ -90,9 +76,9 @@ def test_despues_del_nombre_dice_que_sigue():
 
 
 def test_la_ayuda_dice_que_es_expe_antes_de_los_botones():
-    # Debajo de la pregunta va la lista de comandos (B1131).
+    # Debajo de la pregunta va la lista de comandos.
     assert marcado.sin_marcas(responder(RepoFalso(), "?")) == (
         f"Hola, somos expe. {textos.LINEA_EXPE}"
         f"\n\n¿Qué querés hacer?\n\n{textos.BOT_AYUDA_COMANDOS}")
-    # Borrar todo sigue a mano, en el menú de Telegram.
-    assert "/borrar_todo - " in textos.BOT_COMANDOS
+    # Borrar todo sigue a mano: no está en el menú y la ayuda lo nombra.
+    assert "/borrar_todo" not in textos.BOT_COMANDOS and "/borrar_todo" in textos.BOT_AYUDA_COMANDOS

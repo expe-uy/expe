@@ -1,6 +1,7 @@
-"""B670: `desplegar.sh` frena ANTES de tocar nada si a `/etc/expe/env` le falta `EXPE_CLAVE_FIRMAS` (64 caracteres o más).
+"""`desplegar.sh` frena ANTES de tocar nada si a `/etc/expe/env` le falta `EXPE_CLAVE_FIRMAS` (64 caracteres o
+más).
 
-Se corre de verdad la función extraída del guion, contra un archivo de entorno de prueba. Lo que NO cubre: la lectura de `/etc/expe/env`
+Se corre la función extraída del guion, contra un archivo de entorno de prueba. Lo que NO cubre: la lectura de `/etc/expe/env`
 como root ni sus permisos; eso se mira en el servidor."""
 import pathlib
 import subprocess

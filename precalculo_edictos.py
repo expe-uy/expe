@@ -1,27 +1,9 @@
-"""
-Lo que dice el Poder Judicial de cada edicto, precalculado.
-
-EL PRINCIPIO: el trabajo lento se hace antes y en segundo plano, nunca mientras
-la persona espera: consultar al Poder Judicial en el momento, con el servicio
-lento, termina en «no pudimos consultar». `/e/<token>/pj` lee de `edictos_pj` y,
-si lo que pide no está, arranca la consulta (`completar`, en un hilo) y la
-página sondea.
-
-Qué se guarda, y por qué es de esta forma:
-
-- **Por edicto y no por persona (R8).** La clave es (publicación, edicto,
-  pregunta). Nada de acá recibe un usuario, un aviso ni un token, y un test
-  mira el esquema para que siga así. La IUE se guarda (la corrida nocturna la
-  necesita para reintentar) y no está ligada a ningún nombre.
-- **Sin el texto del decreto (R2) y sin la dirección del pdf.** Lo guardado es
-  lo que la página dibuja. La dirección del PDF es una credencial: se guarda
-  solo que EXISTE (`HAY_PDF`) y el documento se vuelve a consultar al pedirlo.
-- **El error se guarda como error.** Un edicto sin datos (`sin_datos`: el Poder
-  Judicial contestó que no lo tiene) y uno que no se pudo consultar (`error`) son
-  hechos distintos: el primero se muestra y el segundo se reintenta.
-
-Los topes siguen siendo de la página: quién gasta una pregunta, y cuándo, es de
-`topes` y de la ruta; esto no sabe de avisos.
+"""Lo que dice el Poder Judicial de cada edicto, precalculado, para que la persona no espere una consulta lenta: `/e/<token>/pj`
+lee `edictos_pj` y, si falta, `completar` la hace en un hilo.
+- Por edicto y no por persona (R8): la clave es (publicación, edicto, pregunta), sin usuario ni token.
+- Sin el texto del decreto (R2) ni la dirección del PDF, que es una credencial (solo `HAY_PDF`).
+- `sin_datos` (el PJ no lo tiene) se muestra; `error` (no se pudo consultar) se reintenta.
+Los topes son de la página (`topes` y la ruta).
 """
 
 import logging
@@ -112,14 +94,10 @@ def _con_tope(funcion, segundos):
 
 def consultar(pregunta, session, iue, edicto, publicacion, dormir=time.sleep,
               segundos=None):
-    """(resultado o None, cuántos intentos se hicieron). Un intento, y uno más
-    tras `SEGUNDOS_ANTES_DEL_REINTENTO_PJ` si el primero no dio respuesta; cada
-    uno con el tope total `SEGUNDOS_TOPE_CONSULTA_PJ`.
-
-    Una línea por intento, para saber qué tarda y qué falla: el edicto por su
-    número (no por la IUE ni por nadie), cuál de las dos consultas, los
-    milisegundos y cómo terminó. El código HTTP no está: los clientes de la
-    consulta lo tragan y devuelven el estado."""
+    """(resultado o None, intentos). Un reintento tras `SEGUNDOS_ANTES_DEL_REINTENTO_PJ`, cada intento con
+    `SEGUNDOS_TOPE_CONSULTA_PJ`. Loguea por intento el número de edicto (no la IUE), la consulta, los milisegundos y el
+    resultado.
+    """
     segundos = politicas.SEGUNDOS_TOPE_CONSULTA_PJ if segundos is None else segundos
 
     def una():

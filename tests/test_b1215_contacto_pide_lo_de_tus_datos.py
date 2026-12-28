@@ -1,11 +1,11 @@
-"""B1215: /contacto dice, debajo de la primera línea, que ahí también se pide lo de los datos propios."""
+"""/contacto dice, debajo de la primera línea, que ahí también se pide lo de los datos propios."""
 import pytest
 
 import politicas
 import textos
-from tests.test_b627_contacto import montar  # noqa: F401  (fixture)
+from tests.test_b627_contacto import montar  # noqa: F401 (fixture)
 
-# El texto del chat (08/12/2026 06:05) más el plazo que aprobó el responsable (B1216, punto 7), escrito acá aparte para que un
+# El texto del chat más el plazo que aprobó el responsable, escrito acá aparte para que un
 # cambio de una palabra dé rojo.
 RENGLON = ("También podés pedirnos acá lo que quieras sobre tus datos, por ejemplo que los borremos. "
            "Si es sobre tus datos, te contestamos dentro de cinco días hábiles.")

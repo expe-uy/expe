@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}{{ textos.COMPARTIDO_EDICTOS }}{% endblock %}
+{% block contenido %}
+  <h1>{{ textos.COMPARTIDO_EDICTOS }} · {{ nombre }}</h1>
+  {% if not detalles %}<p>{{ textos.COMPARTIDO_SIN_TEXTO }}</p>{% endif %}
+  {% set resaltados, terminos = resaltar_edictos(detalles | map(attribute="grupo.ficha.texto") | list) %}
+  {% for d in detalles %}
+    {% set juzgado = juzgado_del_texto(d.grupo.ficha.texto) %}
+    {% set datos = juzgados_de[loop.index0] %}
+    <div class="dia">
+      <h2>{% if d.grupo.tipo %}{{ d.grupo.tipo | capitalize }}{% if juzgado %} · {{ juzgado }}{% endif %}{% else %}{{ juzgado or textos.EDICTOS_PAGINA_EDICTO_UNO }}{% endif %}</h2>
+      <p>{% for f in d.grupo.fechas %}{{ f[0] | fecha_corta }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+      {% if juzgado and datos and datos.tiene_datos %}{% import "_juzgado_compartido.html" as sede_de with context %}{{ sede_de.bloque(juzgado, datos, false) }}{% endif %}
+      {% if d.grupo.ficha.texto and llano_activo %}{% import "_en_llano_compartido.html" as llano with context %}
+        {% set dicho = en_llano if explicado == d.grupo.edicto else none %}
+        {{ llano.caja("en-llano-" ~ d.grupo.edicto, explicar_en ~ "/" ~ d.grupo.edicto, dicho, textos.EDICTO_LLANO_BOTON,
+                      (textos.EDICTO_LLANO_FALLO if dicho.estado == llano_ia.FALLO else textos.EDICTO_LLANO_MUY_LARGO if dicho.motivo == llano_ia.DEMASIADO_LARGO else textos.EDICTO_LLANO_SIN_RESUMEN) if dicho else "",
+                      textos.COPIAR_TITULO_EXPLICACION_EDICTO, textos.COPIAR_NOMBRE_EXPLICACION_EDICTO) }}
+      {% endif %}
+      {% if d.grupo.ficha.texto %}<blockquote class="resolucion" id="edicto-{{ loop.index }}-texto">{{ resaltados[loop.index0] | safe }}</blockquote>
+        {% import "_copiar.html" as copia with context %}
+        {{ copia.boton("edicto-" ~ loop.index ~ "-texto", textos.COPIAR_TITULO_EDICTO, textos.COPIAR_NOMBRE_EDICTO_N.format(n=loop.index)) }}
+      {% endif %}
+    </div>
+  {% endfor %}
+  {% include "_glosario.html" %}
+  {% import "_barra_abajo.html" as abajo with context %}
+  {{ abajo.barra(atras=base, inicio=base) }}
+  <script src="{{ estatico('copiar.js') }}" defer></script>
+  {% if llano_activo %}<script src="{{ estatico('llano.js') }}" defer></script>{% endif %}
+{% endblock %}

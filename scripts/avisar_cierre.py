@@ -1,46 +1,13 @@
 #!/usr/bin/env python3
-"""
-Avisa a todas las cuentas activas: que expe cierra, o que cambian los términos.
-
-Por qué existe. La FAQ promete que, si expe se apaga, la gente se entera por el
-mismo canal donde recibía los avisos, y este es el script que la cumple.
-
-Se corre a mano, nunca desde un timer, y el texto lo aprueba quien opera expe al
-usarlo: se pasa con `--texto-archivo`, no está escrito acá, porque lo que se le
-dice a todos los usuarios de una vez es lo último que se decide de antemano.
-
-QUIÉN RECIBE: cada destino verificado y no bloqueado, de Telegram o de correo,
-cuya cuenta tenga al menos una suscripción activa, o un seguimiento de edictos
-que no sea una búsqueda suelta. Una cuenta dada de baja —sin nada activo— no
-recibe nada: avisarle a quien ya se fue es escribirle sin que lo haya pedido.
-
-POR CORREO sale el texto de `--texto-archivo`, con el asunto de `--asunto` (lo
-aprueba la misma persona) y la firma de siempre, que la pone el guion.
-
-EL CAMBIO DE TÉRMINOS (`--cambio-de-terminos`) lleva el texto de `textos.TERMINOS_AVISO_CAMBIO`, con la fecha de hoy más
-`politicas.DIAS_DE_AVISO_DE_TERMINOS`. Al enviarlo anota el día en `metricas_diarias`, y la web muestra los términos
-nuevos recién desde esa fecha: sin aviso no rigen. Sale una sola vez: con el día anotado no vuelve a mandar.
-Va por Telegram y por correo (el correo, con `textos.TERMINOS_CORREO_*`); el día se anota solo si en cada canal con destinatarios salió al menos uno.
-
-`--solo-a <dirección>` prueba el correo contra una sola dirección: no abre la
-base, no lee ni toca ninguna cuenta y no usa Telegram. También pide `--enviar`.
-
-`--en-seco` cuenta los destinatarios y no manda ni una línea. Es el modo
-por defecto: hay que pedir `--enviar` a propósito.
-
-Lo que queda en el registro son conteos: cuántos salieron, cuántos fallaron
-y cuántos destinos se bloquearon. Nunca un chat, una dirección, un texto ni un
-nombre.
-
-Uso:
-    DATABASE_URL=... python3 scripts/avisar_cierre.py \\
-        --texto-archivo aviso.txt --asunto "..."
-    DATABASE_URL=... TELEGRAM_TOKEN=... REMITENTE=... python3 scripts/avisar_cierre.py \\
-        --texto-archivo aviso.txt --asunto "..." --enviar
-    REMITENTE=... python3 scripts/avisar_cierre.py \\
-        --texto-archivo prueba.txt --asunto "..." --solo-a success@simulator.amazonses.com --enviar
-    DATABASE_URL=... TELEGRAM_TOKEN=... REMITENTE=... python3 scripts/avisar_cierre.py \\
-        --cambio-de-terminos --enviar
+"""Avisa a todas las cuentas activas que expe cierra o que cambian los términos. Se corre a mano, nunca desde un timer, y el texto
+se pasa con `--texto-archivo`.
+Reciben los destinos verificados y no bloqueados de cuentas con suscripción o seguimiento activos. Por defecto es en seco; para
+mandar, `--enviar`. `--solo-a <dirección>` prueba el correo sin tocar la base.
+`--cambio-de-terminos` usa `textos.TERMINOS_AVISO_CAMBIO`, anota el día (los términos nuevos rigen desde esa fecha) y sale una
+sola vez.
+El registro lleva solo conteos.
+  DATABASE_URL=... python3 scripts/avisar_cierre.py --texto-archivo aviso.txt --asunto "..."
+  DATABASE_URL=... TELEGRAM_TOKEN=... REMITENTE=... python3 scripts/avisar_cierre.py --cambio-de-terminos --enviar
 """
 import argparse
 import logging
@@ -85,14 +52,8 @@ def destinatarios(conn, tipo="telegram"):
 
 def avisar(conn, transporte, texto, en_seco=True, dormir=time.sleep,
            pausa=None, asunto=None, correo=None, remitente=None, texto_correo=None):
-    """Manda `texto` a cada destinatario y devuelve los conteos.
-
-    Con `asunto` sale también por correo, por el transporte `correo`; sin él, solo por Telegram. `texto_correo` es el
-    cuerpo del correo cuando no puede ser el mismo (Telegram lleva el enlace en HTML).
-
-    `pausa` son los segundos entre mensajes: por defecto, el mínimo del canal
-    (`politicas.SEGUNDOS_ENTRE_MENSAJES`), que es el tope por segundo de
-    Telegram. En seco no manda ni duerme.
+    """Manda `texto` a cada destinatario y devuelve los conteos. Con `asunto` sale también por correo (`texto_correo` si el cuerpo
+    difiere). `pausa` es el tiempo entre mensajes (`politicas.SEGUNDOS_ENTRE_MENSAJES`). En seco no manda ni duerme.
     """
     if pausa is None:
         pausa = politicas.SEGUNDOS_ENTRE_MENSAJES.get("telegram", 1.0)

@@ -1,15 +1,4 @@
-"""Las reglas de la sección 14 que se pueden verificar leyendo el repo.
-
-POR QUÉ ESTE ARCHIVO EXISTE. Se midió cuánto de la sección 14 lo sostiene el
-código: de 32 reglas, 12 tenían un test y 6 eran automatizables y no lo
-estaban. Estas son esas seis. Cada una es una regla que el documento afirma y
-que hasta ahora dependía de que alguien se acordara.
-
-Todas leen el repo como TEXTO, no importan el código. Es a propósito: lo que
-verifican es una propiedad del fuente —qué está escrito, dónde y cuántas
-veces—, y un import diría si el código corre, no si dice lo que tiene que
-decir.
-"""
+"""Reglas que se verifican leyendo el repo como texto: qué está escrito, dónde y cuántas veces."""
 
 import ast
 import pathlib
@@ -31,16 +20,8 @@ def fuentes(patron="*.py"):
 
 
 # ---------------------------------------------------------------------------
-# 14.3 · Un caso sin productor pasa el test parametrizado y no existe
+# Un caso sin productor pasa el test parametrizado y no existe (pasó con el aviso de desaparición).
 # ---------------------------------------------------------------------------
-# LA FALLA QUE ESTO AGARRA YA OCURRIÓ. El aviso de desaparición tenía texto,
-# tenía motivo en el check, tenía constante, tenía la rama del sender que lo
-# arma y tenía un comentario del worker diciendo que era "del sender, no de
-# acá". Nadie insertaba nunca una fila con ese motivo: la funcionalidad no
-# existía, y dos tests parametrizados sobre los tres motivos pasaban en verde.
-#
-# `test_textos.test_estan_todos_los_motivos` dice explícitamente que NO
-# garantiza esto. Acá se garantiza.
 
 def motivos_del_esquema():
     sql = (RAIZ / "db" / "schema.sql").read_text()
@@ -68,7 +49,9 @@ def motivos_que_alguien_inserta():
 def test_cada_motivo_de_envios_tiene_quien_lo_inserte():
     declarados = motivos_del_esquema()
     producidos = motivos_que_alguien_inserta()
-    huerfanos = declarados - producidos
+    # La bienvenida salió con el recorrido nuevo: quien confirma entra directo a su cuenta. El motivo sigue en el `check` porque
+    # hay envíos viejos que lo llevan, y sacarlo obligaría a borrarlos.
+    huerfanos = declarados - producidos - {"bienvenida"}
     assert not huerfanos, (
         f"motivos declarados que nadie inserta: {sorted(huerfanos)}. "
         "Un motivo sin productor es una funcionalidad que no existe, y los "
@@ -83,21 +66,9 @@ def test_ningun_motivo_se_inserta_sin_estar_declarado():
 
 
 # ---------------------------------------------------------------------------
-# R5 · Los datos de ejemplo se inventan enteros
+# R5: los datos de ejemplo se inventan enteros. Mira el árbol entero; el escaneo del diff sigue haciendo falta para lo no
+# versionado.
 # ---------------------------------------------------------------------------
-# ERAN TRES COMANDOS DE SHELL COPIADOS EN EL DOCUMENTO, y dependían de que
-# alguien se acordara de correrlos antes de cada commit. La regla YA FALLÓ
-# TRES VECES: el docstring de `canonizar_iue` con una IUE derivada de una
-# real, la IUE real en un docstring de `web/app.py`, y el token del bot en el
-# scrollback de una terminal.
-#
-# Las dos primeras las encontró el escaneo, no la lectura. Acá deja de
-# depender de la memoria.
-#
-# LA DIFERENCIA CON EL ESCANEO DEL DOCUMENTO: aquel mira el diff de lo que se
-# va a commitear, esto mira el árbol entero. El del diff sigue haciendo falta
-# para los archivos que todavía no están versionados; este agarra lo que ya
-# entró.
 
 # CÓMO SE RECONOCE UNA IUE INVENTADA: la definición vive en `scripts/verificar.py`
 # y la usa también el escaneo que frena los commits. Eran dos, y no coincidían
@@ -112,7 +83,7 @@ RE_IUE = re.compile(r"[0-9]{1,4} *- *[0-9]{1,6} */ *[0-9]{4}")
 # `<id numérico>:<35 caracteres>`. Un token de bot NO tiene versión inventada
 # válida: cualquier coincidencia es un hallazgo, incluso truncada, incluso en
 # un `.env.example`. Los ejemplos van con la forma sin el contenido
-# (`123456:<token>`), que no matchea a propósito.
+# (`123456:<token>`), que no matchea.
 RE_TOKEN = re.compile(r"[0-9]{6,12}:[A-Za-z0-9_-]{35}")
 
 
@@ -151,27 +122,8 @@ def test_ningun_token_de_bot_en_el_repo():
 
 
 def test_ningun_archivo_de_datos_crudos_versionado():
-    """Las respuestas del WS traen la carátula (R6). Los scripts del prototipo
-    las escriben a archivo, y esos archivos no van al repo.
-
-    LA EXCEPCIÓN DE `.claude/settings.json` (20/09/2026, B200): es la
-    configuración del hook `Stop`, y Claude Code la exige en JSON, así que no
-    hay forma de expresarla que no viole esta lista —que es lo que decide si se
-    amplía o si se cambia lo que la viola (14.3)—. **Va acotada y no suelta:**
-    se exige que sea configuración de hooks y nada más, así que el día que
-    alguien le cuelgue datos ahí, esto se pone rojo igual.
-
-    Y LA LISTA SALE DE `scripts/verificar.py` Y NO SE ESCRIBE ACÁ (01/10/2026,
-    B42). Eran DOS guardias con DOS listas: el escaneo que frena el commit y
-    este test, y al publicar `datos/recursos_legales.json` hubo que ampliar las
-    dos. **Dos listas de excepciones del mismo hecho son dos ideas de qué puede
-    entrar al repo** (14.4), y la que decide de verdad sería la que corra
-    primero. Ahora hay una, con el motivo de cada excepción escrito allá.
-
-    **LO QUE ACOTA LA DEL DIRECTORIO no es esa lista: es
-    `tests/test_recursos.py`**, que exige que el archivo publicado no traiga
-    ninguna IUE, ningún nombre con forma de carátula y ninguna parte local de
-    correo sin revisar.
+    """Ningún archivo de datos crudos versionado (R6). La lista de excepciones sale de `scripts/verificar.py`;
+    `.claude/settings.json` solo puede tener hooks, y `tests/test_recursos.py` acota el directorio.
     """
     import sys
     sys.path.insert(0, str(RAIZ))
@@ -217,18 +169,8 @@ def test_las_dependencias_van_con_version_fija(archivo):
 
 
 # ---------------------------------------------------------------------------
-# 14.7 · Lo que la consulta ya trajo, se guarda
+# Lo que la consulta ya trajo, se guarda: cada campo del WS está guardado o descartado con su motivo.
 # ---------------------------------------------------------------------------
-# PASÓ TRES VECES EN UN DÍA, siempre igual: consultamos, usamos una parte y
-# descartamos el resto. La sede que el alta mostraba y guardaba como None, los
-# movimientos que traía y tiraba, el total que el worker tenía en la mano.
-#
-# La pregunta al escribir el que llama al WS no es "¿qué necesito ahora?" sino
-# "¿qué me está dando que no voy a poder volver a pedir gratis?".
-#
-# Este test la hace por escrito: cada campo que el WS devuelve está guardado o
-# está en la lista de descartados CON SU MOTIVO. El día que el PJ agregue uno,
-# esto se pone rojo, que es exactamente cuando hay que decidir.
 
 # Los siete de cabezal y los cinco por movimiento, medidos sobre el XML crudo
 # (sección 12). `parsear_iue` extrae una lista fija de nombres, así que
@@ -244,7 +186,7 @@ CAMPOS_DEL_WS = {
 DESCARTADOS = {
     "caratula": "R1: no se guarda, se trae en vivo",
     # SE MUESTRAN Y NO SE GUARDAN (B84, 16/09/2026). El motivo del descarte no
-    # cambió —son nombres de terceros que no son usuarios del sistema— y lo que
+    # cambió (son nombres de terceros que no son usuarios del sistema) y lo que
     # cambió es que ahora se traen en vivo y se muestran en las lecturas del
     # bot, como el texto del decreto (R2). Lo acota
     # `test_los_abogados_no_llegan_a_ninguna_tabla`, abajo: sin esa aserción,
@@ -287,29 +229,16 @@ def test_el_parser_no_lee_campos_que_no_declaramos():
         f"el parser lee campos que esta lista no declara: {sorted(de_mas)}")
 
 
-# --- el guardia de la base destructiva (R6) ---------------------------------
+# --- El guardia de la base destructiva (R6) ---------------------------------
 
 def test_el_guardia_lee_el_nombre_real_de_la_base_y_no_la_cadena_parecida():
-    """`test_integracion.py` hace `drop schema public cascade`, así que el
-    guardia que decide si la base es de prueba es lo único entre ese comando y
-    los expedientes reales de la base de desarrollo (R6).
-
-    ESTABA LEYENDO OTRA COSA. Era `dsn.rsplit("/", 1)[1]`, o sea el último
-    trozo después de una barra, y con un DSN por socket Unix ese trozo es el
-    final del path del socket, no el nombre de la base. La forma
-    `postgresql:///expe?host=/var/run/postgresql` es la que usa el servidor de
-    producción, así que no es un caso rebuscado: es el caso normal en cuanto
-    salís de una Mac.
-
-    El test va en las dos direcciones, y la segunda es la que importa: no
-    alcanza con que el guardia RECHACE lo que tiene que rechazar, hay que
-    verificar que no APRUEBE una base real cuyo DSN tenga un sufijo seguro en
-    otro lado.
+    """El guardia de `test_integracion.py` (que hace `drop schema cascade`) lee el nombre real de la base, también con un DSN por
+    socket, y no aprueba una real (R6).
     """
     pytest.importorskip("psycopg")
     from tests import test_integracion as ti
 
-    # el nombre sale del dbname, no del path del socket
+    # El nombre sale del dbname, no del path del socket
     assert ti.nombre_de_base(
         "postgresql:///expe_integracion?host=/var/run/postgresql"
     ) == "expe_integracion"
@@ -324,23 +253,20 @@ def test_el_guardia_lee_el_nombre_real_de_la_base_y_no_la_cadena_parecida():
         "el guardia aprobó borrar el esquema de «expe» porque el PATH DEL "
         "SOCKET terminaba en _test")
 
-    # y las formas habituales siguen andando
+    # Y las formas habituales siguen andando
     assert ti.es_base_de_prueba("postgresql://u@localhost/expe_test")
     assert not ti.es_base_de_prueba("postgresql://u@localhost/expe")
-    # un DSN que no nombra base falla cerrado
+    # Un DSN que no nombra base falla cerrado
     assert not ti.es_base_de_prueba("postgresql://u@localhost")
 
 
 def test_toda_consulta_por_visto_at_excluye_lo_historico():
     """"Nuevo para nosotros" no es "nuevo en el expediente" (sección 12).
 
-    `visto_at` dice cuándo vimos un movimiento, y el alta y la primera corrida
-    sellan con esa fecha el historial entero. Una consulta que agrupe o cuente
-    por `visto_at` sin excluir `historico` convierte en "nuevos esta semana"
-    movimientos de hace años: es el error del resumen semanal de un
-    competidor, visto el 14/09/2026. Contar por `fecha`, la que pone el
-    juzgado, no tiene el problema.
-    """
+    `visto_at` dice cuándo vimos un movimiento, y el alta y la primera corrida sellan con esa fecha el historial
+    entero. Una consulta que agrupe o cuente por `visto_at` sin excluir `historico` convierte en "nuevos esta
+    semana" movimientos de hace años: es el error del resumen semanal de un competidor, visto. Contar por `fecha`,
+    la que pone el juzgado, no tiene el problema."""
     consultas = []
     for p in fuentes():
         if p.parts[-2] in ("scripts", "migraciones"):
@@ -350,7 +276,7 @@ def test_toda_consulta_por_visto_at_excluye_lo_historico():
                     and re.search(r"\bfrom movimientos\b", bloque)
                     and "visto_at" in bloque):
                 consultas.append((p.name, bloque))
-    # B596 (H11): eran 4 porque `movimientos_del_lote` estaba copiada en `sender/` y en `web/`; ahora hay UNA y quedan 3; B655 sacó `movimientos_del_ultimo_lote` y quedan 2.
+    # Eran 4 porque `movimientos_del_lote` estaba copiada en `sender/` y en `web/`; ahora hay UNA y quedan 3; B655 sacó `movimientos_del_ultimo_lote` y quedan 2.
     assert len(consultas) >= 2, "el test no encuentra las consultas que tiene que revisar"
     sin_filtro = [nombre for nombre, bloque in consultas if "historico" not in bloque]
     assert not sin_filtro, f"cuentan por visto_at sin excluir lo histórico: {sin_filtro}"
@@ -377,45 +303,16 @@ def test_los_abogados_no_llegan_a_ninguna_tabla():
 
 
 # ---------------------------------------------------------------------------
-# 14.4 · Un límite que cambia de casa sin traer lo que contaba se resetea
-# ---------------------------------------------------------------------------
-# LA FALLA QUE ESTO AGARRA YA OCURRIÓ, Y NADIE LA VIO EN DIEZ DÍAS. R8 declara
-# unas cuentas que son límites —cuántas búsquedas hacia atrás hizo una cuenta,
-# cuántas veces cambió el nombre— y cada una vive en su tabla. El 26/09/2026 la
-# migración 021 creó `edictos_busquedas` **vacía**, y el 27/09 B284 dejó de leer
-# `edictos_rastreos_usados`: el límite se mudó de casa y **lo que la casa vieja
-# contaba se quedó allá**, así que la cuenta que ya había usado su búsqueda la
-# tuvo de vuelta. Medido en producción el 07/10/2026: 1 fila en la vieja, del
-# 21/09, dentro de la ventana de 30 días de todos los tramos, y 0 en la que
-# cuenta.
-#
-# NO FALLÓ NADA, y es la 14.1: un límite reseteado **deja pasar**, que se ve
-# igual que un límite que todavía no se alcanzó. Nadie reclama cuando lo dejan
-# seguir.
-#
-# QUÉ GARANTIZA ESTE TEST, que es menos que la forma entera: que **una tabla que
-# el proyecto declara como límite tenga un lector**. El día que alguien mude un
-# límite y deje la casa vieja sin lectores, esto se pone rojo y obliga a la
-# pregunta que nadie se hizo: ¿y lo que había adentro?
-#
-# LO QUE NO CUBRE, dicho explícito (14.8): no sabe si el traspaso se hizo bien,
-# porque eso son datos y no código; y una tabla declarada MUERTA acá pasa sin
-# lector a propósito, que es lo que la distingue de un olvido.
-#
+# Toda tabla declarada como límite de R8 tiene un lector: un límite que se muda de tabla deja pasar sin que nada falle. No
+# verifica que se hayan traspasado los datos.
 # LÍMITES VIVOS: tabla -> qué límite cuenta.
+# ---------------------------------------------------------------------------
 LIMITES_CON_LECTOR = {
     "edictos_busquedas": "cuántas búsquedas hacia atrás hizo la cuenta (tabla B)",
     "edictos_cambios_nombre": "cuántas veces cambió el nombre (R8, medida 3)",
 }
 
-# LÍMITES MUERTOS, con la fecha en que dejaron de contar y qué los reemplazó. Un
-# nombre acá es una decisión escrita, no un hueco: por eso lleva su motivo.
-# HOY ESTÁ VACÍO, Y ESO ES UN ESTADO VÁLIDO (16/10/2026). Tenía una sola
-# entrada, `edictos_rastreos_usados`, y la migración 026 la descartó de la base:
-# una tabla que ya no existe no es un límite muerto, es un límite que se fue.
-# Queda el diccionario porque el próximo límite que se mude va a pasar por acá
-# entre que deja de contar y que alguien lo borre, que son diez días en este
-# caso y no un instante.
+# LÍMITES MUERTOS, con fecha y reemplazo. Hoy está vacío.
 LIMITES_MUERTOS = {}
 
 
@@ -423,23 +320,8 @@ from fuentes import lineas_de_docstring as _lineas_de_docstring
 
 
 def _lee_la_tabla(tabla):
-    """Los archivos de producción que LEEN la tabla: `from` o `join`.
-
-    NO ES «LA NOMBRA», Y LA DIFERENCIA ES EL TEST ENTERO (07/10/2026). La
-    primera versión preguntaba si algún archivo nombraba la tabla, y con eso la
-    mutación no ponía rojo: `bot/repositorio.py` **escribe** en
-    `edictos_busquedas` además de leerla, así que sacarle el `select` dejaba el
-    `insert` y el test seguía verde. **Y un escritor sin lector es exactamente
-    el estado muerto**: la tabla se llena y nadie la consulta, que es lo que le
-    pasó a `edictos_rastreos_usados`. Lo que gatea un límite es el lector.
-
-    Lo que queda afuera son los comentarios y los docstrings, que es lo único
-    que distingue un lector de una explicación de por qué no hay ninguno: la
-    tabla muerta se nombra en seis comentarios y en un docstring.
-
-    LO QUE NO CUBRE, dicho explícito: un lector armado por concatenación en
-    tiempo de ejecución, y un `delete from`, que se saltea a propósito porque
-    borrar no es contar.
+    """Los archivos que leen la tabla (`from` o `join`), sin comentarios: un escritor sin lector es una tabla muerta. No ve SQL
+    armado al correr ni `delete from`.
     """
     patron = re.compile(r"\b(?:from|join)\s+" + re.escape(tabla) + r"\b", re.I)
     salida = set()
@@ -474,18 +356,8 @@ def test_cada_limite_vivo_tiene_quien_lo_lea(tabla, limite):
 
 
 def test_un_limite_declarado_muerto_no_tiene_lectores():
-    """La dirección contraria: una tabla declarada muerta que alguien revivió.
-
-    Sin esto, `LIMITES_MUERTOS` sería una lista que solo puede sobrar, y una
-    tabla recableada seguiría figurando como muerta en el único lugar donde
-    alguien lo va a leer.
-
-    EL BUCLE VA ADENTRO Y NO EN UN `parametrize` (16/10/2026): con el
-    diccionario vacío —que es el estado de hoy— un `parametrize` sobre una
-    lista vacía **se saltea**, y un test salteado es un test que no existe con
-    la apariencia de que existe (14.3). Vacío esto pasa sin verificar nada, que
-    es la verdad: hoy no hay ningún límite muerto. Lo que no puede es
-    desaparecer de la salida.
+    """Una tabla declarada muerta no tiene lectores. El bucle va dentro del test, para que con el diccionario vacío no figure como
+    salteado.
     """
     for tabla in sorted(LIMITES_MUERTOS):
         assert not _lee_la_tabla(tabla), (

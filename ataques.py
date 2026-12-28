@@ -1,15 +1,10 @@
-"""El registro de ataques a la búsqueda por nombre. EXCEPCIÓN A R8, decidida a propósito y escrita acá.
-
-Una conexión queda MARCADA cuando choca contra un tope de la búsqueda sin cuenta (`MOTIVOS_DE_TOPE`) o manda pruebas de trabajo inválidas de forma repetida; desde entonces,
-y por `politicas.ATAQUES_MARCA_HORAS` después de su último choque, cada pedido suyo se guarda: IP completa, hora, User-Agent, resultado y un SOBRE SELLADO con las cabeceras y los
-nombres que intentó buscar. **Lo anterior al choque no existe**: antes de marcarla no se guarda nada, y quien no choca nunca no deja fila.
-
-Los resguardos, y dónde está cada uno:
-  - **El servidor no puede leer los nombres**: van en un sobre cifrado con una clave pública (`sobre_sellado`). SIN esa clave no se guarda nada y se cuenta (`ATAQUE_SIN_CLAVE`):
-    guardar en claro "mientras tanto" sería la falla silenciosa que esta excepción existe para no tener.
-  - Dos tablas aparte (migración 033), sin referencias a cuentas, suscripciones ni nombres buscados.
-  - Se borra a los 90 días (`borrar_vencidos`, en mantenimiento), salvo lo marcado «denuncia».
-  - Nunca falla el pedido: cualquier error se loguea por su clase y la búsqueda sigue.
+"""El registro de ataques a la búsqueda por nombre. Excepción a R8, decidida y escrita acá.
+Una conexión queda marcada al chocar contra un tope de la búsqueda sin cuenta (`MOTIVOS_DE_TOPE`) o mandar pruebas de trabajo
+inválidas repetidas. Desde entonces y por `politicas.ATAQUES_MARCA_HORAS` después del último choque se guarda cada pedido: IP,
+hora, User-Agent, resultado y un sobre sellado con las cabeceras y los nombres buscados. Antes de la marca no se guarda nada.
+Resguardos: los nombres van cifrados con clave pública (`sobre_sellado`) y sin clave no se guarda nada y se cuenta
+(`ATAQUE_SIN_CLAVE`); dos tablas aparte sin referencias a cuentas; se borra a los 90 días salvo lo marcado «denuncia»; un error
+se loguea por su clase y nunca hace fallar la búsqueda.
 """
 import hashlib
 import ipaddress

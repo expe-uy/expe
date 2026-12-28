@@ -1,4 +1,4 @@
-"""B1058: la suite del CI se parte en dos trabajos por archivo; las dos partes juntas son la colección entera, sin repetidos ni faltantes."""
+"""La suite del CI se parte en dos trabajos por archivo; las dos partes juntas son la colección entera, sin repetidos ni faltantes."""
 import os
 import pathlib
 import re
@@ -45,7 +45,7 @@ def test_el_reparto_equilibra_por_cantidad_es_estable_y_no_parte_archivos():
 
 
 def test_las_variables_de_la_particion_no_las_heredan_los_subprocesos(monkeypatch):
-    """B1060: con las dos puestas, después de `pytest_configure` no están en `os.environ` y la partición pedida queda en `config`."""
+    """Con las dos puestas, después de `pytest_configure` no están en `os.environ` y la partición pedida queda en `config`."""
     class Plugins:
         def hasplugin(self, nombre):
             return False

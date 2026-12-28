@@ -1,4 +1,4 @@
-"""B562 (28/10/2026): una falla de envío de SES se cuenta aparte y el resumen la muestra, con aviso desde un umbral.
+"""Una falla de envío de SES se cuenta aparte y el resumen la muestra, con aviso desde un umbral.
 
 SES simulado que devuelve error (un `Resultado` no ok, como el que arma `TransporteSES.enviar` ante cualquier excepción de la API).
 LO QUE NO CUBRE: la API real de SES, ni el valor del umbral (`SES_FALLAS_API_ALERTA_DIA`, sin medir); y los rebotes, que llegan después por SNS.

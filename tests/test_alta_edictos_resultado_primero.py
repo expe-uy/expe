@@ -1,13 +1,6 @@
-"""«RESULTADO PRIMERO» EN EL ALTA DE EDICTOS (B494/B497, 25/10/2026, R8 con el texto del responsable).
-
-Los cinco frenos, cada uno con su test:
-  1. si la persona no deja su correo, NO SE GUARDA NADA de lo buscado (base, log, métricas);
-  2. las búsquedas sin cuenta tienen un cupo propio y un tope por IP guardado en la base;
-  3. el resultado sale de un formulario: sin el nombre en la dirección y con `noindex`;
-  4. el aviso de homónimos va SIEMPRE arriba del resultado;
-  5. no hay un índice de nombres: cada búsqueda lee las publicaciones en el momento.
-Y que del edicto salgan solo número, tipo y fecha: ni el texto ni la IUE (R8).
-LOS TEXTOS SE ESCRIBEN ACÁ y no se leen de `textos` (14.3). Datos inventados enteros (R5).
+"""«Resultado primero» en edictos, con un test por freno: sin correo no se guarda nada, cupo y tope por IP propios, sin el nombre
+en la dirección y con `noindex`, aviso de homónimos siempre y sin índice de nombres. Del edicto salen solo número, tipo y fecha
+(R8). Textos escritos acá; datos inventados (R5).
 """
 import logging
 import re
@@ -23,7 +16,7 @@ from bot import sesion
 import politicas
 import textos
 import topes
-from tests.test_alta import montar, RepoFalso  # noqa: F401  (fixture)
+from tests.test_alta import montar, RepoFalso  # noqa: F401 (fixture)
 from tests.test_alta_resultado_primero import _con_base_compartida, _parametros
 
 APELLIDOS, NOMBRES = "Inventado Ejemplo", "Ana"
@@ -31,7 +24,7 @@ BUSCAR = {"apellidos": APELLIDOS, "nombres": NOMBRES, "desde": "0"}
 
 
 def _buscar():
-    """El formulario de la búsqueda con una prueba de trabajo VÁLIDA y nueva (B577): cada POST necesita la suya, que se gasta."""
+    """El formulario de la búsqueda con una prueba de trabajo VÁLIDA y nueva: cada POST necesita la suya, que se gasta."""
     import prueba_de_trabajo
     desafio = prueba_de_trabajo.nuevo_desafio()
     return {**BUSCAR, "desafio": desafio, "solucion": str(prueba_de_trabajo.resolver(desafio))}
@@ -97,35 +90,38 @@ def test_sin_la_llave_no_hay_ruta_y_el_formulario_es_el_de_hoy(montar, monkeypat
 def test_con_la_llave_el_formulario_pide_solo_el_nombre_y_va_por_post(montar, puerta):
     cliente, *_ = montar()
     cuerpo = cliente.get("/edictos/alta").get_data(as_text=True)
-    # B653: sin el título «¿Qué nombre buscamos?»: las etiquetas de los campos alcanzan
+    # Sin el título «¿Qué nombre buscamos?»: las etiquetas de los campos alcanzan
     assert 'action="/edictos/alta/buscar"' in cuerpo and "¿Qué nombre buscamos?" not in cuerpo
     assert cuerpo.index('name="apellidos"') < cuerpo.index('name="nombres"')
     assert 'name="email"' not in cuerpo and 'name="sitio"' in cuerpo
 
 
 def test_el_resultado_dice_solo_hay_o_no_hay_y_NO_el_detalle_ni_el_texto_ni_la_iue(montar, puerta, archivo_con):
-    """Y el AVISO DE HOMÓNIMOS VA ARRIBA del resultado (freno 4)."""
+    """Y el AVISO DE HOMÓNIMOS sale con el resultado (freno 4)."""
     fecha = archivo_con(ENTRADA + OTRA)
     cliente, repo, *_ = montar()
     r = cliente.post("/edictos/alta/buscar", data=_buscar())
     assert r.status_code == 200
     cuerpo = r.get_data(as_text=True)
-    plano = _plano(cuerpo.split("</head>", 1)[1])      # B590: el título de la pestaña ahora también dice «Hay al menos un edicto…»; el orden es el del cuerpo
-    assert "encontramos al menos un edicto con este nombre en el último año" in plano
-    # B577: SIN CUENTA SOLO «HAY» O «NO HAY»: ni fecha, ni tipo, ni número del edicto, ni cantidad
+    plano = _plano(cuerpo.split("</head>", 1)[1])      # El título de la pestaña ahora también dice «Hay al menos un edicto…»; el orden es el del cuerpo
+    assert "encontramos ese nombre en un edicto" in plano and "buscamos «ana inventado ejemplo» en los edictos del último año." in plano
+    # SIN CUENTA SOLO «HAY» O «NO HAY»: ni fecha, ni tipo, ni número del edicto, ni cantidad
     assert "publicado el" not in plano and not re.search(r"edicto \d+", plano) and not re.search(r"aparece en \d+ edicto", plano)
     assert fechas.corta(fecha) not in cuerpo and "sucesión" not in plano
-    assert "buscamos «ana inventado ejemplo»." in plano, "el nombre, en texto común y no en el chip"
-    assert plano.index("encontramos al menos un edicto") < plano.index("¿te enviamos el edicto que encontramos?")
-    # el aviso, antes de cualquier resultado
-    # B653: en UNA línea, arriba del resultado
-    assert plano.index("puede ser otra persona con el mismo nombre: buscamos por nombre, no por cédula.") < plano.index("encontramos al menos un edicto")
+    assert plano.index("encontramos ese nombre en un edicto") < plano.index("¿por dónde querés ver el detalle?")
+    # El aviso, en UNA línea, entre el resultado y lo que sigue
+    assert (plano.index("encontramos ese nombre en un edicto") < plano.index("podría ser de otra persona con un nombre similar.")
+            < plano.index("¿por dónde querés ver el detalle?"))
+    assert "no por cédula" not in plano
+    # Y desde acá se vuelve a buscar: un botón pegado al resultado, antes de elegir el medio
+    otro = '<a class="boton secundario boton-accion" href="/edictos/alta" aria-describedby="no-es">Buscar otro nombre</a>'
+    assert cuerpo.index("¿No es el que buscabas?") < cuerpo.index(otro) < cuerpo.index("¿Por dónde querés ver el detalle?")
     for no_sale in ("999-99999", "Nadie Nada", "OTRO DISTINTO", "Montevideo, 5 de enero"):
         assert no_sale not in cuerpo
-    # el paso siguiente es el correo, hacia el alta de siempre, con el nombre oculto
+    # El paso siguiente es el correo, hacia el alta de siempre, con el nombre oculto
     assert 'action="/edictos/alta"' in cuerpo and f'name="apellidos" value="{APELLIDOS}"' in cuerpo
-    # B1123 («primero el detalle»): con un edicto encontrado se ofrece mandarlo, no buscar
-    assert ">Enviarme el edicto<" in cuerpo and "¿Te enviamos el edicto que encontramos?" in cuerpo and 'name="hay" value="1"' in cuerpo
+    # Con un edicto encontrado se ofrece mandarlo, no buscar
+    assert ">Continuar<" in cuerpo and 'name="hay" value="1"' in cuerpo
 
 
 def test_si_no_deja_el_correo_NO_SE_GUARDA_NADA_de_lo_buscado(montar, puerta, archivo_con, caplog):
@@ -177,11 +173,11 @@ def test_cada_busqueda_lee_las_publicaciones_en_el_momento_y_no_deja_indice(mont
     fecha = archivo_con(ENTRADA)
     antes = sorted(p.name for p in tmp_path.iterdir())
     cliente, *_ = montar()
-    assert "encontramos al menos un edicto" in _plano(cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True))
+    assert "encontramos ese nombre en un edicto" in _plano(cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True))
     archivo.ruta_precomputado(tmp_path, fecha).write_text(
         edictos.guardar_precomputado(list(edictos.entradas_de_paginas([(0, OTRA)]))), encoding="utf-8")
     despues = _plano(cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True))
-    assert "encontramos al menos un edicto" not in despues and "no encontramos ese nombre" in despues
+    assert "encontramos ese nombre en un edicto" not in despues and "no encontramos ese nombre" in despues
     assert sorted(p.name for p in tmp_path.iterdir()) == antes, "no se escribió ningún archivo"
 
 
@@ -189,18 +185,18 @@ def test_B516_sin_coincidencias_el_formulario_conserva_su_titulo_de_hoy(montar, 
     archivo_con(OTRA, completa=True)
     cliente, *_ = montar()
     cuerpo = cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True)
-    assert "¿Te avisamos si aparece más adelante?" in cuerpo and "¿Te enviamos el detalle" not in cuerpo   # B653
+    assert "¿Por dónde querés que te avisemos si aparece?" in cuerpo and "ver el detalle" not in cuerpo   # B653
 
 
 def test_sin_resultado_con_la_ventana_completa_dice_que_no_aparece(montar, puerta, archivo_con):
     archivo_con(OTRA, completa=True)
     cliente, *_ = montar()
     plano = _plano(cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True))
-    # B653 (el responsable, 10/11/2026 23:04): el resultado, en texto de cuerpo, con el nombre COMO LO ESCRIBIÓ la persona; la ayuda, aparte
+    # El resultado, en texto de cuerpo, con el nombre COMO LO ESCRIBIÓ la persona; la ayuda, aparte
     assert "buscamos «ana inventado ejemplo» en los edictos del último año" in plano and "y no apareció." in plano
     assert "puede figurar escrito de otra forma o con otro apellido, por ejemplo el de casada. podés buscar también con ese." in plano
     assert "incompleto" not in plano
-    # y el aviso de «otra persona» NO sale: no se encontró a nadie que pueda ser otra persona
+    # Y el aviso de «otra persona» NO sale: no se encontró a nadie que pueda ser otra persona
     assert "otra persona con el mismo nombre" not in plano
 
 
@@ -224,7 +220,7 @@ def test_un_derivado_ilegible_dice_que_no_pudo_buscar_y_no_que_no_encontro(monta
 
 
 def test_las_palabras_cercanas_no_cuentan_como_una_persona(montar, puerta, archivo_con):
-    """B366: solo la coincidencia fuerte. Apellido y nombre en renglones de personas distintas no es un edicto."""
+    """Solo la coincidencia fuerte. Apellido y nombre en renglones de personas distintas no es un edicto."""
     relleno = " ".join(f"palabra{n}" for n in range(14))
     archivo_con(f"""EDICTO
 en autos caratulados: INVENTADO EJEMPLO c/ {relleno} ANA IUE 999-99999/2099
@@ -232,7 +228,7 @@ Edicto Nro. 14 - Aviso Nro. 24
 """)
     cliente, *_ = montar()
     plano = _plano(cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True))
-    assert "encontramos al menos un edicto" not in plano
+    assert "encontramos ese nombre en un edicto" not in plano
 
 
 def test_el_campo_trampa_el_nombre_vacio_y_la_ruta_sin_correo_abierto(montar, puerta, archivo_con, monkeypatch):
@@ -248,24 +244,24 @@ def test_el_segundo_paso_es_el_alta_de_edictos_de_siempre(montar, puerta):
     cliente, repo, _, transp = montar()
     r = cliente.post("/edictos/alta", data={**_buscar(), "email": "a@ej.uy"})
     assert r.status_code == 200 and len(transp.enviados) == 1
-    # el correo de verificación NO lleva el nombre buscado (puede llegar a una dirección ajena)
+    # El correo de verificación NO lleva el nombre buscado (puede llegar a una dirección ajena)
     assert "Inventado" not in str(transp.enviados[0]) and "Ana" not in str(transp.enviados[0])
 
 
 def test_B501_el_paso_1_de_edictos_ofrece_telegram_como_el_de_expediente(montar, puerta, monkeypatch):
     """El responsable, 25/10/2026: «Sí, igual que expediente». Mismas condiciones que `/alta`: el bloque «¿Preferís Telegram?» sale cuando la
-    página NO pregunta por el medio (solo correo); con los dos medios el selector ya ofrece Telegram, con el mismo `start`."""
+    página NO pregunta por el medio (solo correo); con los dos medios el canal se elige después del resultado, como en `/alta`."""
     cliente, *_ = montar()
     monkeypatch.setattr(politicas, "BOT_PUBLICO", False)
     cuerpo = cliente.get("/edictos/alta").get_data(as_text=True)
     plano = _plano(cuerpo)
     assert "¿preferís telegram?" in plano
-    assert "expe hace lo mismo" not in plano   # B1100: el título y el botón lo dicen
+    assert "expe hace lo mismo" not in plano   # El título y el botón lo dicen
     assert "abrir expe en telegram" in plano and "?start=edictos" in cuerpo
-    # con el selector de dos medios no se repite el bloque, y el enlace sigue llevando `start=edictos`
+    # Con los dos medios no hay bloque ni selector en la entrada: Telegram se ofrece con el resultado
     monkeypatch.setattr(politicas, "BOT_PUBLICO", True)
     ambos = cliente.get("/edictos/alta").get_data(as_text=True)
-    assert "¿preferís telegram?" not in _plano(ambos) and "?start=edictos" in ambos
+    assert "¿preferís telegram?" not in _plano(ambos) and "?start=edictos" not in ambos
 
 
 def test_B501_sin_la_llave_el_formulario_de_edictos_no_gana_el_bloque(montar, monkeypatch):
@@ -277,12 +273,12 @@ def test_B501_sin_la_llave_el_formulario_de_edictos_no_gana_el_bloque(montar, mo
 
 
 def test_B503_el_aviso_de_homonimos_se_anuncia_como_una_nota(montar, puerta, archivo_con):
-    """Accesibilidad (B503): el aviso va arriba del resultado Y con rol de nota, para que un lector de pantalla lo anuncie como tal."""
+    """Accesibilidad: el aviso va pegado al resultado Y con rol de nota, para que un lector de pantalla lo anuncie como tal."""
     archivo_con(ENTRADA)
     cliente, *_ = montar()
     cuerpo = cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True).split("</head>", 1)[1]
     assert 'role="note"' in cuerpo
-    assert cuerpo.index('role="note"') < cuerpo.index("Encontramos al menos un edicto")
+    assert cuerpo.index("Encontramos ese nombre en un edicto") < cuerpo.index('role="note"') < cuerpo.index("¿Por dónde querés ver el detalle?")
 
 
 def test_B509_la_busqueda_de_edictos_tampoco_cuenta_en_el_tope_del_alta(montar, puerta, archivo_con, monkeypatch):
@@ -303,7 +299,7 @@ def test_B521_el_tope_global_por_dia_corta_aunque_cambie_la_IP_y_el_cupo_de_la_h
     monkeypatch.setattr(politicas, "MAX_CONSULTAS_SIN_CUENTA_EDICTOS_HORA", 1000)
     monkeypatch.setattr(politicas, "MAX_BUSQUEDAS_NOMBRE_SIN_CUENTA_DIA", 3)
     monkeypatch.setattr(politicas, "MAX_BUSQUEDAS_NOMBRE_SIN_CUENTA_FUSIBLE_DIA", 3)
-    # EL AVISO DEL TECHO SALDRÍA DE VERDAD (verificador B381, 29/10/2026): este test baja el número a 3 y el entorno de esta máquina puede traer
+    # EL AVISO DEL TECHO SALDRÍA DE VERDAD: este test baja el número a 3 y el entorno de esta máquina puede traer
     # el canal de avisos. Un test no manda mensajes reales.
     import alertas
     monkeypatch.setattr(alertas, "avisar", lambda *a, **k: alertas.Aviso(False))
@@ -360,7 +356,7 @@ def test_B577_dos_conexiones_del_mismo_bloque_ipv6_comparten_el_dia(montar, puer
     assert codigos == [200, 200, 200, 429, 429]
 
 
-# --- B577: LA PRUEBA DE TRABAJO EN LA RUTA --------------------------------------------------------------------
+# --- LA PRUEBA DE TRABAJO EN LA RUTA --------------------------------------------------------------------
 
 def _gastos(repo):
     return [p[0] for c in repo.conexiones for sql, p in c.ejecutado if "insert into topes_por_hora" in sql]
@@ -376,7 +372,7 @@ def test_B577_sin_prueba_de_trabajo_no_se_busca_ni_se_gasta_ningun_cupo(montar, 
     assert "javascript" in plano and "guardamos tu dirección ip y lo que escribiste" in plano and "no se guardó nada" not in plano
     gastos = _gastos(repo)
     assert not [k for k in gastos if not k.startswith("pow:")], f"no debería gastar ningún tope: {gastos}"
-    assert "encontramos al menos un edicto" not in plano
+    assert "encontramos ese nombre en un edicto" not in plano
 
 
 def test_B577_con_una_solucion_mala_tampoco_se_busca(montar, puerta, archivo_con, monkeypatch):
@@ -397,7 +393,7 @@ def test_B577_la_misma_prueba_no_sirve_dos_veces(montar, puerta, archivo_con, mo
     datos = _buscar()
     assert cliente.post("/edictos/alta/buscar", data=datos).status_code == 200
     r = cliente.post("/edictos/alta/buscar", data=datos)
-    assert r.status_code == 400 and "encontramos al menos un edicto" not in _plano(r.get_data(as_text=True))
+    assert r.status_code == 400 and "encontramos ese nombre en un edicto" not in _plano(r.get_data(as_text=True))
 
 
 def test_B577_una_prueba_vencida_se_dice_y_el_formulario_trae_una_nueva(montar, puerta, archivo_con, monkeypatch):
@@ -436,7 +432,7 @@ def test_B577_el_script_se_sirve_y_hace_el_mismo_trabajo_que_el_servidor(montar)
     assert "form.submit()" in js and "preventDefault" in js
 
 
-# --- B577 (5): SIN CUENTA, EDICTOS POR NOMBRE DICE SOLO «HAY» O «NO HAY» ------------------------------------------
+# --- SIN CUENTA, EDICTOS POR NOMBRE DICE SOLO «HAY» O «NO HAY» ------------------------------------------
 
 DOS = ENTRADA + """EDICTO
 INVENTADO EJEMPLO, ANA
@@ -453,7 +449,7 @@ def test_B577_con_dos_coincidencias_dice_hay_y_no_cuantas_ni_cuales(montar, puer
     cuerpo = cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True)
     # SOLO LO QUE VE LA PERSONA (`<main>`): la hoja de estilos de la base trae comentarios con estas mismas palabras.
     plano = _plano(re.search(r"<main.*?</main>", cuerpo, re.S).group(0))
-    assert "encontramos al menos un edicto con este nombre" in plano
+    assert "encontramos ese nombre en un edicto" in plano
     for no_sale in ("dos edictos", "2 edictos", "edicto 10", "edicto 11", "999-9999", "aviso 20", "aviso 21", "pdf", "juzgado",
                     fechas.corta(fecha), "hay más edictos"):
         assert no_sale not in plano, no_sale
@@ -473,7 +469,7 @@ def test_B577_el_paso_siguiente_lleva_al_bot_sin_el_nombre_en_ninguna_direccion(
         for dato in (APELLIDOS.split()[0].lower(), "ana", "999-99999"):
             assert dato not in e.lower(), f"{dato!r} en la dirección {e}"
     plano = _plano(cuerpo)
-    assert "se abre telegram. tocá iniciar (abajo de todo, o start si tu telegram está en inglés) y seguimos ahí." not in plano   # con los dos medios, «Por Telegram» abre Telegram directo, sin texto debajo
+    assert "se abre telegram. tocá iniciar (abajo de todo, o start si tu telegram está en inglés) y seguimos ahí." not in plano   # Con los dos medios, «Por Telegram» abre Telegram directo, sin texto debajo
 
 
 def test_B577_sin_coincidencias_el_paso_siguiente_es_el_de_siempre(montar, puerta, archivo_con, monkeypatch):
@@ -482,12 +478,12 @@ def test_B577_sin_coincidencias_el_paso_siguiente_es_el_de_siempre(montar, puert
     cliente, repo, *_ = montar()
     _con_base_compartida(repo, monkeypatch)
     plano = _plano(cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True))
-    assert "y no apareció." in plano and "encontramos al menos un edicto" not in plano
-    assert "se abre telegram. tocá iniciar (abajo de todo, o start si tu telegram está en inglés) y seguimos ahí." not in plano   # con los dos medios, «Por Telegram» abre Telegram directo, sin texto debajo
+    assert "y no apareció." in plano and "encontramos ese nombre en un edicto" not in plano
+    assert "se abre telegram. tocá iniciar (abajo de todo, o start si tu telegram está en inglés) y seguimos ahí." not in plano   # Con los dos medios, «Por Telegram» abre Telegram directo, sin texto debajo
 
 
 def test_B577_el_script_se_recupera_al_volver_atras_y_distingue_el_navegador_sin_soporte(montar, puerta, monkeypatch):
-    """Verificador B381 (29/10/2026): (a) desde la caché de «atrás» el botón no puede quedar deshabilitado; (b) un navegador sin `crypto.subtle` no es un
+    """Verificador B381: (a) desde la caché de «atrás» el botón no puede quedar deshabilitado; (b) un navegador sin `crypto.subtle` no es un
     navegador sin JavaScript, y el texto de «permití JavaScript» no lo ayuda."""
     cliente, repo, *_ = montar()
     _con_base_compartida(repo, monkeypatch)

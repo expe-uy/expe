@@ -52,7 +52,9 @@
       Array.prototype.forEach.call(caja.querySelectorAll(".aviso"), function (a) { caja.removeChild(a); });
       caja.appendChild(nueva);
     }
-    nueva.focus();
+    var titulo = nueva.querySelector(".llano__titulo");
+    if (titulo) { titulo.setAttribute("tabindex", "-1"); }
+    (titulo || nueva).focus();
   }
 
   document.addEventListener("submit", function (evento) {

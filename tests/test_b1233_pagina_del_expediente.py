@@ -1,4 +1,4 @@
-"""B1233: en la página del expediente, la audiencia primero, qué es un edicto y, con atraso, la hora y que seguimos
+"""En la página del expediente, la audiencia primero, qué es un edicto y, con atraso, la hora y que seguimos
 intentando. Datos inventados enteros (R5)."""
 from datetime import date, datetime, timedelta
 
@@ -32,7 +32,8 @@ def _lo_nuevo(html):
 def test_en_lo_nuevo_va_en_orden_de_fecha_y_la_audiencia_al_final(montar, monkeypatch):
     monkeypatch.setattr(mod_app, "audiencias_db", ta.AudienciasFalsas())
     nuevo = _lo_nuevo(_pagina(montar, edictos=(_edicto(9),), texto=ta.CON_HORA))
-    assert nuevo.index('href="#resolucion-') < nuevo.index('href="#edicto-') < nuevo.index(textos.LO_NUEVO_AUDIENCIA)
+    assert nuevo.index('href="#resolucion-') < nuevo.index(textos.LO_NUEVO_AUDIENCIA)
+    assert 'href="#edicto-' not in nuevo, "el edicto ya lo dice la frase de arriba"
 
 
 def test_con_edictos_dice_que_es_un_edicto_una_sola_vez(montar):

@@ -1,6 +1,6 @@
-"""B462 (23/10/2026), punto 1 medido: qué hace el cliente del PJ y el worker cuando el servicio
-contesta mantenimiento, error o nada. Las respuestas son sintéticas (el texto de la página de
-mantenimiento es el que se vio el 23/10 en la consulta pública; sin datos de nadie)."""
+"""medido: qué hace el cliente del PJ y el worker cuando el servicio contesta mantenimiento, error o nada. Las
+respuestas son sintéticas (el texto de la página de mantenimiento es el que se vio el 23/10 en la consulta
+pública; sin datos de nadie)."""
 
 from worker import reglas
 import sys
@@ -65,7 +65,7 @@ def test_ninguna_respuesta_de_caida_se_toma_por_una_consulta_buena(caso, monkeyp
     out = chequeo.procesar(dobles.ConexionFalsa(), CASOS[caso], EXP, HOY)
     assert out == {"fallos": 1}
     assert repo.fallos == [7]
-    # lo que ve la persona («Última consulta») no se toca con un intento fallido
+    # Lo que ve la persona («Última consulta») no se toca con un intento fallido
     assert repo.actualizados == []
 
 

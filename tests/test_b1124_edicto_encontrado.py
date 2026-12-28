@@ -1,4 +1,4 @@
-"""B1124 (el responsable, 04/12/2026, capturas): lo que salió mal en el correo y la página del edicto encontrado.
+"""Lo que salió mal en el correo y la página del edicto encontrado.
 
 Datos inventados (R5)."""
 
@@ -9,11 +9,12 @@ import pytest
 
 import edictos
 import politicas
+import tanda_edictos
 import textos
 from bot import repositorio as bot_repo
 from sender import edictos as envio_edictos
-from tests.test_b1123_primero_el_detalle import _enlace, _pedir, _plano, web  # noqa: F401  (la fixture)
-from tests.test_integracion import base  # noqa: F401  (la fixture que usa `web`)
+from tests.test_b1123_primero_el_detalle import _enlace, _pedir, _plano, web  # noqa: F401 (la fixture)
+from tests.test_integracion import base  # noqa: F401 (la fixture que usa `web`)
 from tests.test_web import IUE_EDICTO, IUE_OTRA, NUMERO_EDICTO, _con_iues, montar  # noqa: F401
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -33,25 +34,27 @@ def test_el_alias_que_pone_la_base_se_reconoce_como_automatico(web):
         assert not bot_repo.es_alias_automatico(propio), propio
 
 
-def test_el_correo_del_edicto_ya_vigilado_no_lleva_el_alias_automatico(web):
+def test_el_correo_del_edicto_ya_vigilado_no_lleva_el_alias_automatico(web, monkeypatch):
     """El caso de la captura: la búsqueda creada por la web, sin alias elegido, y su correo de detalle."""
     cliente, falso, conn, _ = web
+    # Cuando la búsqueda no se puede hacer en el momento, el resultado sale por correo.
+    monkeypatch.setattr(tanda_edictos, "buscar_en_el_momento", lambda conn, seg_id: False)
     cliente.post(_pedir(cliente, falso, hay=False)[1])
     assert conn.execute("select alias, solo_busqueda from edictos_seguimientos").fetchone() == ("nombre 1", False)
     correo = falso.enviados[-1]
     cuerpo = _plano(correo)
     _enlace(cuerpo, r"/e/[\w-]+")
-    assert "Encontramos un edicto con el nombre que nos diste." in cuerpo
+    assert "Podría ser de otra persona con un nombre similar." in cuerpo
     for parte in (correo["Subject"], cuerpo, correo.get_body(("html",)).get_content()):
         assert "nombre 1" not in parte
     assert not MARCADOR.search(correo["Subject"] + cuerpo)
 
 
 @pytest.mark.parametrize("motivo", [envio_edictos.NUEVO, envio_edictos.RASTREO])
-def test_sin_alias_el_correo_por_nombre_dice_que_nos_diste(motivo):
+def test_sin_alias_el_correo_por_nombre_no_repite_el_asunto(motivo):
     aviso = {"motivo": motivo, "suscripcion_id": None, "publicaciones": [5]}
     corto = envio_edictos._cuerpo_corto(aviso, None, False, "https://ejemplo.invalid")
-    assert corto.startswith("Encontramos un edicto con el nombre que nos diste.")
+    assert corto.startswith("Podría ser de otra persona con un nombre similar.")
 
 
 # (b) -------------------------------------------------------------------------------------------------------------
@@ -87,8 +90,7 @@ def test_seguir_desde_el_edicto_habla_del_canal_de_la_cuenta(montar, monkeypatch
     monkeypatch.setattr(repo, "tipos_de_destino", lambda conn, usuario_id: canales, raising=False)
     listo = " ".join(cliente.post(f"/e/tok/seguir/5/{NUMERO_EDICTO}/1").get_data(as_text=True).split())
     assert IUE_OTRA in listo
-    assert ("/expedientes" in listo) != correo
-    assert (f"«{textos.CORREO_ENLACE_CUENTA}»" in listo) == correo
+    assert ("por correo" in listo) == correo
     assert "/m/" not in listo, "la credencial de la cuenta sigue saliendo solo por correo"
 
 
@@ -99,8 +101,8 @@ def test_con_el_tope_el_correo_no_nombra_el_comando_de_baja(montar, monkeypatch,
     monkeypatch.setattr(repo, "tipos_de_destino", lambda conn, usuario_id: canales, raising=False)
     for respuesta in (cliente.get("/e/tok?completo=1"), cliente.post(f"/e/tok/seguir/5/{NUMERO_EDICTO}/0")):
         pagina = " ".join(respuesta.get_data(as_text=True).split())
-        assert ("con /baja" in pagina) != correo
-        assert (f"«{textos.CORREO_ENLACE_BAJA}»" in pagina) == correo
+        assert textos.EDICTOS_SEGUIR_TOPE in pagina
+        assert f"«{textos.CORREO_ENLACE_BAJA}»" not in pagina
 
 
 # (d) -------------------------------------------------------------------------------------------------------------

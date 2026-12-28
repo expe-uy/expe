@@ -1,18 +1,5 @@
-"""
-Volver a ver un resultado de edictos que ya se entregó (B266, 24/09/2026).
-
-EL CASO, del responsable: alguien encuentra un edicto, y a la semana quiere
-volver a mirarlo cuando va al juzgado. Antes de esto **se quedaba sin nada**: el
-único lugar que creaba un token de edictos era el sender al despachar el aviso,
-así que un enlace perdido no se podía recuperar, y sin cupo no se puede pedir
-otra búsqueda (B284 y la tabla B; antes era una sola por cuenta).
-
-LO QUE NO CAMBIA, y es lo que hace que esto no toque R8: el resultado ya se
-entregó, es el mismo aviso y el mismo nombre, y lo que sale **sale por el canal
-verificado**, nunca por la pantalla del momento (R8, medida 2). No hay ninguna
-búsqueda nueva, así que el límite sigue igual.
-
-Nombres inventados (R5).
+"""Volver a ver un resultado ya entregado: mismo aviso y nombre, por el canal verificado y sin búsqueda nueva (R8). Nombres
+inventados (R5).
 """
 
 import datetime
@@ -141,7 +128,7 @@ def test_el_boton_del_adaptador_manda_el_comando_y_lo_reconoce_el_parser(monkeyp
 
 # --- LA WEB: el enlace vencido, el borrado y el tope --------------------------
 #
-# LOS TRES CASOS QUE ANTES DECÍAN LO MISMO (pedido del responsable, B266): el
+# LOS TRES CASOS QUE ANTES DECÍAN LO MISMO: el
 # vencido a los 30 días, el inválido porque el nombre se borró, y el tope de
 # aperturas. Cada uno tiene que decir qué pasó Y qué se puede hacer.
 
@@ -238,18 +225,7 @@ def test_el_post_con_el_tope_alcanzado_lo_dice(web):
 
 
 def test_el_enlace_que_no_existe_nombra_LAS_DOS_causas(web):
-    """Con la fila borrada no se pueden distinguir, así que el texto **cubre** las
-    dos sin afirmar ninguna (14.5): el enlace incompleto y el borrado.
-
-    **LA REDACCIÓN CAMBIÓ EL 06/10/2026** (B317, decisión del responsable: «me
-    parece de excesiva explicación»), y lo que se verifica es la PROPIEDAD y no
-    las palabras viejas: ya no se ENUMERAN las causas —eso era la lista con
-    viñetas que se sacó— pero las dos siguen cubiertas, una por lo que hay que
-    hacer y la otra por lo que pudo pasar.
-
-    **Y NO SUPONE CUÁL DE LOS DOS CAMINOS FUE:** decía «el nombre que
-    buscábamos», y por el camino del expediente (B269) no hay ningún nombre.
-    """
+    """El enlace que no existe cubre las dos causas (incompleto o borrado) sin afirmar ninguna."""
     r = web(RepoWeb(None)).get("/e/tok")
     assert r.status_code == 404
     html = r.get_data(as_text=True)
@@ -261,8 +237,7 @@ def test_el_enlace_que_no_existe_nombra_LAS_DOS_causas(web):
 
 
 def test_la_confirmacion_de_borrar_el_nombre_en_la_web_dice_las_DOS_perdidas(web):
-    """En el bot lo dice desde B224. Faltaba de este lado, que es el lado donde
-    la persona no tiene un bot para preguntar."""
+    """En el bot lo dice . Faltaba de este lado, que es el lado donde la persona no tiene un bot para preguntar."""
     con = web(RepoWeb(VENCIDO, hecho=True)).get("/e/tok/apagar").get_data(as_text=True)
     assert textos.EDICTOS_APAGAR_WEB_BUSCAR_DE_NUEVO in con
     sin = web(RepoWeb(VENCIDO, hecho=False)).get("/e/tok/apagar").get_data(as_text=True)

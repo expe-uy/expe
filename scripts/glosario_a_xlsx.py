@@ -1,21 +1,7 @@
 #!/usr/bin/env python3
-"""
-El glosario, entero, a una planilla para que la revise un abogado.
-
-Dos clases de filas, y la planilla las separa:
-
-- **Publicados:** los términos de `web/glosario.py`, que la página ya resalta
-  con su definición. Salen del código, así que la planilla dice lo que la
-  persona lee hoy.
-- **Candidatos:** los de `consulta-1-movimientos.md` (no se publica), que no tienen
-  definición y no se muestran. Se leen del documento y no se copian acá: dos
-  listas del mismo hecho divergen solas.
-
-Las últimas columnas van vacías, para las respuestas.
-
-Uso:
-    python3 scripts/glosario_a_xlsx.py -> glosario.xlsx
-    python3 scripts/glosario_a_xlsx.py -o local/glosario.xlsx
+"""El glosario a una planilla para que la revise un abogado: los términos publicados (`web/glosario.py`) y los candidatos, leídos
+de `consulta-1-movimientos.md` (no se publica).
+  python3 scripts/glosario_a_xlsx.py [-o local/glosario.xlsx]
 """
 
 import argparse

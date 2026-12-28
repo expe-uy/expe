@@ -1,27 +1,9 @@
 #!/usr/bin/env python3
-"""El reintento cada `politicas.MINUTOS_REINTENTO_PJ` minutos mientras una fuente del Poder Judicial está caída.
-
-QUÉ HACE. Corre desde un timer cada `MINUTOS_REINTENTO_PJ` minutos. Por cada fuente que viene fallando
-(`fuentes_pj`) y a la que le toca una prueba, hace UNA consulta de lo que quedó pendiente:
-
-- **Expedientes:** consulta el que lleva más tiempo fallando, con la misma `chequeo.procesar` del worker.
-  Si el servicio contesta, los expedientes que fallaron durante la caída vuelven a estar al día para el
-  worker (se les saca la espera exponencial), y el worker los toma con su ritmo y su pausa de siempre.
-- **Edictos:** pide la publicación del día no leído más viejo, **sin anotar nada en `edictos_dias`**
-  (ni un intento: la prueba no puede gastar los `politicas.INTENTOS_DIA_EDICTOS` que dan un día por perdido). Si el servicio
-  contesta, corre `archivo_edictos.bajar`, que retoma los días que faltan.
-
-Lo que le da una sola cola por fuente: `fuentes_pj.reclamar_prueba` deja a lo sumo una prueba cada
-`MINUTOS_REINTENTO_PJ` minutos por fuente, sin importar cuántos procesos esperen. Los pendientes son los datos (expedientes con
-`fallos`, días `no_leida`): sobreviven a un reinicio sin guardar nada más, y la corrida normal del horario
-que los cubre los saca del medio sola.
-
-LÍMITES DICHOS: el worker sigue siendo el de cada hora, así que tras volver la fuente hay hasta una hora
-hasta que toma los expedientes; y si no hay nada pendiente que consultar no hay prueba (el estado de la
-fuente se corrige con la próxima consulta real).
-
-Uso:
-    DATABASE_URL=postgresql://... python3 -m reintento_pj
+"""El reintento cada `politicas.MINUTOS_REINTENTO_PJ` mientras una fuente del Poder Judicial está caída. Por cada fuente a la que
+le toca prueba hace una consulta: el expediente que más tiempo lleva fallando (si contesta, se les saca la espera a los que
+fallaron) o la publicación del día no leído más viejo, sin gastar intentos en `edictos_dias` (si contesta, corre `bajar`).
+`fuentes_pj.reclamar_prueba` asegura una sola prueba por fuente. Tras volver, el worker puede tardar hasta una hora.
+  DATABASE_URL=postgresql://... python3 -m reintento_pj
 """
 
 import logging

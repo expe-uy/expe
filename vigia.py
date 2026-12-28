@@ -1,35 +1,9 @@
 #!/usr/bin/env python3
-"""
-El vigía: avisa en minutos, por el bot de prueba, cuando algo del servidor se
-cae.
-
-Por qué existe: el resumen diario sale a las 08:00 y cuenta lo de ayer, así que entre un despliegue
-malo de las 09:00 y la primera señal pasarían 23 horas.
-
-DOS PIEZAS, y cubren dos fallas distintas:
-
-1. **`python -m vigia`**, cada cinco minutos: consulta `/salud`. Cubre «el
-   proceso está vivo y roto» —el código quedó viejo, o la web no contesta—, que
-   es lo que systemd no ve. **Avisa al SEGUNDO fallo seguido**
-   (`politicas.FALLOS_SALUD_PARA_ALERTAR`): uno solo puede ser un reinicio.
-   Avisa una vez por episodio, y avisa cuando vuelve.
-2. **`python -m vigia --caido <unit>`**, desde `OnFailure=` de cada unit:
-   systemd ya sabe cuándo un servicio terminó con error, y esto se lo cuenta a
-   alguien. Una unit que falla en cada corrida no manda un mensaje por corrida:
-   uno cada `politicas.HORAS_ENTRE_AVISOS_CAIDA`.
-
-El canal es el bot de prueba: el de
-producción es de usuarios, y un mensaje de sistema no se mezcla con lo que
-recibe la gente. `ALERTAS_TELEGRAM_TOKEN` y `ALERTAS_CHAT_ID` en el entorno; sin
-ellos el proceso muere al arrancar, porque un vigía que no puede avisar
-se ve igual que uno que no tiene nada que decir.
-
-Lo que lleva un mensaje: el nombre de la unit, el código HTTP o la clase del
-error, y la hora. **Nada de nadie**: ni una IUE, ni un chat, ni una dirección.
-
-Uso:
-    ALERTAS_TELEGRAM_TOKEN=... ALERTAS_CHAT_ID=... python3 -m vigia
-    ALERTAS_TELEGRAM_TOKEN=... ALERTAS_CHAT_ID=... python3 -m vigia --caido expe-worker.service
+"""El vigía avisa en minutos por el bot de prueba, porque el resumen cuenta lo de ayer.
+1. `python -m vigia`, cada cinco minutos, consulta `/salud`; avisa al segundo fallo seguido, una vez por episodio, y al volver.
+2. `python -m vigia --caido <unit>`, desde `OnFailure=`; a lo sumo uno cada `HORAS_ENTRE_AVISOS_CAIDA`.
+Necesita `ALERTAS_TELEGRAM_TOKEN` y `ALERTAS_CHAT_ID`, y sin ellos muere. El mensaje lleva unit, código o clase de error y hora;
+nada de nadie.
 """
 
 import argparse

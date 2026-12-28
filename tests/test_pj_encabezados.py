@@ -1,14 +1,5 @@
-"""
-Todo pedido al Poder Judicial manda `Accept-Encoding` y nuestro User-Agent.
-
-SIN `Accept-Encoding`, LA CONSULTA DE EDICTOS POR IUE REDIRIGE A LA PÁGINA DE
-ERROR (14/09/2026). Se anotó como límite de la fuente durante dos días, y era
-que las pruebas se hacían con `curl`, que no lo manda si no se le pide
-(sección 14.3). El cliente del sistema (`requests`) lo manda por defecto; este
-test existe para que ningún cambio lo saque sin que se note: reemplazar los
-encabezados de la sesión en vez de sumarles alcanza para perderlo.
-
-Se intercepta el pedido con un adaptador: no sale nada a la red.
+"""Todo pedido al PJ manda `Accept-Encoding` y nuestro User-Agent (sin el primero, los edictos redirigen a error). No sale nada a
+la red.
 """
 
 import pytest
@@ -59,7 +50,7 @@ def test_todo_pedido_al_pj_manda_accept_encoding_y_nuestro_user_agent(nombre, ll
     try:
         llamar(sesion)
     except Exception:
-        pass    # la respuesta vacía no se puede leer; lo que importa es lo que salió
+        pass    # La respuesta vacía no se puede leer; lo que importa es lo que salió
     assert captura.pedidos, f"{nombre} no hizo ningún pedido"
     for pedido in captura.pedidos:
         assert "gzip" in (pedido.headers.get("Accept-Encoding") or ""), (nombre, dict(pedido.headers))

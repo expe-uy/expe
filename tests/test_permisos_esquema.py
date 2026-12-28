@@ -1,7 +1,7 @@
-"""El permiso va con la tabla (13/10/2026).
+"""El permiso va con la tabla.
 
 EL CASO: `edictos_busquedas` la creó la migración 021 como `postgres` y no le dio
-nada al rol del servicio. `APLICADA` decía «está» —la tabla existe— y cada
+nada al rol del servicio. `APLICADA` decía «está» (la tabla existe) y cada
 pedido de búsqueda hacia atrás del bot de producción daba `permission denied`.
 El banco, donde todo es del mismo usuario, no podía mostrarlo.
 """
@@ -73,7 +73,7 @@ def test_en_produccion_avisa_fuerte_y_no_se_niega_a_arrancar(admin, monkeypatch)
         due.execute(f"grant usage on schema public to {ROL}")
     with psycopg.connect(f"postgresql:///{BASE}", autocommit=True) as conn:
         conn.execute(f"set role {ROL}")
-        # un nombre de base que no es de prueba
+        # Un nombre de base que no es de prueba
         assert esquema._revisar_permisos(conn, "postgresql:///expe") is None
     assert avisos and "sin_grant" in avisos[0]
 

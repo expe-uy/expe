@@ -1,4 +1,4 @@
-"""B627: el formulario de contacto en un navegador de verdad (Playwright y Chromium, solo en la Mac): el campo de la suma se lee por su pregunta, la prueba de trabajo la resuelve el JavaScript de la página, un
+"""El formulario de contacto en un navegador (Playwright y Chromium, solo en la Mac): el campo de la suma se lee por su pregunta, la prueba de trabajo la resuelve el JavaScript de la página, un
 mensaje completo sale como UN correo, y con un error los otros campos siguen llenos. Sin Playwright o sin Chromium se SALTA con su motivo."""
 import re
 import threading
@@ -63,7 +63,7 @@ def test_la_suma_se_lee_por_su_pregunta_y_un_mensaje_completo_sale_como_un_corre
         pag.get_by_label(textos.CONTACTO_CORREO).fill("persona@ej.uy")
         pag.get_by_label(textos.CONTACTO_COMENTARIO).fill("Un comentario de prueba")
         campo.fill(str(a + b))
-        pag.wait_for_timeout(2100)          # el tiempo mínimo del formulario
+        pag.wait_for_timeout(2100)          # El tiempo mínimo del formulario
         pag.get_by_role("button", name=textos.CONTACTO_BOTON).click()
         pag.wait_for_url(re.compile(r".*/contacto$"), timeout=30000)
         pag.get_by_text(textos.CONTACTO_GRACIAS_TITULO).first.wait_for(timeout=30000)

@@ -75,7 +75,7 @@ Para comprobar que quedó: `sudo grep -c '^EXPE_CLAVE_FIRMAS=' /etc/expe/env` da
 
 Otras variables que se usan:
 
-- `ALERTAS_TELEGRAM_TOKEN` y `ALERTAS_CHAT_ID`: el bot y el chat por donde avisa el vigía. Sin ellas el vigía muere al arrancar, a propósito. El token no pasa por ninguna conversación ni se imprime.
+- `ALERTAS_TELEGRAM_TOKEN` y `ALERTAS_CHAT_ID`: el bot y el chat por donde avisa el vigía. Sin ellas el vigía muere al arrancar. El token no pasa por ninguna conversación ni se imprime.
 - `EDICTOS_ACTIVO_PRODUCCION=AAAA-MM-DD`: prende el seguimiento de edictos desde esa fecha (ver «Edictos»). El proceso no arranca si la fecha no se lee, si es futura o si convive con `EDICTOS_ACTIVO_PRUEBA`. Se apaga borrando la línea y reiniciando.
 - `EDICTOS_ARCHIVO`: la carpeta del archivo de publicaciones de edictos; sin ella el código usa `local/edictos` dentro de `/opt/expe`, que **no** es donde mira el freno de los derivados de `desplegar.sh` (`/var/lib/expe/edictos`). Se declara siempre.
 - `MAQUINA_QUE_MANDA` e `INSTANCIA_QUE_MANDA`: ver «Una copia no puede mandar».
@@ -172,7 +172,7 @@ Para prenderlo, en este orden: comprobar que la ventana del archivo esté comple
 
 - `expe-edictos-noche.timer` corre la tanda todas las noches a las 20:00; `expe-edictos.timer` baja las publicaciones.
 - `expe-edictos-pedidas.timer` corre cada minuto `tanda_edictos --solo-rastreos`: resuelve las búsquedas hacia atrás pedidas, sin esperar a las 20:00, y **no le pide nada al Poder Judicial** (lee el archivo en disco).
-- **El llenado inicial del archivo** (`python -m archivo_edictos llenar`) lo ejecuta una persona a propósito, fuera del horario judicial, en tandas separadas de unos 45 minutos (el espaciado es parte de la regla de tráfico hacia el Poder Judicial). Es idempotente: saltea los días que ya tienen estado. **Se corre desde un worktree en el commit nuevo, sin desplegar nada**, porque la ventana del archivo del código desplegado es la vieja:
+- **El llenado inicial del archivo** (`python -m archivo_edictos llenar`) lo ejecuta una persona, fuera del horario judicial, en tandas separadas de unos 45 minutos (el espaciado es parte de la regla de tráfico hacia el Poder Judicial). Es idempotente: saltea los días que ya tienen estado. **Se corre desde un worktree en el commit nuevo, sin desplegar nada**, porque la ventana del archivo del código desplegado es la vieja:
 
 ```bash
 sudo install -d -o expe -g expe /opt/expe-relleno
@@ -195,7 +195,7 @@ sudo systemctl enable --now expe-<nombre>.timer
 systemctl list-timers expe-<nombre>.timer
 ```
 
-**El vigía** (`expe-vigia.timer`, cada cinco minutos) consulta `/salud` y avisa al segundo fallo seguido, una vez por episodio, y avisa cuando vuelve. `expe-reintento-pj.timer` (cada veinte minutos) reintenta lo que falló durante una caída del Poder Judicial y, sin fuente caída, no hace ningún pedido. Los avisos salen por **un bot aparte del de producción**: un mensaje de sistema no se mezcla con lo que recibe la gente. Para probarlo de verdad, que llegue un mensaje:
+**El vigía** (`expe-vigia.timer`, cada cinco minutos) consulta `/salud` y avisa al segundo fallo seguido, una vez por episodio, y avisa cuando vuelve. `expe-reintento-pj.timer` (cada veinte minutos) reintenta lo que falló durante una caída del Poder Judicial y, sin fuente caída, no hace ningún pedido. Los avisos salen por **un bot aparte del de producción**: un mensaje de sistema no se mezcla con lo que recibe la gente. Para probarlo, que llegue un mensaje:
 
 ```bash
 sudo systemctl start "expe-caido@prueba-del-vigia.service"
@@ -237,7 +237,7 @@ El script entra por la entrada estándar (`--pipe` la pasa) y no por un archivo 
 
 - **Entrar al servidor** es por SSH, con el usuario administrador y su llave, que quien lo mantiene guarda fuera del repositorio. El repositorio no trae ninguna llave ni dirección. Si la llave no está, se genera una nueva (`ssh-keygen -t ed25519`), se agrega su parte pública al `authorized_keys` desde la consola del proveedor y no se borra la vieja hasta probar la nueva. `ssh/` trae el endurecimiento de `sshd` y el firewall de la máquina; el del proveedor es otra capa y vive afuera.
 - `diagnostico_servidor.sh` y `auditoria_programados.sh` son **de solo lectura**: describen el servidor (paquetes, puertos, lo que corre programado) para que otra persona lo analice sin tocarlo.
-- `podar_respaldos.sh DIRECTORIO [DIAS]` borra las copias de la base de más de N días (15 por omisión); lo corre `desplegar.sh` al terminar un despliegue sano.
+- `podar_respaldos.sh DIRECTORIO [DIAS]` borra las copias de la base de más de N días (15 por omisión); lo corren `expe-podar.timer` todos los días y `desplegar.sh` al terminar un despliegue sano.
 
 ## Una copia no puede mandar
 

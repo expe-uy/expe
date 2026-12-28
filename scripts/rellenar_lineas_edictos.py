@@ -1,35 +1,8 @@
 #!/usr/bin/env python3
-"""
-La corrida que le pone a los avisos de edictos ya guardados la línea y la huella
-de cada coincidencia (migración 024).
-
-QUÉ ARREGLA: un aviso escrito antes de la 024 no tiene línea, así que su página
-se lee por página —6,71 s en el servidor para el aviso de 50 coincidencias— y el
-número de edictos no se puede contar. Esto lo rellena leyendo el
-archivo, sin pedirle nada al Poder Judicial.
-
-**Solo los avisos por iue**, y no es una limitación: por nombre no se guarda la
-línea, porque lo único que sale de leer una publicación por nombre son números
-de página (R8), y acá no hay forma de rellenarla —el nombre pudo haberse
-borrado, y con él la posibilidad de volver a encontrar la entrada—.
-
-CÓMO: por cada aviso con `suscripcion_id`, se cruza la IUE de su suscripción
-contra el `.iue` de cada publicación del aviso, igual que la tanda. Las
-publicaciones que ya rotaron no se pueden rellenar y quedan sin línea: ahí la
-página sigue leyendo por página, que es el camino de siempre.
-
-**ES IDEMPOTENTE** y no toca los avisos que ya tienen línea, salvo con
-`--forzar`, que es lo que hay que correr después de regenerar el precomputado:
-ahí las líneas guardadas apuntan a otra entrada y la página las descarta por la
-huella, que es lo que el resumen cuenta.
-
-Lo que no puede hacer, y se dice: si una publicación del aviso ya no está en el
-archivo, el aviso queda sin ninguna línea. **Las dos columnas o ninguna**, que
-es lo que exige el `check` de la 024: media fila obligaría a quien la lea a
-adivinar qué posición le corresponde a cuál.
-
-Uso: EDICTOS_ARCHIVO=/var/lib/expe/edictos python3 scripts/rellenar_lineas_edictos.py
-      (sin `--aplicar` no escribe nada)
+"""Pone línea y huella a los avisos de edictos anteriores a la migración 024, leyendo el archivo, sin pedir nada al Poder Judicial.
+Solo avisos por IUE (por nombre no se guarda la línea, R8). Idempotente; `--forzar` después de regenerar el precomputado. Si una
+publicación ya rotó, el aviso queda sin líneas (las dos columnas o ninguna).
+  EDICTOS_ARCHIVO=/var/lib/expe/edictos python3 scripts/rellenar_lineas_edictos.py [--aplicar]
 """
 
 import argparse
@@ -44,7 +17,7 @@ import os  # noqa: E402
 import psycopg  # noqa: E402
 
 import archivo_edictos  # noqa: E402
-# Las dos piezas salen de la tanda, a propósito: cómo se arma una
+# Las dos piezas salen de la tanda: cómo se arma una
 # coincidencia y cómo se escriben las columnas del aviso tienen que ser UNA
 # sola definición. Con una copia acá, el relleno escribiría filas con otra
 # forma que las que escribe la tanda, y nadie lo vería.

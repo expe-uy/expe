@@ -1,29 +1,8 @@
-"""
-Las direcciones de contacto del proyecto, y cuándo se probó que llegan.
-
-Son tres y no se mezclan:
-
-- `contacto@`, institucional: el Poder Judicial, División Tecnología, los
-  consultorios. Va en el User-Agent y en el mail a División Tecnología.
-- `hola@`, para usuarios. Va en `/faqs`.
-- `privacidad@`, para los pedidos de una persona sobre sus datos personales.
-
-Las tres son alias de reenvío, no casillas que el sistema lea. El reenvío lo
-hace ImprovMX: ANTEL solo publica los MX. A dónde
-reenvían se describe y no se escribe: la casilla personal de quien opera expe no
-va en el repo.
-
-La fecha no dice hasta cuándo anda, dice cuándo se probó. Un reenvío se puede
-caer mañana. `politicas.DIAS_VALIDEZ_VERIFICACION_DIRECCION` es cada cuánto se
-vuelve a probar, no una garantía, y es el corolario de R5: se declara cubierto
-solo lo que alguien verificó.
-
-Una dirección publicada que rebota es peor que no tener ninguna. Por eso
-`hola@` se publica solo con la verificación al día, y el resumen diario avisa
-antes de que venza y todos los días mientras una esté sin verificar.
-
-Para verificar una: mandarle un mail de prueba desde afuera y, si llega, poner
-la fecha en `verificada_el`.
+"""Las direcciones de contacto del proyecto y cuándo se probó que llegan: `contacto@` (institucional, va en el User-Agent), `hola@`
+(usuarios, en `/faqs`) y `privacidad@` (datos personales). Son alias de reenvío; a dónde reenvían no va en el repo.
+Una dirección que rebota es peor que ninguna: `hola@` se publica solo con la verificación al día
+(`politicas.DIAS_VALIDEZ_VERIFICACION_DIRECCION`) y el resumen avisa. Para verificar, mandar un mail desde afuera y poner la
+fecha en `verificada_el`.
 """
 
 from dataclasses import dataclass

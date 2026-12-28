@@ -1,26 +1,7 @@
-"""
-Dirección, teléfono y mail de las sedes judiciales, sacados del listado de
-autoridades del Poder Judicial (`listaautoridades.pdf`).
-
-No se carga nada desde acá. Esto extrae y marca; la tabla se revisa a mano
-antes de usarse.
-
-Tres reglas que no son de estilo:
-
-1. Lista de lo que pasa, nunca de lo que se tapa. El PDF mezcla
-   las sedes con nombres de jueces, actuarios y otros cargos. Solo pasan las
-   líneas que tienen forma de localidad, título de grupo, dirección, `Tel:`,
-   `Sede: mail` o nota administrativa. Todo lo demás se descarta sin mirar qué
-   es. Un filtro que tapaba cargos dejó pasar a alguien cuyo título era "Psic.".
-
-2. Lo que no se puede usar no está. Una sede suprimida queda sin dirección ni
-   teléfono en la tabla, no con la dirección y una marca: una marca depende de
-   que alguien la consulte, un campo vacío no se puede mostrar. Una suprimida
-   que igual mostremos manda a alguien a un juzgado que no existe.
-
-3. Un registro de prueba hace fallar la carga. Los sistemas del
-   PJ traen sedes de prueba que nada distingue salvo el nombre. No se filtran
-   en silencio: si una entra, `tabla` levanta `RegistroDePrueba`.
+"""Dirección, teléfono y correo de las sedes desde `listaautoridades.pdf`. No carga nada: extrae y marca para revisar a mano.
+1. Solo pasan las líneas con forma reconocida de dato de sede; el resto, que incluye nombres de personas, se descarta.
+2. Una sede suprimida queda sin dirección ni teléfono, no con una marca.
+3. Un registro de prueba hace fallar la carga (`RegistroDePrueba`).
 """
 
 import re
@@ -50,15 +31,8 @@ INDICE = re.compile(r"\s\d{1,3}$")  # Índice final: "Jdo.Paz 2a.Sec.X 99"
 FORMA_CALLE = re.compile(
     r"(\d|s/n|\besq\b|\sy\s|^(Av|Avda|Avenida|Calle|Plaza|Ruta|Camino|Bvar|Bulevar|Rambla|Pje|Pasaje|Gral)\b)", re.I)
 JUZGADO = re.compile(r"^(Jdo|Jdos|Juzgado|Trib)", re.I)
-# Una calle puede llevar "Dr." en el nombre. La dirección de los juzgados de
-# Las Piedras empieza como avenida y sigue con el nombre de un doctor, y la
-# marca de persona la descartaba: tres juzgados letrados de una ciudad grande
-# sin dirección. En posición de dirección, una línea que EMPIEZA como calle
-# pasa aunque traiga una marca de persona; una que empieza con el título, no.
-# Y una calle puede empezar con el título ("Dr. X 1234", "Ing. X esq. Y"). Ahí no
-# alcanza el prefijo: pasa si trae un número de puerta de tres a cinco cifras,
-# "s/n" o "esq.". Un número pegado a "º" o "T" es un turno, no una puerta, y
-# un número de dos cifras no alcanza: una persona puede llevarlo.
+# Una calle puede llevar «Dr.»: en posición de dirección, una línea que empieza como calle pasa. Si empieza con el título («Dr.
+# X 1234»), solo con número de puerta de tres a cinco cifras, «s/n» o «esq.».
 CALLE_CON_TITULO = re.compile(
     r"^(Dr|Dra|Ing|Arq|Esc|Lic|Cr|Proc|Mtro|Mtra|Psic)\.\s*\S.*?"
     r"(\b\d{3,5}\b(?!\s*[º°ªT])|\bs/n\b|\besq\b)", re.I)
@@ -108,14 +82,8 @@ def normalizar(s):
     return re.sub(r"\s+", " ", re.sub(r"[º°ª.\-()/,:]", " ", s)).strip()
 
 
-# Las variantes que cambian de juzgado sin cambiar el lugar ni el número
-# «Familia 1» y «Familia Especializado 1» son dos juzgados de
-# Montevideo con dos direcciones; «Canelones 1» y «Ejecución y Vigilancia de
-# Canelones 1», también. `clasificar` no los separaba, así que las dos quedaban
-# con la misma estructura, la tabla no guardaba ninguna y la ficha no encontraba
-# ninguna de las dos: 36 sedes. Y el caso peor, que no falla: si una de las dos
-# faltara del listado, la otra se encontraba en su lugar. Una sola definición:
-# `tipo_juzgado` usa las mismas expresiones.
+# Variantes que son otro juzgado con el mismo lugar y número («Familia 1» y «Familia Especializado 1»): sin separarlas, la tabla
+# no guardaba ninguna o encontraba la otra. `tipo_juzgado` usa las mismas expresiones.
 VARIANTES = (("VBG", r"VBG|VIOLENCIA"),
              ("EJEC", r"EJEC\w*\s+Y\s+VIG"),
              ("FAMESP", r"\b(FAM|FLIA)\w*\s+ESP"))
@@ -158,17 +126,8 @@ def clasificar(nombre):
     return ("otra", lugar, numero)
 
 
-# La instancia de una sede: primera instancia, tribunal de
-# apelaciones o Suprema Corte. Pide decir dónde está y dónde estaba sin
-# suponer un recorrido, y eso necesita distinguir los tres por el nombre.
-# Verificado, no deducido, y con esto:
-# - la Corte: "Suprema Corte de Justicia", 31 movimientos reales en la base de
-# desarrollo, que `clasificar` daba como "otra";
-# - el tribunal: la forma del listado de autoridades ("Trib.Apel. Civil 1 T",
-# 18 sedes), que es la forma abreviada del web service. Ningún
-# movimiento guardado, en desarrollo ni en producción, trae un tribunal: ese
-# nombre del web service está visto en el listado y no en un expediente.
-# Lo que no se reconoce devuelve None: ante la duda no se afirma una instancia.
+# La instancia de una sede (primera instancia, tribunal de apelaciones o Suprema Corte) según el nombre. El tribunal se reconoce
+# por la forma del listado, que no se vio en ningún expediente. Ante la duda, None.
 
 
 def instancia(nombre):
@@ -214,21 +173,13 @@ TIPOS_JUZGADO = (
     "Juzgado de Conciliación",
 )
 
-# Sedes cuyo tipo NO está entre los borradores. Quedan sin tipo, a propósito.
+# Sedes cuyo tipo NO está entre los borradores. Quedan sin tipo.
 _SIN_BORRADOR = re.compile(r"CRIMEN\s+ORGANIZADO")
 
 
 def tipo_juzgado(nombre):
-    """Uno de `TIPOS_JUZGADO`, o "" si el nombre no alcanza para saberlo.
-
-    Vacío es una respuesta válida y es la que se da ante la duda: preferimos no
-    describir un juzgado a describirlo mal.
-
-    - Paz de sección: el nombre no dice si es de ciudad o rural.
-    - Crimen organizado: no hay borrador.
-    - En el interior, un juzgado letrado es "del interior" aunque el nombre
-      traiga materias entre paréntesis; solo el de familia especializado
-      cambia de tipo.
+    """Uno de `TIPOS_JUZGADO`, o "" ante la duda (paz de sección, crimen organizado). Un juzgado letrado del interior es «del
+    interior» salvo el de familia especializado.
     """
     p = normalizar(nombre)
     tipo = clasificar(nombre)[0]

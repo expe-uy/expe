@@ -1,4 +1,4 @@
-"""B598 (el responsable, 31/10/2026): cada carpeta con su propia base de pruebas, para poder tener dos constructores sin que las fixtures (`drop schema public cascade`) se pisen."""
+"""Cada carpeta con su propia base de pruebas, para poder tener dos constructores sin que las fixtures (`drop schema public cascade`) se pisen."""
 from tests.taller_marca import solo_en_el_taller
 import pathlib
 import re

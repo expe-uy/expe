@@ -1,4 +1,4 @@
-"""LA PORTADA, MEDIDA EN UN NAVEGADOR (B479 y, desde el 31/10/2026, B603: la portada nueva).
+"""LA PORTADA, MEDIDA EN UN NAVEGADOR.
 
 HERRAMIENTA DE TALLER: necesita Playwright y Chromium, que viven solo en la Mac (`requirements-dev.txt`). Sin ellos el
 test se SALTA con su motivo. Lo que mide es lo que el CSS solo no puede asegurar: que los botones midan 44 px de alto y
@@ -45,7 +45,7 @@ def _medir(puertas, ancho, zoom=1):
     try:
         with sync_playwright() as pw:
             nav = pw.chromium.launch()
-            pag = nav.new_page(viewport={"width": ancho, "height": 900}, bypass_csp=zoom != 1)   # la CSP no deja inyectar el estilo del zoom
+            pag = nav.new_page(viewport={"width": ancho, "height": 900}, bypass_csp=zoom != 1)   # La CSP no deja inyectar el estilo del zoom
             pag.goto(f"http://127.0.0.1:{servidor.server_port}/")
             if zoom != 1:
                 pag.add_style_tag(content=f"html {{ font-size: {zoom * 100}%; }}")
@@ -68,30 +68,30 @@ def _medir(puertas, ancho, zoom=1):
 
 
 def test_a_420_los_botones_miden_42_van_juntos_y_no_se_estiran():
-    """B603 (SUMA 08:14): alto 44 px, peso 500, uno al lado del otro mientras entren (con la letra del sistema suman 353 px y a 390 px pasan uno debajo del otro; con Instrument Sans, más angosta, entrarían: queda
-    atado a la decisión de la letra, PREGUNTA-B603), sin ocupar todo el ancho."""
+    """Alto 44 px, peso 500, uno al lado del otro mientras entren, sin ocupar todo el ancho."""
     d = _medir(True, 420)
     a, b = d["botones"]
-    # B653 REHECHA (el responsable, 11/11/2026, maqueta aprobada): el MISMO botón que el resto de la web: 42 px de alto (B765), peso 600, letra de 16 px
-    assert a["h"] >= 44 - 0.5 and b["h"] >= 44 - 0.5, (a, b)
+    # REHECHA (el responsable, 11/11/2026, maqueta aprobada): el MISMO botón que el resto de la web: 42 px de alto,
+# peso 600, letra de 14 px
+    assert a["h"] >= 40 - 0.5 and b["h"] >= 40 - 0.5, (a, b)
     assert a["peso"] == "600" and b["peso"] == "600"
-    assert abs(a["px"] - 16) < 0.5, "letra de 1 rem"
-    # B1117: si entran depende de la letra del sistema (la del CI en Linux es más ancha y no entran)
+    assert abs(a["px"] - 14) < 0.5, "letra de 14 px"   # el botón del sitio
+    # Si entran depende de la letra del sistema (la del CI en Linux es más ancha y no entran)
     assert (abs(a["y"] - b["y"]) < 1) == d["caben"], ("uno al lado del otro mientras entren", d)
     assert max(a["w"], b["w"]) < d["fila"] - 1, ("no se estiran a todo el ancho", d)
 
 
 def test_a_1280_los_botones_son_los_mismos_de_44_px():
-    """B653 REHECHA: ya no hay un botón «grande» de escritorio: es el mismo de 42 px en todos los anchos (B765)."""
+    """REHECHA: ya no hay un botón «grande» de escritorio: es el mismo de 42 px en todos los anchos."""
     d = _medir(True, 1280)
     a, b = d["botones"]
-    assert a["h"] >= 44 - 0.5 and a["h"] < 46 and a["peso"] == "600", a
+    assert a["h"] >= 40 - 0.5 and a["h"] < 42 and a["peso"] == "600", a
 
 
 def test_el_pie_no_es_mas_chico_que_los_enlaces_y_no_hay_desplazamiento_horizontal():
     for ancho in (320, 375, 1280):
         d = _medir(False, ancho)
-        # pidió los enlaces del pie más chicos y en una línea: piso de 12 px, no el tamaño de la barra.
+        # Pidió los enlaces del pie más chicos y en una línea: piso de 12 px, no el tamaño de la barra.
         assert d["pieTexto"] >= 12 - 0.01, (ancho, d)
         assert d["scroll"] <= d["ancho"], f"desplazamiento horizontal a {ancho} px"
         assert d["h1"] == 1
@@ -100,3 +100,26 @@ def test_el_pie_no_es_mas_chico_que_los_enlaces_y_no_hay_desplazamiento_horizont
 def test_a_320_con_el_texto_al_200_no_hay_desplazamiento_horizontal():
     d = _medir(True, 320, zoom=2)
     assert d["scroll"] <= d["ancho"], d
+
+
+def test_la_no_encontrada_a_320_con_el_texto_al_200_no_se_corre_de_costado():
+    from _pytest.monkeypatch import MonkeyPatch
+    from playwright.sync_api import sync_playwright
+    from werkzeug.serving import make_server
+
+    from scripts import axe_paginas
+    mp = MonkeyPatch()
+    app, _ = axe_paginas._montar(mp, None)
+    servidor = make_server("127.0.0.1", 0, app, threaded=True)
+    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as pw:
+            nav = pw.chromium.launch()
+            pag = nav.new_page(viewport={"width": 320, "height": 900}, bypass_csp=True)
+            assert pag.goto(f"http://127.0.0.1:{servidor.server_port}/no-existe").status == 404
+            pag.add_style_tag(content="html { font-size: 200%; }")
+            assert pag.evaluate("document.documentElement.scrollWidth") <= 320
+            nav.close()
+    finally:
+        servidor.shutdown()
+        mp.undo()

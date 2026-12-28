@@ -1,25 +1,4 @@
-"""La llamada a SES, cruzada contra el contrato real de boto3 (BACKLOG, B60).
-
-QUÉ CUBRE Y QUÉ NO, dicho acá porque es la mitad de B60 y no B60 entero.
-
-**No cubre** que un correo llegue: eso pide las credenciales del usuario del
-sistema, que viven en `/etc/expe/env` del servidor, y es la prueba con el
-simulador de casillas que el ítem pide correr desde allá.
-
-**Cubre lo que un doble no puede**: que el método exista y que los parámetros se
-llamen como los llamamos. `tests/test_dobles_fieles.py` compara la firma de
-nuestros dobles contra la del real, y acá la comparación es contra **la
-biblioteca**, que es donde vive el contrato.
-
-POR QUÉ IMPORTA (14.3): **un parámetro con el nombre equivocado no falla, se
-ignora**, y el servicio devuelve algo plausible. Ya pasó con `nroDecreto` contra
-el web service del Poder Judicial, y ahí el modo de falla era mostrar la
-resolución equivocada. Acá sería un correo que sale sin lo que le pusimos.
-
-Y esto NO llama a AWS: `boto3.client()` no valida nada y el modelo del servicio
-es un archivo de la propia biblioteca, así que el test corre sin red y sin
-credenciales.
-"""
+"""La llamada a SES contra el modelo de boto3: un parámetro mal nombrado se ignora. No llama a AWS ni prueba que el correo llegue."""
 
 import pytest
 
@@ -70,7 +49,7 @@ def test_las_dos_lecturas_del_resumen_existen_con_ese_nombre():
 
 
 def test_lightsail_tiene_las_tres_lecturas_del_respaldo():
-    """`resumen.job.leer_respaldo` (B104): las instantáneas automáticas, las
+    """`resumen.job.leer_respaldo`: las instantáneas automáticas, las
     manuales y los complementos de la instancia, que es de donde sale si las
     automáticas están activadas."""
     cliente, _ = _modelo("lightsail", "GetAutoSnapshots")

@@ -1,9 +1,9 @@
-"""B619 y B620 (01/11/2026, el responsable): las preguntas frecuentes y las páginas públicas con el lenguaje de la portada. Los textos del responsable se escriben ACÁ, literales (14.3)."""
+"""Las preguntas frecuentes y las páginas públicas con el lenguaje de la portada. Los textos del responsable se escriben ACÁ, literales (14.3)."""
 import _base_css
 import pathlib
 import re
 
-from tests.test_web import montar  # noqa: F401  (fixture)
+from tests.test_web import montar  # noqa: F401 (fixture)
 
 import textos
 
@@ -69,19 +69,19 @@ def test_fuentes_oficiales_tiene_su_aire_y_sus_enlaces_en_peso_regular(montar):
 
 
 def test_contacto_cae_en_la_pregunta_de_contacto_de_las_faqs(montar):
-    assert textos.ANCLA_CONTACTO == textos.ancla_faq(textos.PREGUNTA_CONTACTO)
     h = _pagina(montar, "/faqs")
-    assert f'id="{textos.ANCLA_CONTACTO}"' in h and 'href="/contacto"' in h   # B627: la barra va al formulario; la pregunta sigue existiendo
+    assert f'id="{textos.ancla_faq("¿Quiénes están detrás de expe?")}"' in h and 'href="/contacto"' in h   # La barra va al formulario; la pregunta sigue existiendo
 
 
 def test_el_boton_solo_de_la_paginacion_queda_centrado_y_con_la_forma_de_los_de_la_portada():
     assert ".paginacion .acciones { margin-top: var(--e-2); justify-content: center; margin-inline: auto; }" in BASE
-    # B653 REHECHA: la forma es la del botón único de toda la web (42 px desde B765, 16 px de relleno, 8 px de esquinas), que ya no necesita reglas propias de `.boton-accion`
+    # REHECHA: la forma es la del botón único de toda la web, que ya no necesita reglas propias de `.boton-accion`
     assert ".boton-accion { padding: 0 1.15rem; }" not in BASE and "min-height: 3.25rem" not in BASE
 
 
 def test_la_pagina_del_edicto_servida_no_tiene_enlace_a_las_faqs_en_el_pie(montar, monkeypatch):
-    """B620 suma (punto 12 del informe de calidad): con `or '/faqs'` TODAS las páginas llevaban el enlace al pie, también `edicto.html`, que no define `faqs_href`. Test sobre el HTML renderizado."""
+    """Suma (punto 12 del informe de calidad): con `or '/faqs'` TODAS las páginas llevaban el enlace al pie, también
+    `edicto.html`, que no define `faqs_href`. Test sobre el HTML renderizado."""
     from tests.test_web import IUE_EDICTO, _con_iues
     cliente, _, _ = _con_iues(montar, monkeypatch, [IUE_EDICTO], seguidas=[])
     h = cliente.get("/e/tok?completo=1").get_data(as_text=True)

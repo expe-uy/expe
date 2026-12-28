@@ -1,12 +1,6 @@
-"""B1027: «Seguir por Telegram» con un código de un solo uso (el responsable, 01/12/2026 19:18: «sí, con los límites: 15 min, se borra al usar,
-limpieza cada hora»).
-
-Lo que se promete, y dónde se prueba:
-  - sin tocar el botón no se guarda NADA de lo buscado (la búsqueda no crea códigos);
-  - con el botón, el código y el dato viven a lo sumo 75 minutos, se borran al canjear y nunca van junto a un correo, una IP o una cuenta;
-  - el enlace al bot no lleva ni el nombre ni la IUE;
-  - la llave `EXPE_INICIO_CON_CODIGO` está apagada por defecto: sin ella todo queda como antes.
-Datos inventados enteros (R5).
+"""«Seguir por Telegram» con código de un solo uso: sin tocar el botón no se guarda nada; el código y el dato viven a lo sumo 75
+minutos y nunca junto a correo, IP o cuenta; el enlace no lleva nombre ni IUE; `EXPE_INICIO_CON_CODIGO` apagada por defecto.
+Datos inventados (R5).
 """
 import logging
 import pathlib
@@ -21,9 +15,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import codigos_inicio
 import politicas
 from telegram import adaptador
-from tests.test_alta import montar  # noqa: F401  (fixture)
-from tests.test_integracion import base  # noqa: F401  (fixture)
-from tests.test_alta_edictos_resultado_primero import (  # noqa: F401  (fixtures)
+from tests.test_alta import montar  # noqa: F401 (fixture)
+from tests.test_integracion import base  # noqa: F401 (fixture)
+from tests.test_alta_edictos_resultado_primero import (  # noqa: F401 (fixtures)
     ENTRADA, _buscar, archivo_con, puerta)
 from tests.test_alta_resultado_primero import _con_base_compartida
 
@@ -33,7 +27,7 @@ CODIGO = "A" * 43
 AHORA = datetime(2099, 1, 5, 12, 0, tzinfo=politicas.TZ)
 
 
-# --- la forma del código y del /start ---------------------------------------
+# --- La forma del código y del /start ---------------------------------------
 
 def test_la_llave_nace_apagada():
     assert politicas.INICIO_CON_CODIGO is False
@@ -48,7 +42,7 @@ def test_el_start_con_codigo_se_reconoce_y_lo_demas_no():
         assert adaptador.codigo_del_start(no) is None, no
 
 
-# --- la base: canjear borra, vence, limpia y tiene techo ---------------------
+# --- La base: canjear borra, vence, limpia y tiene techo ---------------------
 
 @pytest.fixture
 def conn(base):
@@ -110,7 +104,7 @@ def test_la_tabla_no_guarda_correo_ip_ni_cuenta(conn):
     assert columnas == {"codigo", "tipo", "dato", "creado_at"}
 
 
-# --- la web: la búsqueda no crea nada, el botón sí --------------------------
+# --- La web: la búsqueda no crea nada, el botón sí --------------------------
 
 def _toca_codigos(repo):
     return [s for c in repo.conexiones for s, _ in c.ejecutado if "codigos_inicio" in s]
@@ -189,7 +183,8 @@ def test_el_codigo_y_el_nombre_no_van_a_ningun_log(montar, monkeypatch, caplog):
         assert secreto not in registro
 
 
-# --- el bot: un código que no vale cae en el /start común; uno que vale sigue la máquina de /edictos -------------------------------
+# --- El bot: un código que no vale cae en el /start común; uno que vale sigue la máquina de /edictos
+# -------------------------------
 
 def test_un_codigo_que_no_vale_no_devuelve_nada_y_no_dice_cual_fue_el_motivo(conn):
     assert adaptador._canjear_codigo(conn, f"/start c_{CODIGO}") is None

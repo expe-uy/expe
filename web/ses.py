@@ -1,36 +1,7 @@
-"""
-Rebotes y quejas de SES, que llegan DESPUÉS de mandar, por SNS.
-
-Por qué existe. SES tiene dos maneras de decir que un mail no sirve. Una es
-rechazarlo en el momento, y eso ya lo maneja `sender/transporte.py`: el
-destino se bloquea y no se reintenta. La otra es aceptarlo y avisar minutos u
-horas después que rebotó, o que la persona lo marcó como spam. Esa llega por
-SNS, a este endpoint.
-
-Sin esto seguimos mandando a direcciones muertas y a gente que se quejó, y
-SES mide eso: con una tasa de rebotes o quejas alta suspende la cuenta, y ahí
-dejan de salir los avisos de todos.
-
-Qué hace. Un rebote PERMANENTE o una queja bloquean el destino de esa
-dirección. Un rebote transitorio no: la casilla llena de hoy no es una
-dirección muerta, y eso ya lo cubren los reintentos.
-
-Se bloquea POR DIRECCIÓN y no por `envios.proveedor_id`, porque el mail de
-verificación del alta no pasa por la cola y no tiene ese id.
-
-Cómo se defiende, porque es un POST público:
-
-1. Solo acepta el tema de SNS configurado (`SES_SNS_TOPIC_ARN`). Sin tema
-   configurado no procesa nada, contesta 503 y lo dice en el log.
-2. Verifica la firma de SNS con el certificado de AWS, y el certificado solo
-   se baja de `https://sns.<región>.amazonaws.com/`. Sin eso, cualquiera que
-   descubra la URL bloquea la dirección de otro con un JSON inventado.
-3. La confirmación de la suscripción solo visita URLs de ese mismo host: si
-   no, el endpoint serviría para hacerle pedidos a cualquier lado desde
-   nuestro servidor.
-
-No loggea direcciones de mail: cuántas llegaron y cuántos destinos se
-bloquearon, que alcanza para diagnosticar.
+"""Rebotes y quejas de SES que llegan por SNS después de mandar; una queja o un rebote permanente bloquean esa dirección (un rebote
+transitorio no). Sin esto SES puede suspender la cuenta.
+Al ser un POST público: solo el tema `SES_SNS_TOPIC_ARN` (sin él, 503), firma verificada con certificado de
+`sns.<región>.amazonaws.com` y confirmación solo contra ese host. No loggea direcciones.
 """
 
 import base64
@@ -57,7 +28,7 @@ TIMEOUT = 10
 # Qué campos entran en el texto firmado, y en qué orden. Sale de la
 # documentación de SNS ("Verifying the signatures of Amazon SNS messages"). Un
 # campo que falta, sobra o cambia de lugar hace que ninguna firma real
-# verifique, y eso no se ve hasta que llega el primer rebote de verdad: por
+# verifique, y eso no se ve hasta que llega el primer rebote real: por
 # eso el test compara contra el texto escrito a mano, no contra esta función.
 CAMPOS_FIRMADOS = {
     "Notification": ("Message", "MessageId", "Subject", "Timestamp",

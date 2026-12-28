@@ -1,0 +1,5 @@
+{# La pastilla con el número de expediente. Con `href` lleva a su página en expe: solo si la cuenta ya lo sigue. #}
+{% macro numero(n, href=None) %}
+{%- if href %}<a class="iue iue--enlace" href="{{ href }}"><span class="solo-lector">{{ textos.CUENTA_VER }} </span>{{ n }}</a>
+{%- else %}<span class="iue"><span class="solo-lector">{{ textos.EDICTOS_PAGINA_NUMERO }}: </span>{{ n }}</span>{% endif -%}
+{% endmacro %}

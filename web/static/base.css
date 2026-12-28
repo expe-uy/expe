@@ -1,10 +1,6 @@
 /* ---------------------------------------------------------------------------
-   La página se lee en un teléfono, de parada, por alguien preocupado por su
-   juicio. Todo lo de acá abajo sale de eso.
-
-   La jerarquía es la decisión de diseño, no la paleta. Lo que la persona vino
-   a leer es el texto de la resolución; todo lo demás es andamio: el decreto no puede verse como una cita al margen ni el pie legal, que es
-   lo que menos importa de la pantalla, más fuerte que él.
+   La página se lee en un teléfono, de parada, por alguien preocupado por su juicio. La jerarquía es la decisión de diseño:
+   el texto de la resolución manda y el pie legal no puede pesar más.
    --------------------------------------------------------------------------- */
 
 :root {
@@ -44,7 +40,7 @@
   --e-6: 1.5rem;   --e-8: 2rem;     --e-12: 3rem;    --e-16: 4rem;
 
   /* El aire no crece con la letra.
-     Los tamaños de texto van en `rem` a propósito: si alguien subió el tamaño
+     Los tamaños de texto van en `rem`: si alguien subió el tamaño
      de letra del sistema, el texto tiene que crecer. Pero el PADDING en `rem`
      crece igual, y a 130% las tarjetas se comen la pantalla para mostrar tres
      líneas. `clamp` lo ata al ancho: el texto escala, el marco no. */
@@ -56,8 +52,8 @@
   --radio: 1rem;
   --radio-recto: 0;        /* esquinas rectas: el «Entrar» del menú del celular */
   --radio-chico: 0.5rem;   /* 8 px, el radio del botón único y de los campos y avisos */
-  /* El botón único. Lleno ámbar con texto oscuro y secundario con borde, iguales en claro y en oscuro; 44 px de alto, esquinas de 8 px. */
-  --btn-lleno: #e8c46a; --btn-sobre: #1a1606; --btn-borde: #5a5240; --btn-alto: 2.75rem; --btn-letra: 1rem;
+  /* El botón único. Lleno ámbar con texto oscuro y secundario con borde, iguales en claro y en oscuro; 40 px de alto, esquinas de 8 px. */
+  --btn-lleno: #e8c46a; --btn-sobre: #1a1606; --btn-borde: #5a5240; --btn-alto: 2.5rem; --btn-letra: .875rem;
   /* La pastilla. No es un tercer radio de la escala: es
      el círculo completo, que no depende del tamaño de nada. */
   --radio-pastilla: 999px;
@@ -73,16 +69,8 @@
   --borde:      #dcd8cd;   /* 1,4:1 sobre el fondo: recorta la tarjeta blanca */
   --borde-2:    #ebe7df;   /* separadores internos, más tenue que el borde */
   --sombra:     0 1px 2px rgb(22 21 15 / .04), 0 4px 16px rgb(22 21 15 / .04);
-  /* Amarillo también en los enlaces, decidido a sabiendas del costo: cuando
-     un color aparece en muchos lugares, deja de señalar. Se compensa por
-     FORMA y no por tono, que es lo que sostiene la diferencia:
-
-       Enlaces -> texto en oro, sin fondo
-       advertencias -> bloque con fondo y barra gruesa
-
-     Un bloque relleno pesa más que un texto coloreado aunque compartan
-     familia. Si algún día las advertencias dejan de ser bloques, esta
-     decisión hay que rehacerla. */
+  /* Amarillo también en los enlaces: se compensa por forma (enlaces, texto sin fondo; advertencias, bloque relleno con
+     barra). Si las advertencias dejan de ser bloques, rehacerlo. */
   --acento:     #7a5500;   /* oro oscuro: 6,1:1 sobre el fondo claro */
   --acento-2:   #f6f0e2;
   --borde-chip: #d9c9a3;
@@ -199,10 +187,12 @@ main:focus { outline: none; }
 .pie-sitio__enlaces { display: flex; flex-wrap: wrap; gap: 0 var(--e-2); margin: 0; padding: 0; list-style: none; font-size: var(--t-xs); }
 .pie-sitio__enlaces li { display: flex; align-items: center; gap: var(--e-2); margin: 0; }
 .pie-sitio__enlaces a { display: inline-flex; align-items: center; min-height: 2.75rem; min-width: 2.75rem; }
+.enlace-instagram { display: inline-flex; align-items: center; gap: var(--e-2); min-height: 2.75rem; }
+.enlace-instagram svg { flex: 0 0 auto; }
 /* En el teléfono, la barra es una cabecera de aplicación. Una sola fila: el isologo a la izquierda y el ☰ pegado al borde derecho. La barra queda fija arriba al
    bajar (`sticky`) y la lista de enlaces se despliega debajo, a todo el ancho. Con el texto muy grande, el ☰ no baja a otra línea (1.4.10). */
 .marca__fila > .menu-boton, .marca__fila > .menu-ancla { margin-left: var(--e-2); }
-@media (max-width: 52.0rem) {
+@media (max-width: 70.0rem) {
   .marca { position: sticky; top: 0; z-index: 20; background: var(--fondo); flex-direction: column; align-items: stretch; gap: 0; margin-bottom: var(--e-6); }
   .marca__fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 var(--e-2); }
   .marca__inicio { margin-right: auto; }
@@ -218,7 +208,7 @@ main:focus { outline: none; }
   .marca__iso { width: 1.6rem; height: 1.6rem; }
   .marca__inicio { gap: var(--e-1); }
 }
-@media (max-width: 52.0rem) {
+@media (max-width: 70.0rem) {
   .marca__nav .menu-enlaces:target, .con-js .marca__nav .menu-enlaces.abierto { border-top: 1px solid var(--borde); }
   .marca__nav .marca__enlace { min-height: 2.75rem; width: 100%; padding-block: .25rem; }
 }
@@ -228,7 +218,7 @@ main:focus { outline: none; }
 .menu-boton.menu-boton, .menu-ancla.menu-ancla { display: none; margin-right: 0; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0; font-size: var(--t-lg);
               color: var(--texto); background: none; border: 1px solid var(--borde-chip); border-radius: var(--radio); cursor: pointer; text-decoration: none; }
 .menu-enlaces { display: contents; }
-@media (max-width: 52.0rem) {
+@media (max-width: 70.0rem) {
   .con-js .menu-boton.menu-boton { display: inline-flex; }
   .menu-ancla.menu-ancla { display: inline-flex; }
   .menu-ancla.menu-ancla--cerrar, .con-js .menu-ancla.menu-ancla { display: none; }
@@ -250,7 +240,7 @@ main:focus { outline: none; }
 /* El cierre con las preguntas frecuentes: una línea sola al final de la página, separada de lo último que se leyó. */
 .pie-faqs { margin-top: var(--e-12); font-size: var(--t-sm); }
 /* El campo trampa del alta: fuera de la pantalla y no de `display: none`,
-   que algunos programas saltean justamente por eso. */
+   que algunos programas saltean por eso. */
 .trampa { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
 /* --- encabezado ---------------------------------------------------------- */
@@ -266,7 +256,7 @@ main:focus { outline: none; }
 }
 
 h1 {
-  font-size: var(--t-xl);
+  font-size: min(var(--t-xl), 12vw);   /* con la letra muy grande en una pantalla angosta, para que no parta palabras */
   flex: 1 1 auto;
   line-height: var(--alto-titulo);
   letter-spacing: -0.015em;
@@ -287,14 +277,8 @@ h1 {
 }
 
 /* --- la ficha del expediente --------------------------------------------- */
-/* Una sola tarjeta con lo que identifica al expediente y dónde está hoy.
-   Alias, sede, IUE y ubicación van juntos: sueltos tendrían el mismo peso visual
-   y nada diría que hablan de lo mismo.
-
-   Lo que no está acá, y es a propósito: un campo "estado" o "en trámite".
-   Eso es estado procesal, el ruteo no lo tiene, y derivarlo de un movimiento
-   es el error de `Archivo`. Se muestra dónde ESTÁ, que es lo que
-   la fuente sí dice. */
+/* Una sola tarjeta con alias, sede, IUE y ubicación. No hay campo «estado»: el ruteo no lo tiene y derivarlo de un
+   movimiento es el error de `Archivo`. */
 
 .ficha {
   background: var(--superficie);
@@ -323,6 +307,10 @@ h1 {
   border: 1px solid var(--borde-chip);
 }
 
+/* Si el expediente ya se sigue, el número lleva a su página: subrayado, como todo enlace, y con el toque más alto que la pastilla. */
+.iue--enlace { position: relative; text-decoration: underline; text-underline-offset: .2em; }
+.iue--enlace::after { content: ""; position: absolute; inset: -.5rem -.25rem; }
+
 /* Los datos, en grilla. Etiqueta chica arriba, valor abajo. */
 .datos {
   display: grid;
@@ -346,8 +334,6 @@ h1 {
 }
 .datos dd { margin: 0; font-size: var(--t-sm); overflow-wrap: anywhere; }
 .datos--una { grid-template-columns: minmax(0, 1fr); }
-/* «Dónde se publicó»: encabezado para el lector de pantalla, con la letra del texto tenue a la vista. */
-h3.rotulo-medios { font-size: var(--t-sm); font-weight: var(--peso-cuerpo); color: var(--texto-2); margin: 0 0 var(--e-4); }
 .datos dd strong { font-weight: var(--peso-medio); }
 .datos .num { font-variant-numeric: tabular-nums; }
 
@@ -358,8 +344,8 @@ h3.rotulo-medios { font-size: var(--t-sm); font-weight: var(--peso-cuerpo); colo
    más o menos lo que ocupa la ficha que llega, para que no corra el texto. */
 .ficha--espera { min-height: 12rem; }
 /* El respaldo si el script de la página del edicto no llega: ni espera
-   infinita ni hueco. Pasado el plazo —el mismo del script,
-   `politicas.SEGUNDOS_ESPERA_PAGINA_EDICTO`, que la app pone en la plantilla—,
+   infinita ni hueco. Pasado el plazo (el mismo del script,
+   `politicas.SEGUNDOS_ESPERA_PAGINA_EDICTO`, que la app pone en la plantilla),
    la espera se va y aparece el aviso de que no pudimos consultar.
    Es una animación de duración cero: no se mueve nada, solo cambia a la hora.
    Con el script andando no corre nunca: lo primero que hace es marcar `<html>`. */
@@ -374,7 +360,11 @@ html[data-pj] .pj-respaldo { animation: none; }
    pone el script: el botón antes de pedir y ninguno después. La línea de espera
    la gobierna su atributo `hidden`, que el script saca al pedir y repone al dibujar. */
 .pj-preguntas { display: none; }
-html[data-pj] .pj-preguntas { display: flex; flex-direction: column; gap: var(--e-4); }
+/* Información aparte del edicto: tras una línea, las dos en la misma fila y del mismo ancho; la que se pide pasa a ocupar el renglón. */
+html[data-pj] .pj-preguntas { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--e-3); margin-top: var(--e-8); padding-top: var(--e-6); border-top: 1px solid var(--borde); }
+.pj-pregunta { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; max-width: 15rem; }
+.pj-pregunta > button { display: flex; flex: 1; align-items: center; justify-content: center; width: 100%; margin: 0; padding-inline: .5rem; text-align: center; }
+.pj-pregunta[data-pj-pedido] { flex: 1 0 100%; max-width: none; }
 .pj-pregunta[data-pj-pedido] > button { display: none; }
 
 /* --- la escala aplicada --
@@ -390,7 +380,7 @@ html[data-pj] .pj-preguntas { display: flex; flex-direction: column; gap: var(--
 .ficha__explicacion { max-width: 36rem; }
 /* Las oficinas nuevas desde el aviso: la frase y los desplegables, en fila. */
 .despues__oficinas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-1) var(--e-2); }
-/* Lo gris chico —desde cuándo, cuándo consultamos, el conteo—: un nivel solo,
+/* Lo gris chico (desde cuándo, cuándo consultamos, el conteo): un nivel solo,
    el tercero y último de la caja. */
 .meta {
   margin: var(--e-1) 0 0;
@@ -430,7 +420,7 @@ html[data-pj] .pj-preguntas { display: flex; flex-direction: column; gap: var(--
 .dia p, .dia li { font-size: var(--t-sm); }
 
 h2 {
-  font-size: var(--t-lg);
+  font-size: min(var(--t-lg), 10vw);
   line-height: var(--alto-titulo);
   letter-spacing: -0.01em;
   margin: 0 0 var(--e-2);
@@ -444,14 +434,8 @@ h2 {
    - En la página del decreto queda en 19, con el título de la página también en
      19: ahí la cita es lo que la persona vino a leer. */
 .dia .resolucion { font-size: var(--t-base); }
-/* El texto de una resolución, a sus primeros cinco renglones hasta que se pide entero (`plegar.js`). Al imprimir sale
-   entero.
-   Plegada no puede parecer terminada. Se corta en un renglón entero (la altura es la del relleno, el borde y
-   cinco renglones, en `em` y no en `lh`, que los teléfonos viejos no entienden) y no lleva la comilla de cierre, que
-   vuelve con el texto entero: en su lugar, una franja del color de la caja tapa lo que asomaría del sexto renglón en el
-   relleno de abajo. `plegar.js` pone «…» después de la última palabra que se ve (`.corte`): el corte cae siempre en un
-   límite de palabra, porque el renglón se parte en los espacios. El «…» es decorativo (`aria-hidden`), no se copia y
-   no está con el texto entero. */
+/* La resolución plegada a cinco renglones (`plegar.js`); al imprimir sale entera. No puede parecer terminada: corta en
+   renglón entero, sin comilla de cierre, con «…» decorativo y una franja que tapa lo que asoma. */
 @media screen {
   .resolucion.resolucion--plegada { max-height: calc(2 * var(--aire) + 4px + 5em * var(--alto-texto)); overflow: hidden; }
   .resolucion.resolucion--plegada::after {
@@ -469,6 +453,8 @@ html[data-copiar-listo] .copiar { display: flex; flex-wrap: wrap; justify-conten
 /* Los botones chicos de una sección, a la derecha, y los que van juntos en una fila. El orden de la página es el
    que se ve: la acción principal, al final. `max-width: none`: si no, el párrafo corta en la medida de lectura. */
 .copiar { max-width: none; }
+/* Al final de su tarjeta no agrega espacio al de la tarjeta. */
+html[data-copiar-listo] .dia > .copiar:last-child { margin-bottom: 0; }
 .fila-botones { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--e-2); margin: var(--e-3) 0; }
 html[data-copiar-listo] .fila-botones .copiar { margin: 0; }
 html[data-copiar-listo] .resolucion--plegada ~ .fila-botones .copiar { display: none; }
@@ -589,23 +575,8 @@ p:last-child { margin-bottom: 0; }
   max-width: none;
   padding-right: max(var(--e-6), calc(100% - var(--medida)));
 }
-/* La cita y el comentario no se pueden ver igual. Uno es el texto del juez y
-   el otro es una nota nuestra, y esa distinción es la que el producto cuida
-   en todo lo demás (el título describe una ubicación, la
-   inferencia va aparte y marcada).
-
-   Se separan por TIPOGRAFÍA y por color de la marca:
-
-     Texto del expediente -> serif, comilla, filete neutro
-     nota nuestra -> sans, bloque relleno, barra dorada
-
-   La serif hace el trabajo sin una etiqueta que diga "esto lo escribió el
-   juzgado": es el único texto de la página que no está en la tipografía de la
-   interfaz, y eso se lee como documento antes de leerse como palabra.
-
-   Y el oro sale de acá a propósito. Si la cita también fuera dorada, el color
-   dejaría de querer decir "esto lo decimos nosotros" y pasaría a no querer
-   decir nada. */
+/* La cita del juez (serif, comilla, filete neutro) y nuestra nota (sans, bloque relleno, barra dorada) no pueden verse
+   igual. El oro queda para lo que decimos nosotros. */
 .resolucion::before,
 .resolucion::after {
   content: "\201C";
@@ -629,20 +600,13 @@ p:last-child { margin-bottom: 0; }
 /* 8 px entre un hecho y su enlace, igual que en `.accion-pie`: el mismo espacio para lo mismo. */
 .paginacion p + p { margin-top: var(--e-2); }
 /* El tramo de la historia, arriba de los días, de la segunda página en adelante. */
-.tramo-historia { margin-top: var(--e-4); }
+.tramo-historia { margin-block: var(--e-4); }
 .tramo-historia p { margin: 0; font-size: var(--t-sm); }
 /* Los dos botones (anteriores / posteriores), iguales y centrados. */
 .paginacion .acciones { margin-top: var(--e-2); justify-content: center; margin-inline: auto; }   /* sin esto, `.paginacion p { margin: 0 }` saca el `auto` y el botón queda corrido */
 
 /* --- el juzgado en tarjeta y las dos salidas ----------- */
-/* Un botón que se ve como un enlace. El del Poder Judicial tiene que seguir
-   siendo un `form` —su buscador es POST, y con un `<a>` la persona cae en la
-   portada y tiene que tipear el número de nuevo— así que lo que cambia es la
-   forma, no qué es. Dos naturalezas, dos formas.
-   **el mismo estilo que todos los
-   enlaces** —15, peso 400, subrayado y el color de los enlaces—, sin negrita,
-   sin flecha y sin línea de aclaración abajo. Lo que lo distingue del botón
-   lleno de arriba es que es un enlace, que es lo que tiene que decir. */
+/* Un botón con forma de enlace: el del PJ sigue siendo un `form` porque su buscador es POST. Mismo estilo que los enlaces. */
 .salida-pj { margin-top: var(--e-4); }
 .salida-pj form { margin: 0; }
 .salida-pj button {
@@ -720,7 +684,7 @@ p:has(+ .accion-pie) { margin-bottom: 0; }
 /* Qué es esa oficina: la explicación es NUESTRA, no del Poder Judicial, y se
    tiene que ver así. Misma familia que el resto de lo nuestro (sans, bloque
    relleno, barra dorada) y opuesta al texto del juez (serif con comilla).
-   La barra es FINA a propósito: las advertencias se distinguen por el peso de
+   La barra es FINA: las advertencias se distinguen por el peso de
    la barra, y una explicación no es una advertencia. */
 .explicacion {
   border-left: 2px solid var(--realce-barra);
@@ -827,8 +791,8 @@ details.oficina summary {
 details.oficina summary::after { content: ""; position: absolute; inset: -6px 0; }
 /* Una flecha que se abre y no «+»: el «+» se lee como «agregar algo a mi juicio» y
    no se toca. Es la misma flecha de los demás desplegables de la página. */
-details.oficina summary::before { content: "▸"; width: 1.2em; color: var(--realce); }
-details.oficina[open] summary::before { content: "▾"; }
+details.oficina summary::before { content: "▸" / ""; width: 1.2em; color: var(--realce); }
+details.oficina[open] summary::before { content: "▾" / ""; }
 details.oficina .explicacion { margin: 0 0 var(--e-3); max-width: 22rem; }
 /* La oficina de señal alta, marcada donde está: misma barra que lo que no se
    puede pasar por alto. */
@@ -852,6 +816,35 @@ input[type="checkbox"] { width: 1.25rem; height: 1.25rem; margin: 0; flex: none;
 /* Los tres caminos al calendario iguales y en una fila, sin viñeta, que se parte sola si no entran; la nota de «Otros» chica
    debajo; los dos títulos de la caja (el calendario y los avisos) con el mismo estilo. */
 .audiencia .audiencia__calendario { font-size: var(--t-base); font-weight: var(--peso-medio); color: var(--texto); margin: var(--e-6) 0 var(--e-2); }
+.reconoce { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: var(--e-3); margin: var(--e-3) 0 0; }
+.reconoce__pregunta { flex-basis: 100%; margin: 0; max-width: none; text-align: center; font-weight: var(--peso-fuerte); }
+.reconoce .boton { width: 100%; justify-content: center; margin: 0; background: var(--superficie); }
+.reconoce__no > summary { list-style: none; cursor: pointer; }
+.reconoce__no > summary::-webkit-details-marker { display: none; }
+.reconoce .reconoce__no { margin: 0; }
+.reconoce .reconoce__no > summary::before { content: none; }
+.reconoce > form, .reconoce .reconoce__no { width: 6rem; }
+.reconoce > form { margin: 0; }
+.reconoce .reconoce__no[open] { display: contents; }
+.reconoce__no[open] > summary { width: 6rem; }
+.reconoce__no[open]::details-content, .reconoce__no[open] > .campo { flex: 1 0 100%; order: 2; max-width: none; text-align: center; }
+.reconoce__salidas { display: flex; gap: var(--e-3); justify-content: center; }
+.reconoce .reconoce__salidas .boton-accion { flex: 1 1 0; max-width: 12rem; margin: 0; }
+.reconoce__tilde { font-size: var(--t-lg); color: var(--acento); }
+/* Los botones van adentro de la caja del texto: la caja no cierra abajo y la fila de botones es su última parte. Así entran
+   en cualquier pantalla, también con la resolución plegada, sin montarse encima del texto. */
+.resolucion:has(+ .fila-botones), html[data-copiar-listo] .resolucion:has(+ .copiar) { margin-bottom: 0; border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+/* La comilla de cierre baja hasta el final de la fila, que es donde termina la caja. */
+.resolucion:not(.resolucion--plegada):has(+ .fila-botones)::after, html[data-copiar-listo] .resolucion:not(.resolucion--plegada):has(+ .copiar)::after { bottom: calc(-3.375rem - var(--e-4)); z-index: 1; }
+.resolucion + .fila-botones, html[data-copiar-listo] .resolucion + .copiar { position: relative; margin: 0 0 var(--e-4); padding: 0 calc(var(--e-6) + var(--e-2)) var(--e-2) var(--e-2); background: var(--elevada); border: 2px solid var(--texto-2); border-top: 0; border-radius: 0 0 var(--radio) var(--radio); }
+/* Se ven más chicos (32 px) y se tocan igual (44 px): el borde lo dibuja una capa corrida 6 px hacia adentro. */
+.resolucion + .copiar [data-copiar], .resolucion + .fila-botones button.secundario { position: relative; isolation: isolate; padding-inline: var(--e-2); border-color: transparent; }
+.resolucion + .copiar [data-copiar]::before, .resolucion + .fila-botones button.secundario::before { content: ""; position: absolute; z-index: -1; inset: .375rem 0; border: 1.5px solid var(--btn-borde); border-radius: var(--radio-chico); }
+.compartir__enlace { overflow-wrap: anywhere; font-size: var(--t-sm); user-select: all; }
+.audiencia__hecho { font-weight: var(--peso-fuerte); color: var(--texto); }
+.audiencia__hecho:empty { display: none; }
+.audiencia__hecho::before { content: "✓ " / ""; }
+.audiencia__cambiar > summary { display: flex; align-items: center; min-height: 2.75rem; cursor: pointer; color: var(--acento); font-weight: var(--peso-medio); }
 .audiencia__calendarios { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: row; flex-wrap: wrap; gap: var(--e-3); }
 /* Las tarjetas del alta parejas entre sí (el mismo ancho y relleno lateral), sin margen arriba del título de
    adentro, con aire entre el título de la página y la primera tarjeta, y sin relleno de más abajo del último elemento. */
@@ -874,6 +867,7 @@ h1 + .ficha { margin-top: var(--e-4); }
 .documento p, .documento li { text-align: start; -webkit-hyphens: manual; hyphens: manual; }
 .documento h2 { margin-top: var(--e-8); }
 .documento ul { padding-left: 1.25rem; margin: var(--e-3) 0 var(--e-4); }
+.documento .enlaces-publicos--fuentes { padding-left: 0; }
 .documento li + li { margin-top: var(--e-2); }
 .documento li::marker { color: var(--texto-2); }
 /* Lo que solo lee el lector de pantalla: fuera de la vista, no fuera del árbol. */
@@ -935,14 +929,17 @@ ul.decretos a::after {
 */
 
 details.glosario { margin-top: var(--e-8); padding-top: var(--e-4); border-top: 1px solid var(--borde); }
-/* Un título común, en el color del texto y sin mayúsculas: se lee como una pregunta y se toca. 44 px de alto. */
+/* Letra de apoyo: cada palabra ya se explica al tocarla, y la explicación entera está en «Explicar». 44 px de alto. */
 details.glosario > summary {
   display: flex; align-items: center; min-height: 2.75rem; cursor: pointer;
-  font-size: var(--t-base); font-weight: var(--peso-medio); color: var(--texto);
+  font-size: var(--t-sm); font-weight: var(--peso-cuerpo); color: var(--texto-2);
 }
-details.glosario > summary::before { content: "▸"; width: 1.2em; flex: none; color: var(--realce); }
-details.glosario[open] > summary::before { content: "▾"; }
+details.glosario > summary::before { content: "▸" / ""; width: 1.2em; flex: none; color: var(--realce); }
+details.glosario[open] > summary::before { content: "▾" / ""; }
 details.glosario dl { margin-top: var(--e-2); }
+/* Al final: en la caja de un edicto y después de las dos preguntas del expediente, con la misma raya y el mismo aire que lo de arriba. */
+.dia > details.glosario { margin-top: var(--e-6); padding-top: var(--e-2); }
+.preguntas-finales + details.glosario { margin-top: 0; padding-top: var(--e-4); }
 
 dl { margin: var(--e-4) 0 0; }
 /* EL GLOSARIO: término 15/600 y definición 15/400 a 4 px; entre entradas, 16.
@@ -976,7 +973,7 @@ a.termino:hover {
    ciegas. Arriba está donde la persona lo busca y se alcanza sin moverse. */
 /* Arriba, para volver sin leer todo. Abajo, para no quedar sin salida al
    terminar de leer. Son dos necesidades distintas y por eso hay dos. */
-.volver-arriba { margin: 0 0 var(--e-4); font-size: var(--t-sm); }
+.volver-arriba { display: flex; flex-wrap: wrap; gap: var(--e-2); margin: 0 0 var(--e-4); font-size: var(--t-sm); }
 .volver-abajo {
   margin: var(--e-12) 0 0;
   padding-top: var(--e-4);
@@ -988,9 +985,6 @@ a.termino:hover {
   display: inline-block; padding: var(--e-2) 0;
 }
 .volver-abajo a::before { content: "‹ "; }
-.volver-arriba a { text-decoration: none; padding: var(--e-2) 0; display: inline-block; }
-.volver-arriba a::before { content: "‹ "; }
-.volver-arriba a { color: var(--acento); font-weight: var(--peso-medio); }
 
 /* --- enlaces y botones --------------------------------------------------- */
 
@@ -1030,11 +1024,48 @@ button svg, .boton svg { width: 1.125rem; height: 1.125rem; flex: none; }
 .boton-accion {
   box-sizing: border-box; width: fit-content; max-width: 100%; padding-block: .5em; line-height: var(--alto-boton);
 }
-/* La pregunta de «¿te avisamos de otros?» en la página del edicto: aire antes del título que sigue. */
-.ofrecer-avisos { margin-bottom: var(--e-8); }
+/* La página del edicto: aire entre la caja, la pregunta de seguir buscando y lo que conviene hacer. */
+.ofrecer-avisos { margin-bottom: var(--e-4); }
+h2.seccion-edicto, .limite.seccion-edicto { margin-top: var(--e-8); }
+/* La ficha del edicto: el dibujo de la del expediente. El tipo va donde el expediente lleva el juzgado, con su «+ info». */
+.edicto-ficha .cabezal h2 { flex: 1 1 auto; margin: 0; font-size: var(--t-lg); }
+.edicto-ficha .ficha__nuevo { margin: var(--e-4) 0 0; }
+.edicto-ficha + .dia > :first-child { margin-top: 0; }
+.edicto-bloque { background: var(--superficie); border: 2px solid var(--borde); border-radius: var(--radio); margin: var(--e-6) 0; overflow: hidden; }
+.edicto-bloque > .ficha, .edicto-bloque > .dia { border: 0; border-radius: var(--radio-recto); box-shadow: none; margin: 0; }
+.edicto-bloque > .dia { border-top: 1px solid var(--borde); }
+.edicto-dias { margin: 0; }
+.edicto-dias > summary { display: flex; align-items: center; gap: .4em; width: fit-content; min-height: 2.75rem; font-size: var(--t-sm); }
+.edicto-dias > summary::before { color: var(--realce); }
+.edicto-dias > p { color: var(--texto); }
+.edicto-tipo { margin: var(--e-2) 0 0; }
+.edicto-tipo strong { color: var(--texto); font-weight: var(--peso-medio); }
+.edicto-tipo details.oficina.juzgado--mas > summary::after { inset: -12px -8px; }
+.edicto-tipo details p { margin: var(--e-1) 0 0; }
+.ficha__nuevo p { margin: 0; font-size: var(--t-sm); }
+.ficha__nuevo p + p, .ficha__nuevo div + p { margin-top: var(--e-1); }
+/* Lo que la persona vino a leer es el edicto: va en la letra del texto del juzgado (19 px) y a todo el ancho de su caja. */
+.dia .resolucion[id^="edicto-"] { font-size: var(--t-decreto); padding: var(--e-6) var(--e-4) var(--e-4); }
+/* Lo que sigue al edicto son tres partes con el mismo dibujo: el juzgado, dónde se publicó y qué se puede hacer. Sin caja propia: una
+   línea fina arriba, el mismo aire y el mismo rótulo, y los datos en el color del texto, porque son para usar. */
+.dia .ficha:has(> .datos--una), .publicado, .seguir-edicto { margin: var(--e-6) 0 0; padding: var(--e-4) 0 0; border: 0; border-top: 1px solid var(--borde); border-radius: var(--radio-recto); background: none; box-shadow: none; }
+.dia .ficha > .datos--una { gap: var(--e-4); }
+.dia .ficha > .datos--una dt, h3.rotulo-medios { margin: 0; font-size: var(--t-sm); font-weight: var(--peso-cuerpo); line-height: var(--alto-texto); letter-spacing: normal; text-transform: none; color: var(--texto-2); }
+.dia .ficha > .datos--una dd, .dia .ficha > .datos--una .juzgado-linea { color: var(--texto); }
+.publicado ul { margin: 0; padding: 0; list-style: none; }
+.publicado li strong { font-weight: var(--peso-medio); }
+.dia .publicado p { margin: var(--e-2) 0 0; }
+/* Las respuestas de los botones ya vienen separadas por el espacio de la columna: esto lo completa hasta el mismo aire. */
+.pj-preguntas .ficha:has(> .datos--una), .pj-preguntas .publicado { margin-top: var(--e-2); }
+/* «Copiar», siempre debajo de lo que copia y a la derecha. */
+html[data-copiar-listo] .dia .ficha > .datos--una .copiar { margin: var(--e-2) 0 0; }
 /* Un solo componente para la línea que lleva a las fuentes (Edictos, Poder
    Judicial): renglón propio y con aire arriba y abajo, alineada a la izquierda y con el tamaño y el color de los textos de apoyo. */
 .fuentes { text-align: left; font-size: var(--t-sm); color: var(--texto-2); margin: var(--e-4) 0; }
+/* En la página del edicto es la segunda opción, después de seguirlo: debajo, en texto de apoyo. */
+.seguir-edicto .fuentes { margin: var(--e-4) 0 0; }
+.seguir-edicto form .tenue { margin: var(--e-2) 0 0; }
+.expediente-edicto .fuentes { margin-top: var(--e-3); }
 button:hover, .boton:hover { filter: brightness(1.06); }
 /* `.boton.secundario` además de `button.secundario`: los botones que son
    enlaces (abrir el bot, volver, el de las preguntas) heredarían el relleno del
@@ -1144,7 +1175,6 @@ h2.fuentes-oficiales { margin-top: var(--e-12); }
 /* --- los expedientes del edicto, en un bloque ---------- */
 /* Un bloque con su título y una línea por expediente: el número, el enlace al
    Poder Judicial y lo que se puede hacer con él. */
-.seguir-edicto { margin-top: var(--e-8); }
 .seguir-edicto__titulo {
   margin: 0 0 var(--e-3); font-weight: var(--peso-medio);
 }
@@ -1240,8 +1270,7 @@ input:focus, textarea:focus { border-color: var(--acento); }
 .nota-abogado .fuente { margin-top: var(--e-3); }
 .verificar { margin: 0 0 var(--e-6); }
 
-/* Las dos preguntas del final del expediente: la misma letra, el mismo peso y la misma raya que la del glosario
-   (`details.glosario > summary`). Una es un enlace y la otra el botón del formulario del Poder Judicial. */
+/* Las dos preguntas del final del expediente: la misma letra, el mismo peso y la misma raya. Una es un enlace y la otra el botón del formulario del Poder Judicial. */
 .preguntas-finales { margin-top: var(--e-4); }
 .pregunta-final { margin: 0; padding-block: var(--e-4); border-top: 1px solid var(--borde); }
 .pregunta-final .verificar { margin: 0; }
@@ -1252,30 +1281,20 @@ input:focus, textarea:focus { border-color: var(--acento); }
   margin: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: left;
   font: inherit; font-size: var(--t-base); font-weight: var(--peso-medio); color: var(--texto); text-decoration: none;
 }
-.pregunta-final a::before, .pregunta-final .verificar button::before { content: "▸"; width: 1.2em; flex: none; color: var(--realce); }
+.pregunta-final a::before, .pregunta-final .verificar button::before { content: "▸" / ""; width: 1.2em; flex: none; color: var(--realce); }
 .pregunta-final a:hover, .pregunta-final .verificar button:hover { filter: none; text-decoration: underline; }
 
 /* Un botón solo no necesita caja. */
 .consulta--boton { margin-top: var(--e-8); padding: 0; background: none; border: 0; }
 
 /* --- la medida de lectura, en los bloques y no en el contenedor ---------- */
-/*  La medida de la prosa la ponen estos bloques y no el `body`: un tope
-   que existe **por efecto lateral** se va con la página el día que ella se
-   ensancha, sin que nadie lo decida. Una garantía que existe por un accidente no es
-   una garantía, y esta es de las que importan: el texto de una
-   resolución judicial se lee con atención, y más ancho cansa.
-
-   Sin esto, el contenedor (unos 37rem de prosa) le ganaría a la medida de lectura (34rem), y en la misma pantalla
-   convivirían dos anchos: el de la resolución y uno más ancho para el texto nuestro.
-
-   Va en `p` y no en una clase: la prosa de estas páginas vive en `<p>`. Los
-   datos viven en la grilla de `.datos`, las filas en enlaces y la cita del
-   juzgado en `.resolucion`, que tiene el suyo. */
+/* La medida de la prosa la ponen los `p` y no el `body`, para que no dependa del contenedor. El texto del juzgado va en
+   `.resolucion`, que tiene el suyo. */
 main p { max-width: var(--medida); }
 
 /* --- escritorio: más aire, no más ancho ------------------------ */
-/* En escritorio, aire arriba. La página está pensada para un teléfono —se
-   abre desde el link del aviso— y ahí el contenido tiene que empezar arriba,
+/* En escritorio, aire arriba. La página está pensada para un teléfono (se
+   abre desde el link del aviso) y ahí el contenido tiene que empezar arriba,
    porque la pantalla es lo que se ve de una. En un monitor eso deja el bloque
    pegado al borde del navegador y flotando en el vacío.
    Solo se agrega respiro, sin centrar verticalmente: una página de detalle
@@ -1330,16 +1349,9 @@ body:not(.portada) { max-width: none; padding-inline: 0; padding-top: 0; --marge
 body:not(.portada) > .marca { padding-inline: max(var(--margen), calc((100% - 72rem) / 2 + var(--margen))); }
 body:not(.portada) > main, body:not(.portada) > .pie-sitio { width: min(var(--medida), 100% - 2 * var(--margen)); margin-inline: auto; }
 
-/* === diseño de las pantallas del alta y de edictos, con las reglas de cualquier sitio bien hecho.
-   Va ACOTADA a `.pantalla-paso` (el contenedor de esas páginas): su escala se declara como las MISMAS cinco variables del sitio, con otros valores adentro de la clase, así
-   que el sitio tiene cinco pasos y las demás pantallas conservan los suyos.
-     - UNA columna de 40 rem (640 px) como máximo, TODO alineado a la izquierda; nada centrado dentro de una página que va a la izquierda.
-     - Escala: cuerpo 18 px con interlineado 1,5; título de la página 32 px (26 en el teléfono); subtítulo 22 px; ayuda 15 px en el gris secundario. Ningún otro tamaño.
-     - Espacios de UNA escala: 8, 16, 24, 32 y 48 px (`--e-2`, `--e-4`, `--e-6`, `--e-8`, `--e-12`).
-     - Botones: 42 px de alto (el piso de WCAG 2.2 AA es 24 px), relleno de 8 px por 16 px, esquinas de 8 px
-       (no píldora), letra de 16 px en seminegrita y ancho según su texto, nunca de lado a lado. El principal lleno de ámbar; el secundario, solo con borde.
-     - Avisos: borde izquierdo de 3 px, relleno de 12 px por 16 px, una o dos líneas, sin título que repita el texto.
-     - Nada que parezca un control y no lo sea. === */
+/* === diseño de las pantallas del alta y de edictos, acotadas a `.pantalla-paso`: una columna de 40 rem alineada a la izquierda, escala de
+   18/32 (26)/22/15 px, espacios de 8 a 48 px, botones de 42 px con 8 px de radio y ancho según el texto, avisos con borde
+   izquierdo de 3 px. === */
 .pantalla-paso {
   --t-base: 1.125rem; --t-lg: 1.375rem; --t-xl: 2rem; --t-sm: 0.9375rem;
   --alto-texto: 1.5;
@@ -1347,8 +1359,9 @@ body:not(.portada) > main, body:not(.portada) > .pie-sitio { width: min(var(--me
   font-size: var(--t-base); line-height: var(--alto-texto);
 }
 @media (max-width: 40rem) { .pantalla-paso { --t-xl: 1.625rem; } }
-.pantalla-paso h1 { margin: 0 0 var(--e-4); font-size: var(--t-xl); }
+.pantalla-paso h1 { margin: 0 0 var(--e-4); font-size: min(var(--t-xl), 12vw); }
 .pantalla-paso h2 { margin: var(--e-8) 0 var(--e-4); font-size: var(--t-lg); }
+@media (max-width: 22rem) { .pantalla-paso h2 { font-size: min(var(--t-lg), 10vw); } }
 .pantalla-paso p, .pantalla-paso dd, .pantalla-paso dt { max-width: none; font-size: var(--t-base); line-height: var(--alto-texto); }
 .pantalla-paso p { margin: 0 0 var(--e-4); }
 .pantalla-paso .entrada { margin: 0 0 var(--e-6); }
@@ -1386,6 +1399,7 @@ input#iue { max-width: 13rem; }
 .pantalla-paso .medios-pregunta + .acciones-medios { margin-top: var(--e-3); }
 /* La ficha de un expediente: SIN CAJA. Una línea fina arriba y otra abajo, la etiqueta de 14 px en gris y el valor de 18 px. */
 .pantalla-paso .ficha-datos { margin: var(--e-4) 0 0; padding: var(--e-3) 0; border: 0; border-top: 1px solid var(--borde); border-bottom: 1px solid var(--borde); background: none; }
+.pantalla-paso .ficha-datos + .entrada { margin-top: var(--e-6); }
 .pantalla-paso .ficha-datos dt { margin: var(--e-3) 0 0; font-size: var(--t-xs); font-weight: var(--peso-cuerpo); color: var(--texto-2); }
 .pantalla-paso .ficha-datos dt:first-child { margin-top: 0; }
 .pantalla-paso .ficha-datos dd { margin: 0; font-size: var(--t-base); font-weight: var(--peso-cuerpo); color: var(--texto); }
@@ -1396,7 +1410,7 @@ input#iue { max-width: 13rem; }
 /* El número de expediente y la fecha, en la letra de la web: no son código. Sin ficha ni chip. */
 .pantalla-paso .ficha--compacta { margin: 0 0 var(--e-4); padding: 0; border: 0; background: none; box-shadow: none; }
 .pantalla-paso .iue { padding: 0; border: 0; background: none; font: inherit; font-weight: var(--peso-medio); letter-spacing: normal; }
-.pantalla-paso .volver { margin: var(--e-8) 0 0; text-align: left; }
+.pantalla-paso .volver { margin: var(--e-12) 0 0; text-align: left; }
 .pantalla-paso .instalar-alta { margin-top: var(--e-6); font-size: var(--t-sm); }
 /* === fin del diseño de las pantallas del alta y de edictos === */
 
@@ -1424,19 +1438,20 @@ main p:has(> .boton-accion:only-child) { max-width: none; }
 .definicion button { display: flex; margin-left: auto; }
 /* En el teléfono la barra de arriba queda fija: sin este margen, un ancla deja su título tapado. Sin JavaScript
    la barra muestra todos los enlaces (195 px a 412 de ancho); con él, queda en una fila (64 px). */
-@media (max-width: 52.0rem) {
+@media (max-width: 70.0rem) {
   [id] { scroll-margin-top: 13rem; }
   .con-js [id] { scroll-margin-top: 6rem; }
 }
 
 /* La barra, como la de la portada: mismo alto y misma separación entre enlaces; en el teléfono, sin la línea de abajo. */
-@media (min-width: 52.01rem) { body:not(.portada) > .marca { min-height: 4.5rem; padding-bottom: 0; } body:not(.portada) .marca__nav { column-gap: 1.25rem; } }
-@media (max-width: 52.0rem) { body:not(.portada) > .marca { border-bottom: 0; } }
+@media (min-width: 70.01rem) { body:not(.portada) > .marca { min-height: 4.5rem; padding-bottom: 0; } body:not(.portada) .marca__nav { column-gap: 1.25rem; } }
+@media (max-width: 70.0rem) { body:not(.portada) > .marca { border-bottom: 0; } }
 
 /* Ayuda gratuita: el selector de departamento y cada lugar en renglones seguidos. */
 .ayuda-departamento { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2); margin: var(--e-4) 0; }
-.ayuda-departamento select { min-height: 2.75rem; font: inherit; }
+.ayuda-departamento select { min-height: 2.75rem; min-width: 0; padding: var(--e-1) var(--e-2); border: 1px solid var(--borde-campo); border-radius: var(--radio-chico); background: var(--superficie); color: var(--texto); font: inherit; }
 .ayuda-departamento .boton { margin: 0; }
+@media (min-width: 22rem) { .ayuda-departamento { flex-wrap: nowrap; } }
 .ayuda-gratuita .recurso p { margin: var(--e-1) 0 0; }
 .ayuda-gratuita .recurso h3 { margin-bottom: 0; }
 
@@ -1457,10 +1472,11 @@ main p:has(> .boton-accion:only-child) { max-width: none; }
 .privacidad-linea { margin: var(--e-2) 0 0; font-size: var(--t-sm); }
 /* La 404. */
 .no-encontrada { text-align: center; padding-block: var(--e-12); }
-.no-encontrada__numero { display: flex; justify-content: center; align-items: center; gap: var(--e-2); margin: 0 auto var(--e-4); font-size: calc(var(--t-xl) * 3); font-weight: var(--peso-fuerte); color: var(--texto); }
-.no-encontrada__numero .marca__iso { width: 5rem; height: 5rem; }
+.no-encontrada__numero { display: flex; justify-content: center; align-items: center; gap: var(--e-2); margin: 0 auto var(--e-8); font-size: min(calc(var(--t-xl) * 3), 25vw); font-weight: var(--peso-fuerte); color: var(--texto); }
+.no-encontrada__numero .marca__iso { width: min(5rem, 25vw); height: min(5rem, 25vw); }
 .no-encontrada p { margin-inline: auto; }
-.no-encontrada__salidas { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--e-3); padding: 0; margin-top: var(--e-6); }
+.no-encontrada__salidas { list-style: none; display: flex; flex-direction: column; gap: var(--e-4); max-width: 20rem; padding: 0; margin: var(--e-12) auto 0; }
+.no-encontrada__salidas .boton { display: flex; width: 100%; justify-content: center; margin: 0; }
 
 /* «(mapa)» conserva sus 44 px de toque sin abrir un hueco entre renglones, y no queda solo: va junto a la última palabra de la dirección. */
 .juzgado-linea .mapa-chico, .recurso p .mapa-chico { margin-block: -.75rem; }
@@ -1471,9 +1487,8 @@ main p:has(> .boton-accion:only-child) { max-width: none; }
 .pantalla-enviado p { margin-bottom: var(--e-6); }
 .pantalla-enviado .aviso-reenvio { padding: var(--e-3) var(--e-4); border-left: 3px solid var(--realce-barra); background: var(--realce-2); }
 .pantalla-enviado .aviso-reenvio:focus, .pantalla-enviado .aviso-reenvio:focus-visible { outline: none; }
-.pantalla-enviado .reintentar { margin-top: var(--e-8); }
 /* El menú del celular abre a la derecha, debajo del botón, angosto (13 rem como mucho, no todo el ancho) y con los renglones juntos (36 px cada uno). */
-@media (max-width: 52.0rem) {
+@media (max-width: 70.0rem) {
   .marca__nav .menu-enlaces .marca__enlace, .px-nav .menu-enlaces .px-nav__enlace:not(.px-nav__enlace--solo-escritorio) { justify-content: flex-end; text-align: right; min-height: 2.25rem; padding-block: 0; margin-block: 0; }
   .marca__nav .menu-enlaces:target, .con-js .marca__nav .menu-enlaces.abierto, .px-nav .menu-enlaces:target, .con-js .px-nav .menu-enlaces.abierto { align-items: stretch; gap: 0; }
   /* Abierto es una tarjeta que se despliega: borde, sombra y una raya entre renglones. */
@@ -1482,18 +1497,18 @@ main p:has(> .boton-accion:only-child) { max-width: none; }
   .menu-enlaces > a:not(.px-nav__enlace--solo-escritorio) + a { border-top: 1px solid var(--borde); }
   .marca__nav .menu-enlaces a.barra-entrar.barra-entrar, .px-nav .menu-enlaces a.barra-entrar.barra-entrar { justify-content: flex-end; text-align: right; min-height: 2.25rem; margin-block: var(--e-2) var(--e-1); padding-inline: var(--e-3); border: 1px solid var(--borde-chip); border-radius: var(--radio-recto); }
 }
-.pantalla-paso .volver-paso { margin: var(--e-6) 0 0; }
-.pantalla-paso .volver-paso a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+/* «¿No es el que buscabas?» y su botón, pegados al resultado; una línea los separa de lo que sigue. */
+.pantalla-paso .no-es { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3) var(--e-4); margin: var(--e-4) 0 var(--e-6); padding-bottom: var(--e-6); border-bottom: 1px solid var(--borde); }
+.pantalla-paso .no-es p { margin: 0; }
 .cuenta-lista { list-style: none; margin: var(--e-4) 0 0; padding: 0; }
 .cuenta-lista > li { margin: 0 0 var(--e-6); }
-.cuenta-lista .ficha h2, .cuenta-lista .ficha h3 { margin: 0; font-size: var(--t-lg); }
+.cuenta-lista .ficha h2, .cuenta-lista .ficha h3 { margin: 0; font-size: min(var(--t-lg), 10vw); }
 .cuenta-seccion { margin: var(--e-8) 0 0; font-size: var(--t-lg); }
 /* «Salir de expe»: un botón, centrado debajo de una línea, para que se vea y no se pierda. */
-.cuenta-inicio { margin-top: var(--e-12); padding-top: var(--e-6); border-top: 1px solid var(--borde); text-align: center; }
 .cuenta-comandos { margin-top: var(--e-4); border-top: 1px solid var(--borde); }
 .cuenta-lista .ficha .ficha__nuevo { margin: var(--e-4) 0 0; }
 .cuenta-lista .ficha .ficha__nuevo h3 { font-size: var(--t-base); font-weight: var(--peso-fuerte); margin: 0 0 var(--e-2); }
-/* Las solapas de la cuenta: vínculos de verdad con forma de pestaña; la actual es blanca, se junta con la página y va marcada
+/* Las solapas de la cuenta: vínculos reales con forma de pestaña; la actual es blanca, se junta con la página y va marcada
    con `aria-current`. Las otras, en gris, con borde. */
 .solapas ul { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem; margin: 0 0 var(--e-6); padding: 0; border-bottom: 1px solid var(--borde-campo); }
 .solapas li { display: flex; flex: 1 1 auto; min-width: 0; }
@@ -1504,8 +1519,11 @@ main p:has(> .boton-accion:only-child) { max-width: none; }
 @media (max-width: 22.5rem) { .solapas li { min-width: 0; } .solapas a { font-size: var(--t-xs); padding-inline: .125rem; } }
 .solapas a[aria-current="page"] { background: var(--superficie); font-weight: var(--peso-fuerte); box-shadow: 0 1px 0 var(--superficie); margin-bottom: -1px; border-top: 3px solid var(--acento); }
 .solapas a:hover { text-decoration: underline; filter: none; }
-.cuenta-ver { margin: var(--e-4) 0 0; text-align: left; }
+.cuenta-ver { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--e-3); margin: var(--e-4) 0 0; text-align: center; }
 .cuenta-ver > a.pie-ver { display: inline-flex; align-items: center; justify-content: center; width: auto; padding: 0 var(--e-4); }
+/* «Ver expediente» y «Ver resoluciones» van en la misma línea, también en un celular angosto. */
+.cuenta-ver.cuenta-ver--dos { flex-wrap: nowrap; gap: var(--e-2); }
+.cuenta-ver--dos > a.boton.pie-ver { min-width: 0; padding: 0 var(--e-3); text-align: center; }
 .cuenta-otro { margin: var(--e-12) 0 var(--e-8); }
 /* Los tres comandos de cada expediente o nombre, iguales entre sí y debajo de la caja: los dos que despliegan algo son
    `<details>` con el resumen en forma de botón; al abrirse, el formulario ocupa el renglón de abajo. */
@@ -1517,24 +1535,29 @@ main p:has(> .boton-accion:only-child) { max-width: none; }
 .cuenta-mas > form, .cuenta-mas > details > summary { display: block; flex: 1 1 4rem; min-width: 0; margin: var(--e-1) 0 0; }
 .cuenta-mas > details { display: contents; }
 .cuenta-mas > details:not([open]) > :not(summary) { display: none; }
-.cuenta-mas > * + form, .cuenta-mas > * + details > summary { border-left: 1px solid var(--borde); }
 .cuenta-mas > form > .pie-comando.pie-comando, .cuenta-mas > details > summary { display: flex; align-items: center; justify-content: center; text-align: center; box-sizing: border-box; width: 100%; min-height: 2.75rem; margin: var(--e-1) 0 0; padding: .25rem; border: 0; border-radius: var(--radio-chico); background: transparent; color: var(--texto); font-size: var(--t-sm); font-weight: var(--peso-cuerpo); line-height: inherit; cursor: pointer; list-style: none; }
 .cuenta-mas > form > .pie-comando.pie-comando { margin: 0; }
+.cuenta-mas > a { display: flex; flex: 1 1 4rem; align-items: center; justify-content: center; min-height: 2.75rem; margin: var(--e-1) 0 0; padding: .25rem; color: var(--texto); font-size: var(--t-sm); text-decoration: none; }
+.cuenta-mas > a:hover { text-decoration: underline; }
+/* La línea entre comandos va después de las reglas que les quitan el borde; antes quedaba tapada. */
+.cuenta-mas > * + form, .cuenta-mas > * + details > summary, .cuenta-mas > a + a { border-left: 1px solid var(--borde); border-radius: var(--radio-recto); }
+/* Los comandos de cada expediente y de cada nombre: más chicos que el texto de la caja, para que no compitan, y con los dos renglones juntos. */
+.cuenta-mas--chica > form > .pie-comando.pie-comando, .cuenta-mas--chica > details > summary { font-size: calc(var(--t-sm) * .875); line-height: var(--alto-titulo); }
 .cuenta-mas > form > .pie-comando.pie-comando:hover, .cuenta-mas > details > summary:hover { text-decoration: underline; }
 .cuenta-mas > details > summary::-webkit-details-marker { display: none; }
 .cuenta-mas > details > summary::before { content: none; }
-.cuenta-mas > details:last-child > summary { color: var(--texto-2); }
 .cuenta-mas > details[open] > summary { background: var(--borde-2); }
 .cuenta-mas > details[open] > .campo { flex: 1 0 100%; order: 2; max-width: none; padding-bottom: var(--e-3); }  /* sin tope de ancho: con tope entraba en la fila de los botones */
-.cuenta-mas > details > .campo > * { max-width: 22rem; }
+.cuenta-mas > details > .campo > * { max-width: 20rem; }
 /* Los navegadores nuevos meten el contenido del `<details>` en una caja propia (::details-content): esa es la que va al renglón de abajo. */
 .cuenta-mas > details[open]::details-content { flex: 1 0 100%; order: 2; min-width: 0; }
 .cuenta-nombre .campo { margin: var(--e-3) 0 0; max-width: 22rem; }
 .cuenta-nombre .campo label { margin-bottom: var(--e-2); }
 .cuenta-nombre .campo button { margin-top: var(--e-3); }
+details.cuenta-nombre:has(> form[action$="/no-es"]) { margin-bottom: var(--e-4); }
 
 /* Enlace «Abrir todas las respuestas»: un blanco de toque cómodo en el teléfono. */
-.faq-todas a { display: inline-block; min-height: 2.75rem; padding-block: var(--e-2); }
+.faq-todas a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 
 /* Pantalla de aviso corto («Te enviamos el correo»): columna angosta para que las líneas se lean, el título con su tamaño de siempre y
    lo secundario («¿Primera vez?») aparte, tras una línea y en tono más tenue. */
@@ -1553,3 +1576,52 @@ main p:has(> .boton-accion:only-child) { max-width: none; }
 
 /* Una dirección larga se parte donde haga falta: en el celular no puede ensanchar la página. */
 .enlace-largo { overflow-wrap: anywhere; }
+
+/* --- criterios de botones y recuadros (docs/criterios-de-diseno.md) --------- */
+/* Todo botón que va solo, centrado: en formularios, al volver y al salir. */
+main .volver, main .volver-arriba, main .confirmar__botones, main .acciones, main .acciones-medios, .pantalla-paso .volver { justify-content: center; text-align: center; }
+main p:has(> .boton-accion:only-child) { text-align: center; }
+main form > .boton-accion, main form > button[type="submit"]:not([class*="pie-"]) { display: flex; margin-inline: auto; }
+/* «Explicar esta resolución» queda donde estaba, a la izquierda de su caja. */
+.bloque-resolucion form > button.boton-accion[type="submit"] { display: inline-flex; margin-inline: 0; }
+/* Sumar otra tarjeta: un recuadro a lo ancho, punteado y con «+». */
+.cuenta-otro .boton { display: flex; width: 100%; justify-content: center; align-items: center; gap: var(--e-2); min-height: 3.5rem; background: transparent; color: var(--texto); border: 1.5px dashed var(--btn-borde); border-radius: var(--radio); }
+.cuenta-otro a::before { content: "+" / ""; font-size: var(--t-lg); color: var(--acento); }
+/* Los ajustes de una tarjeta, en una sola línea. */
+.cuenta-lista .cuenta-mas { flex-wrap: nowrap; }
+.cuenta-lista .cuenta-mas:has(details[open]) { flex-wrap: wrap; }
+.cuenta-lista .cuenta-mas { margin-inline: -.75rem; }
+.cuenta-lista .cuenta-mas > form, .cuenta-lista .cuenta-mas > details > summary { flex: 1 1 0; min-width: 0; }
+.cuenta-lista .cuenta-mas .pie-comando.pie-comando, .cuenta-lista .cuenta-mas summary { white-space: nowrap; padding-inline: 0; }
+/* El recuadro dorado es para una novedad: sin nada encontrado, va sin color. */
+.cuenta-lista .ficha .ficha__nuevo--sin { background: transparent; border: 0; border-top: 1px solid var(--borde); border-radius: var(--radio-recto); padding: var(--e-3) 0 0; }
+.error-campo.destacado { background: transparent; border: 1px solid var(--borde); }
+/* La 404: tres salidas iguales y aire arriba. */
+.no-encontrada__salidas { max-width: 11.5rem; margin-top: 6rem; gap: var(--e-3); }
+.generada { font-size: calc(var(--t-xs) * .85); }
+/* La historia en una línea: flechas en las puntas y la cantidad de días en el medio. */
+.paginacion .acciones { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--e-2); width: 100%; }
+.paginacion__antes, .paginacion__despues { flex: 0 0 3rem; display: flex; align-items: center; justify-content: center; min-height: var(--btn-alto); }
+.paginacion__despues::before { content: "‹" / ""; font-size: var(--t-lg); }
+.paginacion__antes::before { content: "›" / ""; font-size: var(--t-lg); }
+.paginacion__apagada { border: 1px solid var(--borde); border-radius: var(--radio-chico); opacity: .35; }
+.paginacion__dias { flex: 1; text-align: center; font-size: var(--btn-letra); font-weight: var(--peso-medio); }
+.paginacion__dias span { display: block; font-weight: var(--peso-cuerpo); color: var(--texto-2); }
+p.volver > a::before, .volver-arriba a::before { content: "‹ " / ""; }
+p.volver.volver--sin-flecha > a::before { content: none; }   /* «No es este» es una acción, no una vuelta */
+
+/* La barra de abajo, «‹ | Inicio | Salir». */
+.barra-abajo { display: flex; margin: var(--e-12) 0 0; border: 1px solid var(--btn-borde); border-radius: var(--radio); }
+.barra-abajo > * { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 3rem; color: var(--texto); font-size: var(--btn-letra); font-weight: var(--peso-fuerte); text-decoration: none; }
+.barra-abajo > * + * { border-left: 1px solid var(--btn-borde); }
+.barra-abajo__atras { font-size: var(--t-lg); }
+.barra-abajo__apagado { opacity: .35; }
+.barra-abajo a:focus-visible { outline-offset: -4px; }
+/* La nota de instalar, al final de todo: centrada, chica y separada de las fechas. */
+.pie-sitio .instalar-alta { margin: var(--e-8) 0 0; padding-top: var(--e-4); border-top: 1px solid var(--borde); text-align: center; font-size: var(--t-xs); }
+/* Los ajustes al pie de las tarjetas, con la misma letra en las tres solapas; en pantallas muy angostas (320 px), un punto menos para que entren. */
+.cuenta-lista .cuenta-mas .pie-comando.pie-comando, .cuenta-lista .cuenta-mas summary, .cuenta-lista .cuenta-mas > a { font-size: var(--btn-letra); }
+@media (max-width: 22rem) { .cuenta-lista .cuenta-mas .pie-comando.pie-comando, .cuenta-lista .cuenta-mas summary { font-size: var(--t-xs); padding-inline: .125rem; } }
+/* «Seguir otro expediente» es un formulario: el botón va a la izquierda, con el campo, y la barra de abajo queda bien separada. */
+.pantalla-paso.agregar .alta__form > button { display: flex; margin-inline: 0 auto; align-self: flex-start; }
+.pantalla-paso.agregar .barra-abajo { margin-top: 6rem; }

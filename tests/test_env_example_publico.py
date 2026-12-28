@@ -52,7 +52,7 @@ NO_SON_CONFIGURACION = {
 
 def _variables_que_lee_el_codigo():
     archivos = subprocess.run(["git", "ls-files", "*.py"], cwd=RAIZ, capture_output=True, text=True, check=True).stdout.split()
-    archivos = [a for a in archivos if not a.startswith("docs/")]   # lo archivado del taller no corre
+    archivos = [a for a in archivos if not a.startswith("docs/")]   # Lo archivado del taller no corre
     encontradas = {}
     for f in archivos:
         if f.startswith(("tests/", "scripts/")):

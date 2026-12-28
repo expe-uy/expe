@@ -1,14 +1,14 @@
-"""B978 (el responsable 29/11/2026 10:10, sobre la tanda B968 con b959-4): el prompt b959-5 y las frases de sentido fijo.
+"""El prompt b959-5 y las frases de sentido fijo.
 
 (1) cuando el texto nombra la consecuencia de un apercibimiento, el resumen la dice, y no «puede haber una
 consecuencia»; (2) «Estése a lo dispuesto» y «Estese al señalamiento de autos» tienen una versión validada y no pasan
-por la IA; (3) DPS sin explicar (hasta B990). Los casos están inventados enteros, con la forma de los de la tanda (R2, R5)."""
+por la IA; (3) DPS sin explicar. Los casos están inventados enteros, con la forma de los de la tanda (R2, R5)."""
 import pytest
 
 import llano_ia
 import textos
-from tests.test_b959_llano_ia import Modelo, _plano, con_modelo  # noqa: F401  (fixture)
-from tests.test_web import DECRETOS, fila, montar  # noqa: F401  (fixture)
+from tests.test_b959_llano_ia import Modelo, _plano, con_modelo  # noqa: F401 (fixture)
+from tests.test_web import DECRETOS, fila, montar  # noqa: F401 (fixture)
 
 # --- (1) el apercibimiento con su consecuencia -------------------------------------------------------------
 
@@ -34,7 +34,7 @@ def test_el_resumen_que_dice_la_consecuencia_pasa_la_verificacion():
     assert r.estado == llano_ia.OK and r.texto == resumen
 
 
-# El responsable 10:47 (bandeja c2a4dc3c): el apercibimiento que no dice de qué se dice con una frase textual, con «va a haber».
+# El responsable 10:47: el apercibimiento que no dice de qué se dice con una frase textual, con «va a haber».
 APERCIBIMIENTO_VAGO = "Agréguense los recaudos en el plazo de diez días, bajo apercibimiento."
 SIN_OBJETO = "El juzgado avisa que, si no se cumple, va a haber una consecuencia, pero el texto no dice cuál."
 
@@ -55,7 +55,7 @@ def test_el_resumen_con_la_frase_del_responsable_pasa_la_verificacion():
 
 # --- (2) las frases de sentido fijo --------------------------------------------------------------------------
 
-# (B1265): la misma versión en la caja, el glosario y la frase fija.
+# La misma versión en la caja, el glosario y la frase fija.
 ESTESE = ("El juzgado se remite a lo que ya había decidido sobre ese tema. Eso sigue valiendo y no hay una decisión "
           "nueva.")
 SENALAMIENTO = "El juzgado dice que se mantiene la audiencia que ya estaba fijada."
@@ -85,9 +85,9 @@ def test_una_resolucion_que_solo_trae_frases_fijas_tiene_su_version(texto, esper
 
 
 @pytest.mark.parametrize("texto", [
-    "Estése a lo dispuesto a fs. 45. Cumplido, archívese.",     # archivar es una decisión más
+    "Estése a lo dispuesto a fs. 45. Cumplido, archívese.",     # Archivar es una decisión más
     "Estese al señalamiento de autos y cítese a la perita.",
-    "Agréguese y téngase presente lo manifestado.",              # ninguna frase fija
+    "Agréguese y téngase presente lo manifestado.",              # Ninguna frase fija
     "",
     None,
 ])
@@ -124,7 +124,7 @@ def test_la_pagina_muestra_la_version_fija(montar, con_modelo):
 # --- (3) DPS: sin significado hasta B990 (chat 16:50), que le dio fuente; la prueba vive en test_b990_glosario.py ---
 
 
-# --- el responsable 15:22 (bandeja 37db772a), sobre la corrida con b959-5: b959-6 ------------------------------------------
+# --- El responsable 15:22, sobre la corrida con b959-5: b959-6 ------------------------------------------
 
 # (1) «cuando no se sabe la sigla, se deja la sigla». QRX está inventada y no está en ninguna lista.
 SIGLA_INVENTADA = "Solicítese informe al QRX sobre la situación del hogar, en el plazo de diez días."

@@ -1,10 +1,5 @@
-"""
-El archivo de publicaciones de edictos (R8, decisión 2): lo que no toca la base.
-
-Lo que decide sobre `edictos_dias` (qué se baja, los reintentos, la rotación de
-filas, el número correlativo, el llenado anotado) corre contra Postgres en
-`tests/test_integracion.py`: es SQL, y los dobles no alcanzan (sección 14.3).
-No sale nada a la red: la sesión es falsa.
+"""El archivo de publicaciones de edictos (R8), lo que no toca la base; el SQL corre en `tests/test_integracion.py`. No sale nada a
+la red.
 """
 
 import io
@@ -152,7 +147,7 @@ def test_rotar_borra_los_archivos_viejos_y_deja_los_de_la_ventana(tmp_path):
 
 
 def test_la_rotacion_se_lleva_el_precomputado_con_su_pdf(tmp_path):
-    """Los tres archivos de una publicación se van juntos (26/09/2026).
+    """Los tres archivos de una publicación se van juntos.
 
     SI EL `.pre` SOBREVIVIERA A SU PDF, la búsqueda seguiría encontrando entradas
     de una publicación que el archivo ya no tiene, y **la página del resultado no
@@ -173,7 +168,7 @@ def test_el_precomputado_se_escribe_con_el_texto_y_sale_de_las_mismas_paginas(tm
     """El `.pre` se genera en la misma corrida que el `.txt`, de las mismas
     páginas: releer el `.txt` para armarlo permitiría dos versiones (14.4).
 
-    SE EJERCE EL EFECTO: se guarda y se vuelve a leer con el lector de verdad,
+    SE EJERCE EL EFECTO: se guarda y se vuelve a leer con el lector,
     y las entradas que salen son las que tiene la publicación.
     """
     import edictos
@@ -194,7 +189,7 @@ def test_el_precomputado_se_escribe_con_el_texto_y_sale_de_las_mismas_paginas(tm
 def test_hoy_sin_publicacion_no_se_registra(tmp_path):
     """Puede no haber salido todavía: el día se cierra mañana.
 
-    LO QUE SÍ QUEDA ES EL PEDIDO (15/09/2026): preguntamos igual, así que la
+    LO QUE SÍ QUEDA ES EL PEDIDO: preguntamos igual, así que la
     cuenta de lo que le pedimos al Poder Judicial lo tiene que decir aunque el
     día no se registre. El caso viejo se conserva con la expectativa nueva
     (sección 14.3).
@@ -242,8 +237,7 @@ def test_el_archivo_nunca_guarda_menos_de_lo_que_la_busqueda_mira():
 
 
 def test_la_ventana_de_nombre_es_la_del_archivo():
-    """13/10/2026, decisión del responsable (R8): UNA SOLA constante. La de nombre
-    deriva de la del archivo, así que no pueden separarse sin que alguien lo
+    """(R8): UNA SOLA constante. La de nombre deriva de la del archivo, así que no pueden separarse sin que alguien lo
     escriba en `politicas.py` y rompa esto."""
     assert politicas.MESES_NOMBRE_PRODUCCION == politicas.MESES_ARCHIVO_PRODUCCION
     assert politicas.MESES_NOMBRE_PRODUCCION == 12
@@ -251,11 +245,9 @@ def test_la_ventana_de_nombre_es_la_del_archivo():
 
 
 def test_la_busqueda_por_nombre_no_espera_al_archivo_entero(tmp_path):
-    """La ventana va como parámetro (26/09/2026). Con una ventana más corta que la
-    del archivo cubierta, la búsqueda corre aunque al archivo le falten meses: sin
-    el parámetro quedaría esperando, y nadie vería por qué. Desde el 13/10/2026 la
-    de nombre es la del archivo, así que el caso se arma con una más corta a
-    propósito: es lo que prueba que el parámetro se respeta."""
+    """La ventana va como parámetro. Con una ventana más corta que la del archivo cubierta, la búsqueda corre aunque al
+    archivo le falten meses: sin el parámetro quedaría esperando, y nadie vería por qué. la de nombre es la del
+    archivo, así que el caso se arma con una más corta propósito: es lo que prueba que el parámetro se respeta."""
     import archivo_edictos
     hoy = date(2026, 9, 26)
     corta = 182
@@ -267,20 +259,7 @@ def test_la_busqueda_por_nombre_no_espera_al_archivo_entero(tmp_path):
 
 
 def test_una_fila_leida_sin_su_pdf_en_disco_se_reporta(tmp_path):
-    """B181, 20/09/2026. La contabilidad del archivo y el archivo mismo se leían
-    por separado y nunca se comparaban: en la base de prueba había 21 días
-    «leída» con su número y su tamaño y `local/edictos/` no existía. Los PDF
-    estaban en el scratchpad de una sesión, o sea que el llenado corrió con
-    `EDICTOS_ARCHIVO` apuntando a una carpeta temporal mientras las filas
-    quedaban en la base, que es permanente.
-
-    LAS DOS DIRECCIONES: el día que SÍ tiene su PDF no se reporta. Si la
-    función devolviera todas las filas, la alerta saldría siempre y dejaría de
-    leerse.
-
-    LO QUE NO CUBRE: que la consulta filtre bien por estado y por ventana, que
-    es SQL y lo ejerce la base (14.3, los dobles no alcanzan para el SQL).
-    """
+    """Un día «leído» sin su PDF en disco se reporta, y el que lo tiene no. El filtro SQL lo cubre la prueba con base."""
     class ConFilas(dobles.ConexionFalsa):
         """Devuelve dos días «leída»; el disco decide cuál falta."""
 
@@ -296,13 +275,8 @@ def test_una_fila_leida_sin_su_pdf_en_disco_se_reporta(tmp_path):
 
 
 def test_la_ventana_cubierta_exige_cada_dia_hasta_anteayer():
-    """B180 (c), 20/09/2026. La cuenta vivía adentro de `tanda_edictos.correr` y
-    ahora la miran dos: la tanda, para no gastar un rastreo sobre un archivo a
-    medio llenar, y el bot, para decírselo en el momento a quien activa.
-
-    LAS TRES DIRECCIONES: con todos los días está cubierta; con uno del medio
-    sin estado, no; y ayer sin estado NO la descubre, porque la bajada no
-    registra un día sin publicación hasta que termina.
+    """La ventana cubierta exige cada día hasta anteayer; ayer sin estado no la descubre, porque la bajada no registra un día sin
+    publicación hasta que termina.
     """
     hoy = date(2099, 6, 1)
     desde = ae.inicio_ventana(hoy)
@@ -317,7 +291,7 @@ def test_la_ventana_cubierta_exige_cada_dia_hasta_anteayer():
 
 
 def test_la_bajada_cuenta_los_titulos_que_no_conocemos(tmp_path, monkeypatch):
-    """B237 (4): con un título nuevo, ese grupo sale sin tipo, y el resumen lo
+    """Con un título nuevo, ese grupo sale sin tipo, y el resumen lo
     dice. Se mira al bajar la publicación, una vez."""
     import edictos
     conn = dobles.ConexionFalsa()
@@ -328,7 +302,7 @@ def test_la_bajada_cuenta_los_titulos_que_no_conocemos(tmp_path, monkeypatch):
 
         def publicacion(self, fecha):
             return ae.LEIDA, None, b"%PDF"
-    # El texto se extrae (B1289: si no, el día queda `no_leida` y no se cuenta nada).
+    # El texto se extrae.
     monkeypatch.setattr(edictos, "paginas_de_pdf", lambda d: [(0, "una")])
     monkeypatch.setattr(ae, "se_puede_abrir", lambda d: True)
     monkeypatch.setattr(edictos, "titulos_desconocidos", lambda d: 1)
@@ -347,7 +321,7 @@ def test_B596_H16_un_pdf_que_no_se_puede_leer_para_los_titulos_cuenta_la_lectura
 
         def publicacion(self, fecha):
             return ae.LEIDA, None, b"%PDF"
-    # El texto se extrae (B1289: si no, el día queda `no_leida` y no se cuenta nada).
+    # El texto se extrae.
     monkeypatch.setattr(edictos, "paginas_de_pdf", lambda d: [(0, "una")])
     monkeypatch.setattr(ae, "se_puede_abrir", lambda d: True)
     monkeypatch.setattr(edictos, "titulos_desconocidos", lambda d: None)
@@ -359,7 +333,7 @@ def test_B596_H16_un_pdf_que_no_se_puede_leer_para_los_titulos_cuenta_la_lectura
 
 def test_la_bajada_cuenta_las_entradas_sin_corte_de_firma(tmp_path, monkeypatch):
     """B8: una entrada sin corte no muestra su texto en la página, y al buscarla
-    se mira también la firma (B250). Si la proporción se mueve, cambió la forma
+    se mira también la firma. Si la proporción se mueve, cambió la forma
     de las firmas del Poder Judicial."""
     import edictos
     conn = dobles.ConexionFalsa()
@@ -375,7 +349,7 @@ def test_la_bajada_cuenta_las_entradas_sin_corte_de_firma(tmp_path, monkeypatch)
         def publicacion(self, fecha):
             return ae.LEIDA, 7, b"%PDF"
 
-    # El texto se extrae (B1289: si no, el día queda `no_leida` y no se cuenta nada).
+    # El texto se extrae.
     monkeypatch.setattr(edictos, "paginas_de_pdf", lambda d: [(0, "una")])
     monkeypatch.setattr(ae, "se_puede_abrir", lambda d: True)
     monkeypatch.setattr(edictos, "titulos_desconocidos", lambda d: 0)
@@ -388,7 +362,7 @@ def test_la_bajada_cuenta_las_entradas_sin_corte_de_firma(tmp_path, monkeypatch)
 
 
 def test_una_publicacion_que_no_se_puede_leer_no_frena_la_bajada(tmp_path, monkeypatch):
-    """B1289: una publicación que baja y no se puede extraer queda `no_leida`,
+    """Una publicación que baja y no se puede extraer queda `no_leida`,
     sin excepción y sin archivos: entra en los reintentos. Antes quedaba `leida`
     con el PDF solo, y la tanda por nombre reventaba para todos."""
     import edictos
@@ -437,7 +411,7 @@ def test_una_entrada_que_no_se_cuenta_no_frena_la_bajada(tmp_path, monkeypatch):
 
 
 def test_la_bajada_guarda_el_texto_al_lado_del_pdf(tmp_path, monkeypatch):
-    """B258 (24/09/2026, decisión del responsable): extraer el texto era casi
+    """Extraer el texto era casi
     todo lo que tardaba una búsqueda, y se rehacía en cada una. Guardado, la
     búsqueda lee texto. Lo que sigue prohibido es el índice POR NOMBRE."""
     import edictos
@@ -490,7 +464,7 @@ def test_la_rotacion_borra_el_texto_con_su_pdf_y_cuenta_publicaciones(tmp_path):
 
 
 def test_el_indice_por_iue_se_escribe_y_se_va_con_su_publicacion(tmp_path):
-    """LAS CUATRO GARANTÍAS SE HEREDAN (B280): lo escribe la misma corrida que el
+    """LAS CUATRO GARANTÍAS SE HEREDAN: lo escribe la misma corrida que el
     precomputado, de la misma lista, y la rotación se lleva los cuatro archivos.
     Un índice que sobreviviera a su publicación diría que hay un edicto de esa
     IUE en una publicación que ya no está."""

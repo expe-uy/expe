@@ -1,8 +1,8 @@
-"""B753 (B902, situaciones 3 y 4): la página del edicto dice qué es un edicto, qué tipo es y qué significa, a quién llama,
+"""La página del edicto dice qué es un edicto, qué tipo es y qué significa, a quién llama,
 qué llevarle al abogado y qué no creer.
 
 La lista sin mirar (`informes/b902/01-lista.md`) pide además el plazo, qué pasa si no se presenta y qué derecho tiene:
-eso es efecto procesal y espera al responsable (B755), así que un test frena que estos textos lo digan.
+eso es efecto procesal y espera al responsable, así que un test frena que estos textos lo digan.
 
 LO ESPERADO SE ESCRIBE ACÁ, letra por letra, y no se lee de `textos` (14.3). Datos inventados (R5)."""
 import re
@@ -11,7 +11,7 @@ import edictos
 import resultado_edictos as mod_resultado
 import textos
 from tests.test_web import FECHA_EDICTO, IUE_EDICTO, NUMERO_EDICTO, _con_edicto, _token_edicto
-from tests.test_web import montar  # noqa: F401  (fixture de la página del edicto)
+from tests.test_web import montar  # noqa: F401 (fixture de la página del edicto)
 
 QUE_ES = ("Un edicto es un aviso que el juzgado publica cuando necesita llamar a alguien y no lo puede ubicar. También "
           "lo publica cuando tiene que avisarle a cualquiera que pueda tener interés en un juicio.")
@@ -20,8 +20,7 @@ CITA_Y_EMPLAZA = ("Muchos edictos dicen «cita y emplaza». Quiere decir que el 
 A_QUIEN = ("A quién llama lo dice el texto, después de palabras como «cita y emplaza a», «llama a» o «notificar a». Si "
            "seguís el caso de un familiar, fijate ahí: puede llamar a otra persona del juicio, como un heredero o la "
            "otra parte.")
-QUE_LLEVAR = ("Para consultar con un abogado o en el juzgado, llevá tu cédula, el número del expediente y este enlace o el "
-              "texto del edicto.")
+QUE_LLEVAR = "A la consulta llevá tu cédula, el número de expediente y este enlace o el texto del edicto."
 EMPLAZAMIENTO = ("Emplazar es llamar a alguien para que se presente en un juicio dentro de un plazo. El juzgado lo "
                  "publica cuando no puede ubicar a esa persona.")
 SUCESION = ("Una sucesión es el juicio que reparte lo que dejó una persona que murió. Este edicto llama a sus "
@@ -61,7 +60,7 @@ def test_la_explicacion_de_los_tipos_que_pide_la_lista():
 
 def test_por_nombre_la_pagina_dice_el_tipo_y_que_es_debajo(montar, monkeypatch):
     plano = _plano(_pagina(montar, monkeypatch))
-    assert "Tipo de edicto: EMPLAZAMIENTOS " + EMPLAZAMIENTO in plano
+    assert plano.index("Emplazamientos") < plano.index(EMPLAZAMIENTO) < plano.index(QUE_LLEVAR)
 
 
 def test_la_pagina_ya_no_explica_que_es_un_edicto_y_dice_que_llevar(montar, monkeypatch):
@@ -70,13 +69,13 @@ def test_la_pagina_ya_no_explica_que_es_un_edicto_y_dice_que_llevar(montar, monk
     assert "Qué es un edicto" not in html
     plano = _plano(html)
     assert QUE_ES not in plano and QUE_LLEVAR in plano
-    # B1055 (el responsable, 02/12/2026 12:48, «quitar los dos»): la advertencia de no creer ya no está en la página.
+    # La advertencia de no creer ya no está en la página.
     assert "desconfiá" not in plano
 
 
 def test_por_iue_tambien(montar, monkeypatch):
     plano = _plano(_pagina(montar, monkeypatch, tipo="REMATES", suscripcion_id=1, iue=IUE_EDICTO, motivo="nuevo"))
-    assert "Tipo de edicto: REMATES " + REMATE in plano
+    assert plano.index("Remates") < plano.index(REMATE)
     assert QUE_ES not in plano and "desconfiá" not in plano
 
 
@@ -98,7 +97,7 @@ def test_sin_tipo_reconocido_no_explica_ningun_tipo(montar, monkeypatch):
 
 
 def test_ninguno_dice_un_plazo_ni_que_pasa_si_no_se_presenta():
-    """El plazo, la rebeldía y el defensor de oficio son efecto procesal: esperan al responsable (B755)."""
+    """El plazo, la rebeldía y el defensor de oficio son efecto procesal: esperan al responsable."""
     todos = " ".join([*textos.EDICTOS_TIPO_EXPLICA.values(), textos.EDICTOS_QUE_ES, textos.EDICTOS_QUE_LLEVAR]).lower()
     assert not re.search(r"\d", todos), "ningún número: ni días ni plazos"
     assert "día" not in todos, "ni en letras"

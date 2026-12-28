@@ -1,4 +1,4 @@
-"""B608 (carril de rendimiento, 31/10/2026): un teléfono barato. Datos inventados (R5)."""
+"""Un teléfono barato. Datos inventados (R5)."""
 from datetime import datetime
 
 import politicas
@@ -16,7 +16,7 @@ def test_3_el_cupo_de_la_hora_agotado_devuelve_el_nombre_del_dia(base):
     assert topes.permitir_busqueda_nombre_ip_dia(base, huella, ahora)
     assert topes.permitir_busqueda_nombre_ip_dia(base, huella, ahora)
     topes.devolver_busqueda_nombre_ip_dia(base, huella, ahora)
-    # tenía 2 gastados, devolvió 1: le quedan 2 de los 3 (uno gastado + dos libres)
+    # Tenía 2 gastados, devolvió 1: le quedan 2 de los 3 (uno gastado + dos libres)
     assert topes.permitir_busqueda_nombre_ip_dia(base, huella, ahora)
     assert topes.permitir_busqueda_nombre_ip_dia(base, huella, ahora)
     assert not topes.permitir_busqueda_nombre_ip_dia(base, huella, ahora)
@@ -38,8 +38,9 @@ def test_3_el_choque_con_el_cupo_de_la_hora_lo_devuelve_y_el_de_la_ip_no():
 
 
 def test_4_el_cupo_de_la_hora_pasa_por_la_decision_de_b605_en_las_dos_lineas_que_el_carril_leyo():
-    """El carril leyó que chocar con el cupo de la hora marcaba la conexión y guardaba el nombre (`web/alta.py` el `_ataque(429, MOTIVO_TOPE_CUPO)` y `ataques.py` el `_observar`).
-    B605 (6) lo apagó: acá se nombran esas dos líneas y se ejerce el camino entero."""
+    """El carril leyó que chocar con el cupo de la hora marcaba la conexión y guardaba el nombre (`web/alta.py` el
+    `_ataque(429, MOTIVO_TOPE_CUPO)` y `ataques.py` el `_observar`). lo apagó: acá se nombran esas dos líneas y se
+    ejerce el camino entero."""
     import pathlib
     raiz = pathlib.Path(__file__).resolve().parents[1]
     assert "_ataque(429, ataques.MOTIVO_TOPE_CUPO, True)" in (raiz / "web" / "alta.py").read_text(encoding="utf-8")

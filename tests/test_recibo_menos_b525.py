@@ -1,4 +1,4 @@
-"""B525 (bandeja 26/10/2026; informe de diseño, mejoras 4 y 7): el recibo de `/menos` nombra lo que ese
+"""El recibo de `/menos` nombra lo que ese
 nivel avisa DE VERDAD, armado desde la tabla de niveles; y «No entendimos» repite el camino principal.
 
 El recibo escrito a mano decía cuatro tipos cuando MENOS avisaba nueve: quien recibía un aviso del
@@ -16,7 +16,7 @@ def _entradas_alta():
 
 
 def test_hay_dos_entradas_alta_y_todas_llevan_su_palabra_del_recibo():
-    """B634 (el responsable, 02/11/2026): eran nueve; MENOS avisa solo el decreto y el pase a otro juzgado."""
+    """Eran nueve; MENOS avisa solo el decreto y el pase a otro juzgado."""
     alta = _entradas_alta()
     assert sorted(alta) == ["decreto", "otro juzgado (remite)"], sorted(alta)
     sin = [clave for clave, ficha in alta.items() if not ficha.get("recibo")]
@@ -31,11 +31,10 @@ def test_cada_tipo_alta_figura_en_el_recibo_de_menos(clave):
 
 
 def test_el_recibo_de_menos_es_el_literal_del_informe_con_la_lista_armada_desde_la_tabla():
-    # B634 (el responsable, 02/11/2026): el rótulo del nivel dice lo que lleva: «Solo resoluciones del juez y cambios de juzgado».
+    # El rótulo del nivel dice lo que lleva: «Solo resoluciones del juez y cambios de juzgado».
     assert reglas.lo_que_avisa(reglas.MENOS) == "resoluciones del juez y cambios de juzgado"
     assert textos.BOT_NIVEL_MENOS.format(alias="divorcio", avisa=reglas.lo_que_avisa(reglas.MENOS)) == (
-        'Listo, en «divorcio» te avisamos solo resoluciones del juez y cambios de juzgado. No te llegan los demás '
-        "movimientos, como los pases internos entre oficinas.\n\nCon /mas volvés a recibir todo.")
+        'Listo, en «divorcio» te avisamos solo resoluciones del juez y cambios de juzgado.')
 
 
 def test_una_entrada_alta_sin_palabra_es_un_error_y_no_un_silencio(monkeypatch):
@@ -47,13 +46,13 @@ def test_una_entrada_alta_sin_palabra_es_un_error_y_no_un_silencio(monkeypatch):
 
 
 def test_pasos_parecidos_va_ultimo_aunque_la_tabla_lo_tenga_en_el_medio(monkeypatch):
-    """B634 sacó los «pasos parecidos» de MENOS, así que la regla (cierra la lista aunque la tabla lo tenga en el medio) se prueba
-    con una tabla donde ETEC vuelve a ser ALTA."""
+    """Sacó los «pasos parecidos» de MENOS, así que la regla (cierra la lista aunque la tabla lo tenga en el medio) se
+    prueba con una tabla donde ETEC vuelve a ser ALTA."""
     tabla = {clave: dict(ficha) for clave, ficha in movimientos.MOVIMIENTOS.items()}
     tabla["etec"]["nivel"] = movimientos.ALTA
     tabla["casillero de edictos"]["nivel"] = movimientos.ALTA
     monkeypatch.setattr(reglas, "MOVIMIENTOS", tabla)
-    # en la tabla el ETEC (parecidos) está antes que los edictos: igual cierra la lista
+    # En la tabla el ETEC (parecidos) está antes que los edictos: igual cierra la lista
     assert list(tabla).index("etec") < list(tabla).index("casillero de edictos")
     assert reglas.lo_que_avisa(reglas.MENOS).endswith(" y " + movimientos.RECIBO_PARECIDOS)
 

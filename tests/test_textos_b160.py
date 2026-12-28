@@ -1,18 +1,4 @@
-"""El barrido de textos ve TODO lo que la persona lee (B160, 20/09/2026).
-
-EL INSTRUMENTO, NO EL PRODUCTO. `textos_de_usuario()` recorría `vars(textos)` y
-tomaba solo `str` y `dict`, así que **las doce constantes de tipo tupla
-quedaban afuera, y ahí vive TODA la FAQ**: seis tests creían cubrir lo que la
-persona lee y cubrían la mitad. Por eso «todos los días» vivió en la respuesta
-de edictos sin que `test_ningun_texto_anuncia_una_cadencia` lo frenara.
-
-Es la lista incompleta adentro del instrumento (14.5), y del lado que no se ve:
-lo que queda afuera no aparece como hueco, aparece como nada.
-
-VA EN SU PROPIO ARCHIVO porque lo que verifica es el barrido, no un texto: los
-tests de `test_textos.py` lo USAN, y un test que verifica la herramienta que
-usan los demás se lee mejor aparte.
-"""
+"""El barrido ve todo lo que la persona lee, también las tuplas de la FAQ."""
 
 import textos
 from tests.test_textos import PREGUNTAS_DE_LA_PERSONA, textos_de_usuario

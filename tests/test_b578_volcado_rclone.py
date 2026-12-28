@@ -1,6 +1,6 @@
-"""B578 (29/10/2026): la copia diaria dice POR QUÉ falla la subida (código y clase, sin nombres) y exige la versión de rclone que se probó (1.75).
+"""La copia diaria dice POR QUÉ falla la subida (código y clase, sin nombres) y exige la versión de rclone que se probó (1.75).
 
-Con un `rclone` y un `pg_dump` FALSOS en el PATH: no hace falta rclone de verdad ni red. Datos inventados (R5)."""
+Con un `rclone` y un `pg_dump` FALSOS en el PATH: no hace falta rclone ni red. Datos inventados (R5)."""
 import os
 import pathlib
 import subprocess
@@ -8,7 +8,8 @@ import subprocess
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = RAIZ / "scripts" / "volcado_diario.sh"
 
-# el mensaje real de un 403 de S3 al escribir, con un nombre de archivo y de carpeta adentro que NO tienen que llegar al journal
+# El mensaje real de un 403 de S3 al escribir, con un nombre de archivo y de carpeta adentro que NO tienen que
+# llegar al journal
 ERROR_403 = ("2026/10/29 10:15:01 ERROR : volcados-servidor/expe-20261029-111041.dump: Failed to copy: operation error S3: PutObject, "
              "https response error StatusCode: 403, RequestID: ABC123, HostID: xyz, api error AccessDenied: Access Denied")
 
@@ -110,8 +111,9 @@ def test_la_version_minima_se_puede_fijar_para_probar(tmp_path):
 # --- (3) LOS PASOS ESCRITOS ----------------------------------------------------------------------------
 
 def test_ningun_paso_vigente_copia_la_credencial_con_config_show_ni_instala_rclone_con_apt():
-    """`rclone config show` REVELA la contraseña del `crypt` (medido el 29/10/2026: salió en claro y el servidor la rechazó: «is it obscured?»), y la
-    `rclone` de apt (1.60.1) lista pero da 403 al escribir. Los pasos de la copia diaria usan el bloque crudo con `awk` y el `.deb` oficial."""
+    """`rclone config show` REVELA la contraseña del `crypt` (medido: salió en claro y el servidor la rechazó: «is it
+    obscured?»), y la `rclone` de apt (1.60.1) lista pero da 403 al escribir. Los pasos de la copia diaria usan el
+    bloque crudo con `awk` y el `.deb` oficial."""
     import re
     for archivo in sorted((RAIZ / "informes").glob("PARA-*.md")) + sorted((RAIZ / "despliegue").rglob("*.md")):
         texto = archivo.read_text(encoding="utf-8")

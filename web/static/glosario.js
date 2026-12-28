@@ -78,18 +78,20 @@
     var caja = parte("span", "definicion", "");
     caja.id = "definicion-abierta";
     caja.setAttribute("role", "note");
-    caja.setAttribute("tabindex", "-1");
     var boton = parte("button", "secundario boton-accion", glosario.querySelector("dl").getAttribute("data-cerrar"));
     boton.type = "button";
     boton.addEventListener("click", function () { cerrar(true); });
     caja.appendChild(parte("strong", "definicion__termino", termino.textContent));
-    caja.appendChild(parte("span", "definicion__texto", termino.nextElementSibling.textContent));
+    // El foco va al texto y no al recuadro: con el foco en el recuadro, VoiceOver en Safari saltaba lo que sigue.
+    var texto = parte("span", "definicion__texto", termino.nextElementSibling.textContent);
+    texto.setAttribute("tabindex", "-1");
+    caja.appendChild(texto);
     caja.appendChild(boton);
     colocar(palabra, caja);
     abierta = { palabra: palabra, caja: caja };
     palabra.setAttribute("aria-expanded", "true");
     palabra.setAttribute("aria-controls", caja.id);
-    enfocar(caja);
+    enfocar(texto);
     // Solo si quedó fuera de la pantalla, y lo justo para verlo.
     if (caja.getBoundingClientRect().bottom > window.innerHeight) { caja.scrollIntoView({ block: "nearest" }); }
   }

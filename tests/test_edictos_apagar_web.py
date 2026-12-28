@@ -1,15 +1,4 @@
-"""La salida del seguimiento de edictos desde el correo (B9, pieza 1).
-
-POR QUÉ EXISTE ESTA RUTA. Apagar el seguimiento vivía solo en el bot. Sumar el
-correo como canal sin esto deja a la persona **recibiendo avisos sobre su juicio
-sin ninguna forma de dejar de recibirlos**: tendría que instalar Telegram para
-apagar algo que le llega al correo, que es el mismo argumento con el que se
-resolvió B86 por la opción (b). Y es la falla que B33 acababa de arreglar para
-el alta.
-
-Y no se pudo reusar la baja que ya existe: `tokens` cuelga de la suscripción y
-los de edictos cuelgan del usuario.
-"""
+"""Apagar los edictos desde el correo: sin esta ruta habría que instalar Telegram para dejar de recibirlos."""
 
 import datetime
 
@@ -31,13 +20,13 @@ class Repo:
     def apagar_edictos(self, conn, usuario_id, seg_id):
         self.apagados.append((usuario_id, seg_id))
 
-    # B266: la confirmación dice también que la búsqueda usada no vuelve, y eso
+    # La confirmación dice también que la búsqueda usada no vuelve, y eso
     # sale de acá. El real la tiene, así que el doble la trae (14.3). POR FILA
     # DESDE LA ETAPA 5: con dos nombres, «la búsqueda» es la de ese nombre.
     def rastreo_edictos_hecho(self, conn, seg_id):
         return False
 
-    # B1123: si el aviso es de una búsqueda de una sola vez, la salida dice «borrar» y no «dejar de buscar».
+    # Si el aviso es de una búsqueda de una sola vez, la salida dice «borrar» y no «dejar de buscar».
     def busqueda_sin_vigilar(self, conn, aviso_id):
         return None
 
@@ -121,24 +110,12 @@ def test_UN_TOKEN_VENCIDO_IGUAL_DEJA_APAGAR(cliente):
 def test_el_texto_es_EL_MISMO_que_el_del_bot():
     """No una segunda versión: es la misma operación y dice lo mismo (sección
     15). Dos redacciones del mismo hecho divergen solas."""
-    assert textos.EDICTOS_APAGAR_CONFIRMAR.startswith("Si dejamos de buscar ese nombre")
-    assert "lo borramos" in textos.EDICTOS_APAGAR_CONFIRMAR
+    assert textos.EDICTOS_APAGAR_CONFIRMAR.startswith("También se borran los edictos")
     assert textos.EDICTOS_APAGADO == "Listo, dejamos de buscarlo y borramos el nombre."
 
 
 def test_apagar_borra_el_nombre_y_los_avisos_pero_NO_las_dos_cuentas():
-    """R8, la asimetría: las dos cuentas sobreviven a apagar, porque si se
-    borraran, apagar y prender saltearía el límite del rastreo. Solo BORRAR TODO
-    las borra, porque ahí la persona pidió que no quede nada.
-
-    **LAS DOS CUENTAS SON `edictos_cambios_nombre` Y `edictos_busquedas`**, y
-    esta línea decía `edictos_rastreos_usados` (16/10/2026, migración 026). Esa
-    era la casa VIEJA del cupo: se mudó a `edictos_busquedas` el 27/09/2026
-    (B284) y el 16/10 se descartó de la base. O sea que el test **afirmaba la
-    asimetría de R8 sobre una tabla que no contaba nada** —se leía bien y
-    verificaba media propiedad (14.3)—, y no se arregló de apuro: la
-    reescritura espera a saber qué tiene que medir, que es lo que la 026 pedía.
-    """
+    """Apagar borra nombre y avisos pero no `edictos_cambios_nombre` ni `edictos_busquedas` (R8); solo BORRAR TODO."""
     hechas = []
 
     class Conn:

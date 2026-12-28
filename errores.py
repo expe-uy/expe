@@ -1,27 +1,7 @@
-"""Qué se puede loguear de una excepción, y en particular de una de base.
-
-Psycopg pone en el mensaje de una `UniqueViolation` un `DETAIL` **con los
-valores de la clave**. Si esa excepción se loguea entera, el journal del
-servidor queda con el nombre buscado al lado del `usuario_id`: **la asociación
-que R8 existe para no guardar, escrita por un mensaje de error automático que
-nadie decidió.**
-
-LA REGLA: de una excepción de base se loguean **clase, SQLSTATE, nombre de la
-restricción y tabla** —lo que trae el diagnóstico— y la línea del código.
-**Nunca el mensaje completo, nunca el `DETAIL`, nunca los parámetros de la
-consulta ni el SQL con valores.**
-
-Por qué es estructural y no un `try` por consulta: el que escribe un `insert`
-no sabe qué va a traer el error de la base, y el que lo loguea está a cinco
-marcos de distancia, en un manejador genérico que no sabe de qué tabla viene.
-Un filtro por consulta protege la consulta que alguien se acordó de proteger;
-este protege **todo lo que loguee una excepción**, y lo que lo sostiene es el
-test que prohíbe `log.exception` y `exc_info=True` en el código de producción.
-
-Lo que esto no cubre, dicho: una excepción que NO es de base y que lleve un dato
-en su mensaje —un `KeyError` con un nombre como clave— se sigue logueando
-entera. La regla es sobre las de base, que son las que
-traen valores por diseño; lo otro queda anotado acá y sin resolver.
+"""Qué se puede loguear de una excepción de base: clase, SQLSTATE, restricción, tabla y línea del código. Nunca el mensaje, el
+`DETAIL` ni los parámetros, que traen valores (psycopg pone el nombre buscado en una `UniqueViolation`; R8).
+Vale para todo lo que loguee una excepción, y un test prohíbe `log.exception` y `exc_info=True`. No cubre excepciones que no son
+de base y llevan un dato en el mensaje.
 """
 import logging
 import traceback
@@ -78,15 +58,8 @@ def _cadena(exc):
 
 
 def traza(exc):
-    """El texto que va al log: los marcos del traceback y nada del mensaje.
-
-    Si hay una de base en la cadena, se limpia la cadena entera. Una excepción
-    nuestra envolviendo a una de base suele repetir los mismos valores en su
-    propio mensaje, así que alcanzaría con limpiar la de abajo para que el dato
-    saliera por arriba. Se pierde el mensaje de las otras, y es a propósito.
-
-    `format_tb` da solo los marcos —archivo, línea y la línea de código— y
-    nunca el mensaje, que es lo que `format_exception` agrega al final.
+    """El texto que va al log: solo los marcos del traceback. Si hay una excepción de base en la cadena se limpia toda, porque las
+    que la envuelven suelen repetir los valores.
     """
     cadena = _cadena(exc)
     if not any(es_de_base(e) for e in cadena):

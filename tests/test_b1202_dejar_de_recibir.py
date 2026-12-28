@@ -1,8 +1,8 @@
-"""B1202: los correos a todas las cuentas dicen cómo dejar de recibirlos, antes de la firma y sin cabecera de baja."""
+"""Los correos a todas las cuentas dicen cómo dejar de recibirlos, antes de la firma y sin cabecera de baja."""
 import textos
 from scripts import avisar_cierre
 
-# El texto que decidió el chat (08/12/2026 00:05), escrito acá aparte para que un cambio de una palabra dé rojo.
+# El texto que decidió el chat, escrito acá aparte para que un cambio de una palabra dé rojo.
 RENGLON = ("Si no querés recibir más correos de expe, usá el enlace para dejar de recibirlos que viene al final de tus "
            "avisos, o escribinos desde expe.com.uy/contacto.")
 

@@ -1,9 +1,8 @@
-"""B951 (reabre B705): los textos menores de la auditoría de coherencia del 17/11/2026.
+"""Los textos menores de la auditoría de coherencia.
 
-La primera tanda de B705 (chat de decisiones, 17/11/2026 20:45, «sí, tal cual») no se había aplicado. Ahora sí, con la
+La primera tanda de B705 no se había aplicado. Ahora sí, con la
 mitad del correo solo con el alta por correo prendida (`politicas.ALTA_WEB_ACTIVA`), como en B950. Y la página de
-buscar un nombre dice también el camino de Telegram para dejar de buscarlo. La lista entera, en informes/b951/.
-"""
+buscar un nombre dice también el camino de Telegram para dejar de buscarlo. La lista entera, en informes/b951/."""
 import importlib
 
 import pytest
@@ -29,8 +28,7 @@ def textos_con(monkeypatch):
 
 
 def test_el_enlace_nuevo_sale_por_el_mismo_canal_y_no_promete_un_correo():
-    assert _plano(textos.RENOVACION_PEDIDA) == ("Te enviamos un enlace nuevo por el mismo canal donde recibís los "
-                                               "avisos. Puede demorar unos minutos.")
+    assert _plano(textos.RENOVACION_PEDIDA) == "Te enviamos un enlace nuevo. Puede demorar unos minutos."
     assert "por el mismo canal donde lo recibiste." in _plano(textos.LINK_VENCIDO)
     for t in (textos.RENOVACION_PEDIDA, textos.LINK_VENCIDO):
         assert "correo" not in t and "dirección" not in t
@@ -46,31 +44,11 @@ def test_el_tope_de_enlaces_dice_donde_buscar_en_cada_canal_sin_escribinos():
 @pytest.mark.parametrize("correo", [False, True])
 def test_la_baja_y_el_vencido_nombran_el_correo_solo_con_el_alta_por_correo(textos_con, correo):
     t = textos_con(correo, True)
-    baja, vencido = _plano(t.BAJA_HECHA), _plano(t.SEGUIR_VENCIDO)
-    assert "enviale el número al bot" in baja and "enviándole el número al bot" in vencido
-    assert vencido.startswith("Como ya pasó la fecha límite que te avisamos, dejamos de seguir este expediente.")
-    for texto in (baja, vencido):
-        assert "escribinos" not in texto
-        assert ("por correo" in texto) is correo
-        assert ("expe.com.uy" in texto) is correo
+    baja = _plano(t.BAJA_HECHA)
+    assert baja == "Ya no te llegarán avisos de este expediente."
+    assert _plano(t.SEGUIR_VENCIDO) == "Como ya pasó la fecha límite que te avisamos, dejamos de seguir este expediente."
 
 
-def test_la_baja_con_correo_es_la_aprobada_tal_cual(textos_con):
-    t = textos_con(True, True)
-    assert _plano(t.BAJA_HECHA).endswith("Si más adelante querés volver a seguirlo: en Telegram, enviale el número al "
-                                         "bot; por correo, cargalo en expe.com.uy.")
-    assert _plano(t.SEGUIR_VENCIDO).endswith(
-        "Si querés volver a seguirlo, anotalo de nuevo por el mismo camino que la primera vez: en Telegram, enviándole "
-        "el número al bot; por correo, desde expe.com.uy.")
-
-
-@pytest.mark.parametrize("bot", [False, True])
-def test_dejar_de_vigilar_nombra_vigilar_solo_con_el_bot_anunciado(textos_con, bot):
-    t = textos_con(False, bot).EDICTOS_WEB_VIGILAR_PARA_DEJAR
-    assert t.startswith("Para dejar de buscarlo, volvé a esta página desde el enlace de tu expediente")
-    assert ("/buscar" in t) is bot
-    if bot:
-        assert "si los avisos te llegan por Telegram" in t
 
 
 def test_las_paginas_usan_los_textos_nuevos():

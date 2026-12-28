@@ -8,7 +8,7 @@
      encuentra el texto plegado en varios navegadores. Abiertas, la página es
      texto común y el buscador las encuentra en cualquiera, porque el texto está
      dibujado. Es un enlace y no un botón: sin JavaScript. #}
-  <p class="faq-todas"><a href="{{ ('/v/' ~ token ~ '/faqs') if token else '/faqs' }}{{ '' if todas else '?todas=1' }}">{{
+  <p class="faq-todas"><a class="boton secundario boton-accion" href="{{ ('/v/' ~ token ~ '/faqs') if token else '/faqs' }}{{ '' if todas else '?todas=1' }}">{{
     textos.FAQ_PLEGAR_TODAS if todas else textos.FAQ_ABRIR_TODAS }}</a></p>
   {# El ancla se arma una sola vez, acá, y la usan el cuerpo y los enlaces de
      los textos: con dos cálculos los `href` y los `id` serían el mismo hecho
@@ -23,20 +23,8 @@
     {% set _ = grupos.append((loop.index, titulo, filas)) %}
   {% endfor %}
 
-  {# Acordeón con `<details>` y `<summary>`, HTML nativo y sin JavaScript:
-     no hace falta ningún script, funciona con los scripts apagados y el plegado
-     lo anuncia el navegador sin que nosotros escribamos nada.
-
-     Sin índice de dos niveles: con todo plegado, la lista de preguntas
-     ES la página. Un índice encima sería la misma lista dos veces.
-
-     Ninguna queda abierta: con una abierta, las de abajo arrancan corridas y
-     la primera pesa más que las demás sin que nadie lo haya decidido.
-
-     La pregunta va en el `summary`, o sea SIEMPRE VISIBLE, y con ella las
-     anclas: el `id` de cada pregunta va en el `<details>` y las viejas `pN` en
-     un `<span>` adentro del `summary`. Así un enlace directo cae en la
-     pregunta, se vea abierta o cerrada. #}
+  {# Acordeón con `<details>` y `<summary>`, sin JavaScript, sin índice y sin ninguno abierto. El `id` va en el `<details>` y
+     las anclas `pN` en un `<span>` del `summary`. #}
   {% for g, titulo, filas in grupos %}
     <h2 class="faq-grupo" id="g{{ g }}">{{ titulo }}</h2>
     {% for n, pregunta, respuesta in filas %}

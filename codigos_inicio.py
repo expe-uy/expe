@@ -1,12 +1,7 @@
-"""Los códigos de un solo uso del «Iniciar» de Telegram.
-
-Solo si la persona toca «Seguir por Telegram» (un POST propio de ese botón, no el de la búsqueda) la web valida de nuevo lo que
-escribió (un número de expediente o un nombre) y deja un código; el enlace al bot lleva `?start=c_<código>`, sin la IUE ni el nombre.
-El bot canjea el código una sola vez y retoma el pedido donde estaba.
-
-Los límites: 15 minutos, se borra al usar y limpieza cada hora. El código vence a los 15 minutos, la
-fila se BORRA al canjearla (no se marca usada) y el mantenimiento, que corre cada hora, borra toda fila de más de 15 minutos: ninguna
-vive más de 75. Nunca se guarda junto a un correo, una IP ni una cuenta. El código y el dato nunca van a un log (R8: el nombre nunca).
+"""Códigos de un solo uso de «Seguir por Telegram»: el enlace al bot lleva `?start=c_<código>`, sin IUE ni nombre, y el bot lo
+canjea una vez.
+Vencen a los 15 minutos, la fila se borra al canjear y el mantenimiento horario borra las viejas. No se guardan junto a un
+correo, IP o cuenta, y nunca van a un log (R8).
 """
 
 import json

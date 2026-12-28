@@ -1,22 +1,7 @@
-"""
-Parser de comandos del bot.
-
-Sin conversación libre y sin interpretación. Comandos exactos, y cualquier
-otra cosa contesta la ayuda.
-
-El motivo: si el bot conversa, la gente le va a preguntar
-qué hacer con su caso. Ahí no hay respuesta buena. Contestar es asesoramiento
-legal sin habilitación, dado a alguien que no tiene abogado y que va a hacer
-lo que le digan. Y esquivar con una respuesta genérica es peor, porque suena a
-que el sistema entendió y no quiso ayudar.
-
-La única flexibilidad es de tipeo, nunca de significado. Mayúsculas,
-minúsculas, tildes y espacios de más dan lo mismo: "baja", "BAJA" y "Baja" son
-el mismo comando. "quiero darme de baja" no es un comando, es la ayuda.
-
-NO AGREGAR: coincidencia difusa, distancia de edición, sinónimos, detección de
-intención, ni una llamada a un modelo para entender qué quiso decir. Todo eso
-convierte esto en un bot que conversa, que es exactamente lo que no puede ser.
+"""Parser de comandos del bot: comandos exactos, y cualquier otra cosa contesta la ayuda.
+Si el bot conversa, le van a preguntar qué hacer con su caso, y contestar sería asesoramiento legal sin habilitación. La única
+tolerancia es de forma (mayúsculas, tildes, espacios).
+No agregar coincidencia difusa, sinónimos, detección de intención ni un modelo para interpretar.
 """
 
 import re
@@ -44,17 +29,17 @@ MENOS = "MENOS"
 BAJA = "BAJA"
 SEGUIR = "SEGUIR"
 BORRAR = "BORRAR"
-CONSULTA = "CONSULTA"
 DECRETOS = "DECRETOS"
 # `/alta` a secas, sin número: se le pide el número.
 ALTA = "ALTA"
+# `/cuenta`: el botón a la página de la cuenta.
+CUENTA = "CUENTA"
 QUE_ES = "QUE_ES"
 # `/privacidad` lleva a la página de privacidad, igual que `/preguntas` a las preguntas frecuentes.
 PRIVACIDAD = "PRIVACIDAD"
 # `/terminos` lleva a la página de términos de uso, como `/privacidad`.
 TERMINOS = "TERMINOS"
 ULTIMOS = "ULTIMOS"
-JUZGADO = "JUZGADO"
 # Las audiencias que los decretos convocan, de todos los expedientes de la persona.
 AUDIENCIAS = "AUDIENCIAS"
 # El seguimiento de edictos (R8). `/edictos` a secas, y desde los botones
@@ -93,8 +78,8 @@ MAX_ALIAS = politicas.MAX_ALIAS
 # lista o el nombre. Todos se comportan igual, y esa uniformidad es parte de
 # lo que hace aprendible el bot: quien entendió `DECRETOS 2` ya sabe
 # `MENOS 2`.
-CON_OBJETIVO = {"DECRETOS": DECRETOS, "ULTIMOS": ULTIMOS, "JUZGADO": JUZGADO,
-                "MAS": MAS, "MENOS": MENOS, "CONSULTA": CONSULTA}
+CON_OBJETIVO = {"DECRETOS": DECRETOS, "ULTIMOS": ULTIMOS,
+                "MAS": MAS, "MENOS": MENOS}
 
 # "Sede-NroRegistro/Año". Se toleran espacios alrededor de los separadores
 # porque el PJ mismo los escribe así: el manual del web service pone espacios
@@ -209,9 +194,10 @@ def parsear(texto):
         unico = {"AYUDA": AYUDA, "?": AYUDA, "¿?": AYUDA, "¿": AYUDA,
                  "EXPEDIENTES": LISTA,
                  "SI": SI, "NO": NO, "MAS": MAS,
-                 "MENOS": MENOS, "BAJA": BAJA, "CONSULTA": CONSULTA,
-                 "DECRETOS": DECRETOS, "ULTIMOS": ULTIMOS, "JUZGADO": JUZGADO,
+                 "MENOS": MENOS, "BAJA": BAJA,
+                 "DECRETOS": DECRETOS, "ULTIMOS": ULTIMOS,
                  "AUDIENCIAS": AUDIENCIAS,
+                 "CUENTA": CUENTA,
                  "QUEES": QUE_ES,
                  "PRIVACIDAD": PRIVACIDAD, "TERMINOS": TERMINOS,
                  # /Preguntas es el nombre, igual que en
@@ -372,33 +358,13 @@ def parsear(texto):
     return Comando(DESCONOCIDO)
 
 
-# Qué usa el núcleo y qué usan los adaptadores, medido.
-# `contiene_iue`, `parece_iue`, `parece_posicion` y `normalizar` hoy solo las
-# usa el núcleo: ningún adaptador las llama. Se quedan públicas porque son la
-# definición de qué forma tiene una IUE y qué es tolerancia de forma,
-# y ahí es donde un adaptador nuevo las va a buscar.
-# Se anota en vez de dejarlo implícito: una función pública sin usuarios
-# externos parece parte del contrato y puede no estar ejercida desde afuera
-# por ninguno. Las cuatro tienen test propio, así que la ausencia de
-# llamadores no las deja sin cubrir.
+# `contiene_iue`, `parece_iue`, `parece_posicion` y `normalizar` hoy solo las usa el núcleo. Quedan públicas porque definen la
+# forma de una IUE y la tolerancia del parser; las cuatro tienen test.
 
 
 def enlace_pj(iue):
-    """El buscador del PJ para esa IUE, o None si la IUE no tiene la forma.
-
-    NO es un enlace directo: el buscador del PJ es POST y no se puede enlazar.
-    Lo que se manda es la portada, y la persona escribe el
-    número. Es un paso más, y es el único que hay.
-
-    Lo usa solo telegram: la web usa un formulario que POSTEA al buscador del
-    PJ y aterriza en el expediente, que es mejor que la portada.
-
-    **La decisión de cuándo ofrecer el camino al PJ es del núcleo y no del
-    canal**, y un canal sin capacidad de postear formularios, como un SMS, va a
-    necesitar exactamente esto.
-
-    Que el bot mande a la portada y la web al expediente es del canal: un
-    mensaje de chat no puede llevar un POST.
+    """El buscador del Poder Judicial para esa IUE, o None si no tiene la forma. No es un enlace directo (el buscador es POST):
+    lleva a la portada y la persona escribe el número. Lo usa Telegram; la web postea un formulario y llega al expediente.
     """
     if not RE_IUE.match((iue or "").strip()):
         return None

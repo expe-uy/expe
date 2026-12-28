@@ -1,6 +1,7 @@
-"""B612, suma 2 (B613, 01/11/2026): `desplegar.sh` no deja pasar en silencio una migración de datos, y reinicia un timer cuyo calendario cambió.
+"""Suma 2: `desplegar.sh` no deja pasar en silencio una migración de datos, y reinicia un timer cuyo calendario
+cambió.
 
-Las dos funciones se EXTRAEN del script y se corren con git de verdad / `systemctl` de mentira, como el freno del catálogo."""
+Las dos funciones se EXTRAEN del script y se corren con git / `systemctl` de mentira, como el freno del catálogo."""
 import pathlib
 import re
 import subprocess
@@ -48,7 +49,7 @@ def _de_datos(w, srv, archivos):
     _git(srv, "fetch", "-q", "origin")
     guion = f'g() {{ git -C "{srv}" "$@"; }}\n{_funcion("migraciones_de_datos")}\nmigraciones_de_datos\n'
     r = subprocess.run(["sh", "-c", guion], capture_output=True, text=True)
-    assert r.returncode == 0 and r.stderr == "", (r.returncode, r.stderr)   # B623: con la función rota (git falla) esto antes pasaba con []
+    assert r.returncode == 0 and r.stderr == "", (r.returncode, r.stderr)   # Con la función rota (git falla) esto antes pasaba con []
     return r.stdout.split()
 
 
@@ -74,7 +75,7 @@ def test_el_script_frena_y_nombra_una_de_datos_que_no_es_idempotente_y_aplica_la
 
 
 def test_sin_migrar_una_migracion_de_datos_no_pasa_con_migraciones_aplicadas():
-    assert re.search(r'\[ "\$datos_aplicados" = no \] && \[ -n "\$datos_pendientes" \]', DESPLEGAR)  # B623: mira si esta corrida las aplicó
+    assert re.search(r'\[ "\$datos_aplicados" = no \] && \[ -n "\$datos_pendientes" \]', DESPLEGAR)  # Mira si esta corrida las aplicó
     assert "no las cubre." in DESPLEGAR and "Usá --migrar" in DESPLEGAR
 
 
@@ -83,7 +84,8 @@ def test_la_036_se_declara_de_datos_e_idempotente():
     assert re.search(r"^SIN_VERIFICACION", texto, re.M) and re.search(r"^DATOS_IDEMPOTENTE = True", texto, re.M)
 
 
-# ---- el timer ----------------------------------------------------------------------------------------------------------------------------
+# ---- El timer
+# ----------------------------------------------------------------------------------------------------------------------------
 
 def _reinstalar(tmp_path, viejo, nuevo, unit="expe-worker.timer"):
     units, repo = tmp_path / "units", tmp_path / "repo"

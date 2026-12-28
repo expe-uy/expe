@@ -1,18 +1,10 @@
 #!/usr/bin/env python3
-"""
-Sender: consume la cola de `envios` y manda.
-
-Proceso aparte del worker. La cola va separada del scraping, así que si el
-proveedor de mail falla se reintenta el envío sin volver a consultar al PJ.
-
-No decide a quién avisar ni cuándo: eso ya lo resolvió el worker al encolar.
-Acá se arma el texto, se generan los tokens y se manda.
-
-Uso:
-    DATABASE_URL=... BASE_URL=https://ej.uy REMITENTE=avisos@ej.uy \
-        python3 -m sender.envio --dry-run
+"""Sender: consume la cola `envios` y manda, aparte del worker para reintentar sin volver a consultar al PJ. No decide a quién ni
+cuándo.
+  DATABASE_URL=... BASE_URL=https://ej.uy REMITENTE=avisos@ej.uy python3 -m sender.envio --dry-run
 """
 
+import re
 import enlaces
 import argparse
 import errores
@@ -66,6 +58,8 @@ class Armado:
     con_acciones: bool = True
     # «Menos avisos» no corresponde en un expediente reservado ni en uno que dejó de aparecer.
     con_menos: bool = True
+    # En Telegram, la dirección de la cuenta: el botón que lleva todo aviso. En el correo va escrita en el cuerpo.
+    link_cuenta: str = ""
 
 
 def _boton(botones, motivo, url, con_acciones=True):
@@ -90,7 +84,19 @@ def armar(conn, d, base_url, canal="email"):
     armado = _armar_piezas(conn, d, base_url, canal)
     if armado is not None and canal == "telegram":
         armado.cuerpo = textos.con_asunto(armado.asunto, armado.cuerpo)
+        if d["motivo"] != textos.BORRAR:
+            armado.link_cuenta = _link_cuenta(conn, d, base_url)
     return armado
+
+
+def _link_cuenta(conn, d, base_url, nuevo=False):
+    """La entrada a la cuenta. El token sale de ESTA cuenta (el usuario del envío), nunca de la dirección.
+    `nuevo` es para el correo, que lleva un enlace distinto cada vez."""
+    if nuevo:
+        return _link(base_url, "m", repo.token_de_cuenta_nuevo(conn, d["usuario_id"]))
+    vence = datetime.now(politicas.TZ) + timedelta(days=politicas.TOKEN_VISTA_DIAS)
+    return _link(base_url, "m", repo.token_de_cuenta(
+        conn, d["usuario_id"], vence, minimo_dias=politicas.DIAS_MINIMOS_ENLACE_CUENTA))
 
 
 def _armar_piezas(conn, d, base_url, canal):
@@ -106,13 +112,9 @@ def _armar_piezas(conn, d, base_url, canal):
     link_baja = _link(base_url, "b", token_baja)
     vence_vista = (datetime.now(politicas.TZ)
                    + timedelta(days=politicas.TOKEN_VISTA_DIAS))
-    # «Tus expedientes» al pie de todo correo: la entrada a la página de la cuenta, que es el índice de quien entra por
-    # correo (en Telegram, `/expedientes`). El token sale de ESTA cuenta (el usuario del envío, nunca la dirección) y
-    # vence siempre. No va en el de borrar todo, que confirma que no quede nada.
-    enlace_cuenta = None
-    if not botones and d["motivo"] != textos.BORRAR:
-        enlace_cuenta = _link(base_url, "m", repo.token_de_cuenta(
-            conn, d["usuario_id"], vence_vista, minimo_dias=politicas.DIAS_MINIMOS_ENLACE_CUENTA))
+    # «Entrar a mi cuenta» va en todo aviso: en el correo, acá; en Telegram, como botón (`armar`). No va en el de borrar
+    # todo, que confirma que no quede nada.
+    enlace_cuenta = None if botones or d["motivo"] == textos.BORRAR else _link_cuenta(conn, d, base_url, nuevo=True)
 
     if d["motivo"] == textos.MOVIMIENTO:
         if d.get("corrido"):
@@ -198,6 +200,7 @@ def _armar_piezas(conn, d, base_url, canal):
         # botón de URL no genera vista previa ni con las previews activas.
         asunto, cuerpo = textos.armar(
             textos.MOVIMIENTO, None if botones else link_baja, canal=canal, enlace_cuenta=enlace_cuenta,
+            suscripcion=d["suscripcion_id"],
             # SIN SUBRAYADO: el alias no es la primera línea, así que no es
             # el título del aviso, y el subrayado está reservado para los títulos. Queda la negrita,
             # que es lo que la persona busca en el mensaje.
@@ -250,6 +253,7 @@ def _armar_piezas(conn, d, base_url, canal):
         token = repo.crear_token(conn, d["suscripcion_id"], "vista", vence_vista)
         return Armado(*textos.armar(textos.BIENVENIDA,
                                     None if botones else link_baja, canal, enlace_cuenta=enlace_cuenta,
+                                    suscripcion=d["suscripcion_id"],
                                     alias=_alias(d["alias"], botones), expediente=_expediente(d),
                                     link=_link(base_url, "v", token)),
                       link_baja=link_baja, **_boton(botones, textos.BIENVENIDA, _link(base_url, "v", token)))
@@ -287,7 +291,7 @@ def _armar_piezas(conn, d, base_url, canal):
         # movimientos" es cierto y engañoso cuando el último día que guardamos
         # es un pase por Archivo: el expediente no está quieto, y el sistema
         # del Poder Judicial lo dice con un movimiento que tenemos. El motivo
-        # de la fila no cambia —sigue siendo `inactividad`—, lo que cambia es
+        # de la fila no cambia (sigue siendo `inactividad`), lo que cambia es
         # cuál de los dos cuerpos se arma.
         motivo = textos.INACTIVIDAD
         if any(es_archivo(t)
@@ -321,14 +325,8 @@ def _armar_piezas(conn, d, base_url, canal):
                       **_boton(botones, motivo, _link(base_url, "s", token), con_acciones=False))
 
     if d["motivo"] == textos.EDICTOS_YA_ESTABAS:
-        # El mensaje a quien ya seguía expedientes cuando edictos se prendió.
-        # Va sin token ni link de vista: no hay ningún aviso que mostrar, y una
-        # página con el estado de hoy no es lo que este correo dice. (La
-        # bienvenida SÍ lleva el enlace del expediente; este correo no.)
-        # Va también sin alias, que es lo único que lo distingue de los demás: **no
-        # nombra ningún expediente** (R1, y está escrito arriba del texto). Le
-        # llega a quien sigue uno o tres, y lo que cambió es el producto.
-        # En el correo no lleva la baja de «este expediente», porque no nombra ninguno; la cabecera `List-Unsubscribe` sí queda.
+        # El mensaje a quien ya seguía expedientes cuando se prendieron los edictos: sin token, sin enlace y sin nombrar ningún
+        # expediente (R1).
         return Armado(*textos.armar(textos.EDICTOS_YA_ESTABAS, None, canal, enlace_cuenta=enlace_cuenta),
                       link_baja=link_baja)
 
@@ -459,8 +457,10 @@ def botones_de_aviso(armado, suscripcion_id):
         filas.append([{"text": textos.CORREO_BOTON_VER_MOVIMIENTOS, "url": armado.link_vista + "/actual"}])
     if armado.boton_url:
         filas.append([{"text": armado.boton_url[0], "url": armado.boton_url[1]}])
-        if not armado.con_acciones:
-            return filas
+    if armado.link_cuenta:
+        filas.append([{"text": textos.ENTRAR_A_MI_CUENTA, "url": armado.link_cuenta}])
+    if armado.boton_url and not armado.con_acciones:
+        return filas
     # Un botón por fila. Con la fuente agrandada en un teléfono angosto Telegram corta el rótulo con «…», y «Dejar de seguir» (que saca el
     # expediente de la lista) no queda pegado a «Menos avisos».
     if armado.con_menos:
@@ -470,15 +470,7 @@ def botones_de_aviso(armado, suscripcion_id):
 
 
 def esperar_turno(canal, ultimo_msg_at, dormir=time_mod.sleep):
-    """Respeta el límite por destino del canal.
-
-    Telegram acepta alrededor de 1 mensaje por segundo por chat. Para nuestro
-    volumen casi nunca se activa: hace falta que alguien siga dos expedientes
-    que se muevan el mismo día. Cuando se activa, dormir menos de un segundo
-    es más barato que un 429 y su reintento.
-
-    El mail no tiene límite por destino, así que no hay entrada para `email`.
-    """
+    """Respeta el límite por destino del canal (Telegram, un mensaje por segundo por chat). El correo no tiene."""
     minimo = politicas.SEGUNDOS_ENTRE_MENSAJES.get(canal)
     if minimo is None or ultimo_msg_at is None:
         return 0.0
@@ -540,12 +532,15 @@ def procesar(conn, transportes, envio, base_url, remitente):
 
     if resultado.ok:
         repo.marcar_enviado(conn, envio["id"], resultado.proveedor_id)
+        enlace_nuevo = re.search(r"/m/([A-Za-z0-9_-]+)", armado.cuerpo) if canal == "email" else None
+        if enlace_nuevo:      # el correo salió: los enlaces anteriores de la cuenta dejan de servir
+            repo.anular_otros_enlaces(conn, enlace_nuevo.group(1))
         return "enviado"
 
     if resultado.permanente:
         # No se reintenta: fallaría igual. Y se bloquea solo si es de la persona
-        # un error nuestro —un mensaje mal armado, un canal sin
-        # configurar— falla este envío y queda en el resumen como fallido, pero
+        # un error nuestro (un mensaje mal armado, un canal sin
+        # configurar) falla este envío y queda en el resumen como fallido, pero
         # no la deja sin avisos para siempre.
         repo.marcar_fallido(conn, envio["id"], resultado.error)
         if resultado.bloquea:
@@ -595,7 +590,7 @@ def correr(conn, transportes, base_url, remitente, limite):
 
 
 def _despachar(conn, transportes, envio, base_url, remitente):
-    """UN envío ya reclamado: `procesar`, y si revienta, fallido con el motivo.
+    """UN envío ya reclamado: `procesar`, y si revienta, se reintenta más tarde con el motivo anotado.
 
     Lo comparten la corrida del sender y el despacho en el acto: son la
     misma función y no dos copias, así que lo que pasa con un envío no
@@ -605,28 +600,13 @@ def _despachar(conn, transportes, envio, base_url, remitente):
         return procesar(conn, transportes, envio, base_url, remitente)
     except Exception as e:
         errores.loguear(log, "envío %s falló", e, envio["id"])
-        repo.marcar_fallido(conn, envio["id"], errores.motivo(e))  # nunca el mensaje entero (DETAIL de la base, direcciones, tokens)
-        return "error"
+        # Nunca el mensaje entero (DETAIL de la base, direcciones, tokens).
+        return repo.marcar_error_interno(conn, envio, errores.motivo(e))
 
 
 def despachar_ahora(conn, envio_id, transportes, base_url, remitente):
-    """Despacha YA un envío de la cola, el que la persona está esperando.
-
-    SON TRES, y los tres los pide la persona: el enlace nuevo, la bienvenida de
-    quien acaba de darse de alta y la confirmación de BORRAR TODO. Con el sender
-    cada 15 minutos esperarían hasta 15, y el último es lo único
-    irreversible: se espera ese correo para seguir. Un aviso de movimiento puede
-    esperar, porque nadie lo pidió.
-
-    Es la misma función que usa el sender (`_despachar`), con una sola fila y
-    antes. Si el transporte es el de un canal sin configurar, o el destino es de
-    otro canal, o el sender ya lo tomó, devuelve None y la fila queda en la cola
-    para su corrida: nada se pierde y nada se marca fallido por intentar. Un
-    fallo blando vuelve a la cola por el camino habitual (`reintentar`).
-
-    CUENTA cuántos salieron en el acto y cuántos quedaron para la cola, porque
-    un despacho que deja de funcionar y un día tranquilo se leen igual.
-    Devuelve el resultado de `procesar`, o None si no se despachó.
+    """Despacha ya un envío que la persona está esperando (enlace nuevo, bienvenida, confirmación de borrar todo), con la misma
+    `_despachar` del sender. Si no puede, devuelve None y queda en la cola. Cuenta cuántos salieron en el acto.
     """
     canales = [canal for canal, t in transportes.items()
                if not isinstance(t, transporte.TransporteSinConfigurar)]
@@ -646,7 +626,7 @@ def despachar_ahora(conn, envio_id, transportes, base_url, remitente):
 
 def _contar(clave, que):
     """Cuenta una vez, con su propia conexión: el transporte no tiene la del
-    sender. Falla en silencio a propósito: contar no puede tumbar un envío."""
+    sender. Falla en silencio: contar no puede tumbar un envío."""
     try:
         with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as conn:
             metricas.contar(conn, datetime.now(politicas.TZ).date(), clave)
@@ -666,17 +646,8 @@ def _contar_reintento_red():
 
 
 def despachar_edictos(conn, transportes=None, limite=None):
-    """Despacha los avisos de edictos que estén listos, ahora.
-
-    Lo usa la búsqueda al pedirla: resolver el rastreo tarda segundos y el
-    mensaje esperaría al sender, que corre cada 15 minutos, así que la persona
-    que acaba de pedir la búsqueda esperaría minutos, hasta quince.
-    El aviso de un expediente puede esperar;
-    este no, porque la persona lo está esperando.
-
-    Es la misma función que usa el sender, no una segunda copia: lo único
-    propio es que se la llama antes. Si no hay ningún canal configurado no hace
-    nada y el sender lo manda en su corrida, que es el camino habitual.
+    """Despacha los avisos de edictos listos, para quien acaba de pedir una búsqueda. Sin canal configurado no hace nada y lo manda
+    el sender.
     """
     transportes = _transportes_de_entorno() if transportes is None else transportes
     if not ("telegram" in transportes or "email" in transportes):

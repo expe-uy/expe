@@ -1,10 +1,5 @@
-"""B910 (chat de decisiones, 24/11/2026 19:40): la caja de la audiencia dice si hay que ir en persona y adónde.
-
-1. Cuando la resolución les pide a las partes ir en persona, la caja dice «La resolución dice que tenés que ir en persona.»
-   Si no se puede detectar con seguridad, no dice nada; nunca al revés. Por eso la mitad de los casos de acá son
-   resoluciones que dicen «comparecer» o «personalmente» SIN pedírselo a la persona, y ahí la caja no cambia.
-2. La caja lleva la dirección del juzgado (B747); en el banco no salía porque la sede inventada no estaba en la tabla de
-   sedes, y `pj_inventado.sembrar_sede` la deja ahí.
+"""La caja de la audiencia dice que hay que ir en persona solo si la resolución lo pide a las partes, con la dirección del juzgado.
+Muchos casos dicen «comparecer» sin pedírselo a la persona.
 """
 import re
 
@@ -15,9 +10,9 @@ import escenarios_pj
 import juzgados
 import pj_inventado
 import textos
-from tests.test_audiencias_web import CON_HORA, falsas  # noqa: F401  (fixture)
-from tests.test_integracion import base  # noqa: F401  (fixture: Postgres de prueba)
-from tests.test_web import DECRETOS, fila, mod_app, montar, mov  # noqa: F401  (fixtures)
+from tests.test_audiencias_web import CON_HORA, falsas  # noqa: F401 (fixture)
+from tests.test_integracion import base  # noqa: F401 (fixture: Postgres de prueba)
+from tests.test_web import DECRETOS, fila, mod_app, montar, mov  # noqa: F401 (fixtures)
 
 ENCABEZADO = "Montevideo, 3 de setiembre de 2026. "
 CONVOCA = "Señálase audiencia preliminar para el día 3 de noviembre de 2099 a la hora 10.30"

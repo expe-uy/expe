@@ -1,10 +1,5 @@
-"""B517 (26/10/2026, revisión de diseño; el responsable aprobó las mejoras 4, 5, 6 y 9): el formulario, los botones, la cuenta y la baja.
-
-(1) El error del servidor va DENTRO de la tarjeta, justo arriba del campo que falló; el campo se marca y recibe el foco (`autofocus`); sigue el `role="alert"` y el `aria-describedby` de B507.
-(2) El botón lleno, un escalón más (15 px, peso medio); los demás siguen en 13 (lo mide `tests/test_botones_todo_el_sitio.py` con Chromium; acá, que la regla esté).
-(3) El chip del número de expediente, en `--t-sm`.
-(4) La cuenta, con sede y último movimiento (en `tests/test_cuenta.py`). (5) La baja nombra el expediente, y el bloque de borrar se separa.
-LOS TEXTOS SE ESCRIBEN ACÁ y no se leen de `textos` (14.3).
+"""Formulario, botones, cuenta y baja: el error dentro de la tarjeta con foco, el botón lleno más grande, el número en letra chica
+y la baja nombra el expediente.
 """
 import _base_css
 import pathlib
@@ -13,8 +8,8 @@ import re
 import pytest
 
 import politicas
-from tests.test_alta import montar, pendiente, RepoFalso, IUE  # noqa: F401  (fixture)
-from tests.test_web import montar as montar_web, _montar_edicto  # noqa: F401  (fixture)
+from tests.test_alta import montar, pendiente, RepoFalso, IUE  # noqa: F401 (fixture)
+from tests.test_web import montar as montar_web, _montar_edicto  # noqa: F401 (fixture)
 
 BASE = _base_css.leer((pathlib.Path(__file__).resolve().parent.parent / "web" / "plantillas" / "base.html"))
 
@@ -36,7 +31,7 @@ def test_el_error_de_un_campo_va_dentro_del_formulario_justo_arriba_de_ese_campo
     assert form < error < campo_email, "el error de la dirección va dentro del formulario y arriba de la dirección"
     assert campo_iue < error, "y NO arriba del número, que no falló"
     assert html.count('id="error-alta"') == 1, "un solo bloque de error"
-    # el campo que falló recibe el foco y el otro no
+    # El campo que falló recibe el foco y el otro no
     assert re.search(r'<input[^>]*id="email"[^>]*autofocus', html, re.S) and not re.search(r'<input[^>]*id="iue"[^>]*autofocus', html, re.S)
 
 
@@ -64,7 +59,7 @@ def test_el_error_de_edictos_tambien_va_dentro_de_la_tarjeta(montar, abierta):
 
 def test_el_campo_con_error_lleva_borde_y_los_botones_y_el_chip_siguen_la_regla_nueva():
     assert 'input[aria-invalid="true"] { border: 2px solid var(--realce-barra); }' in BASE
-    # B653 REHECHA: la letra del botón es UNA (16 px en seminegrita, `--btn-letra`) y vive en `button, .boton`
+    # REHECHA: la letra del botón es UNA (16 px en seminegrita, `--btn-letra`) y vive en `button, .boton`
     assert re.search(r"\nbutton, \.boton \{[^}]*font-size: var\(--btn-letra\);\s*font-weight: var\(--peso-medio\);", BASE)
     assert "body.portada button, body.portada .boton" not in BASE, "B603: la portada nueva tiene sus botones propios (`.px-boton`)"
     assert re.search(r"\.iue \{.*?font: var\(--peso-medio\) var\(--t-sm\)/1\.4", BASE, re.S), "el chip del número en --t-sm"
@@ -88,6 +83,6 @@ def test_la_baja_nombra_el_expediente_con_su_alias_y_su_numero_y_separa_el_bloqu
 
 def test_la_baja_hecha_dice_donde_volver_a_cargarlo_y_no_a_quien_escribir():
     import textos
-    # B951: la vuelta por canal (B705, primera tanda); B698: con el correo prendido, las dos.
-    assert "en Telegram, enviale el número al bot; por correo, cargalo en expe.com.uy." in " ".join(textos.BAJA_HECHA.split())
+    # La vuelta por canal; B698: con el correo prendido, las dos.
+    assert textos.BAJA_HECHA == "Ya no te llegarán avisos de este expediente."
     assert "escribinos" not in textos.BAJA_HECHA

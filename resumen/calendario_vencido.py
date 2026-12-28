@@ -1,26 +1,6 @@
-"""
-El mail de mantenimiento del calendario judicial.
-
-Por qué un mail propio y no un renglón del resumen. El resumen es un mail de
-métricas: se lee de arriba abajo buscando si algo se salió de lo normal. Una
-línea ahí adentro se pasa por alto, y **esto no es una métrica: es una tarea
-concreta que alguien tiene que hacer**, con un procedimiento que hay que
-buscar.
-
-Va a los dos lados igual: **el mail propio y la línea en el resumen**. El mail
-para que la tarea se vea; la línea para que el resumen no diga que todo está
-bien cuando no lo está.
-
-Sale todos los días hasta que se resuelva, desde `DIAS_DE_AVISO` antes de
-vencer. Un aviso único se pierde: alcanza con no leer el mail de un martes.
-
-Y sube de tono al vencer, porque son dos situaciones distintas. Antes de vencer
-es una tarea pendiente y el sistema anda. Después **la función está apagada**: la
-gente no ve hace cuántos días hábiles que su expediente está quieto, y eso no
-se nota del lado del usuario, que es la definición de falla silenciosa.
-
-Este mail NO pasa por la cola de `envios`: no cuelga de ninguna suscripción,
-así que es una de las excepciones a la separación entre el envío y la consulta.
+"""El correo de mantenimiento del calendario judicial: es una tarea para hacer y en el resumen se pasaría por alto (igual va la
+línea ahí). Sale todos los días desde `DIAS_DE_AVISO` antes de vencer y sube de tono al vencer, porque entonces los días hábiles
+dejan de mostrarse sin que se note. No pasa por `envios`.
 """
 
 import fechas

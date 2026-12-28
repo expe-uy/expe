@@ -1,11 +1,6 @@
-"""B747, el camino (A) del chat de decisiones (24/11/2026 20:40): el nombre, la dirección, el mapa y el teléfono del juzgado
-van en el cuerpo del recordatorio de la audiencia y del aviso de reserva, porque en los dos la persona tiene que ir o llamar
-y puede no abrir el enlace (el de una hora antes se lee en la pantalla bloqueada; la reserva no lleva enlace). La regla de la
-sección 8 («no va en los avisos») se levanta solo para esos dos.
-
-Contra Postgres real, con transportes falsos y una sede inventada entera en la tabla de sedes (R5). Lo esperado va letra por
-letra, no armado con la constante (14.3). Y lo que no puede faltar: sin datos de la sede, o si leerla revienta, el aviso sale
-igual que antes."""
+"""El juzgado (nombre, dirección, mapa, teléfono) va en el cuerpo del recordatorio y del aviso de reserva, y solo en esos. Sin
+datos de la sede, o si leerla revienta, el aviso sale igual. Datos inventados (R5).
+"""
 from datetime import date, datetime
 
 import pytest
@@ -18,7 +13,7 @@ from sender import envio as sender_envio
 from sender import repositorio as sender_repo
 from sender import transporte
 from tests.test_integracion import IUE, base  # noqa: F401
-from tests.test_recordatorios_audiencia import TZ, _correr, _mundo, _sin_esperas  # noqa: F401  (fixtures)
+from tests.test_recordatorios_audiencia import TZ, _correr, _mundo, _sin_esperas  # noqa: F401 (fixtures)
 
 SEDE = {"nombre": "Jdo.Ldo. Ejemplo 2ºT", "direccion": "Calle Inventada 123", "localidad": "Villa Inventada",
         "telefono": "1907 Int. 9901", "mail": "jinventado@poderjudicial.gub.uy",
@@ -31,7 +26,7 @@ FICHA_TELEGRAM = ("<b>Juzgado Letrado de Ejemplo de 2º Turno</b>\nCalle Inventa
                   f'<a href="{MAPA.replace("&", "&amp;")}">Ver en el mapa</a>\nTel: 1907 Interno 9901')
 LLEVAR = ("Si es en la sede, llevá tu cédula de identidad y el número del expediente anotado, "
           "y llegá unos 15 minutos antes para encontrar la sala.")
-# B901: el número va en el cuerpo, nunca en la primera línea; con la ficha del juzgado, el número solo.
+# El número va en el cuerpo, nunca en la primera línea; con la ficha del juzgado, el número solo.
 NUMERO = f"Número de expediente: {IUE}"
 AHORA = datetime(2099, 11, 2, 10, 5, tzinfo=TZ)
 BASE_URL = "http://127.0.0.1:5003"
@@ -66,7 +61,7 @@ def _recordatorio(base, tipo="telegram"):
     return tr.enviados[0].get_body(preferencelist=("plain",)).get_content()
 
 
-# ---------------------------------------------------------------- el recordatorio
+# ---------------------------------------------------------------- El recordatorio
 
 
 JUZGADO_AVISO = "Juzgado Letrado de Ejemplo de 2º Turno · Calle Inventada 123, Villa Inventada\nTel. 1907, int. 9901"
@@ -74,7 +69,7 @@ PRIMERAS = f"Mañana tenés una audiencia por «mi juicio»\nNúmero de expedien
 
 
 def test_el_recordatorio_por_telegram_trae_el_juzgado_en_el_cuerpo_y_el_mapa_en_un_boton(base, con_sede):
-    # B1068: el juzgado va en dos líneas (nombre · dirección, y el teléfono) y el mapa es un botón, no un enlace en el texto.
+    # El juzgado va en dos líneas (nombre · dirección, y el teléfono) y el mapa es un botón, no un enlace en el texto.
     texto = _recordatorio(base)
     assert texto == f"{PRIMERAS}\n{JUZGADO_AVISO}"
 
@@ -107,7 +102,7 @@ def test_la_primera_linea_lleva_el_alias_y_el_numero_va_en_la_segunda(base, con_
     assert IUE not in primera and resto.startswith(f"Número de expediente: {IUE}")
 
 
-# ---------------------------------------------------------------- la reserva
+# ---------------------------------------------------------------- La reserva
 
 
 def _reserva(base, canal):
@@ -125,11 +120,11 @@ def _reserva(base, canal):
 
 def test_la_reserva_por_telegram_trae_el_juzgado_al_final_del_cuerpo(base, con_sede):
     cuerpo = _reserva(base, "telegram")
-    # B752: lo último antes del juzgado es a quién preguntar, que es para lo que está el juzgado.
+    # Lo último antes del juzgado es a quién preguntar, que es para lo que está el juzgado.
     assert ("Para saber cómo sigue, consultá en el juzgado con el número del expediente y tu cédula. "
             "Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n"
             f"Dónde atienden y cómo contactarlos: https://expe.com.uy/ayuda-gratuita\n\n{FICHA_TELEGRAM}") in cuerpo
-    # B901: el número, sin el nombre del juzgado, que ya está en la ficha; nunca en la primera línea.
+    # El número, sin el nombre del juzgado, que ya está en la ficha; nunca en la primera línea.
     assert f"{NUMERO}\n" in cuerpo and "Juzgado: " not in cuerpo and IUE not in cuerpo.split("\n", 1)[0]
 
 
@@ -139,7 +134,7 @@ def test_la_reserva_por_correo_trae_el_juzgado_antes_de_la_firma(base, con_sede)
         "El expediente «mi juicio» pasó a ser reservado: ya no se puede consultar en la web del Poder Judicial, así que no "
         "podemos avisarte de sus movimientos.\n\n"
         f"{NUMERO}\n\n"
-        # B752: a quién preguntar (sin audiencias registradas, sin su párrafo).
+        # A quién preguntar (sin audiencias registradas, sin su párrafo).
         "No lo damos de baja: si vuelve a estar disponible, retomamos los avisos.\n\n"
         "Para saber cómo sigue, consultá en el juzgado con el número del expediente y tu cédula. Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n"
         "Dónde atienden y cómo contactarlos: https://expe.com.uy/ayuda-gratuita\n\n"
@@ -152,14 +147,14 @@ def test_la_reserva_sin_datos_de_la_sede_sale_como_siempre(base, sin_sede):
         "El expediente «mi juicio» pasó a ser reservado: ya no se puede consultar en la web del Poder Judicial, así que no "
         "podemos avisarte de sus movimientos.\n\n"
         f"{NUMERO}\nJuzgado: Juzgado Letrado de Ejemplo de 2º Turno\n\n"
-        # B752: a quién preguntar (sin audiencias registradas, sin su párrafo).
+        # A quién preguntar (sin audiencias registradas, sin su párrafo).
         "No lo damos de baja: si vuelve a estar disponible, retomamos los avisos.\n\n"
         "Para saber cómo sigue, consultá en el juzgado con el número del expediente y tu cédula. Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n"
         "Dónde atienden y cómo contactarlos: https://expe.com.uy/ayuda-gratuita\n\n"
         f"{textos.FIRMA_CORREO}")
 
 
-# ---------------------------------------------------------------- el bloque
+# ---------------------------------------------------------------- El bloque
 
 
 def test_el_bloque_no_lleva_correo_ni_horario():

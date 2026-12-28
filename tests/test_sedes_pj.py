@@ -27,19 +27,10 @@ def _fila(filas, sede):
     return encontradas[0]
 
 
-# --- estructura ---------------------------------------------------------------
+# --- Estructura ---------------------------------------------------------------
 
 def test_el_edificio_pegado_a_un_titulo_es_la_direccion_de_ese_grupo():
-    """EL CASO QUE MUESTRA QUE EL PDF NO ES UNIFORME.
-
-    En la mayoría de los grupos la dirección es una línea propia debajo del
-    título. En algunos, debajo del título viene OTRA línea con forma de
-    título: "Centro de Justicia de X (sito en <dirección>)". Es el edificio. El
-    primer extractor la tomó como un grupo nuevo: los mails de los juzgados
-    quedaron colgados del edificio, sin dirección, y el título de los juzgados
-    quedó con la dirección y sin mails. Varias sedes reales sin dirección
-    usable, teniendo la dirección en el documento.
-    """
+    """La línea «Centro de Justicia de X (sito en …)» es el edificio y no un grupo nuevo."""
     filas = sedes_pj.tabla(_lineas(
         "Villa Inventada",
         "Jdo.Ldo.Villa Inventada 94º y 95º Tº",
@@ -86,14 +77,7 @@ def test_la_direccion_de_linea_propia_se_aplica_a_todo_el_grupo():
 
 
 def test_el_indice_final_corta_el_ultimo_grupo():
-    """El PDF termina con un índice: títulos seguidos del número de página.
-
-    Que esas líneas no abran grupos lo garantiza otra regla (un título con
-    número al final no es título). Lo que ESTA regla hace es otra cosa: cuando
-    empieza el índice, el último grupo se cierra, y nada de lo que venga
-    después se le pega. La primera versión del test verificaba solo lo
-    primero, y la mutación que sacaba esta regla lo dejaba en verde.
-    """
+    """El índice final del PDF cierra el último grupo y nada de después se le pega."""
     grupos = sedes_pj.extraer(_lineas(
         "Villa Inventada",
         "Jdo.Ldo.Villa Inventada 94º Tº",
@@ -108,7 +92,7 @@ def test_el_indice_final_corta_el_ultimo_grupo():
     assert grupos[0]["telefonos"] == ["1907 Int. 9994"], "lo que viene después del índice no es del último grupo"
 
 
-# --- personas -------------------------------------------------------------------
+# --- Personas -------------------------------------------------------------------
 
 def test_ninguna_linea_de_personas_llega_a_la_tabla():
     """LISTA DE LO QUE PASA, NUNCA DE LO QUE SE TAPA (sección 14.6).
@@ -134,7 +118,7 @@ def test_ninguna_linea_de_personas_llega_a_la_tabla():
         assert rastro not in volcado, f"se coló una línea de personas: {rastro}"
 
 
-# --- estado y usabilidad ---------------------------------------------------------
+# --- Estado y usabilidad ---------------------------------------------------------
 
 def test_una_seccion_suprimida_queda_sin_direccion_ni_telefono():
     """LO QUE NO SE PUEDE USAR NO ESTÁ. No es "marcada como no usable": es
@@ -181,7 +165,7 @@ def test_un_mail_que_figura_para_dos_sedes_queda_marcado_y_no_se_resuelve():
     assert {f["usable_direccion"] for f in filas} == {"sí"}, "el mail dudoso no invalida la dirección"
 
 
-# --- clasificación --------------------------------------------------------------
+# --- Clasificación --------------------------------------------------------------
 
 @pytest.mark.parametrize("nombre, esperado", [
     ("Jdo.Paz 97a.Sec.Flores", ("paz de sección", "FLORES", 97)),
@@ -206,7 +190,7 @@ def test_tribunal_es_solo_lo_que_empieza_como_tribunal():
     assert sedes_pj.clasificar("Jdo.Ldo. Flores 92 T (Apelaciones)")[0] != "tribunal"
 
 
-# --- tipo de juzgado ------------------------------------------------------------
+# --- Tipo de juzgado ------------------------------------------------------------
 
 def _titulos_del_borrador():
     md = (Path(__file__).resolve().parent.parent / "consulta-3-juzgados.md").read_text(encoding="utf-8")
@@ -245,8 +229,8 @@ def test_el_tipo_de_juzgado_sale_del_nombre(nombre, esperado):
 
 
 @pytest.mark.parametrize("nombre", [
-    "Jdo.Paz 97a.Sec.Flores",                      # ciudad o rural: el nombre no lo dice
-    "Juzgado Ldo. Penal Crimen Organizado 85 T",     # sin borrador
+    "Jdo.Paz 97a.Sec.Flores",                      # Ciudad o rural: el nombre no lo dice
+    "Juzgado Ldo. Penal Crimen Organizado 85 T",     # Sin borrador
     "Oficina Inventada",
 ])
 def test_ante_la_duda_el_tipo_queda_vacio(nombre):
@@ -266,11 +250,11 @@ def test_cada_fila_de_la_tabla_lleva_su_tipo():
     assert _fila(filas, "Jdo.Ldo. Flores 98 T")["tipo_juzgado"] == "Juzgado Letrado de Primera Instancia del Interior"
 
 
-# --- registros de prueba ------------------------------------------------------------
+# --- Registros de prueba ------------------------------------------------------------
 
 def test_la_sede_de_prueba_conocida_hace_fallar_la_carga():
     """Sección 14.5. Es un nombre REAL de un sistema del PJ en producción, y se
-    escribe acá a propósito: el test existe para que no pueda entrar nunca. No
+    escribe acá: el test existe para que no pueda entrar nunca. No
     se filtra en silencio: la carga falla."""
     with pytest.raises(sedes_pj.RegistroDePrueba):
         sedes_pj.tabla(_lineas(
@@ -295,7 +279,7 @@ def test_una_sede_comun_no_se_confunde_con_una_de_prueba():
         assert not sedes_pj.es_de_prueba(nombre), nombre
 
 
-# --- limpieza de lo que se le muestra a la persona ----------------------------
+# --- Limpieza de lo que se le muestra a la persona ----------------------------
 
 def test_el_telefono_sale_sin_fax_sin_vacios_y_sin_repetidos():
     assert sedes_pj.limpiar_telefonos(["1907 Int. 9901", "-"]) == "1907 Int. 9901"
@@ -364,7 +348,7 @@ def test_una_persona_con_el_turno_no_pasa_por_calle():
     assert _fila(filas, "Jdo.Ldo. Villa Inventada 94 T")["direccion"] == ""
 
 
-# --- B132: las variantes que cambian de juzgado ---------------------------------
+# --- Las variantes que cambian de juzgado ---------------------------------
 #
 # «Familia 1» y «Familia Especializado 1» son dos juzgados con dos direcciones, y
 # tenían la misma estructura: la tabla no guardaba ninguna y la ficha no
@@ -413,7 +397,7 @@ def test_tipo_juzgado_y_la_estructura_usan_la_misma_variante():
 
 @pytest.mark.parametrize("nombre,esperada", [
     ("Suprema Corte de Justicia", "corte"),            # 31 movimientos reales
-    ("Trib.Apel. Civil 94 T", "tribunal"),             # la forma del listado
+    ("Trib.Apel. Civil 94 T", "tribunal"),             # La forma del listado
     ("Tribunal de Apelaciones en lo Civil de 94º Turno", "tribunal"),
     ("Jdo.Ldo. Rocha 94ºT", "primera"),
     ("Jdo.Paz 94a.Sec.Rocha", "primera"),
@@ -428,7 +412,7 @@ def test_la_instancia_sale_del_nombre_y_ante_la_duda_no_se_afirma(nombre, espera
     ("Juzgado de Conciliación de 97º Turno", "Juzgado Conciliacion 97 To"),
 ])
 def test_la_capital_y_la_conciliacion_emparejan_con_el_listado(web_service, listado):
-    """B230: el web service escribe «Juzgado Paz Dptal.Cap. 3o To» y el listado
+    """El web service escribe «Juzgado Paz Dptal.Cap. 3o To» y el listado
     «Jdo.Paz Dptal. Cap. 3 T». El nombre normalizado no coincide, y sin lugar no
     había estructura: la ficha salía sin datos aunque la tabla los tuviera."""
     assert mod_sedes.clave(web_service) != mod_sedes.clave(listado)

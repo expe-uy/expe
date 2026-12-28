@@ -1,4 +1,4 @@
-"""B1063 (propuesta C de B1059): con el correo prendido, ninguna respuesta de la FAQ nombra algo que se escribe en el bot
+"""Con el correo prendido, ninguna respuesta de la FAQ nombra algo que se escribe en el bot
 sin el par por correo de esa misma acción. La lista de acciones sale de `canales.FUNCIONES`: solo cuentan las que están
 declaradas en los dos canales (ninguna de las dos mitades empieza con `A_PROPOSITO`).
 
@@ -17,6 +17,7 @@ import textos
 # Lo que se escribe en el bot -> la función de `canales.FUNCIONES` (por su comando de Telegram).
 _ESCRITO = {
     "/audiencias": "AUDIENCIAS",
+    "/edictos": "BUSCAR_EDICTOS",
     "/buscar_edictos": "BUSCAR_EDICTOS",
     "/buscar": "BUSCAR",
     "/borrar_nombre": "BORRAR_NOMBRE",
@@ -37,7 +38,7 @@ _PAR = {
     "BORRAR_NOMBRE": ("página de edictos", "por correo"),
 }
 
-_P_IUE = "¿Dónde encuentro el número de expediente (IUE)?"  # la 6: solo con Telegram
+_P_IUE = "¿Dónde encuentro el número de expediente (IUE)?"  # La 6: solo con Telegram
 _SIN_PAR_TODAVIA = set()  # (pregunta, acción): hoy el texto no trae el par por correo; B1078 los sacó
 
 _ESCRIBE = re.compile(r"(?<![\w./])(?:/[a-z_]+\b|MENOS\b|MAS\b)")

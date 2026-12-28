@@ -1,16 +1,11 @@
-"""B1042: rebote y queja de SES, de punta a punta contra la base de prueba.
-
-`tests/test_ses.py` prueba el endpoint con la base de mentira y `test_integracion.py` prueba el SQL por
-separado. Acá van juntos: el evento firmado entra por `/ses/eventos`, el SQL de verdad bloquea el destino,
-y el aviso siguiente a esa dirección no se intenta (`destinos_a_avisar` no la devuelve). Es el caso de
-`bounce@` y `complaint@simulator.amazonses.com` sin red: el banco no recibe SNS. Lo que no se ve desde acá
-(que el tema de producción esté suscripto a la URL de la web) va en el procedimiento de B1043.
+"""Rebote y queja de SES de punta a punta: el evento firmado entra por `/ses/eventos`, el SQL bloquea el destino y el aviso
+siguiente no se intenta. No se ve que el tema de producción esté suscripto.
 """
 import json
 
 from flask import Flask
 
-from tests.test_integracion import _alta, base, worker_repo  # noqa: F401  (la fixture)
+from tests.test_integracion import _alta, base, worker_repo  # noqa: F401 (la fixture)
 from tests.test_ses import OTRA_CLAVE, PEM, TEMA, firmar, notificacion, rebote
 from web import ses
 

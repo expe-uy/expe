@@ -1,4 +1,4 @@
-"""B587 (30/10/2026): el registro de ataques a la búsqueda por nombre. EXCEPCIÓN A R8 decidida por el responsable. Contra Postgres real y datos inventados (R5)."""
+"""El registro de ataques a la búsqueda por nombre. EXCEPCIÓN A R8 decidida por el responsable. Contra Postgres real y datos inventados (R5)."""
 import io
 import json
 from datetime import datetime, timedelta
@@ -37,7 +37,7 @@ def _metrica(base, clave):
     return int(base.execute("select coalesce(sum(valor), 0) from metricas_diarias where clave = %s", (clave,)).fetchone()[0])
 
 
-# --- el sobre ----------------------------------------------------------------------------------------
+# --- El sobre ----------------------------------------------------------------------------------------
 
 def test_el_sobre_se_abre_con_la_privada_y_con_ninguna_otra():
     sobre = sobre_sellado.sellar(PUBLICA, b"hola")
@@ -55,7 +55,7 @@ def test_un_sobre_alterado_no_se_abre_y_dos_sobres_iguales_no_se_parecen():
     assert sobre_sellado.sellar(PUBLICA, b"hola") != sobre_sellado.sellar(PUBLICA, b"hola")
 
 
-# --- quién queda marcado ------------------------------------------------------------------------------
+# --- Quién queda marcado ------------------------------------------------------------------------------
 
 def test_una_conexion_que_no_choca_contra_nada_no_deja_ninguna_fila(base):
     assert _ver(base) is False
@@ -141,7 +141,7 @@ def test_el_tope_global_marca_solo_si_responsable_prende_la_constante(base, monk
     assert _filas(base) == []
 
 
-# --- sin clave, no se guarda nada ----------------------------------------------------------------------
+# --- Sin clave, no se guarda nada ----------------------------------------------------------------------
 
 def test_sin_clave_publica_no_se_guarda_nada_y_se_cuenta(base, tmp_path, monkeypatch):
     monkeypatch.setattr(politicas, "ATAQUES_CLAVE_PUBLICA", str(tmp_path / "no-existe.pub"))
@@ -192,14 +192,15 @@ def test_ningun_nombre_queda_en_claro_en_la_base_ni_en_las_metricas(base):
 
 
 def test_mantenimiento_borra_el_registro_vencido(base):
-    """H20 (B594): corre el barrido contra la base y mira el hecho, no el fuente."""
+    """H20: corre el barrido contra la base y mira el hecho, no el fuente."""
     import mantenimiento
     _ver(base, motivo=ataques.MOTIVO_TOPE_IP_DIA, resultado=429)
     mantenimiento.barrer(base, AHORA + timedelta(days=politicas.ATAQUES_DIAS_DE_VIDA + 1))
     assert _filas(base) == []
 
 
-# --- la herramienta del responsable ----------------------------------------------------------------------------------------
+# --- La herramienta del responsable
+# ----------------------------------------------------------------------------------------
 
 def test_la_herramienta_genera_la_clave_privada_solo_para_su_dueno_y_no_pisa_una_existente(tmp_path):
     assert leer_ataques.generar(tmp_path) == 0
@@ -220,9 +221,10 @@ def test_la_herramienta_lee_un_volcado_y_muestra_los_nombres_y_las_cabeceras(bas
     assert IP in texto and "Inventado Ejemplo" in texto and "Accept: */*" in texto and "tope_ip_dia" in texto
 
 
-# --- la ruta: cada salida avisa al registro con su motivo ---------------------------------------------------------------
+# --- La ruta: cada salida avisa al registro con su motivo
+# ---------------------------------------------------------------
 
-from tests.test_alta import montar, RepoFalso  # noqa: E402,F401  (fixture)
+from tests.test_alta import montar, RepoFalso  # noqa: E402,F401 (fixture)
 from tests.test_alta_edictos_resultado_primero import _buscar, archivo_con, puerta, ENTRADA  # noqa: E402,F401
 from tests.test_alta_resultado_primero import _con_base_compartida  # noqa: E402
 
@@ -268,7 +270,7 @@ def test_si_el_registro_revienta_la_busqueda_contesta_igual(montar, puerta, arch
     assert cliente.post("/edictos/alta/buscar", data=_buscar()).status_code == 200
 
 
-# --- el resumen diario ------------------------------------------------------------------------------------------
+# --- El resumen diario ------------------------------------------------------------------------------------------
 
 def test_el_resumen_muestra_lo_registrado_y_alerta_si_faltaba_la_clave():
     from tests.test_resumen import SANOS, _capacidad
@@ -280,7 +282,8 @@ def test_el_resumen_muestra_lo_registrado_y_alerta_si_faltaba_la_clave():
     assert "ALERTA: 3 pedidos de una conexión marcada NO se registraron porque falta la clave pública" in s
 
 
-# --- cuarta pasada de seguridad (30/10/2026): techo, tope de filas y fallos que se ven ---------------------------------------------
+# --- Cuarta pasada de seguridad: techo, tope de filas y fallos que se ven
+# ---------------------------------------------
 
 def test_un_contenido_de_un_megabyte_queda_acotado_por_el_techo():
     grande = {"User-Agent": "x" * 1_000_000, "Accept": "y" * 500_000}

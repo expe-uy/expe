@@ -1,4 +1,4 @@
-"""El vigía (B109): avisar en minutos, y no en 23 horas, que algo se cayó."""
+"""El vigía: avisar en minutos, y no en 23 horas, que algo se cayó."""
 import json
 from datetime import datetime, timedelta
 
@@ -18,7 +18,7 @@ class Api:
         if self.falla:
             raise RuntimeError("sin red")
         self.mandados.append((chat_id, texto))
-        # LO QUE DEVUELVE EL REAL (B340): la respuesta de Telegram, con su
+        # LO QUE DEVUELVE EL REAL: la respuesta de Telegram, con su
         # `message_id`. Sin esto el vigía guardaría un id vacío y el test no
         # podría distinguirlo de uno que no se guardó.
         return {"message_id": 9001}
@@ -72,7 +72,7 @@ def test_una_web_que_no_contesta_no_lanza():
 
 
 def test_una_unit_caida_avisa_y_no_repite_dentro_de_la_ventana():
-    """El worker cayó en cada corrida tres días seguidos (B209): un mensaje por
+    """El worker cayó en cada corrida tres días seguidos: un mensaje por
     corrida sería ruido, y el ruido se deja de leer (14.3)."""
     estado, msj = vigia.paso_caido({}, "expe-worker.service", AHORA)
     assert msj and "expe-worker.service" in msj
@@ -87,16 +87,7 @@ def test_una_unit_caida_avisa_y_no_repite_dentro_de_la_ventana():
 
 
 def test_el_silencio_del_tope_deja_rastro_en_el_log(caplog):
-    """B290, 03/10/2026, y sale de medir el servidor.
-
-    De los 7 disparos del `OnFailure` de producción, 5 no dejaron NINGUNA línea
-    propia, y contestar «¿el aviso salió?» se volvió imposible desde el journal:
-    una corrida silenciada por el tope y una que mandó bien **salían iguales**,
-    las dos sin loggear nada y con código 0. Es la 14.1 adentro del monitor.
-
-    LO QUE ESTE TEST NO CUBRE: que el envío deje rastro cuando SÍ hay mensaje.
-    Eso lo hace `alertas.avisar`, con su «avisado» y su error, desde B273.
-    """
+    """El silencio del tope del vigía deja rastro en el log, para distinguirlo de un envío."""
     estado, _ = vigia.paso_caido({}, "expe-worker.service", AHORA)
     luego = AHORA + timedelta(minutes=1)
     with caplog.at_level("INFO", logger="vigia"):
@@ -140,9 +131,9 @@ def test_el_estado_sobrevive_entre_corridas(monkeypatch, tmp_path):
 
 
 def test_el_id_del_aviso_queda_al_lado_de_la_marca(monkeypatch, tmp_path):
-    """B340: lo único que decía que un aviso salió era la AUSENCIA del error, y
-    con eso no se puede cotejar contra el chat —para contestar la lista de B290
-    hubo que reconstruirla corriendo `paso_caido` sobre las marcas—. El id es la
+    """Lo único que decía que un aviso salió era la AUSENCIA del error, y
+    con eso no se puede cotejar contra el chat (para contestar la lista de B290
+    hubo que reconstruirla corriendo `paso_caido` sobre las marcas). El id es la
     afirmación positiva, y Telegram ya la devolvía."""
     ruta = _entorno(monkeypatch, tmp_path)
     assert vigia.main(["--caido", "expe-worker"], api=Api(), ahora=AHORA) == 0

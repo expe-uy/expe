@@ -1,29 +1,7 @@
 #!/usr/bin/env python3
-"""
-Las repeticiones que ya pasaron entran como históricas.
-
-Si no se corre esto, la primera corrida del worker con el código nuevo avisa
-movimientos viejos. La segunda pasada por la misma oficina el mismo día nunca
-se guardó —se perdía contra el unique— así que con la ocurrencia en
-el hash entra como nueva, y lo nuevo se encola: alguien recibiría un aviso de
-una Mesa De Giro de hace meses. Es el bug de los 44 movimientos, otra vez y por
-otra puerta.
-
-**Se corre antes de desplegar**, con el código nuevo ya en el disco y el
-worker parado. Guarda las repeticiones con `historico = true`, que es la misma
-marca que usa el alta: significa «esto ya había pasado, no lo avises».
-
-Consulta al poder judicial una vez por expediente, con el cliente de siempre y
-su User-Agent: la repetición solo se puede saber mirando la respuesta, porque
-justamente lo que falta es la fila que no guardamos. Con el tope de tres
-expedientes por persona y la deduplicación por IUE son pocas consultas, y el
-reporte dice cuántas hizo.
-
-No imprime ninguna IUE ni ningún dato de nadie: solo el alias interno del
-expediente, cuántas filas entraron y de qué fechas.
-
-    python3 -m scripts.repeticiones_pasadas # dice qué haría
-    python3 -m scripts.repeticiones_pasadas --aplicar # las guarda
+"""Guarda como históricas las repeticiones que ya pasaron, para que el worker no avise movimientos viejos. Se corre antes de
+desplegar, con el código nuevo y el worker parado. Consulta una vez por expediente e imprime solo alias, cantidades y fechas.
+  python3 -m scripts.repeticiones_pasadas [--aplicar]
 """
 
 import argparse

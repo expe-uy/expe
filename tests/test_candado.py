@@ -1,17 +1,5 @@
-"""Un solo proceso haciendo `getUpdates` con el mismo token (B291).
-
-El 17/09/2026 el bot de producción murió 14 veces en 22 minutos por 409: dos
-procesos se repartieron los mensajes de las personas. El candado hace que el
-segundo **no llegue a pedir el primer update**, y que el que ya corre no se
-toque.
-
-LO QUE CADA MITAD VERIFICA, porque son dos cosas distintas:
-
-- el test con el doble verifica **qué se hace con la respuesta**: que un
-  `false` se convierta en un motivo y un `true` en `None`;
-- el de integración verifica **que el candado excluya de verdad**, con dos
-  conexiones a Postgres. Los dobles no alcanzan para el SQL (14.3), y acá el
-  SQL es todo lo que hay.
+"""Un solo proceso hace `getUpdates` con el token (dos dan 409). Un test verifica qué se hace con la respuesta del candado y otro,
+contra Postgres, que excluya.
 """
 
 import os
@@ -69,14 +57,14 @@ def test_usa_la_clave_de_politicas_y_no_la_de_edictos():
     assert politicas.CANDADO_TELEGRAM != politicas.CANDADO_EDICTOS
 
 
-# --- lo que el doble no puede contestar ------------------------------------
+# --- Lo que el doble no puede contestar ------------------------------------
 
 @pytest.fixture
 def dos_conexiones():
     psycopg = pytest.importorskip("psycopg")
     try:
         from bases import asegurar_base
-        asegurar_base(DSN)                       # B598: la base de esta carpeta se crea sola
+        asegurar_base(DSN)                       # La base de esta carpeta se crea sola
         a = psycopg.connect(DSN, autocommit=True, connect_timeout=3)
     except Exception as e:                       # pragma: no cover
         pytest.skip(f"sin Postgres disponible: {type(e).__name__}")
@@ -87,7 +75,7 @@ def dos_conexiones():
 
 
 def test_el_segundo_proceso_no_lo_consigue_y_el_primero_lo_mantiene(dos_conexiones):
-    """Con Postgres de verdad: el primero entra, el segundo se niega."""
+    """Con Postgres: el primero entra, el segundo se niega."""
     primero, segundo = dos_conexiones
     clave = politicas.CANDADO_TELEGRAM + 909     # propia, para no pisar nada
     assert candado.tomar(primero, clave=clave) is None
@@ -107,11 +95,10 @@ def test_cuando_el_primero_se_va_el_candado_queda_libre(dos_conexiones):
     clave = politicas.CANDADO_TELEGRAM + 910
     assert candado.tomar(primero, clave=clave) is None
     primero.close()
-    # `close()` SOLO LE AVISA A POSTGRES QUE SE CIERRA: el candado se libera cuando
-    # el proceso de esa sesión termina de salir en el servidor, y eso es asíncrono
-    # (CI del 17/10/2026: en el runner lento el segundo preguntó antes y recibió
-    # «ya hay otro proceso»). Se espera hasta 5 s a que lo libere; si nunca lo
-    # libera, el test sigue fallando, que es lo que protege.
+    # `close()` SOLO LE AVISA A POSTGRES QUE SE CIERRA: el candado se libera cuando el proceso de esa sesión termina
+    # de salir en el servidor, y eso es asíncrono (CI: en el runner lento el segundo preguntó antes y recibió «ya hay
+    # otro proceso»). Se espera hasta 5 s a que lo libere; si nunca lo libera, el test sigue fallando, que es lo que
+    # protege.
     import time
     motivo = "no se intentó"
     for _ in range(50):
@@ -122,17 +109,10 @@ def test_cuando_el_primero_se_va_el_candado_queda_libre(dos_conexiones):
     assert motivo is None, "el candado quedó tomado después de irse su conexión"
 
 
-# --- que el arranque lo llame ----------------------------------------------
+# --- Que el arranque lo llame ----------------------------------------------
 
 def test_el_adaptador_toma_el_candado_al_arrancar_y_muere_si_no_lo_tiene():
-    """Que el módulo ande no dice que alguien lo use: `maquina.revisar` tiene
-    su test desde el 16/09 y nada cruzaba que el main lo llamara.
-
-    LO QUE NO CUBRE, y es la mitad que falta: esto lee el FUENTE, así que
-    verifica cómo se declara y no qué pasa (14.3, un test de forma puede dar
-    falso verde). Lo que sí agarra es el olvido: que alguien saque la guarda o
-    la deje sin el `return`.
-    """
+    """El `main` llama al candado; lee el fuente, así que agarra el olvido de la guarda o del `return`."""
     fuente = (pathlib.Path(__file__).resolve().parent.parent
               / "telegram" / "adaptador.py").read_text()
     main = fuente[fuente.index("def main("):]

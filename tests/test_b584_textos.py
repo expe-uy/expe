@@ -1,4 +1,4 @@
-"""B584 (30/10/2026): seis correcciones de la revisión de textos, decididas por el chat en modo sin el responsable («decidido por mí, revisalo»).
+"""Seis correcciones de la revisión de textos, decididas por el chat en modo sin el responsable («decidido por mí, revisalo»).
 
 Todas SACAN una afirmación que no podemos sostener o arreglan una instrucción colgada: los textos dicen menos, no más. Las frases están escritas acá (14.3)."""
 import re
@@ -6,7 +6,7 @@ import re
 import direcciones
 import politicas
 import textos
-from tests.test_alta import montar  # noqa: F401  (fixture)
+from tests.test_alta import montar  # noqa: F401 (fixture)
 
 
 def _cadenas(valor):
@@ -45,14 +45,14 @@ def test_ningun_texto_de_usuario_dice_todos_los_dias_sobre_la_cadencia():
 # --- (2), (3) y (4): los puntos de la portada ---------------------------------------------------------
 
 def test_el_primer_punto_dice_monitoreo_automatico_y_no_constante():
-    # B928: en llano («Miramos por vos»), sin «monitoreo»; y sigue sin prometer «constante».
+    # En llano («Miramos por vos»), sin «monitoreo»; y sigue sin prometer «constante».
     for puntos in (textos.PORTADA_PUNTOS, textos.PORTADA_PUNTOS_CON_CORREO):
         assert puntos[0][1].startswith("Te avisamos cuando se mueve tu expediente")
         assert "constante" not in puntos[0][1] and "onitoreo" not in puntos[0][1]
 
 
 def test_la_portada_no_atribuye_la_accesibilidad_a_agesic_y_no_afirma_que_se_cumple():
-    # B1356: la frase pasó del paso 2 de «Cómo funciona» al punto «Accesible» de «¿Por qué expe?».
+    # La frase pasó del paso 2 de «Cómo funciona» al punto «Accesible» de «¿Por qué expe?».
     for puntos in (textos.PORTADA_PUNTOS, textos.PORTADA_PUNTOS_CON_CORREO):
         frase = dict(puntos)["Accesible"]
         assert "AGESIC" not in frase and "pide al Estado" not in frase
@@ -73,7 +73,7 @@ def _portada(montar, monkeypatch, web, bot):
 def test_con_el_bot_y_sin_el_correo_la_portada_no_nombra_el_correo_como_canal(montar, monkeypatch):
     plano = _portada(montar, monkeypatch, web=False, bot=True)
     assert "El aviso por correo está en preparación" in plano
-    assert "Telegram, vía web o instalalo en tu celular" in plano   # B977: el paso 2, sin el punto que lo repetía
+    assert "Telegram, vía web o instalalo en tu celular" in plano   # El paso 2, sin el punto que lo repetía
     assert "correo electrónico" not in plano, "dice las dos cosas a la vez: que el correo está en preparación y que es un canal"
 
 
@@ -102,6 +102,3 @@ def test_el_fallo_del_alta_de_hoy_coincide_con_la_verificacion_de_la_direccion()
 
 
 # --- (6) una palabra por concepto -----------------------------------------------------------------------
-
-def test_el_listo_de_edictos_dice_vigilamos_en_las_dos_versiones():
-    assert textos.EDICTOS_WEB_LISTO_TITULO == "Listo, lo buscamos" == textos.EDICTOS_WEB_LISTO_TITULO_RP

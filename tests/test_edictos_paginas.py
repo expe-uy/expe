@@ -1,14 +1,5 @@
-"""B128: la página de cada coincidencia, y nada más que la página.
-
-La página del resultado extraía las 213 páginas de cada publicación para
-encontrar una entrada que está en una o dos. La tanda ahora guarda, por cada
-publicación donde hubo coincidencia, la página donde empieza y la página donde
-termina, y la página lee solo esas.
-
-LO QUE ESTO NO PUEDE HACER es agregar un dato sobre la persona o sobre la
-coincidencia (R8). Por eso la fila de `edictos_avisos` tiene una lista cerrada de
-columnas, y lo que sale de la coincidencia son tres: publicación, fecha y página.
-Textos inventados (R5).
+"""La página de cada coincidencia lee solo las páginas donde está la entrada. No agrega ningún dato de la coincidencia (R8):
+columnas cerradas en `edictos_avisos`. Textos inventados (R5).
 """
 
 import io
@@ -25,32 +16,15 @@ RAIZ = Path(__file__).resolve().parent.parent
 # LAS COLUMNAS DE `edictos_avisos`, CADA UNA CON LO QUE ES. Una columna nueva pone
 # rojo este test, y entrar a la lista es una decisión que se escribe acá.
 COLUMNAS_PERMITIDAS = {
-    # del aviso, no de la coincidencia
+    # Del aviso, no de la coincidencia
     "id": "identificador",
     "usuario_id": "a quién",
     "destino_id": "por dónde",
-    # MIGRACIÓN 019 (26/09/2026): de qué expediente es este aviso, para poder
-    # apagar los edictos por expediente. **ENTRA A LA LISTA CON SU MOTIVO Y
-    # ACOTADA** (14.3: ampliar la lista de permitidos de un test de seguridad lo
-    # desactiva sin que se note, así que lo nuevo entra con una aserción que lo
-    # limite). Lo que dice es de qué expediente, **que la propia persona declaró
-    # al darlo de alta**, y nada de la coincidencia: ni el nombre, ni la IUE del
-    # edicto, ni qué entrada. Es nullable porque un aviso de una búsqueda POR
-    # NOMBRE no es de ningún expediente, y ahí `null` es el dato correcto.
-    # Que sea una referencia a `suscripciones` y no un texto es lo que hace que
-    # no pueda cargar otra cosa: lo exige
-    # `test_la_columna_del_expediente_no_puede_cargar_nada_mas`.
+    # Migración 019: la suscripción del aviso, que la persona declaró, nulo en los de nombre. Entra a la lista cerrada con su
+    # aserción.
     "suscripcion_id": "de qué expediente, o null si es de una búsqueda por nombre",
-    # MIGRACIÓN 027 (B269 etapa 5, 07/10/2026): de qué NOMBRE BUSCADO es este
-    # aviso, la otra mitad de `suscripcion_id`. **ENTRA A LA LISTA CON SU MOTIVO
-    # Y ACOTADA** (14.3), y el motivo lo da la decisión (5) del responsable:
-    # con dos nombres por cuenta, la página del resultado tiene que saber cuál
-    # buscar adentro de la publicación y borrar uno tiene que llevarse SUS
-    # enlaces y no los del otro. **No guarda el nombre, ni la IUE, ni qué entrada
-    # coincidió**: es un entero que referencia la fila que la persona declaró, y
-    # la fila del aviso ya existe solo si hubo una coincidencia, así que el
-    # número agrega cuál de sus dos nombres, no si la hubo. Lo exige
-    # `test_la_columna_del_nombre_no_puede_cargar_nada_mas`.
+    # Migración 027: el nombre buscado del aviso, un entero que referencia la fila declarada; no guarda el nombre ni la IUE. Con
+    # su aserción.
     "seguimiento_id": "de qué nombre buscado, o null si es de un expediente",
     "motivo": "rastreo o nuevo",
     "estado": "del envío",
@@ -58,14 +32,14 @@ COLUMNAS_PERMITIDAS = {
     "proximo_intento_at": "del envío",
     "proveedor_id": "del envío",
     "error": "del envío",
-    # B266 (24/09/2026): cuántas veces se volvió a mandar el enlace de ESTE
+    # Cuántas veces se volvió a mandar el enlace de ESTE
     # aviso. ES DEL ENVÍO Y NO DE LA COINCIDENCIA: un entero que cuenta mensajes
     # que salieron, y no dice nada de la persona ni de lo que se encontró. Hace
     # falta para que el mensaje del reenvío sea el del reenvío y no el de una
     # búsqueda que terminó (14.5), y para acotar cuántos salen.
     "reenvios": "del envío",
     "creado_at": "cuándo se creó",
-    # de lo que cubrió la lectura, que no dice nada de ninguna entrada
+    # De lo que cubrió la lectura, que no dice nada de ninguna entrada
     "publicacion_desde": "rango leído",
     "publicacion_hasta": "rango leído",
     "fecha_desde": "rango leído",
@@ -77,15 +51,7 @@ COLUMNAS_PERMITIDAS = {
     "fechas": "coincidencia: fecha",
     "paginas_desde": "coincidencia: página",
     "paginas_hasta": "coincidencia: página",
-    # B307 (03/10/2026): la LÍNEA del precomputado y su HUELLA. Las dos son de la
-    # coincidencia, así que entran acá y no entre las del aviso, y la ampliación
-    # de esta lista va con lo que 14.3 exige: una aserción que acote lo nuevo.
-    #
-    # LA LÍNEA es la misma clase de dato que la página —una posición en un
-    # documento público, sin ningún nombre— y el `.iue` ya la guarda en disco
-    # desde el 27/09. LA HUELLA es un hash, y lo que la vuelve necesaria es que
-    # una regeneración del `.pre` corre las líneas: sin verificar, una línea
-    # corrida muestra la entrada de otra persona.
+    # La línea (una posición en un documento público) y la huella (un hash que detecta líneas corridas al regenerar el `.pre`).
     "lineas": "coincidencia: línea",
     "huellas": "coincidencia: huella",
 }
@@ -104,24 +70,22 @@ def _columnas_del_esquema():
 
 def test_la_fila_del_aviso_no_tiene_ninguna_columna_fuera_de_la_lista():
     """Si en la fila aparece cualquier cosa que no sea publicación, fecha y
-    página de la coincidencia —o lo que ya estaba del aviso—, esto se pone rojo."""
+    página de la coincidencia (o lo que ya estaba del aviso), esto se pone rojo."""
     assert _columnas_del_esquema() == set(COLUMNAS_PERMITIDAS)
 
 
 def test_de_la_coincidencia_solo_salen_publicacion_fecha_pagina_y_la_linea():
-    """LA LÍNEA Y LA HUELLA ENTRARON EL 03/10/2026 (B307), y ampliar una lista de
-    permitidos la desactiva sin que se note (14.3), así que la ampliación va con
-    las dos aserciones que acotan lo nuevo: `test_la_huella_es_un_hash_y_no_la_iue`
-    y `test_la_linea_es_una_posicion_y_no_un_texto`, abajo."""
+    """LA LÍNEA Y LA HUELLA ENTRARON, y ampliar una lista de permitidos la desactiva sin que se note (14.3), así que la
+    ampliación va con las dos aserciones que acotan lo nuevo: `test_la_huella_es_un_hash_y_no_la_iue` y
+    `test_la_linea_es_una_posicion_y_no_un_texto`, abajo."""
     assert {COLUMNAS_PERMITIDAS[c].split(": ")[1] for c in DE_LA_COINCIDENCIA} == {
         "publicación", "fecha", "página", "línea", "huella"}
 
 
 def test_la_linea_es_una_posicion_y_no_un_texto():
-    """LO QUE ACOTA LA COLUMNA NUEVA: `int[]`, así que no puede cargar el texto
-    de la entrada ni un nombre. Es la misma aserción que sostiene a
-    `paginas_desde` desde B128: el tipo es lo que impide que mañana alguien le
-    asigne otra cosa (14.3)."""
+    """LO QUE ACOTA LA COLUMNA NUEVA: `int[]`, así que no puede cargar el texto de la entrada ni un nombre. Es la misma
+    aserción que sostiene a `paginas_desde` : el tipo es lo que impide que mañana alguien le asigne otra cosa
+    (14.3)."""
     texto = (RAIZ / "db" / "schema.sql").read_text(encoding="utf-8")
     bloque = re.search(r"create table edictos_avisos \((.*?)\n\);", texto, re.S).group(1)
     assert re.search(r"^  lineas +int\[\],", bloque, re.M), (
@@ -161,7 +125,7 @@ def test_el_esquema_y_la_migracion_escriben_el_mismo_check():
     assert check in esquema
 
 
-# --- dónde está cada entrada ---------------------------------------------------
+# --- Dónde está cada entrada ---------------------------------------------------
 
 def _pagina(*partes):
     return "\n".join(partes)
@@ -229,7 +193,7 @@ def test_leer_solo_esas_paginas_extrae_solo_esas():
     assert [n for n, _ in edictos.paginas_de_pdf(datos, solo=(4, 99))] == [4, 5]
 
 
-# --- la página del resultado -------------------------------------------------------
+# --- La página del resultado -------------------------------------------------------
 
 def test_la_pagina_lee_solo_el_rango_guardado(monkeypatch):
     pedidas = []
@@ -268,8 +232,7 @@ def test_una_entrada_cortada_en_el_borde_no_coincide_de_mas():
     assert total == 0, "la cola del 12 no trae el nombre, que quedó en la página anterior"
 
 
-# EL TEXTO SALE DE PDFIUM Y LOS TÍTULOS DE pypdf (B248, 22/09/2026, decisión del
-# responsable).
+# EL TEXTO SALE DE PDFIUM Y LOS TÍTULOS DE pypdf.
 def test_el_texto_de_una_pagina_sale_del_extractor_rapido(monkeypatch):
     """Lo que la página trae es lo que devolvió PDFium: si esto se rompiera sin
     que nada falle, volveríamos a tardar cinco veces más sin enterarnos."""
@@ -309,15 +272,7 @@ def test_el_extractor_rapido_no_revienta_con_algo_que_no_es_un_pdf():
 
 
 def test_la_columna_del_nombre_no_puede_cargar_nada_mas():
-    """La columna de la migración 027 entró a la lista cerrada, así que lleva su
-    aserción que la limita (14.3), igual que la del expediente.
-
-    Un `bigint` que referencia `edictos_seguimientos` **no puede cargar un nombre
-    ni una IUE**, que es lo que R8 no deja guardar acá, y con `on delete cascade`
-    borrar el nombre se lleva sus avisos: es lo que hace que «dejar de buscar»
-    cumpla lo que su texto dice. Si algún día alguien la cambia a `text` para
-    «guardar el alias», este test se pone rojo.
-    """
+    """La columna de la migración 027 es un `bigint` con `on delete cascade`: no puede cargar un nombre."""
     sql = (RAIZ / "db" / "schema.sql").read_text(encoding="utf-8")
     bloque = sql.split("create table edictos_avisos")[1].split("\n);")[0]
     sin_comentarios = re.sub(r"--[^\n]*", "", bloque)
@@ -351,7 +306,7 @@ def test_la_columna_del_expediente_no_puede_cargar_nada_mas():
 
 
 def test_pdfium_nunca_corre_en_dos_hilos_a_la_vez(monkeypatch):
-    """B403 (18/10/2026): PDFium no es seguro entre hilos y un worker de producción murió con
+    """PDFium no es seguro entre hilos y un worker de producción murió con
     SIGSEGV en `libpdfium.so`. Con un PDFium falso que cuenta cuántos hilos hay adentro, dos
     lecturas simultáneas no pueden coincidir."""
     import threading

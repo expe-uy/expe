@@ -1,30 +1,7 @@
-"""Cómo se escribe una fecha de cara a la persona. Un solo lugar.
-
-Toda fecha que ve la persona pasa por acá: las plantillas, `dias.py`, `sender/`, `bot/sesion.py`, `textos.py` y
-`resumen/`. Escribir el formato a mano en cada lugar diverge solo y no falla: una fecha escrita distinto en dos
-pantallas no rompe nada, solo se lee como dos sistemas. Y lo que devuelve el Poder Judicial es ISO (`2026-09-01`), que
-es el formato de la base y no el de una persona.
-
-La regla general: **dd/mm/aaaa**, con el año completo, que es como lo escribe el Poder Judicial. Es UNA constante:
-`CORTA` y `CORTA_COMPLETA` valen lo mismo, y `corta_completa` (solo para administración) la usa el resumen.
-
-**Lo que no entra en esta regla, y es la distinción que importa: un NÚMERO de
-decreto («123/2026») y una IUE son IDENTIFICADORES y no fechas.** Llevan el año
-completo porque es parte de lo que son, y escribirlos en dos cifras los volvería
-otro número. Tampoco entra nada que lea una máquina: el `.ics` de audiencias, los
-logs, el resumen a administración y la base usan su propio formato.
-
-Las dos excepciones, las dos a propósito:
-
-- **`dia_y_mes`**, sin año, para el resumen de `/ultimos`: ahí las fechas son
-  del rango que se acaba de nombrar y el año se repetiría en cada una.
-- **`larga`**, con el día de la semana, el mes en letras y el año, para la
-  fecha de una audiencia: es el día en que la persona tiene que estar en un
-  lugar, se agenda y lo lee un lector de pantalla, y «el 2 de diciembre» solo
-  no dice qué día cae ni de qué año es.
-- **Esto no toca el parseo.** `worker/reglas.py` acepta las formas en que el
-  Poder Judicial escribe una fecha, ISO incluida, y eso se queda: leer es
-  tolerante y escribir es una sola forma.
+"""Cómo se escribe una fecha para la persona, en un solo lugar: dd/mm/aaaa (`CORTA`).
+Un número de decreto y una IUE son identificadores y no fechas, y lo que lee una máquina (`.ics`, logs, resumen, base) usa su
+formato. Excepciones: `dia_y_mes` (sin año, en `/ultimos`) y `larga` (día de la semana y mes en letras, para una audiencia). El
+parseo (`worker/reglas.py`) es tolerante.
 """
 
 from datetime import date, datetime
@@ -58,7 +35,7 @@ def corta_completa(f):
     """dd/mm/aaaa, o None. **Solo para lo que le llega a administración.**
 
     No es una segunda forma de escribir una fecha para la persona: la persona
-    lee `corta`. Es una excepción escrita a propósito, y
+    lee `corta`. Es una excepción escrita, y
     `tests/test_fechas.py` exige que no se use fuera de `resumen/`, porque una
     excepción que se estira sola es otra forma de que dos pantallas escriban la
     misma fecha distinto.
@@ -94,14 +71,8 @@ def con_hora(f):
 
 
 def de_texto(valor):
-    """Una fecha que llega COMO TEXTO de una fuente externa, escrita a la
-    nuestra. Si no se puede leer, vuelve tal cual.
-
-    Volver tal cual y no vacío: una fecha que no supimos leer sigue siendo un
-    dato que la persona puede usar para verificar el edicto en otro lado, y
-    ocultarla la deja peor (las reglas son para que el sistema no mienta,
-    no para que no diga nada). Lo que no puede es quedar en ISO sin que nadie
-    lo haya decidido.
+    """Una fecha que llega como texto de una fuente externa, escrita a la nuestra; si no se puede leer vuelve tal cual, porque la
+    persona igual la puede usar.
     """
     if isinstance(valor, (date, datetime)):
         return corta(valor)

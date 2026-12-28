@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{# Sumar un expediente o un nombre desde la cuenta: una pregunta, un botón y de vuelta a la lista. Sin correo, porque la
+   dirección ya está probada. #}
+{% set titulo = textos.CUENTA_EDICTOS_VIGILAR if es_edicto else textos.CUENTA_SEGUIR_OTRO %}
+{% block titulo %}{% if error %}{{ textos.TITULO_CORREGIR }}: {% endif %}{{ textos.CUENTA_EDICTOS_VIGILAR if es_edicto else textos.CUENTA_SEGUIR_OTRO }}{% endblock %}
+{% block contenido %}
+<div class="pantalla-paso agregar">
+  <h1>{{ titulo }}</h1>
+  <form method="post" action="/m/{{ cuenta }}{{ '/edictos' if es_edicto }}/agregar" class="ficha alta__form" novalidate data-espera="{{ textos.CUENTA_AGREGAR_ESPERA }}">
+    {% if error %}<div class="destacado error-campo" id="error-alta" role="alert" tabindex="-1" data-foco>{{ error|parrafos|sin_cortar_iue }}</div>{% endif %}
+    {% if es_edicto %}
+    <div class="campo">
+      <label for="apellidos">{{ textos.EDICTOS_WEB_APELLIDOS }}</label>
+      <input type="text" id="apellidos" name="apellidos" value="{{ apellidos }}" aria-required="true" autocomplete="off" spellcheck="false"{% if error %} aria-invalid="true" aria-describedby="error-alta"{% endif %}>
+    </div>
+    <div class="campo">
+      <label for="nombres">{{ textos.EDICTOS_WEB_NOMBRES }}</label>
+      <input type="text" id="nombres" name="nombres" value="{{ nombres }}" aria-required="true" autocomplete="off" spellcheck="false">
+    </div>
+    {% else %}
+    <div class="campo">
+      <label for="iue">{{ textos.ALTA_CAMPO_IUE }}</label>
+      <input type="text" id="iue" name="iue" value="{{ iue }}" aria-required="true" autocomplete="off" spellcheck="false" aria-describedby="{% if error %}error-alta {% endif %}ayuda-iue"{% if error %} aria-invalid="true"{% endif %}>
+      <span class="tenue" id="ayuda-iue">{{ textos.ALTA_AYUDA_IUE|sin_cortar_iue }}</span>
+    </div>
+    {% endif %}
+    <p class="tenue" id="estado-espera" role="status"></p>
+    <button type="submit" class="boton-accion">{{ textos.ALTA_RP_BOTON_BUSCAR if es_edicto else textos.CUENTA_AGREGAR_BOTON }}</button>
+  </form>
+  {% import "_barra_abajo.html" as abajo with context %}
+  {{ abajo.barra(atras="/m/" ~ cuenta ~ ("/edictos" if es_edicto else ""), atras_texto=textos.CUENTA_VOLVER_A_MI_CUENTA, inicio="/m/" ~ cuenta) }}
+  <script src="{{ estatico('espera.js') }}" defer></script>
+  {% if error %}<script src="{{ estatico('foco.js') }}" defer></script>{% endif %}
+</div>
+{% endblock %}

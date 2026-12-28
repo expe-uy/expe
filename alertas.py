@@ -1,28 +1,8 @@
-"""
-Avisarle a quien opera, en el momento, por el bot de prueba.
-
-Por qué existe como módulo: el canal (token y chat en el entorno, un
-`sendMessage`) lo usan el vigía y la tanda de edictos, que avisa antes de
-llegar al tope del día. Dos copias del mismo envío serían dos ideas de a quién se le avisa y con qué,
-así que el envío vive acá y el vigía lo usa.
-
-El canal es el bot de prueba: el de
-producción es de usuarios, y un mensaje de sistema no se mezcla con lo que
-recibe la gente.
-
-Qué puede llevar un mensaje: cantidades, estados, horas y nombres de procesos.
-**Nada de nadie**: ni una IUE, ni un chat, ni una dirección, ni un nombre
-buscado (R8: ni nombres ni IUE en lo que se envía).
-
-Un solo canal es un solo punto de falla. Los avisos críticos salen
-TAMBIÉN por correo (SES, a `ADMIN_EMAIL`) cuando el entorno trae `REMITENTE` y `ADMIN_EMAIL`. Los dos caminos son independientes: si Telegram
-falla, el correo sale igual, y al revés. El asunto es siempre el mismo y NO lleva nada de nadie (R1/R8): el cuerpo es el mismo mensaje de
-Telegram, que tampoco lleva datos. El dedupe es el de quien llama: quien pregunta `if not avisar(...)` para no repetir (el vigía)
-recibe `salio=True` si salió por CUALQUIERA de los dos, así que no repite el aviso (ni el correo) cada pasada porque Telegram esté caído.
-
-Y si no se puede avisar, se dice en el log. Un aviso que falla en silencio se ve
-igual que uno que no tenía nada que decir, y nadie lo nota. Acá el que llama
-decide si además le importa el False.
+"""Avisarle a quien opera, en el momento, por el bot de prueba y por correo. Lo usan el vigía y la tanda de edictos.
+Los mensajes llevan cantidades, estados, horas y nombres de procesos. Nada de nadie: ni IUE, ni chat, ni dirección, ni nombre
+buscado (R1, R8), y el asunto del correo es siempre el mismo.
+El correo sale cuando el entorno trae `REMITENTE` y `ADMIN_EMAIL`, y es independiente de Telegram: si sale por cualquiera de los
+dos cuenta como enviado, para que quien deduplica no lo repita en cada pasada. Si no sale por ninguno, queda en el log.
 """
 
 import dataclasses
@@ -35,20 +15,8 @@ log = logging.getLogger("alertas")
 @dataclasses.dataclass(frozen=True)
 class Aviso:
     """Si el aviso salió, y el id con que Telegram lo acusó.
-
-    **Por qué no alcanza con devolver el ID a secas.** «Salió» y «cuál es su id»
-    son dos hechos distintos, y un solo valor para los dos no los separa:
-    Telegram puede contestar bien y sin `message_id`, y entonces un id vacío
-    como valor de retorno se leería como «no salió» — el vigía no guardaría el
-    estado y repetiría el aviso. Con dos campos, «salió sin id» se puede decir.
-
-    **`__bool__` deja que cada llamador use el valor como quiera:** el vigía pregunta
-    `if not alertas.avisar(...)` y la tanda ignora el valor, y los dos pueden
-    además pedir el id.
-
-    **Para qué sirve el ID:** sin él, lo único que prueba que un aviso salió
-    es **la ausencia del error**, que es una afirmación sobre lo que no pasó.
-    El id es la afirmación positiva, y `telegram.api.enviar` la devuelve.
+    Son dos campos porque Telegram puede contestar bien y sin `message_id`: con un solo valor eso se leería como «no salió» y el
+    vigía repetiría el aviso. `__bool__` responde si salió.
     """
 
     salio: bool
@@ -125,14 +93,9 @@ def _por_telegram(mensaje, api, entorno):
 
 
 def avisar(mensaje, api=None, entorno=None, transporte=None):
-    """Manda el mensaje al chat de alertas Y por correo. Devuelve un `Aviso`.
-
-    NO REVIENTA: lo llama la tanda, y un aviso que no sale no puede tumbar una
-    corrida que sí hizo su trabajo. Lo que no hace es callarse: sin credenciales
-    o con un error del canal, queda en el log con el motivo.
-
-    `salio` es True si salió por Telegram O por correo. Con los dos
-    caídos (o sin configurar), devuelve falso.
+    """Manda el mensaje al chat de alertas y por correo. Devuelve un `Aviso`, con `salio` en True si salió por alguno.
+    No lanza: un aviso que no sale no puede tumbar la corrida de quien llama. Sin credenciales o con error del canal, queda en
+    el log.
     """
     entorno = os.environ if entorno is None else entorno
     tg = _por_telegram(mensaje, api, entorno)

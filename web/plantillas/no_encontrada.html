@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{# La 404 y la 405: qué pasó, que lo suyo sigue igual y por dónde seguir. La dirección que falló no se repite. El número grande es dibujo. #}
+{# La 404 y la 405: qué pasó y por dónde seguir: salidas iguales, en columna. La dirección que falló no se repite. El número grande es dibujo. #}
 {% block titulo %}{{ textos.NO_ENCONTRADA_TITULO }}{% endblock %}
 {% block contenido %}
 <div class="no-encontrada">
@@ -7,8 +7,7 @@
   <h1>{{ textos.NO_ENCONTRADA_TITULO }}</h1>
   <p>{{ textos.NO_ENCONTRADA_TEXTO }}</p>
   <ul class="no-encontrada__salidas" role="list">
-    {% for href, rotulo in salidas %}<li><a class="boton boton-accion" href="{{ href }}">{{ rotulo }}</a></li>{% endfor %}
-    <li><a class="boton secundario boton-accion" href="/faqs">{{ textos.ALTA_PREGUNTAS_FRECUENTES }}</a></li>
+    {% for href, rotulo in salidas %}<li><a class="boton secundario boton-accion" href="{{ href }}">{{ rotulo }}</a></li>{% endfor %}
     <li><a class="boton secundario boton-accion" href="/">{{ textos.NO_ENCONTRADA_INICIO }}</a></li>
   </ul>
 </div>

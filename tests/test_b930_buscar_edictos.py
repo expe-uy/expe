@@ -1,4 +1,4 @@
-"""B930 (bandeja 26/11/2026 14:00, auditoría de Telegram con la usuaria externa): la búsqueda de edictos del bot.
+"""La búsqueda de edictos del bot.
 
 Contra Postgres y por el adaptador entero, como `test_b712_botones_viejos`: lo que se prueba es lo que la persona toca.
 Los nombres son inventados (R5)."""
@@ -63,12 +63,9 @@ def test_corregir_de_una_confirmacion_vieja_no_reabre_nada(base, monkeypatch, si
     assert sesion.eleccion_vigente(bot_repo.estado(base, _uid(base))) is None
 
 
-def test_sin_archivo_dice_que_no_se_hizo_que_se_hace_sola_y_que_llega_el_resultado():
-    t = " ".join(textos.BUSCAR_EDICTOS_PEDIDA_SIN_ARCHIVO.split())
-    assert "todavía no la pudimos hacer" in t
-    assert "la hacemos sola" in t
-    assert "aparezca tu nombre o no" in t
-    assert "Todavía no tenemos esas publicaciones" not in t
+def test_sin_archivo_dice_que_faltan_publicaciones_y_que_llega_el_resultado():
+    t = textos.BUSCAR_EDICTOS_PEDIDA_SIN_ARCHIVO
+    assert "Nos faltan publicaciones" in t and "te escribimos" in t
 
 
 def test_la_eleccion_dice_que_se_puede_seguir_mirando_sin_un_tope_que_no_es():

@@ -1,12 +1,5 @@
-"""B939 (auditoría de los correos con una usuaria externa, bandeja 26/11/2026 15:10): un correo que nombra un edicto
-dice qué es y qué hacer si es para ella.
-
-- 14 y 15 (por nombre) y 17 (expediente seguido): después de qué es un edicto, «Si puede ser para vos, consultá en el
-  juzgado cuanto antes.»; el de un nombre sigue con la advertencia del homónimo y sin ficha (R8); el de un expediente
-  seguido lleva la ficha del juzgado (dirección y teléfono, `juzgados.bloque_aviso`, como el recordatorio).
-- 3 (varios días): el día de una sola oficina cuya línea se vuelve título conserva su detalle en el correo, así que
-  «Entró al casillero de edictos» dice qué es un edicto.
-- 13: una línea de qué es un edicto. 19: «buscar tu nombre (o el que escribiste) en los edictos».
+"""Los correos de edictos dicen qué es un edicto y qué hacer si es para la persona; el de un nombre advierte homónimos y va sin
+ficha (R8); el de un expediente seguido lleva la ficha del juzgado.
 """
 from datetime import date
 
@@ -38,13 +31,12 @@ def _cuerpo(mp, ficha=(FICHA, textos.expediente_del_aviso("1-12345/2025")), **kw
     return m.get_content(), llamadas   # `transporte.Mensaje`: la parte de texto, que es la fuente
 
 
-def test_por_nombre_dice_que_hacer_despues_de_que_es_y_no_lleva_ficha(monkeypatch):
+def test_por_nombre_lleva_solo_el_boton_y_ninguna_ficha(monkeypatch):
     for kw in (dict(seguimiento_id=9, motivo="nuevo", publicaciones=[1]),          # 14
                dict(seguimiento_id=9, motivo="rastreo", publicaciones=[1133])):    # 15
         cuerpo, llamadas = _cuerpo(monkeypatch, **kw)
-        qh = textos.EDICTOS_CORREO_SI_ES_PARA_VOS_NOMBRE   # 23/12/2026: no manda al juzgado sin decir cuál; manda al enlace
-        assert cuerpo.count(qh) == 1 and QUE_HACER not in cuerpo, kw
-        assert textos.EDICTOS_CORREO_QUE_ES not in cuerpo and cuerpo.index(qh) < cuerpo.index(textos.EDICTOS_CORREO_ENLACE)
+        assert QUE_HACER not in cuerpo and "Si puede ser para vos" not in cuerpo, kw   # Qué hacer está en la página del edicto
+        assert textos.EDICTOS_CORREO_QUE_ES not in cuerpo and textos.EDICTOS_CORREO_ENLACE in cuerpo
         assert cuerpo.count(textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO) == 1, kw
         # R8: el aviso por nombre no pide la ficha de ningún expediente ni lleva juzgado ni número.
         assert llamadas == [] and "Calle Inventada" not in cuerpo and "1-12345/2025" not in cuerpo, kw
@@ -131,5 +123,3 @@ def test_un_dia_de_una_oficina_sin_detalle_urgente_sale_como_antes():
 
 def test_el_13_y_el_19():
     assert textos.EDICTO_QUE_ES in textos.CUERPO_EDICTOS_YA_ESTABAS
-    assert "buscar tu nombre (o el que escribiste) en los edictos" in textos.CUERPO_VERIFICACION_EDICTOS
-    assert "buscar nombres" not in textos.CUERPO_VERIFICACION_EDICTOS

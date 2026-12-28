@@ -1,4 +1,4 @@
-"""La carátula completa en la ficha de las páginas con token (bandeja 21/11/2026 16:32), y lo que R1 sigue
+"""La carátula completa en la ficha de las páginas con token, y lo que R1 sigue
 cuidando: que no salga en el título ni en las metas de la vista previa, ni en una página sin token, ni en un log, y
 que no se guarde. La carátula es inventada (R5)."""
 import logging
@@ -14,7 +14,7 @@ from worker import chequeo
 
 CARATULA = ("INVENTADO EJEMPLO, ANA MARÍA Y OTROS C/ FICTICIO GÓMEZ, BETO ALBERTO - DAÑOS Y PERJUICIOS "
             "POR RESPONSABILIDAD EXTRACONTRACTUAL - PROCESO ORDINARIO")
-# Desde B1319 «C/» sale subrayado como término del glosario; el resto de la carátula, igual.
+# «C/» sale subrayado como término del glosario; el resto de la carátula, igual.
 CARATULA_HTML = CARATULA.replace(" C/ ", ' <a class="termino" href="#def-c">C/</a> ')
 
 

@@ -1,26 +1,9 @@
 #!/usr/bin/env python3
-"""`/salud` contesta por UN worker de dos: esto pregunta hasta ver todos.
-
-`/salud` puede devolver un pid distinto en cada respuesta: son los dos workers de
-`gunicorn --workers 2` del mismo servicio, así que el pid alternando es normal.
-
-**Lo que no es normal es la garantía que `/salud` afirma.** `version.Version` se
-construye por proceso, así que `al_dia` y el 200/503 son **del worker que
-atienda ese pedido**. Hoy no divergen porque `systemctl restart` reinicia los
-tres juntos; **un worker que el maestro recree tras un crash nace con el código
-del disco de ESE momento**, y desde ahí `/salud` contesta 200 o 503 según a
-quién le toque. Un despliegue que mira un solo 200 se da por bueno con la mitad
-del servicio atrás (el modo degradado con la cara del normal: una
-garantía más chica de la que parece).
-
-**Por qué en python y no en el `.sh`:** lo que decide —cuándo están todos, qué
-pasa con un 503, qué pasa si el commit no coincide— es lógica, y en el shell no
-se puede ejercer. Los `.sh` lo llaman y nada más.
-
-**Lo que no cubre:** el bot y los demás procesos, que no tienen endpoint. Para
-ellos sigue valiendo el log de `version.avisar` (su docstring).
-
-    python3 despliegue/salud_workers.py --commit $(git rev-parse --short HEAD)
+"""Pregunta `/salud` hasta ver todos los workers de gunicorn. `al_dia` y el 200/503 son del worker que atienda: uno recreado tras
+un crash puede quedar con otro código, y mirar un solo 200 lo daría por bueno.
+Está en python porque la lógica no se puede probar en shell. No cubre el bot ni los demás procesos (para ellos,
+`version.avisar`).
+  python3 despliegue/salud_workers.py --commit $(git rev-parse --short HEAD)
 """
 import argparse
 import json
@@ -81,15 +64,8 @@ def pedir(url):
 
 
 def tanda(pedir_una, url, cuantos):
-    """Los resultados de `cuantos` pedidos hechos a la vez: [(codigo, cuerpo)].
-
-    Por qué a la vez (con los datos de 9 despliegues). Los pedidos de a uno
-    los contesta SIEMPRE el worker que ya está caliente: gunicorn con workers de a un pedido y
-    un bucle secuencial dejan al otro sin recibir ninguno, aunque esté sano. En el registro de
-    `salud-despliegues.log`, 5 de 9 despliegues fueron contestados por un solo pid los 60
-    pedidos, y en 3 el segundo apareció una o dos veces. Con varias conexiones abiertas a la vez,
-    el primer worker está ocupado y el accept lo toma el otro. Con `cuantos == 1` es el pedido
-    de siempre.
+    """[(codigo, cuerpo)] de `cuantos` pedidos hechos a la vez: de a uno los contesta siempre el worker caliente y el otro no
+    aparece aunque esté sano.
     """
     if cuantos <= 1:
         return [pedir_una(url)]

@@ -1,36 +1,9 @@
-"""La parte HTML de cada correo: mínima y linda, a partir del mismo texto.
-
-`a_html(texto, asunto) -> str` devuelve el documento HTML completo. La parte `text/plain` es la fuente y
-esta función la viste. Lo que la HTML AGREGA y el texto no tiene:
-- La marca «expe» de arriba, `aria-hidden` (el lector de pantalla ya la oye en el remitente y en el pie);
-- El `<h1>`, que repite el ASUNTO del correo (el test lo compara contra el asunto); en el aviso de
-  novedad es la primera línea del cuerpo, «Novedad en «apodo»», porque el asunto no lleva el apodo (R1);
-- El rótulo de cada botón (`textos.CORREO_BOTONES`, según la frase que lo precede) y, al final de la
-  caja, la dirección de respaldo «Si el botón no funciona…»;
-- La firma («Muchas gracias, / expe / expe.com.uy»), siempre al final de la caja;
-- En un día de la lista, « · ahora está en …» cuando la ubicación es de ese día.
-Y lo que SACA del texto, porque pasa a otro lugar: la primera línea del aviso de novedad (sube al
-`<h1>`), la firma si el texto ya la trae, la frase corta que termina en «:» antes de un enlace (entra en
-el botón) y la línea «Desde el D está en X.» cuando se funde con el día D.
-
-Lo que agrega este diseño es todo de forma y nada de texto:
-- **Una tarjeta sobre el fondo del sitio** (los colores de `web/plantillas/base.html`, en claro y oscuro),
-  armada con tablas `role="presentation"` para que Outlook de escritorio respete los 600 px;
-- **La marca arriba**, chica y sin línea debajo;
-- **Todo el cuerpo es la región principal** (`<div role="main">`, sin estilo): el lector de pantalla puede saltar ahí;
-- **El pie aparte**: desde «Ver todos tus expedientes» o desde el pie fijo (`textos.PIE`, la misma
-  constante) hasta el final, en letra de 15 px y color de apoyo, separado por una línea;
-- **El enlace principal es el botón lleno del sitio** (uno por correo); si el renglón de arriba es corto y
-  termina en «:», ese renglón entra en el botón y le da nombre: el lector dice «Para leer la resolución
-  completa, entrá acá:» antes de la dirección, que sigue a la vista debajo;
-- **Cada día de la lista** (`textos.LINEA_DIA`) va con la fecha en negrita y una barra a la izquierda;
-- **Las secciones del resumen diario** (un renglón en mayúsculas y renglones sangrados) van con su título
-  marcado (`<h2>`) y los números en letra de ancho fijo, para que las columnas sigan alineadas;
-- **Los enlaces secundarios** (la cuenta `/m/`, la baja `/b/`, apagar edictos `/apagar`) van subrayados:
-  el oro del sitio da 2,7:1 contra el texto, y sin subrayado el enlace se distinguiría solo por el color.
-
-Qué sigue sin hacer, a propósito: ninguna imagen embebida y ninguna remota que no sea el logo de expe (del mismo origen que los enlaces, sin rastreo); ninguna hoja de estilo ni fuente de
-afuera; ningún enlace con rastreo; ningún preheader (R1 alcanza a la HTML entera).
+"""La parte HTML de cada correo, a partir del texto plano: `a_html(texto, asunto)`.
+Agrega forma: la marca, un `<h1>` (el asunto, o «Novedad en «apodo»», porque el asunto no lleva el apodo, R1), botones con
+`textos.CORREO_BOTONES` y enlace de respaldo, firma, tarjeta de 600 px en claro y oscuro, `role="main"`, pie separado, días de
+la lista con barra, secciones del resumen con `<h2>` y enlaces secundarios subrayados (por contraste). Saca lo que pasa a otro
+lugar.
+Sin imágenes remotas salvo el logo propio, sin fuentes ni hojas externas, sin rastreo y sin preheader (R1).
 """
 import html
 import re
@@ -64,6 +37,8 @@ _DIA = re.compile("^" + re.escape(_PREFIJO_DIA) + r"(\d{1,2}/\d{1,2}/\d{4})("
                   + re.escape(_RESTO_DIA.split("{titulo}")[0]) + ")")
 _CUENTA = textos.CUENTA_PIE.split("{")[0]
 _MENOS = textos.CORREO_MENOS_AVISOS.split("{")[0]
+# Un renglón que empieza así es un dato aparte: nunca se junta con el de arriba, aunque sea largo.
+_DATO_PROPIO = (textos.AUDIENCIA_AVISO_EXPEDIENTE.split("{")[0], textos.AUDIENCIA_AVISO_TEL.split("{")[0])
 
 
 def _normal(texto):
@@ -84,7 +59,7 @@ def _es_acceso(texto):
 
 
 def _es_secundario(url):
-    return any(t in url for t in _SECUNDARIOS) or "/erroneo" in url  # «Edicto erróneo»
+    return any(t in url for t in _SECUNDARIOS)
 
 
 def _sin_marcas(texto):
@@ -103,8 +78,7 @@ def _texto_del_enlace(url):
                                 ("/apagar", textos.CORREO_ENLACE_APAGAR)):
         if fragmento in url:
             return etiqueta
-    # «Edicto erróneo»: aparte, para no mover la tabla de arriba.
-    return textos.CORREO_ENLACE_ERRONEO if "/erroneo" in url else None
+    return None
 
 
 def _etiqueta_del_boton(frase):
@@ -120,6 +94,11 @@ class _PideEntrar(str):
     """Un renglón con un enlace que la frase anterior presentaba como «entrá acá»: su texto es «Entrar a expe»."""
 
 
+def _ancla(url, texto, corte=""):
+    return (f'<a class="x-enlace" href="{html.escape(url, quote=True)}" style="color:{C["enlace"]};'
+            f'text-decoration:underline;{corte}overflow-wrap:anywhere">{html.escape(texto)}</a>')
+
+
 def _enlazar(linea, entrar=False):
     """Escapa la línea y convierte cada dirección en un enlace subrayado con su propio texto.
 
@@ -127,6 +106,10 @@ def _enlazar(linea, entrar=False):
     partes, ultimo = [], 0
     for m in _URL.finditer(linea):
         url, resto = _partir(m.group(0))
+        frase = linea[:m.start()].rstrip()
+        if url == textos.AYUDA_GRATUITA_URL and not resto and not ultimo and frase.endswith(":") and not linea[m.end():].strip():
+            # «Dónde atienden y cómo contactarlos: https://…»: la frase es el enlace, como en la web.
+            return _ancla(url, frase[:-1])
         etiqueta = _texto_del_enlace(url) if _es_secundario(url) and not resto and not linea[m.end():].strip() else None
         if etiqueta == textos.CORREO_ENLACE_CUENTA and entrar:
             etiqueta = textos.CORREO_ENLACE_ENTRAR  # puede ser de quien solo busca edictos: no es «Tus expedientes»
@@ -136,9 +119,7 @@ def _enlazar(linea, entrar=False):
         else:
             partes.append(html.escape(linea[ultimo:m.start()]))
             texto_del_enlace = url
-        partes.append(f'<a class="x-enlace" href="{html.escape(url, quote=True)}" style="color:{C["enlace"]};'
-                      f'text-decoration:underline;word-break:break-all;overflow-wrap:anywhere">'
-                      f'{html.escape(texto_del_enlace)}</a>{html.escape(resto)}')
+        partes.append(_ancla(url, texto_del_enlace, "word-break:break-all;") + html.escape(resto))
         ultimo = m.end()
     partes.append(html.escape(linea[ultimo:]))
     return "".join(partes)
@@ -154,7 +135,8 @@ def _unir(lineas):
     for i, l in enumerate(lineas):
         salida.append(_enlazar(l.strip(), isinstance(l, _PideEntrar)))
         if i < len(lineas) - 1:
-            salida.append(" " if len(l.rstrip()) >= LARGO_DE_CORTE else "<br>")
+            sigue = lineas[i + 1].startswith(_DATO_PROPIO)
+            salida.append(" " if len(l.rstrip()) >= LARGO_DE_CORTE and not sigue else "<br>")
     return "".join(salida)
 
 
@@ -254,12 +236,11 @@ def _bloque(lineas, en_pie=False, ubicacion=None):
         elif dia is not None and l.startswith(" "):
             dia.append(l)
         elif _URL.fullmatch(l.strip()) and _es_acceso(texto):
-            # El correo de «Entrar»: la frase de arriba y la dirección COMPLETA a la vista, clickeable (no un botón).
+            # El correo de «Entrar»: su enlace es el botón principal; la dirección entera va abajo, como en todos.
             soltar_dia()
+            frase = texto.pop()
             soltar_texto()
-            u = l.strip()
-            salida.append(f'<p class="x-texto" style="margin:0 0 16px;font-size:13px;line-height:1.55;word-break:break-all;overflow-wrap:anywhere">'
-                          f'<a class="x-enlace" href="{html.escape(u, quote=True)}" style="color:{C["enlace"]};text-decoration:underline">{html.escape(u)}</a></p>')
+            salida.append(_boton(l, frase))
         elif _URL.fullmatch(l.strip()) and not _es_secundario(l):
             soltar_dia()
             frase = None
@@ -293,6 +274,25 @@ def _bloque(lineas, en_pie=False, ubicacion=None):
     soltar_texto()
     soltar_dia()
     return "\n".join(salida)
+
+
+def _de_la_audiencia(bloque):
+    """«Ver en el mapa: https://…», «Agendar: …» y «Más información: …», cada uno en su bloque: `(rótulo, dirección)` o None."""
+    m = re.fullmatch(r"(.+?): (https?://\S+)", bloque[0].strip()) if len(bloque) == 1 else None
+    rotulos = (textos.AUDIENCIA_AVISO_MAPA, textos.AUDIENCIA_AVISO_AGENDAR, textos.AUDIENCIA_AVISO_MAS_INFO)
+    return m.groups() if m and m.group(1) in rotulos else None
+
+
+def _botones_de_la_audiencia(cuerpo, bloques):
+    """Los tres enlaces del recordatorio como botones: «Más información», que abre la resolución, es el principal; los otros, secundarios."""
+    pares = dict(filter(None, map(_de_la_audiencia, bloques)))
+    if not pares:
+        return cuerpo
+    principal = pares.pop(textos.AUDIENCIA_AVISO_MAS_INFO, None)
+    if principal:
+        cuerpo += "\n" + _boton(principal, textos.AUDIENCIA_AVISO_MAS_INFO)
+    otros = [(url, rotulo) for rotulo, url in pares.items()]
+    return cuerpo + ("\n" + _boton_secundario(*otros[0], *otros[1:], arriba="0" if principal else "24px") if otros else "")
 
 
 def _bloques(texto):
@@ -340,20 +340,13 @@ def _reglas(c, prefijo=""):
 
 
 def _marca(texto, principal=None):
-    """El logo de expe arriba de cada correo, como imagen PNG (Gmail no muestra SVG), de 28 px de alto, con `alt="expe"` y su versión de 2x. Como en el diseño
-SIN línea debajo y con la palabra «expe» de 18 px al lado.
-
-    La imagen sale del MISMO ORIGEN que los enlaces de expe del correo (`BASE_URL` no llega hasta acá y no se duplica), con una ruta fija y SIN
-    parámetros ni token: no es un enlace con rastreo. El origen es el del botón principal (`principal`, siempre un enlace de expe) y, si el correo no tiene botón,
-    el del ÚLTIMO enlace del texto (la baja o la cuenta, del pie). Nunca el del primero: en el recordatorio de audiencia y en el edicto de un expediente seguido el
-    primer enlace es el mapa de la ficha del juzgado, y el logo se pediría a `www.google.com` y saldría roto. Un correo sin ningún enlace no lleva la imagen y
-    queda con la palabra de siempre. La palabra «expe» va al lado, oculta al lector de pantalla, que oye el `alt`."""
+    """El logo como PNG (Gmail no muestra SVG), del mismo origen que los enlaces del correo y sin parámetros. El origen se toma del
+    botón principal o del último enlace, nunca del primero, que puede ser un mapa.
+    """
     estilo = f'margin:0 0 24px;font-size:18px;font-weight:700;letter-spacing:-.02em;line-height:1.2;color:{C["texto"]}'
     enlaces = _URL.findall(texto or "")
-    de_expe = principal or (enlaces[-1] if enlaces else None)
-    origen = re.match(r"https?://[^/\s]+", de_expe) if de_expe else None
-    if not origen:
-        return f'<p class="x-marca x-texto" aria-hidden="true" style="{estilo}">expe</p>'
+    de_expe = principal or (enlaces[-1] if enlaces else textos.AYUDA_GRATUITA_URL)
+    origen = re.match(r"https?://[^/\s]+", de_expe)
     base = origen.group(0) + RUTA_DEL_LOGO
     return (f'<p class="x-marca x-texto" style="{estilo}"><img src="{html.escape(base)}correo-logo.png" srcset="{html.escape(base)}correo-logo-2x.png 2x" width="28" height="28" '
             f'alt="expe" style="display:inline-block;vertical-align:middle;border:0;margin:0 8px 0 0"><span aria-hidden="true" style="vertical-align:middle">expe</span></p>')
@@ -396,8 +389,17 @@ def a_html(texto, asunto):
                 del bloques[k]
             break
     corte = _inicio_del_pie(bloques)
-    cuerpo = "\n".join(_bloque(b, ubicacion=ubicacion) for b in bloques[:corte])
+    cuerpo = "\n".join(_bloque(b, ubicacion=ubicacion) for b in bloques[:corte] if not _de_la_audiencia(b))
     pie_bloques = bloques[corte:]
+    # «Entrar a mi cuenta» es un botón secundario de la caja, en todos los avisos.
+    cuenta = next((b for b in pie_bloques if len(b) == 1 and b[0].startswith(_CUENTA)), None)
+    de_la_cuenta = ()
+    if cuenta:
+        pie_bloques.remove(cuenta)
+        de_la_cuenta = ((cuenta[0][len(_CUENTA):].strip(), textos.ENTRAR_A_MI_CUENTA),)
+        if not es_movimiento:
+            cuerpo += "\n" + _boton_secundario(*de_la_cuenta[0], arriba="0")
+    cuerpo = _botones_de_la_audiencia(cuerpo, bloques[:corte])
     enlaces_baja = []
     if asunto == textos.ASUNTOS[textos.BIENVENIDA]:
         # En la bienvenida «Dejar de seguirlo» es un BOTÓN secundario, centrado, debajo de «Ver expediente» (`margin-top:0` en el diseño); sale del pie
@@ -411,8 +413,10 @@ def a_html(texto, asunto):
         # En el aviso, «Ver expediente» es el botón secundario; «Dejar de seguir» va al pie como enlace (abajo)
         vista = next((m.group(0) for m in _URL.finditer(texto) if "/v/" in m.group(0) and "/actual" not in m.group(0)), None)
         if vista:
-            cuerpo += "\n" + _boton_secundario(vista.rstrip(".,") + "/actual", textos.CORREO_BOTON_VER_MOVIMIENTOS)
-    # La baja de un expediente es un enlace del pie, fuera de la caja y junto a «Menos avisos» y «Tus expedientes», antes del aviso legal: en la caja,
+            cuerpo += "\n" + _boton_secundario(vista.rstrip(".,") + "/actual", textos.CORREO_BOTON_VER_MOVIMIENTOS, *de_la_cuenta)
+        elif de_la_cuenta:
+            cuerpo += "\n" + _boton_secundario(*de_la_cuenta[0], arriba="0")
+    # La baja de un expediente es un enlace del pie, fuera de la caja y junto a «Menos avisos», antes del aviso legal: en la caja,
     # como botón o como lo único que se toca, invitaba a irse justo cuando la persona está desorientada. Los demás secundarios (apagar…) siguen en la caja.
     resto_pie, bajas = [], []
     for b in pie_bloques:
@@ -426,8 +430,9 @@ def a_html(texto, asunto):
     pie_fijo = _normal(textos.PIE)
     donde = next((i for i, b in enumerate(resto_pie) if _normal("\n".join(b)) == pie_fijo), len(resto_pie))
     etiqueta_baja = textos.CORREO_BOTON_DEJAR_DE_SEGUIR if es_movimiento else textos.CORREO_ENLACE_BAJA
-    parrafos = [_parrafo(b, "x-legal", "0", "12px") for b in resto_pie]
-    parrafos[donde:donde] = [f'<p class="x-legal" style="margin:0;font-size:12px;line-height:1.55"><a class="x-enlace" href="{html.escape(u, quote=True)}" '
+    parrafos = [_parrafo(b, "x-legal", "0", "12px") if _normal("\n".join(b)) == pie_fijo or not _URL.search(b[0])
+                else f'<p class="x-legal" style="margin:0;font-size:13px;line-height:2.2">{_unir(b)}</p>' for b in resto_pie]
+    parrafos[donde:donde] = [f'<p class="x-legal" style="margin:0;font-size:13px;line-height:2.2"><a class="x-enlace" href="{html.escape(u, quote=True)}" '
                              f'style="color:{C["enlace"]};text-decoration:underline">{html.escape(etiqueta_baja)}</a></p>' for u in bajas]
     pie = "\n".join(parrafos)
     # En los correos de edictos «Dejar de recibir estos avisos» es un botón secundario, centrado debajo de «Ver el edicto»

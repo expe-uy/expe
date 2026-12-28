@@ -1,17 +1,7 @@
 #!/usr/bin/env python3
-"""Avisa a los buscadores (IndexNow) las páginas públicas del sitio.
-
-.venv/bin/python scripts/indexnow.py --base https://expe.com.uy
-
-QUÉ MANDA: las direcciones del `sitemap.xml` del propio sitio —que sale de `INDEXABLES`, así que no hay una segunda
-lista— junto con la clave pública de `politicas.INDEXNOW_CLAVE`. Nada de nadie: ni una IUE, ni un nombre, ni
-un token; solo las direcciones de las páginas públicas.
-
-Lo llama `despliegue/desplegar.sh` una vez, al terminar un despliegue sano, y **su falla no frena el despliegue**: el
-código de salida distinto de cero solo hace que el despliegue imprima un aviso. IndexNow responde 200 o 202 cuando
-acepta el envío; cualquier otra cosa es una falla.
-
-Lo que no hace: garantizar que el buscador indexe. Avisa que hay páginas nuevas o cambiadas, nada más.
+"""Avisa a los buscadores (IndexNow) las páginas públicas: las del `sitemap.xml` con `politicas.INDEXNOW_CLAVE`, nada de nadie.
+  .venv/bin/python scripts/indexnow.py --base https://expe.com.uy
+Lo llama `desplegar.sh` al terminar; si falla, solo avisa (éxito es 200 o 202).
 """
 
 import argparse

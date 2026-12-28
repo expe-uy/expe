@@ -1,15 +1,14 @@
-"""Borrar todo nombra los derechos sobre los datos (la lista sin mirar, situación 10, y la decisión (B) del 24/11/2026).
+"""Borrar todo nombra los derechos sobre los datos (la lista sin mirar, situación 10, y la decisión (B)).
 
-Desde B933 (26/11/2026, revisa la 8 de B755) la confirmación no repite el párrafo de la Ley 18.331: lo nombra en una
-línea con el enlace a /privacidad, donde sigue el texto aprobado. Lo esperado va escrito acá a mano, para que un
-cambio del texto aprobado no pase sin que alguien lo mire.
-"""
+La confirmación no repite el párrafo de la Ley 18.331: lo nombra en una línea con el enlace a /privacidad, donde
+sigue el texto aprobado. Lo esperado va escrito acá a mano, para que un cambio del texto aprobado no pase sin
+que alguien lo mire."""
 import html
 import re
 
 import textos
 from tests.test_bot import RepoFalso, responder, sus
-from tests.test_integracion import _borrar_hasta_el_correo, base  # noqa: F401  (fixture)
+from tests.test_integracion import _borrar_hasta_el_correo, base  # noqa: F401 (fixture)
 
 LEY = ("La Ley 18.331 de protección de datos personales te da derecho a saber qué datos tenemos tuyos, a corregirlos, a "
        "actualizarlos y a pedir que los borremos. No cobramos nada por ninguno de estos pedidos.")
@@ -22,7 +21,7 @@ def _plano(texto):
 
 
 def test_telegram_nombra_los_derechos_en_una_linea_con_el_enlace():
-    """Desde B933 (26/11/2026) el párrafo no se repite: una línea, después de las salidas, que lleva a /privacidad."""
+    """El párrafo no se repite: una línea, después de las salidas, que lleva a /privacidad."""
     crudo = str(responder(RepoFalso(activas=[sus(1, "divorcio")]), "borrar todo",
                           enlace_privacidad="https://ejemplo.uy/privacidad"))
     assert '<a href="https://ejemplo.uy/privacidad">Tus derechos sobre tus datos</a>.' in crudo
@@ -32,7 +31,7 @@ def test_telegram_nombra_los_derechos_en_una_linea_con_el_enlace():
 
 
 def test_la_pagina_del_correo_no_repite_los_derechos(base, monkeypatch):
-    # los derechos están en /privacidad; la confirmación no los repite.
+    # Los derechos están en /privacidad; la confirmación no los repite.
     cliente, _, _, enlace = _borrar_hasta_el_correo(base, monkeypatch)
     r = cliente.get(enlace)
     assert r.status_code == 200

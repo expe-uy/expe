@@ -1,5 +1,5 @@
-"""B1013 (hallazgo 4 de B1005): R1 en cada canal. Lo que se ve sin abrir nada, el asunto del correo y la primera línea del aviso, no
-dice qué expediente es: ni el número ni el juzgado. El número va en el cuerpo (B901). Un canal por parametrización: correo y
+"""R1 en cada canal. Lo que se ve sin abrir nada, el asunto del correo y la primera línea del aviso, no
+dice qué expediente es: ni el número ni el juzgado. El número va en el cuerpo. Un canal por parametrización: correo y
 Telegram, para cada motivo de aviso que tiene asunto."""
 import re
 import sys

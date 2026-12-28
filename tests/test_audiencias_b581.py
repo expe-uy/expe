@@ -1,4 +1,4 @@
-"""B581 (29/10/2026): la hora y la fecha de una audiencia no se miden contra «audiencia» a la misma distancia que el verbo.
+"""La hora y la fecha de una audiencia no se miden contra «audiencia» a la misma distancia que el verbo.
 
 LOS DECRETOS SON INVENTADOS ENTEROS (R5, R2) y copian la FORMA de los dos que se contrastaron con sus páginas: las partes con nombres largos entre «audiencia»
 y la fecha, y la hora pegada al final de la fecha. Con `PALABRAS = 10` para todo, la primera forma salía «convoca sin fecha» y la segunda «convoca con fecha, sin hora»."""
@@ -93,7 +93,7 @@ def test_la_fecha_tambien_se_ancla_al_verbo_que_convoca_y_no_solo_a_audiencia():
 
     LA FECHA SE ESCRIBE «12/03/2099» A PROPÓSITO: la reconoce UN SOLO patrón (`N/N/N`). Con «el día 12 de marzo de 2099» la reconocen dos, y el segundo
     (`N de MES de N`) empieza una palabra después y caía justo dentro de la ventana, así que la mutación «anclar solo a audiencia» sobrevivía en el
-    catálogo (29/10/2026): el test no distinguía el verbo."""
+    catálogo: el test no distinguía el verbo."""
     for n in range(60):
         texto = "Para el 12/03/2099 a la hora 10.30 " + " ".join(["y"] * n) + " convócase a audiencia a las partes."
         d_verbo = _palabras_entre(texto, "12/03", "convócase")

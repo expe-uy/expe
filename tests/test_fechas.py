@@ -1,4 +1,4 @@
-"""Un solo formato de fecha (B102, sección 14.4).
+"""Un solo formato de fecha.
 
 Lo que sostiene: que haya UNA definición, que las dos excepciones sean
 explícitas, y que una fecha que llega en ISO de una fuente externa no se
@@ -15,9 +15,9 @@ RAIZ = pathlib.Path(__file__).resolve().parents[1]
 
 
 def test_una_fecha_se_escribe_dd_mm_aaaa():
-    """B326 (07/10/2026) puso dos cifras de año; B653 (el responsable, 11/11/2026: «año completo en las fechas de toda la web: sí») vuelve al año completo. El valor esperado va escrito acá
-    y no leído de `fechas.CORTA`, porque comparar contra la constante que se
-    verifica no puede fallar (14.3)."""
+    """Puso dos cifras de año; B653 (el responsable, 11/11/2026: «año completo en las fechas de toda la web: sí»)
+    vuelve al año completo. El valor esperado va escrito acá y no leído de `fechas.CORTA`, porque comparar contra la
+    constante que se verifica no puede fallar (14.3)."""
     assert fechas.corta(datetime.date(2026, 9, 1)) == "01/09/2026"
 
 
@@ -56,7 +56,7 @@ def test_lo_que_ya_es_fecha_pasa_igual_por_de_texto():
     assert fechas.de_texto(datetime.date(2026, 9, 1)) == "01/09/2026"
 
 
-# --- la regla, que es lo que impide que vuelva -----------------------------
+# --- La regla, que es lo que impide que vuelva -----------------------------
 
 FUERA = {".venv", ".git", "tests", "local", "node_modules", "__pycache__",
          # `scripts/` es el prototipo y sus reportes no son de cara a la
@@ -120,7 +120,7 @@ def test_la_tabla_por_medio_del_edicto_pasa_por_el_filtro():
 
 
 def test_la_pagina_del_edicto_no_afirma_que_el_pj_publico(  ):
-    """B103. Las fechas de arriba son las publicaciones en las que NOSOTROS
+    """Las fechas de arriba son las publicaciones en las que NOSOTROS
     encontramos el nombre; la fila del Poder Judicial de abajo es lo que él
     declara. Coinciden cuando leímos todo y se separan cuando fallamos, así que
     "se publicó N veces" le atribuiría a la fuente lo que es nuestro (14.5)."""
@@ -133,19 +133,18 @@ def test_la_pagina_del_edicto_no_afirma_que_el_pj_publico(  ):
 
 
 def test_la_tabla_por_medio_no_muestra_numeros_de_publicacion():
-    """B103, decidido por el responsable el 16/09/2026: un número de
-    publicación no le dice nada a nadie, y quien vaya al Diario Oficial va con
-    la fecha, que es como ese sitio la encuentra. No se dejan por las dudas."""
+    """Decidido por el responsable: un número de publicación no le dice nada a nadie, y quien vaya al Diario Oficial va
+    con la fecha, que es como ese sitio la encuentra. No se dejan por las dudas."""
     html = (RAIZ / "web" / "plantillas" / "_edicto_pj.html").read_text(encoding="utf-8")
     for campo in ("m.primera_numero", "m.ultima_numero"):
         assert "{{ %s }}" % campo not in html, campo
 
 
 
-# --- B326: el año en dos cifras, y lo que NO entra --------------------------
+# --- El año en dos cifras, y lo que NO entra --------------------------
 
 def test_el_ano_completo_es_solo_de_administracion():
-    """B326. El responsable dejó el resumen diario y los avisos de
+    """El responsable dejó el resumen diario y los avisos de
     mantenimiento con el año completo, y esa excepción vive en UNA función con
     nombre propio. **Lo que este test impide es que se estire**: usada fuera de
     `resumen/`, una persona vería dos fechas escritas distinto en dos pantallas
@@ -163,19 +162,7 @@ def test_el_ano_completo_es_solo_de_administracion():
 
 
 def test_ninguna_fecha_visible_trae_el_ano_en_cuatro_cifras():
-    """B326: lo que lee la persona va en dd/mm/aa. **Mira el texto ESCRITO**, que
-    es donde una fecha a mano se cuela: lo que sale de `fechas.corta` ya está
-    cubierto por la prueba de arriba, y este recorre lo que no pasa por ahí.
-
-    NO ALCANZA UN IDENTIFICADOR: `123/2026` (un decreto) y `999-99999/2099` (una
-    IUE) no tienen la forma `dd/mm/aaaa` y no entran. Por eso el patrón exige
-    dos cifras, barra, dos cifras, barra y cuatro cifras.
-
-    **Y EL RECORRIDO TIENE QUE HABER LEÍDO ALGO**: se cuentan los textos y las
-    plantillas, porque la primera medición de esto dio «cero» recorriendo una
-    lista vacía (`textos_de_usuario` vive en `test_textos`, no en `textos`) y
-    el cero se leía igual que un resultado limpio (14.3).
-    """
+    """Lo que lee la persona va en dd/mm/aa; el patrón exige el año de cuatro cifras y el recorrido tiene que haber leído algo."""
     from test_textos import textos_de_usuario
     patron = re.compile(r"\b\d{2}/\d{2}/\d{4}\b")
     malos = []

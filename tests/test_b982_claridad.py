@@ -1,8 +1,8 @@
-"""B982 (el responsable 29/11/2026 10:53), punto (1): la claridad del resumen con IA es una red con un solo reintento.
+"""Punto (1): la claridad del resumen con IA es una red con un solo reintento.
 
-B979 midió que el problema es el largo de las oraciones (18 de 34 resúmenes con una de más de 30 palabras). `verificar`
-sigue siendo la veracidad; `claridad` mira el largo; `explicar` pide una vez más si la claridad falla, y la veracidad
-corre al final sobre lo que se va a mostrar. Los textos son inventados enteros (R5)."""
+Midió que el problema es el largo de las oraciones (18 de 34 resúmenes con una de más de 30 palabras).
+`verificar` sigue siendo la veracidad; `claridad` mira el largo; `explicar` pide una vez más si la claridad
+falla, y la veracidad corre al final sobre lo que se va a mostrar. Los textos son inventados enteros (R5)."""
 import claridad as cl
 import llano_ia
 from tests import test_claridad as tc

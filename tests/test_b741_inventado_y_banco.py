@@ -1,4 +1,4 @@
-"""B741 (bandeja, chat de decisiones, 23/11/2026 21:55): con el Poder Judicial inventado prendido, el worker del banco
+"""Con el Poder Judicial inventado prendido, el worker del banco
 consultó dos expedientes reales que el banco ya seguía, el inventado contestó «NO SE ENCUENTRA» y quedaron dos avisos de
 desaparición encolados. Y `avanzar` no hacía que el worker mirara el escenario: le tocaba recién dos horas después del alta.
 
@@ -7,7 +7,7 @@ chequeo. Los datos son inventados enteros (R5)."""
 import pytest
 
 import pj_inventado as p
-from tests.test_integracion import DSN, IUE, _alta, base  # noqa: F401  (la fixture)
+from tests.test_integracion import DSN, IUE, _alta, base  # noqa: F401 (la fixture)
 from worker import chequeo
 
 

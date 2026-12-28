@@ -15,17 +15,19 @@
     {% if juzgado %}<dt>{{ textos.WEB_FICHA_JUZGADO }}</dt><dd>{% for linea in juzgado.split("\n") %}{{ linea }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
     {% if ultimo %}<dt>{{ textos.WEB_FICHA_ULTIMO }}</dt><dd>{{ ultimo }}</dd>{% elif sin_movimientos %}<dt>{{ textos.WEB_FICHA_ULTIMO }}</dt><dd>{{ textos.ENCONTRADO_SIN_MOVIMIENTOS }}</dd>{% endif %}
   </dl>
+  {# Primero si es o no es; recién después, por dónde seguir. #}
+  <div class="no-es"><p id="no-es">{{ textos.WEB_NO_ES_EL_QUE_BUSCABAS }}</p>
+    <a class="boton secundario boton-accion" href="/alta" aria-describedby="no-es">{{ textos.WEB_ENCONTRADO_NO_ES }}</a></div>
 
-  {# El paso siguiente es el selector de siempre (`_medios.html`): Telegram —que NO lleva el número en el enlace, R1— y Correo, o solo
-     uno si el otro no está abierto. El correo es el segundo paso, y el que valida es el correo que mandamos
-     (`POST /alta`, el mismo de siempre): el número viaja oculto desde acá. #}
-  <p class="entrada">{{ textos.ALTA_RP_AVISAME_TITULO }}</p>
+  {# El paso siguiente: por correo o por Telegram (`_medios.html`); si uno no está abierto, el que queda.
+     El número viaja oculto desde acá, nunca en la dirección ni en el enlace de Telegram (R1). #}
+  <p class="entrada">{{ textos.rp_paso("expediente", medios.modo) }}</p>
   {% set formulario %}
-  <form method="post" action="/alta" class="ficha alta__form" data-prueba-de-trabajo>
+  <form method="post" action="/alta" class="ficha alta__form" novalidate data-prueba-de-trabajo>
     <input type="hidden" name="iue" value="{{ iue }}">
     <div class="campo">
       <label for="email">{{ textos.ALTA_CAMPO_EMAIL }}</label>
-      <input type="email" id="email" name="email" required autocomplete="email" inputmode="email">
+      <input type="email" id="email" name="email" aria-required="true" autocomplete="email" inputmode="email">
     </div>
     <input type="hidden" name="desde" value="{{ desde_formulario }}">
     <div class="trampa" aria-hidden="true">
@@ -34,11 +36,9 @@
     </div>
     {% include "_prueba_envio.html" %}
     <button type="submit" class="boton-accion">{{ textos.ALTA_RP_AVISAME_BOTON }}</button>
-    <p class="tenue">{{ textos.ALTA_RP_RECONOCER_DESPUES }}</p>
   </form>
   <script src="{{ estatico('prueba_de_trabajo.js') }}" defer></script>
   {% endset %}
-  {% with formulario=formulario, elegir_primero=true, preguntar=true, ayuda_telegram=textos.ALTA_AYUDA_TELEGRAM, guarda_telegram=textos.ALTA_RP_TELEGRAM_GUARDA %}{% include "_medios.html" %}{% endwith %}
-  <p class="volver-paso"><a href="/alta">{{ textos.WEB_ENCONTRADO_NO_ES }}</a></p>
+  {% with formulario=formulario, elegir_primero=true, caso="expediente", ayuda_telegram=textos.ALTA_AYUDA_TELEGRAM, guarda_telegram=textos.ALTA_RP_TELEGRAM_GUARDA %}{% include "_medios.html" %}{% endwith %}
   </div>
 {% endblock %}

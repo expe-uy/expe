@@ -1,13 +1,4 @@
-"""
-El directorio de asesoramiento jurídico gratuito y su vigencia por bloque (B42).
-
-LO QUE ESTOS TESTS CUIDAN es que un nombre viejo no se sirva como fresco y que,
-al vencer, **se caiga el bloque y no el recurso**: sin eso la única salida sería
-ocultar el directorio entero, que es justo lo que la decisión del responsable
-descartó.
-
-Datos inventados enteros (R5).
-"""
+"""El directorio de asesoramiento gratuito: al vencer cae el bloque y no el recurso. Datos inventados (R5)."""
 
 import pathlib
 import json
@@ -38,7 +29,7 @@ def _hace(dias):
     return (HOY - timedelta(days=dias)).isoformat()
 
 
-# --- las dos fechas, que es el centro del módulo -------------------------------
+# --- Las dos fechas, que es el centro del módulo -------------------------------
 
 def test_los_dos_bloques_vencen_por_separado():
     """CON UNA SOLA FECHA, O EXPIRA TODO O NO EXPIRA NADA, y el diseño pide lo
@@ -97,7 +88,7 @@ def test_sin_verificar_se_cuenta_y_no_alerta():
     assert recursos.por_vencer([sin], HOY) == [], "sin fecha no vence"
 
 
-# --- al vencer se cae el bloque, no el recurso --------------------------------
+# --- Al vencer se cae el bloque, no el recurso --------------------------------
 
 def test_vencidas_las_personas_queda_la_oficina():
     """LO ESTABLE ES LA OFICINA. Nunca la página entera, y nunca un nombre viejo
@@ -129,8 +120,8 @@ def test_con_los_dos_bloques_vencidos_el_recurso_no_se_muestra():
 
 
 def test_un_bloque_vacio_no_vence():
-    """Un recurso sin personas —los servicios estatales por materia no las
-    tienen— no puede quedar «con el bloque de personas vencido»: no hay bloque."""
+    """Un recurso sin personas (los servicios estatales por materia no las
+    tienen) no puede quedar «con el bloque de personas vencido»: no hay bloque."""
     r = recurso(personas=[], verificado_en={"contacto": HOY.isoformat(),
                                             "personas": _hace(9999)})
     visible = recursos.para_mostrar(r, HOY)
@@ -143,7 +134,7 @@ def test_un_bloque_vacio_no_vence():
     assert recursos.por_vencer([r], HOY) == []
 
 
-# --- el aviso -----------------------------------------------------------------
+# --- El aviso -----------------------------------------------------------------
 
 def test_avisa_antes_de_vencer_y_sigue_avisando_despues():
     """EL AVISO SALE TODOS LOS DÍAS desde que entra en la ventana: un mail que se
@@ -163,7 +154,7 @@ def test_avisa_antes_de_vencer_y_sigue_avisando_despues():
     assert dict((i, d) for i, _, d in avisos)["vencido"] == -5
 
 
-# --- la carga -----------------------------------------------------------------
+# --- La carga -----------------------------------------------------------------
 
 def test_sin_archivo_no_hay_directorio_y_no_revienta(tmp_path):
     """Mientras no exista, lo que corresponde es no mostrarlo: un error acá
@@ -185,20 +176,13 @@ def test_se_leen_los_recursos_del_archivo(tmp_path):
 
 
 def test_los_campos_de_cada_bloque_estan_declarados():
-    """LOS CAMPOS QUE SE CAEN SON UNA LISTA DECLARADA, no una deducción: un campo
-    de contacto que no esté acá seguiría mostrándose vencido, que es la falla
-    silenciosa que este módulo existe para evitar.
-
-    LO QUE ESTE TEST NO PUEDE: saber si un campo NUEVO del directorio es de
-    contacto. Eso se mira al agregarlo, y por eso la lista está escrita al lado
-    de su motivo (14.5, una lista a mano no tiene verificación).
-    """
+    """Los campos de contacto que se caen al vencer son una lista declarada; uno nuevo hay que agregarlo."""
     todos = [c for b in recursos.BLOQUES for c in recursos.CAMPOS[b]]
     assert len(todos) == len(set(todos)), "un campo en los dos bloques no se sabe cuál lo tapa"
     assert recursos.CAMPOS[recursos.PERSONAS] == ("personas",)
 
 
-# --- el archivo publicado (B42, 01/10/2026) --------------------------------
+# --- El archivo publicado (B42, 01/10/2026) --------------------------------
 
 PUBLICADO = pathlib.Path(__file__).resolve().parent.parent / "datos" / "recursos_legales.json"
 
@@ -209,24 +193,12 @@ def test_el_directorio_publicado_lo_carga_el_mismo_lector_que_lo_usa():
     assert PUBLICADO.exists(), "falta el directorio que publica el pie"
     cargados = recursos.cargar(PUBLICADO)
     assert cargados and len(cargados) >= 16
-    # y lo que el resumen llama todos los días no puede reventar
+    # Y lo que el resumen llama todos los días no puede reventar
     recursos.por_vencer(cargados)
 
 
 def test_el_publicado_tiene_verificado_en_POR_BLOQUE_y_sin_fechas_inventadas():
-    """LA REGLA DEL RESPONSABLE: «fechas de verificación solo donde alguien
-    nuestro verificó».
-
-    El semilla trae una sola fecha para todo el recurso —la del agente que lo
-    armó leyendo las fuentes, y su propio `_meta` dice que hay que
-    re-verificar—, así que **no es una comprobación nuestra y no se copia**. Una
-    fecha dice hasta cuándo alguien VERIFICÓ, no hasta cuándo nos gustaría que
-    valiera (sección 3, el corolario de R5).
-
-    Y `null` no es un hueco: el bloque se muestra, y la línea del resumen
-    cuenta los que no tienen fecha nuestra, que es el número que si no baja dice
-    que la re-verificación no corre.
-    """
+    """`verificado_en` va por bloque y sin fechas inventadas: solo las nuestras."""
     cargados = recursos.cargar(PUBLICADO)
     for r in cargados:
         ve = r.get("verificado_en")
@@ -247,17 +219,8 @@ def test_el_publicado_conserva_de_donde_sale_cada_recurso():
 
 
 def test_el_publicado_no_trae_una_sola_iue_ni_un_nombre_de_persona():
-    """LO QUE ACOTA LA EXCEPCIÓN DE R5, y es el motivo por el que ese archivo
-    puede entrar al repo siendo un `.json`.
-
-    El escaneo frena todo archivo de datos, y ampliar su lista es la puerta que
-    desactiva un test de R5 sin que se note (14.3). Lo que sostiene la
-    excepción no es la línea de `verificar.py`: es esto.
-
-    LAS TRES FORMAS: ninguna IUE, ningún nombre con la forma de una carátula, y
-    ningún correo cuya parte local parezca de una persona —un correo pertenece a
-    una oficina **solo si su parte local lo dice**, nunca porque el dominio sea
-    institucional (14.6)—.
+    """El `.json` publicado no trae IUE, nombres con forma de carátula ni correos de persona; esto es lo que acota la excepción de
+    R5.
     """
     import json
     import re
@@ -266,31 +229,27 @@ def test_el_publicado_no_trae_una_sola_iue_ni_un_nombre_de_persona():
     assert not re.search(r"\b\d{1,4}\s*-\s*\d{1,6}\s*/\s*\d{4}\b", crudo), (
         "el directorio trae algo con forma de IUE")
 
-    # LAS PERSONAS ENTRARON EL 02/10/2026 (B42), Y ESTE TEST NO SE AFLOJA: SE
-    # ACOTA LO NUEVO (14.3, «ampliar la lista de permitidos desactiva un test de
-    # seguridad sin que se note»). La decisión del responsable del 28/09 publica
-    # el directorio completo, personas incluidas, porque **son funcionarios en
-    # ejercicio publicados por la fuente oficial para ser contactados**. Lo que
-    # este test protege es otra cosa: que no entre el nombre de una PARTE de un
-    # juicio. Así que lo nuevo entra con una aserción que lo acota —**cada
-    # persona tiene un CARGO de la oficina**, y un nombre de una carátula no
-    # puede traer uno— y la forma de carátula se sigue prohibiendo en TODO LO
-    # DEMÁS del archivo.
+    # LAS PERSONAS ENTRARON (B42), Y ESTE TEST NO SE AFLOJA: SE ACOTA LO NUEVO (14.3, «ampliar la lista de permitidos
+    # desactiva un test de seguridad sin que se note»). La decisión del responsable del 28/09 publica el directorio
+    # completo, personas incluidas, porque **son funcionarios en ejercicio publicados por la fuente oficial para ser
+    # contactados**. Lo que este test protege es otra cosa: que no entre el nombre de una PARTE de un juicio. Así que
+    # lo nuevo entra con una aserción que lo acota (**cada persona tiene un CARGO de la oficina**, y un nombre de una
+    # carátula no puede traer uno) y la forma de carátula se sigue prohibiendo en TODO LO DEMÁS del archivo.
     personas = [p for r in json.loads(crudo)["recursos"]
                 for p in (r.get("personas") or [])]
     assert not personas, ("el directorio lleva nombres de personas: desde el 12/11/2026 se sirve y se publica sin ellos "
                           "(son datos de terceros; la copia completa está en `local/recursos_legales_con_personas.json`)")
     # LOS CARGOS CONCRETOS QUE TRAE LA FUENTE, REVISADOS UNO POR UNO, y no un
     # prefijo que suene a oficina: es el mismo criterio que la lista de correos
-    # de abajo, y por el mismo motivo —un cargo nuevo frena el test y alguien lo
-    # mira, en vez de entrar porque empieza con la letra correcta—.
+    # de abajo, y por el mismo motivo (un cargo nuevo frena el test y alguien lo
+    # mira, en vez de entrar porque empieza con la letra correcta).
     CARGOS_REVISADOS = {
-        "Defensor Público del Int.",            # defensor de un departamento
-        "Defensor Público de la Cap.",          # defensor de Montevideo
-        "Defensor Público del Int. Proc.",      # con procuración
-        "Director de Defensoría",               # dirige la oficina
+        "Defensor Público del Int.",            # Defensor de un departamento
+        "Defensor Público de la Cap.",          # Defensor de Montevideo
+        "Defensor Público del Int. Proc.",      # Con procuración
+        "Director de Defensoría",               # Dirige la oficina
         "Director Nacional de Defensorias Públi",   # DINADEF, cortado en la fuente
-        "Secretario II Abogado de Def. Públicas",   # el escalafón de la oficina
+        "Secretario II Abogado de Def. Públicas",   # El escalafón de la oficina
     }
     sin_cargo = [p for p in personas
                  if str(p.get("cargo") or "") not in CARGOS_REVISADOS]
@@ -312,31 +271,17 @@ def test_el_publicado_no_trae_una_sola_iue_ni_un_nombre_de_persona():
         json.dumps(sin_personas, ensure_ascii=False))
     assert not caratulas, f"forma de carátula en el directorio: {caratulas[:3]}"
 
-    # Y LOS CORREOS: la lista es de las partes locales QUE HAY, revisadas una
-    # por una, y no de palabras que suenen a oficina. La primera versión de este
-    # test usaba una lista de palabras —«info», «consulta», «secretaria»…— y
-    # marcó tres que son de oficina (`dinadef`, la Dirección Nacional de Defensa
-    # Pública; `denuncias`; `agenda14`): **una lista de palabras envejece con
-    # cada correo nuevo y entrena a ignorar el test** (14.3, la verificación que
-    # grita por nada). Con las concretas, un correo nuevo frena el test y alguien
-    # lo mira, que es el mismo criterio que la coincidencia por estructura de
-    # `cargar_sedes.py`.
+    # Los correos del directorio, como partes locales revisadas una por una: una lista de palabras daría falsos positivos.
     DE_OFICINA_REVISADAS = {
         "agenda14",            # agendar, con el número del servicio
-        "consultoriojuridico", # la función
-        "defensoria",          # el organismo
+        "consultoriojuridico", # La función
+        "defensoria",          # El organismo
         "defpublicatrabajo",   # Defensoría Pública de Trabajo
-        "denuncias",           # la función
+        "denuncias",           # La función
         "dinadef",             # Dirección Nacional de Defensa Pública
     }
-    # LOS 57 QUE ENTRARON CON LAS OFICINAS (B42, 02/10/2026) SE REVISARON EN
-    # GRUPO, Y SE DICE POR QUÉ: son **el mismo patrón repetido por lugar**
-    # —`def<ciudad>`, `centrodemediacion<ciudad>`— así que listarlos uno por uno
-    # no agrega ninguna revisión: agrega 57 líneas que nadie va a releer. Lo que
-    # los acota es el prefijo, que nombra la oficina, y **lo que no lo tenga
-    # sigue cayendo en la lista de arriba y frena el test**: `secdorismorales@`
-    # no empieza con ninguno de éstos, que es exactamente el caso que esta
-    # regla existe para agarrar (14.6).
+    # Las oficinas repetidas por lugar (`def<ciudad>`, `centrodemediacion<ciudad>`) se aceptan por prefijo; el resto, contra la
+    # lista.
     DE_OFICINA_POR_PREFIJO = re.compile(
         r"^(def|dinadef|defensoria|centrodemediacion|centromediacion"
         r"|c_mediacion|contactomediacion|int_def)", re.I)
@@ -351,17 +296,7 @@ def test_el_publicado_no_trae_una_sola_iue_ni_un_nombre_de_persona():
 
 
 def test_una_forma_inesperada_de_verificado_en_no_revienta():
-    """El contrato de este módulo es el del calendario vencido: no mostrar,
-    nunca reventar, porque un error acá tiraría la página del expediente.
-
-    EL CASO ES REAL Y SE MIDIÓ (01/10/2026): el directorio semilla trae
-    `verificado_en` como **una cadena** y acá se hacía `.get(bloque)` sobre eso,
-    o sea `AttributeError`. **`por_vencer` lo llama el resumen diario**, así que
-    un archivo publicado con la forma vieja tiraba el resumen.
-
-    Y LO QUE SE DEVUELVE ES `None` Y NO UNA FECHA: una forma que no entendemos
-    es como si nadie hubiera verificado, que es el lado seguro.
-    """
+    """Una forma inesperada de `verificado_en` devuelve None sin reventar, porque la usan la página y el resumen."""
     for crudo in ("2026-09-27", 20260927, ["2026-09-27"], True):
         recurso = {"id": "x", "direccion": "Calle Inventada 123",
                    "verificado_en": crudo}
@@ -370,17 +305,7 @@ def test_una_forma_inesperada_de_verificado_en_no_revienta():
 
 
 def test_el_publicador_no_copia_las_fechas_del_semilla():
-    """LA OTRA MITAD, y faltaba (01/10/2026, lo encontró el harness).
-
-    `test_el_publicado_tiene_verificado_en_POR_BLOQUE_y_sin_fechas_inventadas`
-    mira **el archivo ya escrito**, así que una mutación sobre el publicador no
-    lo pone rojo: son dos afirmaciones distintas —que lo publicado está bien, y
-    que el generador no inventa— y la segunda no la ejercía nadie.
-
-    SE EJERCE CON UN SEMILLA DE JUGUETE, no con el de `local/`: lo que se prueba
-    es la conversión, y un test que dependa de un archivo de afuera prueba ese
-    archivo.
-    """
+    """El publicador no copia las fechas del semilla, probado con un semilla de juguete."""
     import sys
     sys.path.insert(0, str(PUBLICADO.parent.parent))
     from scripts import publicar_recursos
@@ -398,11 +323,11 @@ def test_el_publicador_no_copia_las_fechas_del_semilla():
         assert r["verificado_en"] == {"contacto": None, "personas": None}, (
             f"{r['id']}: el publicador copió una fecha que nadie nuestro "
             f"verificó")
-        # y lo demás del recurso no se toca
+        # Y lo demás del recurso no se toca
         assert r.get("fuente_url"), "se perdió de dónde sale el recurso"
 
 
-# --- B42: el directorio que se publica de verdad (02/10/2026) -----------------
+# --- B42: el directorio que se publica -----------------
 
 def _ficha(titulo, dep="Artigas", correo=None, **extra):
     f = {"titulo": titulo, "departamento": dep, "localidad": dep,
@@ -419,15 +344,12 @@ def _oficina(nombre, lugar="Artigas", correo=None, personas=("Cargo: QUIEN SEA",
 
 
 def test_la_guia_manda_en_el_contacto_y_de_ADEPU_entran_las_personas():
-    """B42, 02/10/2026: lo publicado era el semilla —16 entradas con 0 teléfonos,
-    0 correos y 0 personas—, o sea la cáscara.
+    """B42, 02/10/2026: lo publicado era el semilla (16 entradas con 0 teléfonos,
+    0 correos y 0 personas), o sea la cáscara.
 
-    LA GUÍA VA DE BASE Y ADEPU COMPLETA, y no al revés: la guía es del Poder
-    Judicial, se bajó el 19/09/2026 y sus 42 defensorías tienen correo, teléfono
-    y dirección; el PDF de ADEPU es de **abril de 2025** y lo único que tiene y
-    la guía no son **las personas**. Es la forma de `completar_sedes.py`: se
-    llena el campo vacío, no se pisa nada.
-    """
+    LA GUÍA VA DE BASE Y ADEPU COMPLETA, y no al revés: la guía es del Poder Judicial, se bajó y sus 42 defensorías
+    tienen correo, teléfono y dirección; el PDF de ADEPU es de **abril de 2025** y lo único que tiene y la guía no
+    son **las personas**. Es la forma de `completar_sedes.py`: se llena el campo vacío, no se pisa nada."""
     from scripts import publicar_recursos as pr
     ofs, apareadas = pr.defensorias(
         [_oficina("Defensoría Pública de Artigas", correo="defartigas@poderjudicial.gub.uy",
@@ -479,7 +401,7 @@ def test_las_oficinas_van_despues_de_los_servicios_y_el_paraguas_pierde_sus_sede
     paraguas = datos["recursos"][0]
     assert "sedes_montevideo" not in paraguas
     assert paraguas["requisitos"] == "ingresos de hasta 5 BPC", "lo demás no se toca"
-    # y sin oficinas no se le saca nada a nadie
+    # Y sin oficinas no se le saca nada a nadie
     sin, _, _ = pr.convertir(semilla)
     assert "sedes_montevideo" in sin["recursos"][0]
 
@@ -498,14 +420,12 @@ def test_el_directorio_publicado_tiene_contacto_de_verdad_y_ninguna_persona():
 
 
 def test_los_centros_de_mediacion_dicen_lo_que_hacen_y_no_representacion_en_juicio():
-    """B1239: «b1239 ok». Los 19 centros
-    de mediación decían «asesoramiento y representación en juicio», que es lo de
-    las defensorías: una persona podía ir a un centro de mediación a buscar quien
-    la defienda. Dicen lo de la ficha resumen, sacada de la página del organismo.
+    """«b1239 ok». Los 19 centros de mediación decían «asesoramiento y representación en juicio», que es lo de las
+    defensorías: una persona podía ir a un centro de mediación a buscar quien la defienda. Dicen lo de la ficha
+    resumen, sacada de la página del organismo.
 
     Lee el JSON publicado y el publicador: si el publicador volviera a escribir el
-    texto viejo, la próxima publicación lo traería de vuelta sin que nada falle.
-    """
+    texto viejo, la próxima publicación lo traería de vuelta sin que nada falle."""
     from scripts import publicar_recursos as pr
     mediacion = "mediación, información, asesoramiento y derivación"
     defensa = "asesoramiento y representación en juicio"
@@ -527,7 +447,7 @@ def test_los_centros_de_mediacion_dicen_lo_que_hacen_y_no_representacion_en_juic
 
 # --- Los nombres de los defensores: datos aparte, que la web muestra y la exportación no lleva ---------------------------
 
-@solo_en_el_taller   # el archivo de nombres no se publica: en un clon no existe
+@solo_en_el_taller   # El archivo de nombres no se publica: en un clon no existe
 def test_con_el_archivo_de_personas_la_defensoria_muestra_los_nombres():
     """La web de producción sigue mostrando a quienes atienden: el código publicado es el que corre, y los nombres son datos."""
     rs = recursos.cargar()
@@ -548,7 +468,7 @@ def test_sin_el_archivo_de_personas_no_falla_y_no_hay_nombres(tmp_path):
     assert not any(r.get("personas") for r in recursos.cargar(PUBLICADO, ruta_personas=roto))
 
 
-@solo_en_el_taller   # el exportador no se publica
+@solo_en_el_taller   # El exportador no se publica
 def test_el_archivo_de_personas_no_sale_en_la_exportacion():
     import sys
     sys.path.insert(0, str(PUBLICADO.parents[1] / "scripts"))

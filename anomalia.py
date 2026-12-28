@@ -1,28 +1,8 @@
-"""
-Detección de días no hábiles que el calendario no tiene.
-
-El problema que resuelve. `calendario.py` se carga a mano, y un calendario a
-mano falla de dos maneras: puede quedar viejo —eso lo cubre `VIGENTE_HASTA`—
-y puede estar completo y estar mal. Existen ferias EXTRAORDINARIAS: en 2020 la
-Suprema Corte declaró feria sanitaria de un día para el otro, y ningún archivo
-cargado en enero la tenía.
-
-LA IDEA. Consultamos todos los expedientes seguidos todos los días. **Si un
-día que el calendario da por hábil no se movió NINGUNO, ese día probablemente
-no fue hábil.** No es una deducción sobre un expediente, es sobre el padrón
-entero: que un expediente esté quieto es normal, que lo estén todos el mismo
-día no.
-
-Es la misma medición que va a ser el calendario. Con pocos expedientes sirve
-solo para alertar, porque el silencio de un día no dice nada. Con volumen, la
-misma cuenta reemplaza a la lista cargada a mano y detecta la feria
-extraordinaria el día que ocurre, que es lo único que ninguna lista puede
-hacer: **el dato y la alerta salen del mismo lugar**.
-
-Qué hace mientras tanto. Nada automático. Marca la anomalía, el resumen la
-reporta, y **la página deja de mostrar el número de días hábiles hasta que se
-resuelva**: es la segunda de las dos condiciones (`calendario.hay_calendario`
-es la primera). Preferimos no mostrar el dato antes que mostrarlo mal.
+"""Detección de días no hábiles que el calendario no tiene.
+`calendario.py` se carga a mano y puede estar completo y mal: una feria extraordinaria no la trae. Si un día que se da por hábil
+no se movió ningún expediente del padrón, probablemente no fue hábil.
+No corrige nada solo: marca la anomalía, el resumen la reporta y la página deja de mostrar la cuenta de días hábiles hasta que
+se resuelva.
 """
 
 from datetime import timedelta
@@ -117,15 +97,8 @@ def revisar(conn, hoy=None):
 
 
 def abierta(conn, hoy=None):
-    """¿Hay una anomalía sin resolver?
-
-    Es la SEGUNDA condición para mostrar el número de días hábiles. Mientras
-    esté abierta, el número no se muestra: el calendario puede estar completo
-    y estar mal, y un número mal contado sobre si tu juicio está parado es
-    peor que no decir nada.
-
-    Se cierra sola pasados `DIAS_ABIERTA` sin volver a detectarse; cargar la
-    feria que faltaba no la cierra antes.
+    """¿Hay una anomalía sin resolver? Mientras esté abierta no se muestra el número de días hábiles (la otra condición es
+    `calendario.hay_calendario`). Se cierra sola pasados `DIAS_ABIERTA` sin volver a detectarse.
     """
     hoy = hoy or fechas.hoy()
     fila = conn.execute(
@@ -139,7 +112,7 @@ def abierta(conn, hoy=None):
 def se_puede_mostrar(conn, hasta=None, hoy=None):
     """Las dos condiciones, juntas y en un solo lugar.
 
-    Que estén acá y no repartidas es a propósito: si cada pantalla decidiera
+    Que estén acá y no repartidas es intencional: si cada pantalla decidiera
     por su cuenta, alcanzaría con que una se olvidara de una para que el
     número volviera a mostrarse mal, y eso no falla, se ve bien.
     """

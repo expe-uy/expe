@@ -1,13 +1,13 @@
-"""B1160: al apretar «Explicar esta resolución», la respuesta queda marcada para recibir el foco (`data-foco`, que lee
+"""Al apretar «Explicar esta resolución», la respuesta queda marcada para recibir el foco (`data-foco`, que lee
 `foco.js`); sin apretarlo, nada se marca. El efecto en un navegador lo mide `scripts/captura_b1154.py`; acá se mira lo que
 sale del servidor. No se probó con un lector de pantalla. Los textos son inventados enteros (R5)."""
 import re
 
 import textos
-from tests.test_b959_llano_ia import RESUMEN, Modelo, con_modelo  # noqa: F401  (fixture)
+from tests.test_b959_llano_ia import RESUMEN, Modelo, con_modelo  # noqa: F401 (fixture)
 from tests.test_b972_una_sola_caja import CON_FORMULA, _secciones
 from tests.test_b989_caja_y_expediente import RECIENTE, _montar
-from tests.test_web import DECRETOS, fila, montar  # noqa: F401  (fixture)
+from tests.test_web import DECRETOS, fila, montar  # noqa: F401 (fixture)
 
 FOCO = r'<script src="/static/foco\.js\?v=[0-9a-f]{10}" defer></script>'
 

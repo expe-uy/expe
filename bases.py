@@ -1,12 +1,6 @@
-"""
-Qué base es de prueba. Una sola definición, para el test de integración (que
-hace `drop schema public cascade`) y para la ventana reducida de edictos (que
-solo se acepta en una prueba).
-
-La base de desarrollo de este proyecto tiene expedientes REALES (R6), así que
-todo lo que solo vale en una prueba se niega con cualquier base cuyo nombre no
-la declare de prueba. Vive en el código y no en los tests porque la ventana reducida la necesita desde ahí, y dos copias del mismo
-criterio divergen.
+"""Qué base es de prueba, en un solo lugar: lo usan el test de integración (hace `drop schema public cascade`) y la ventana
+reducida de edictos. La base de desarrollo tiene expedientes reales (R6), así que lo que solo vale en una prueba se niega si el
+nombre de la base no la declara de prueba.
 """
 
 SUFIJOS_DE_PRUEBA = ("_test", "_integracion", "_prueba")
@@ -91,27 +85,10 @@ def dsn_de_prueba(raiz, entorno=None):
 
 
 def nombre_de_base(dsn):
-    """El dbname REAL del DSN, no el último trozo después de una barra.
-
-    Cortar `dsn.rsplit("/", 1)[1]` no sirve. Con un DSN por socket
-    Unix —`postgresql:///expe?host=/var/run/postgresql`, que es exactamente la
-    forma que usa el servidor de producción— ese corte devuelve "postgresql",
-    o sea el final del path del socket, no el nombre de la base.
-
-    Hacia el lado seguro parece que el guardia funciona: se niega a
-    correr. Hacia el otro no se ve: con `?host=/var/run/postgresql_test` el
-    corte devuelve "postgresql_test", termina en un sufijo declarado de
-    prueba, el guardia da el visto bueno, **y el `drop schema public cascade`
-    cae sobre la base que el DSN nombra de verdad**, que puede ser la de
-    desarrollo con expedientes reales (R6).
-
-    Ese corte mira una cadena parecida a la que tiene que mirar, y es una
-    falla silenciosa: un DSN sin `?host=` la esconde.
-
-    `conninfo_to_dict` es el parser de psycopg: entiende las cuatro formas de
-    DSN y devuelve el dbname que la conexión va a usar de verdad. Si el DSN no
-    nombra ninguna base, devuelve vacío, que no termina en ningún sufijo y por
-    lo tanto el guardia se niega. Fallar cerrado es lo correcto acá.
+    """El dbname real del DSN, según `conninfo_to_dict`.
+    No sirve cortar por la última barra: con un DSN por socket (`postgresql:///expe?host=/var/run/postgresql`) devuelve el final
+    del path, y con uno terminado en `_test` el guardia dejaría borrar una base real (R6). Sin nombre de base devuelve vacío y
+    el guardia se niega.
     """
     from psycopg.conninfo import conninfo_to_dict
     return conninfo_to_dict(dsn).get("dbname") or ""

@@ -1,0 +1,13 @@
+{# El juzgado en lo compartido, con sus datos en el mismo desplegable de la ficha de un expediente (`_ficha.html`). #}
+{% macro bloque(nombre, juzgado, con_nombre=true) %}
+<div class="ficha__juzgado">{% if con_nombre %}{{ juzgado.nombre_completo if juzgado and juzgado.nombre_completo else nombre }}{% endif %}
+  {% if juzgado and juzgado.tiene_datos %}
+  <div class="juzgado-datos">{% include "_juzgado.html" %}{% if juzgado.descripcion %}{{ juzgado.descripcion|parrafos }}{% endif %}</div>
+  <div class="juzgado-fila">
+    <details class="oficina oficina--linea juzgado--mas">
+      <summary aria-label="{{ textos.JUZGADO_MAS_INFO_NOMBRE }}"><span aria-hidden="true" class="juzgado--signo">+</span>{{ textos.JUZGADO_MAS_INFO[1:] }}</summary>
+    </details>
+  </div>
+  {% endif %}
+</div>
+{% endmacro %}

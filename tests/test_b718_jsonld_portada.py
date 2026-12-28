@@ -1,5 +1,5 @@
 """El JSON-LD de la portada: el sitio se llama «expe», y `sameAs` sale de las mismas constantes
-que los botones, sin perfiles que no existan (bandeja 21/11/2026 11:26, informe de Bing)."""
+que los botones, sin perfiles que no existan."""
 import json
 
 import politicas

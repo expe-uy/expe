@@ -1,27 +1,13 @@
 """Leer el código del repo desde un test: lo que comparten los escaneos.
 
-SE SEPARÓ EL 16/10/2026, CON EL SEGUNDO USUARIO (B370). La definición vivía
-en `tests/test_garantias.py` y el escaneo de `log.exception` necesitaba la
-misma pregunta —qué líneas son docstring—: copiarla serían dos respuestas
-para lo mismo (14.4), y la segunda envejecería sola.
-"""
+SE SEPARÓ, CON EL SEGUNDO USUARIO. La definición vivía en `tests/test_garantias.py` y el escaneo de
+`log.exception` necesitaba la misma pregunta (qué líneas son docstring): copiarla serían dos respuestas para lo
+mismo (14.4), y la segunda envejecería sola."""
 import ast
 
 
 def lineas_de_docstring(fuente):
-    """Las líneas que ocupan los docstrings del módulo, por `ast`.
-
-    UN FILTRO POR `#` NO LAS VE, Y AHÍ ESTABA EL CASO (07/10/2026). La primera
-    versión de esto salteaba solo las líneas de comentario, y el docstring de
-    `web.repositorio.apagar_edictos` nombraba la tabla muerta: el test dio rojo
-    sobre una explicación y no sobre un lector. **El rojo era correcto** —el
-    docstring estaba viejo— pero por el motivo equivocado, que es la
-    verificación que grita por nada (14.3).
-
-    CON `ast` Y NO CON UNA REGEX DE TRIPLE COMILLA: una regex no distingue un
-    docstring de una cadena multilínea con SQL adentro, que es justo lo que este
-    test tiene que encontrar.
-    """
+    """Las líneas de los docstrings, por `ast`: una regex no los distingue de una cadena multilínea con SQL."""
     try:
         arbol = ast.parse(fuente)
     except SyntaxError:

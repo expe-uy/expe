@@ -1,7 +1,7 @@
-"""B471 (23/10/2026): `desplegar.sh` se re-ejecuta con la versión que trae `origin/main`.
+"""`desplegar.sh` se re-ejecuta con la versión que trae `origin/main`.
 
 Se corre DE VERDAD el bloque del guion (entre `REEJECUCION-INICIO` y `-FIN`) con la limpieza de copias
-real del mismo archivo, contra un repo git de verdad con su `origin`. El «guion viejo» y el «nuevo» son
+real del mismo archivo, contra un repo git con su `origin`. El «guion viejo» y el «nuevo» son
 archivos distintos que traen el bloque y dicen cuál de los dos llegó a imprimir. LO QUE NO CUBRE: el
 cambio de usuario (`sudo -u expe`) ni `/run` real; eso se mira en el primer despliegue."""
 
@@ -103,7 +103,7 @@ def test_sin_el_script_en_origin_sigue_con_el_que_corre(entorno):
 
 def test_no_deja_copias_en_run(entorno):
     tmp_path, repo, copias = entorno
-    # como en el servidor: la corrida vieja corre desde SU copia en /run, que el guion nuevo tiene que borrar
+    # Como en el servidor: la corrida vieja corre desde SU copia en /run, que el guion nuevo tiene que borrar
     vieja = copias / "expe-desplegar.VIEJA"
     vieja.write_text("copia\n")
     _publicar(repo, _guion('echo "NUEVO"'))

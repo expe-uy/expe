@@ -1,69 +1,13 @@
-"""
-Diccionario de tipos de movimiento del Poder Judicial (SGJWeb).
-
-Lo más importante de este archivo, y lo que tardamos en ver:
-
-**El campo `tipo` no dice qué pasó. Dice dónde está el expediente.**
-
-Es un registro de ruteo interno, no de hechos. La evidencia estaba a la vista
-desde el primer día, en los nombres mismos: Mesa De Giro, Oficina Actuaria,
-Mesa De Prueba, Casillero Término, Despacho Del Juez. Son oficinas y
-casilleros. Aun así el diccionario se armó traduciendo cada uno como si fuera
-un evento, y tres de esas traducciones afirmaban hechos que la fuente no
-respalda, justo las tres marcadas como señal alta:
-
-    "El expediente se archivó" -> pasó por la oficina de Archivo
-    "Hay una audiencia" -> entró al casillero de audiencias
-    "Se está notificando a las partes" -> pasó por la oficina de Notificaciones
-
-Un caso real: en un mismo día el expediente pasó por Despacho del Juez,
-Mesa de Giro, Archivo y Mesa Parte Policial en un Juzgado de Paz, y ese mismo
-día salió hacia el Letrado. "Archivo" ahí era cerrar el legajo en esa sede
-antes de remitirlo, no el fin de la causa. Nuestro texto decía que el
-expediente se archivó, y era falso.
-
-De ahí las reglas de redacción de este archivo:
-
-1. **El `titulo` describe una ubicación, nunca un hecho.** "Pasó por la oficina
-   de Archivo", no "se archivó".
-2. **La inferencia va en el `detalle` y va marcada como probable.** "Suele
-   significar", "puede indicar". Nunca en el título, que es lo único que se lee
-   en el mail y en la lista.
-3. **`Decreto` es la única excepción.** Es el único tipo con contenido real
-   detrás, y el texto del decreto respalda lo que el título afirma.
-
-Construido sobre 130 movimientos reales de 2 expedientes del interior
-(2025-2026). NO es exhaustivo: el manual del PJ muestra tipos que no aparecen
-acá (presentado, al despacho, bajo de despacho) y seguro hay más. Por eso
-`clasificar` nunca falla: lo desconocido se marca para revisión.
-
-Qué falta validar con un abogado: **"¿qué hace cada una de estas oficinas?"**. Ninguna de las
-descripciones de abajo está confirmada por nadie que sepa: son lecturas del
-nombre de la oficina más lo que se ve en los datos.
-
-Campos:
-  nivel ALTA / MEDIA / NULA -> si dispara aviso
-  titulo una línea, describe DÓNDE ESTUVO el expediente, en pasado
-  titulo_ahora se deriva de `titulo`, no se escribe. Era
-                el mismo hecho en dos lugares, quince veces: hoy
-                coinciden porque alguien los tipeó en pares, y el día que
-                alguien corrija uno solo, la ficha y el día de abajo dicen
-                cosas distintas a dos líneas — que es el bug que el par
-                existía para arreglar, vuelto del otro lado.
-                Lo devuelve `titulo_ahora`, y vale para el día que es la
-          está en Mesa De Giro" se contradice; "Está en el despacho del juez"
-          en un día de hace un mes es falso. No lo llevan los que describen un
-          hecho (el decreto, la salida hacia otro juzgado): un hecho de hoy
-          también pasó.
-  Detalle explicación corta, donde vive cualquier inferencia
-  recibo solo en las entradas alta: la palabra con que el
-          recibo de `/menos` nombra lo que ese nivel avisa. El recibo se ARMA
-          desde acá (`reglas.lo_que_avisa`) y no se escribe a mano, para que
-          no pueda nombrar cuatro tipos cuando el nivel avisa nueve.
-          Varias entradas pueden compartir palabra, y las que el informe de
-          diseño no nombra una por una llevan `RECIBO_PARECIDOS`, que el
-          recibo pone último: «... Y pasos parecidos». Un test se pone rojo si
-          una entrada ALTA no la tiene.
+"""Diccionario de tipos de movimiento del Poder Judicial (SGJWeb).
+El campo `tipo` no dice qué pasó: dice dónde está el expediente. Son oficinas y casilleros, y traducirlo como evento afirma
+cosas falsas (un pase por Archivo no es que la causa se archivó). Reglas:
+1. El `titulo` describe una ubicación, nunca un hecho.
+2. La inferencia va en el `detalle`, marcada como probable.
+3. `Decreto` es la excepción: tiene contenido real detrás.
+No es exhaustivo (`clasificar` nunca falla: lo desconocido se marca) y las descripciones de las oficinas no las validó un
+abogado.
+Campos: nivel (ALTA, MEDIA, NULA: si avisa), titulo (en pasado), titulo_ahora (se deriva de `titulo`), detalle, y recibo (solo
+en ALTA: la palabra con que `/menos` nombra lo que avisa; hay test).
 """
 
 import textos
@@ -156,21 +100,9 @@ MOVIMIENTOS = {
         "evidencia": "Se leyeron 16 textos de decreto de un expediente real. "
                      "Eso verifica que hay texto detrás, no qué es un "
                      "decreto.",
-        # En duda, y es la entrada más importante del diccionario. Una fuente
-        # uruguaya especializada define el decreto como una resolución de MERO
-        # TRÁMITE que el juez dicta para impulsar el proceso, y que NO resuelve
-        # el fondo del asunto.
-        # El título decía "el juez resolvió algo" y se cambió. Si el decreto
-        # es de mero trámite, "resolvió algo" sugiere una decisión de fondo
-        # que casi nunca ocurrió: el error de `Archivo` otra vez, en el único
-        # tipo que se muestra con su texto y que avisa en los tres niveles.
-        # "El juez decretó" dice lo que hizo y no qué alcance tuvo. No
-        # necesita saber si resuelve el fondo, porque no lo afirma: es la
-        # misma disciplina que el título que describe una ubicación y no un
-        # hecho, aplicada al único tipo que sí describe un hecho.
-        # La duda sigue abierta igual, y la pregunta al abogado también: saber
-        # qué es un decreto cambia el DETALLE, el nivel y lo que el producto
-        # puede prometer, no solo esta línea.
+        # El decreto es una resolución de mero trámite que impulsa el proceso y no resuelve el fondo, según una fuente uruguaya;
+        # falta que lo confirme un abogado. Por eso el título dice «El juez decretó», sin afirmar su alcance, y no «resolvió
+        # algo».
         "duda": "¿El decreto es una resolución de mero trámite que impulsa el "
                 "proceso y no resuelve el fondo? Si lo es, el título afirma "
                 "de más.",
@@ -183,19 +115,8 @@ MOVIMIENTOS = {
         "destacar": True,  # Sigue con su línea propia en el aviso y la página, como cuando era ALTA
         "recibo": "audiencias",
         "titulo": "Entró al casillero de audiencias",
-        # Sin detalle a propósito. Acá decía "no sabemos qué significa
-        # exactamente este casillero, por el nombre parece relacionado con
-        # audiencias, pero el sistema no dice si hay una fijada...". Cuatro
-        # líneas para admitir que no sabemos.
-        # Explicar que no entendemos algo no le sirve a nadie: ocupa la
-        # pantalla, le pide a la persona que lea un párrafo para quedar donde
-        # estaba, y con el largo hace parecer que dice algo. El título nombra
-        # la ubicación, que es lo único que la fuente afirma, y eso alcanza.
-        # Cuando el abogado conteste qué es este casillero, acá va
-        # lo que sepamos. Hasta entonces, nada.
-        # (mejora 3): ahora SÍ lleva detalle, y es de dos oraciones sobre lo que el sistema registra, que es
-        # lo único verificado. Es señal alta y llega a todos: «audiencias» solo asusta o hace creer que hay una
-        # fecha. Qué es el casillero y cómo llega una citación va al abogado y NO se escribe.
+        # Lleva dos oraciones sobre lo que el sistema registra, que es lo único verificado: es señal alta y «audiencias» solo
+        # asusta o hace creer que hay una fecha. Qué es el casillero lo tiene que contestar un abogado.
         "detalle": "El sistema registra que pasó por este casillero. No dice "
                    "si hay una audiencia fijada ni cuándo.",
         "procedencia": DEDUCCION,
@@ -208,30 +129,11 @@ MOVIMIENTOS = {
                      "en el tipo de movimiento.",
         "revisar": True,
     },
-    # La confusión más probable de todo el diccionario, marcada por los
-    # abogados. En castellano común "archivo" quiere decir que algo terminó y
-    # se guardó, así que la persona lee el título y da la causa por cerrada.
-    # Son dos cosas distintas y este movimiento solo registra la primera:
-    # - Archivo como OFICINA: por dónde pasó el expediente. Es lo que dice
-    # este movimiento, y es un pase de trámite como cualquier otro.
-    # - "Archivado" como ESTADO PROCESAL de la causa: si el juicio terminó o
-    # quedó suspendido. Este movimiento NO lo dice.
-    # El error original del proyecto fue exactamente traducir el pase como si
-    # fuera el estado: el título decía "El expediente se archivó".
+    # La confusión más probable: «archivo» se lee como causa terminada. Este movimiento solo registra el pase por la oficina de
+    # Archivo, no el estado procesal.
     "archivo": {
-        # Bajó de alta a media, y es consecuencia directa del hallazgo del
-        # ruteo. Estaba en ALTA porque la traducción vieja decía "el
-        # expediente se archivó", o sea un final de causa, y perderse eso
-        # habría sido grave. Cuando se descubrió que era un pase por una
-        # oficina se arregló el TEXTO y nadie volvió a mirar el NIVEL que ese
-        # texto falso justificaba.
-        # Como pase, casi siempre es trámite interno: el caso verificado es el
-        # cierre del legajo antes de remitirlo, y esa remisión ya avisa por su
-        # cuenta con `otro juzgado (remite)`, que sí es ALTA.
-        # El archivado DE VERDAD, el que cierra la causa, se resuelve por
-        # decreto y vive en el texto de la resolución, no en el ruteo: es la
-        # misma clase de cosa que una audiencia. `Decreto` es
-        # ALTA, así que ese caso está cubierto.
+        # MEDIA y no ALTA: como pase casi siempre es trámite interno, y la remisión ya avisa con `otro juzgado (remite)`. El
+        # archivado que cierra la causa sale por decreto, que es ALTA.
         "nivel": MEDIA,
         "titulo": "Pasó por la oficina de Archivo",
         # Nunca en presente: "Está en la oficina de Archivo"
@@ -265,23 +167,9 @@ MOVIMIENTOS = {
 
     # ---------- SEÑAL MEDIA: avisar, sin urgencia ----------
     "notificaciones": {
-        # Subió de media a alta, o sea que ahora avisa también en MENOS.
-        # El motivo es el plazo. Que se esté notificando algo es la señal de
-        # que puede empezar a correr un término, y los plazos son lo único de
-        # este expediente que se pierde solo con dejar pasar los días. Quien
-        # pidió MENOS avisos es justamente quien menos puede permitirse no
-        # enterarse de eso: es la misma asimetría por la que un tipo
-        # desconocido avisa en los tres niveles.
-        # El sistema NO dice a quién se notifica ni de qué (el campo
-        # `vencimiento` viene vacío en los 130 movimientos medidos), así que
-        # el detalle no puede afirmarlo y no lo afirma.
-        # Este nivel se apoya en una deducción sin confirmar. No sabemos si
-        # pasar por la oficina de Notificaciones significa que efectivamente
-        # se notificó algo a alguien. Puede ser un paso administrativo que no
-        # siempre termina en notificación, y en ese caso la razón para ponerlo
-        # en ALTA —el plazo que empieza a correr— se cae, y hay que revisar el
-        # nivel Y el texto de `BOT_NIVEL_MENOS`, que ahora las nombra.
-        # Es la pregunta destacada de la lista del abogado.
+        # ALTA, así que avisa también en MENOS: una notificación puede hacer correr un plazo. El sistema no dice a quién ni de
+        # qué, así que el detalle no lo afirma. Se apoya en una deducción sin confirmar (que pasar por Notificaciones sea
+        # notificar), pendiente de un abogado.
         "nivel": MEDIA,  # Baja de ALTA; «menos avisos» es solo el decreto y el pase a otro juzgado
         "destacar": True,  # Sigue con su línea propia en el aviso y la página, como cuando era ALTA
         "recibo": "notificaciones",
@@ -305,17 +193,8 @@ MOVIMIENTOS = {
                      "deducción.",
     },
     "etec": {
-        # En alta, por este motivo. Estaba en MEDIA, o sea que NO le llegaba a quien pidió
-        # menos avisos. Lo que ETEC puede ser del lado de la persona es un
-        # turno al que hay que ir —una pericia—, la citación llega por la
-        # policía, y si no la ubican se pierde el turno. Es la asimetría de la
-        # audiencia, y es el mismo argumento que puso `notificaciones` en
-        # MENOS: lo que no se puede leer tarde no puede ser el costo de haber
-        # pedido menos mensajes.
-        # El nivel sube y el texto no cambia todavía, a propósito: ETEC no
-        # siempre es pericia, y cuando lo es puede ser para cualquiera de las
-        # dos partes, cosa que solo dice el decreto. Decir "puede que te
-        # citen" sería inventar de qué lado está la persona (BACKLOG).
+        # ALTA: ETEC puede ser un turno de pericia al que hay que ir, y eso no puede ser el costo de pedir menos mensajes. El
+        # texto no dice que te citen, porque no siempre es pericia ni es para quien lee.
         "nivel": MEDIA,  # Baja de ALTA; «menos avisos» es solo el decreto y el pase a otro juzgado
         "destacar": True,  # Sigue con su línea propia en el aviso y la página, como cuando era ALTA
         "titulo": "Estuvo con el equipo técnico (ETEC)",
@@ -332,14 +211,8 @@ MOVIMIENTOS = {
         "revisar": True,
     },
     "casillero solicitudes etec": {
-        # Subido de nula a alta. En NULA no
-        # le llegaba a NADIE, en ningún nivel, y con lo que ahora sabemos de
-        # ETEC eso no se sostiene: si este casillero es el paso previo, es la
-        # señal más temprana de un turno al que hay que ir.
-        # No está confirmado que sea lo mismo que etec, y va igual con el mismo
-        # nivel: es la pregunta 11 del abogado, y mientras tanto avisar de más
-        # cuesta menos que no avisar. Queda marcado para revisar con su
-        # respuesta.
+        # ALTA: si este casillero es el paso previo a ETEC, es la señal más temprana de un turno. Sin confirmar (pregunta al
+        # abogado); mientras tanto, avisar de más cuesta menos.
         "nivel": MEDIA,  # Baja de ALTA; «menos avisos» es solo el decreto y el pase a otro juzgado
         "destacar": True,  # Sigue con su línea propia en el aviso y la página, como cuando era ALTA
         "titulo": "Estuvo en el casillero de pedidos al equipo técnico",
@@ -446,8 +319,8 @@ MOVIMIENTOS = {
         # puede bajar hoy. Sin nivel avisaba en los tres, así que clasificar
         # solo cambia algo cuando BAJA, y bajar es la dirección donde
         # equivocarse hace que alguien no se entere. Acá se puede porque el
-        # Manual para Actuarios del SECAP dice qué es —una ubicación de guarda
-        # en la sede— y no hay nada que la persona pueda hacer con eso.
+        # Manual para Actuarios del SECAP dice qué es (una ubicación de guarda
+        # en la sede) y no hay nada que la persona pueda hacer con eso.
         "nivel": NULA,
         "titulo": "Estuvo en un casillero del juzgado",
         "detalle": "Es un casillero del juzgado donde se guarda el "
@@ -493,17 +366,8 @@ MOVIMIENTOS = {
     # ese retiro es lo más probable, no está dicho.
     "en confianza": {
         "nivel": SIN_NIVEL,
-        # El número cuelga de la hipótesis porque la hipótesis es nuestra
-        # Los «hasta tres días
-        # hábiles» son del CGP 107.2, el retiro para estudio, verificado en
-        # IMPO: «Podrán también ser retirados en la misma forma,
-        # para su estudio, por un plazo de hasta tres días hábiles». Pero que
-        # ESTE movimiento sea el 107.2 es deducción nuestra —el 107.1 es otro
-        # retiro, para expresar agravios, con otro plazo—, así que el «si es
-        # para estudiarlo» ata el número a lo que suponemos. Sin eso sería un
-        # número cierto atribuido a lo que puede no ser: el error de Archivo.
-        # Con su motivo: no se puede
-        # suponer que quien usa expe no tiene abogado. «por él» con tilde.
+        # Los «hasta tres días hábiles» son del retiro para estudio (CGP 107.2, verificado en IMPO). Que este movimiento sea ese
+        # retiro es deducción nuestra, por eso el «si es para estudiarlo». No se supone que quien lee no tiene abogado.
         "detalle": "Probablemente el expediente salió de la oficina en "
                    "préstamo, para que lo estudie un abogado o una persona "
                    "autorizada por él. Si es para estudiarlo, la ley le da hasta "
@@ -529,22 +393,8 @@ MOVIMIENTOS = {
         "destacar": True,  # Sigue con su línea propia en el aviso y la página, como cuando era ALTA
         "recibo": RECIBO_PARECIDOS,
         "titulo": "Estuvo en el casillero de cedulones para retirar",
-        # No todo cedulón notifica en persona: en un desalojo se coloca un
-        # "cedulón genérico" en la finca, que "no es un emplazamiento, pues no
-        # es personal, sino una simple noticia" (concurso de Alguacil, p. 13).
-        # No dice «lo que ordenó el juez»: el CGP dice algo más ancho. El
-        # artículo 76 del CGP, leído en IMPO: «Toda actuación judicial, salvo
-        # disposición expresa en contrario, debe ser inmediatamente notificada
-        # a los interesados». «Actuación judicial» NO es «orden del juez»: por
-        # cedulón puede llegar el traslado de un escrito de la otra parte, una
-        # vista, una providencia de trámite. No era falso de plano, y afirmaba
-        # más precisión que la fuente, y del lado de la persona decía «hay una
-        # decisión judicial sobre vos» cuando puede no haberla.
-        # CÓMO APARECIÓ, que importa más que el texto: el test que afirmaba que
-        # el alguacil era la ÚNICA entrada con una orden atribuida al juez lo
-        # tapaba su propio patrón, que buscaba «ordena» y no cubría el pasado
-        # (buscar una grafía en vez del hecho). Lo destapó reescribir el
-        # alguacil en pasado, no una revisión.
+        # No todo cedulón notifica en persona (el «cedulón genérico» de un desalojo es una noticia). No dice «lo que ordenó el
+        # juez»: por el art. 76 del CGP se notifica toda actuación judicial, que no es lo mismo que una orden.
         # PENDIENTE DE REVISIÓN.
         "detalle": "Es el casillero donde quedan los cedulones para retirar. "
                    "Un cedulón es el documento que se deja en un domicilio "
@@ -567,8 +417,8 @@ MOVIMIENTOS = {
         "procedencia": f"{APARICION}; {DEDUCCION}",
     },
     "alguacil": {
-        # Clasificado, hacia arriba. No cambia nada hoy —sin
-        # nivel ya avisaba en los tres— y lo que cambia es que sale de la cola
+        # Clasificado, hacia arriba. No cambia nada hoy (sin
+        # nivel ya avisaba en los tres) y lo que cambia es que sale de la cola
         # con su motivo escrito: el alguacil ejecuta fuera del juzgado un
         # embargo, un desalojo o una intimación, que es de lo más consecuente
         # que puede aparecer en un expediente. La fuente es el material del
@@ -577,16 +427,8 @@ MOVIMIENTOS = {
         "destacar": True,  # Sigue con su línea propia en el aviso y la página, como cuando era ALTA
         "recibo": RECIBO_PARECIDOS,
         "titulo": "Estuvo con el alguacil",
-        # La intimación no la ordena el juez, y acá decía que sí (leído el art. 132 de la Ley 15.750 en IMPO). Su ordinal
-        # 2º le manda al alguacil «ejecutar a pedido de los interesados y sin
-        # necesidad de orden judicial, las intimaciones de pago»; el embargo y
-        # el desalojo sí son del ordinal 1º, las diligencias que los jueces le
-        # encomiendan. Puesta como ejemplo de «lo que ordena el juez», la
-        # intimación le decía a la persona que había una decisión judicial
-        # detrás, y puede no haberla: es la forma de Archivo —atribuirle a la
-        # fuente un hecho que no afirma— en el dato que a quien recibió una
-        # intimación le cambia la lectura entera. Revisado el diccionario, es
-        # la única entrada que atribuye una orden al juez.
+        # La intimación de pago no requiere orden judicial (art. 132, ord. 2º, de la Ley 15.750), así que no se pone como
+        # ejemplo de lo que ordena el juez. El embargo y el desalojo sí (ord. 1º).
         # PENDIENTE DE REVISIÓN.
         "detalle": "El alguacil es el funcionario que actúa fuera del "
                    "juzgado: hace un embargo o un desalojo que ordenó el "
@@ -712,23 +554,9 @@ _EN_PRESENTE = (("Entró al ", "Está en el "), ("Entró a la ", "Está en la ")
 
 
 def titulo_ahora(ficha):
-    """La ubicación en presente, o None si no corresponde decirla.
-
-    No corresponde en dos casos, y son distintos:
-
-    1. **El título no describe un lugar.** "El juez decretó" y "Salió hacia
-       otro juzgado" son hechos, y la regla no los toca porque sus verbos no
-       son de ubicación. Sale solo, sin lista.
-    2. **la entrada lo declara** (`sin_presente`). Hoy solo `archivo`: es la
-       confusión más probable de todo el diccionario, porque en castellano común "archivo" ya quiere decir que
-       algo terminó. "Pasó por la oficina de Archivo" es cierto y deja ver que
-       fue un pase; **"Está en la oficina de Archivo" empuja hacia "el
-       expediente está archivado"**, que es justo lo que el detalle de esa
-       entrada tiene que negar.
-
-    Se declara en la entrada y no en una lista acá: una lista de lo que
-    se tapa olvida un caso, y el caso olvidado se escapa. El día que entre otro
-    tipo así, quien lo escriba ve el campo al lado del título.
+    """La ubicación en presente, o None: si el título describe un hecho y no un lugar, o si la entrada lo declara con
+    `sin_presente` (hoy `archivo`, porque «Está en Archivo» se lee como archivado). Se declara en la entrada y no en una lista
+    acá.
     """
     if (ficha or {}).get("sin_presente"):
         return None
@@ -791,12 +619,7 @@ ARCHIVO = "archivo"
 
 
 def es_archivo(tipo):
-    """¿Este movimiento es un pase por la oficina de Archivo?
-
-    NO dice que la causa esté archivada, y esa distinción es la más cara del
-    diccionario: Archivo es una oficina, el archivado de la causa
-    lo resuelve el juez por decreto, y en un caso real el expediente pasó por
-    Archivo y siguió vivo en otra sede cuatro días después. Lo que contesta es
-    lo único que la fuente afirma: por dónde pasó.
+    """Si el movimiento es un pase por la oficina de Archivo. No dice que la causa esté archivada: eso lo resuelve el juez por
+    decreto.
     """
     return clasificar(tipo).get("clave") == ARCHIVO

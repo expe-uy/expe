@@ -1,4 +1,4 @@
-"""B1162 (bandeja 23:12, la 4203): una resolución de seis puntos con un informe de salud sin dueño se explica sin
+"""Una resolución de seis puntos con un informe de salud sin dueño se explica sin
 atribuir, en lugar de descartarse; y sin resumen la página dice la frase de B1162. Texto inventado entero (R5)."""
 import pytest
 
@@ -26,7 +26,7 @@ def test_seis_puntos_con_informe_de_salud_sin_dueno_salen_sin_atribuir():
 
 @pytest.mark.parametrize("cambio", ["el informe médico sobre su tratamiento", "el informe médico del tratamiento psiquiátrico que sigue la otra parte"])
 def test_el_punto_con_atribucion_no_se_muestra(cambio):
-    """Desde B1219 se descarta ese punto y no los seis."""
+    """Se descarta ese punto y no los seis."""
     salida = SIN_ATRIBUIR.replace("el informe médico sobre el tratamiento psiquiátrico", cambio)
     r = llano_ia.explicar(SEIS, Modelo(salida))
     assert cambio not in r.texto and r.texto.splitlines()[1] == textos.llano_punto_sin_explicar(2)

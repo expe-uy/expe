@@ -17,7 +17,7 @@ ProtectSystem=strict
 ReadWritePaths=/var/lib/expe
 # PROCESO VIVO. Si se cae, nadie puede dar de alta ni consultar por el bot, y
 # del lado de la persona eso es un bot que no contesta: no hay error que ver.
-# Por eso Restart=always y no on-failure — un long polling que termina con
+# Por eso Restart=always y no on-failure: un long polling que termina con
 # código 0 también dejó de atender.
 Type=exec
 User=expe

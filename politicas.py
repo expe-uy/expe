@@ -21,6 +21,9 @@ TOKEN_VISTA_DIAS = 30
 # cuarto fallo queda fallido definitivo.
 ESPERAS_REINTENTO = (timedelta(hours=1), timedelta(hours=6), timedelta(hours=24))
 MAX_INTENTOS = len(ESPERAS_REINTENTO) + 1
+# Un envío tomado y nunca resuelto (el proceso murió mientras mandaba) vuelve a la cola pasado esto. Es más que lo que
+# puede durar una corrida con todas sus esperas, para que nadie tome lo que otro todavía está mandando.
+HORAS_ENVIO_TRABADO = 2
 # Cuánto puede llegar tarde un recordatorio de audiencia antes de que ya no se
 # mande: «mañana» dicho dos días después es peor que nada. Lo que pasa de su vida
 # se borra y se cuenta (`RECORDATORIOS_AUDIENCIA_VENCIDOS`), con alerta en el
@@ -54,6 +57,10 @@ HORAS_GRACIA_ALTA = 24
 # Cuándo se borra lo que guardó un alta pendiente si nadie entró al enlace. Los
 # textos dicen este número.
 HORAS_ALTA_PENDIENTE = HORAS_VERIFICACION_ALTA + HORAS_GRACIA_ALTA
+
+# Lo que se abre en la cuenta con menos de estos minutos de diferencia es la misma visita: pasar de una solapa a otra no cambia
+# «La última vez que se abrió».
+MINUTOS_MISMA_VISITA = 15
 
 # Una confirmación pendiente vence: alcanza para contestar y no para olvidarse de
 # que quedó armada.
@@ -138,7 +145,7 @@ NIVEL_INICIAL = "MAS"
 UMBRAL_SIN_DATOS = 0.30
 
 # Sin movimientos durante esto, el aviso de inactividad, y la baja efectiva
-# `DIAS_HASTA_BAJA` después. Es largo a propósito: un expediente puede estar
+# `DIAS_HASTA_BAJA` después. Es largo: un expediente puede estar
 # quieto esperando una pericia o un informe, y en enero hay feria; un plazo corto
 # da de baja causas vivas. Mantener un expediente quieto cuesta dos consultas por día hábil.
 # No se deja de seguir al primer aviso: si nadie contesta, `DIAS_HASTA_BAJA` después sale un
@@ -153,7 +160,7 @@ MESES_CONFIRMAR_NOMBRE = 12
 HORAS_DE_PREGUNTAR = range(9, 20)
 
 # Qué días corre el worker, para que el resumen sepa si un día sin corrida es
-# esperable. El timer dispara cada hora entre las 8 y las 19, de lunes a viernes
+# esperable. El timer dispara a las 7, las 11 y las 19, de lunes a viernes
 # (la semana del Poder Judicial; `date.weekday`, lunes=0). No es un calendario:
 # no hay feriados (ver `worker/chequeo.py`).
 DIAS_WORKER = (0, 1, 2, 3, 4)  # lunes a viernes
@@ -165,17 +172,14 @@ SABADO = 5
 HORA_CORRIDA_SABADO = 9
 DIAS_CON_CORRIDA_WORKER = DIAS_WORKER + (SABADO,)
 
-# Cada cuánto se vuelve a consultar un expediente sano. No es un ajuste de
-# rendimiento y no se baja a una hora sin decidirlo: con la franja de 8 a 19, seis
-# consultas diarias alcanzan, y es lo que se le declara a División Tecnología
-# («cada dos horas»); bajarlo es cambiar lo que dijimos que hacemos. El timer
-# dispara cada hora (`HORAS_ENTRE_DISPAROS_WORKER`) y cada expediente entra en una
-# de cada dos corridas. Tiene que coincidir con el timer de systemd.
-HORAS_ENTRE_CHEQUEOS = 2
+# Cada expediente se consulta tres veces por día hábil: a las 7 (lo que se cargó de noche), a las 11 y a las 19 (una hora
+# después de que cierra el juzgado). Cada corrida revisa todos, así que este es el mínimo de antigüedad para que uno vuelva a
+# entrar, y tiene que ser menor que las 4 horas que hay entre las dos primeras. Va junto con el timer de systemd.
+HORAS_ENTRE_CHEQUEOS = 3
 
-# Cada cuánto dispara el timer del worker (`OnCalendar` en systemd): lo que dura
-# una corrida como máximo, y de ahí sale la capacidad del resumen.
-HORAS_ENTRE_DISPAROS_WORKER = 1
+# La separación más corta entre dos disparos del timer (`OnCalendar` en systemd): lo que dura una corrida como máximo, y
+# de ahí sale la capacidad del resumen.
+HORAS_ENTRE_DISPAROS_WORKER = 4
 
 # El respaldo de la base: las instantáneas de Lightsail corren a las 05:00 de
 # Montevideo y el resumen sale a las 08:00, así que con 24 se avisa ese mismo día.
@@ -253,8 +257,8 @@ MAX_ALIAS = 30
 # Las dos ventanas de edictos son la misma (R8). Las leen la tanda
 # (`tanda_edictos.py`) y el archivo (`archivo_edictos.inicio_ventana`). El archivo
 # no tiene un costo que empuje el número: con el precomputado, una búsqueda sobre
-# el archivo entero tarda poco. Lo que acota el daño de un
-# nombre ajeno no es la ventana sino el cupo de búsquedas por persona
+# el archivo entero tarda poco. El daño de un nombre ajeno
+# lo acota el cupo de búsquedas por persona
 # (`TRAMOS_BUSQUEDAS_EDICTOS`), el tope global del día y el canal verificado (R8). Se mide en días corridos y móvil, y los
 # textos la dicen desde esta constante (`textos.meses_en_palabras`).
 MESES_ARCHIVO_PRODUCCION = 12
@@ -335,15 +339,8 @@ CANDADO_TELEGRAM = 8152002
 # `bot/sesion.py` no deja arrancar un proceso con esto prendido si falta el
 # seguimiento.
 def _prendido(entorno=os.environ):
-    """Si el seguimiento de edictos está prendido, y desde cuándo.
-
-    Dos puertas, y ninguna se abre sola. `EDICTOS_ACTIVO_PRUEBA=1` es la del banco
-    y exige una base de prueba (R6). `EDICTOS_ACTIVO_PRODUCCION=AAAA-MM-DD` es la
-    de producción, y la condición es la fecha en que se prendió: una fecha no se
-    escribe por accidente, y el resumen diario la dice todos los días.
-
-    Prender publica `FAQ_CON_EDICTOS` en `/faqs` y deja el comando al alcance de
-    cualquiera que le escriba al bot.
+    """Si el seguimiento de edictos está prendido, y desde cuándo: `EDICTOS_ACTIVO_PRUEBA=1` (banco, exige base de prueba) o
+    `EDICTOS_ACTIVO_PRODUCCION=AAAA-MM-DD` (la fecha en que se prendió, que el resumen muestra).
     """
     prueba = entorno.get("EDICTOS_ACTIVO_PRUEBA")
     produccion = entorno.get("EDICTOS_ACTIVO_PRODUCCION")
@@ -449,7 +446,7 @@ MAX_FALLAS_RASTREOS_DIA = 5
 # Cuántas publicaciones se leen a la vez. El tiempo de una búsqueda hacia atrás
 # es casi todo abrir el PDF y extraer el texto. El servidor se comporta como si
 # tuviera un solo núcleo (CPU por créditos) y con dos procesos gana poco a costa
-# del doble de memoria, así que el default es 1; el banco, con núcleos de verdad,
+# del doble de memoria, así que el default es 1; el banco, con núcleos reales,
 # lo sube por entorno. No guarda nada: cada proceso devuelve dónde coincidió, no
 # el texto. Sigue sin haber índice (R8).
 def _procesos_edictos(entorno=os.environ):
@@ -493,30 +490,17 @@ MOTIVOS_EXENTOS_SQL = "(" + ", ".join(repr(m) for m in MOTIVOS_EXENTOS_TOPE_DIAR
 # `sender.repositorio._LISTOS`; los avisos que no son corridos no esperan.
 HORA_AVISO_CORRIDO = 8
 
-# El corrido trae lo del día anterior visto
-# después del `enviado_at` de aquel aviso MENOS este margen. Sin él, un movimiento visto mientras ese aviso se mandaba
-# (después de armar su lista y antes de quedar `enviado`) no entraba en ninguno de los dos. La transacción del worker que
-# le pone el `visto_at` no espera a la red, pero un intento del sender entre armar y `enviado` puede tardar: en Telegram,
-# cuatro pedidos de `TIMEOUT_HTTP` (60 s) con tres esperas de 5 s son 255 s, y un 429 suma hasta 60 s más.
-# Seis minutos cubren eso. Lo que cae en el margen y ya había salido en aquel aviso se repite en el corrido:
-# «al menos una vez», solo cuando hay corrido. Cerrarlo sin margen pide cortar por la hora de `reclamar`, que es
-# una columna nueva (migración).
+# El corrido trae lo visto del día anterior después del `enviado_at` de aquel aviso menos este margen, que cubre los reintentos
+# del sender mientras mandaba (hasta unos 255 s en Telegram, más un 429). Lo que cae en el margen puede repetirse.
 MINUTOS_MARGEN_CORRIDO = 6
 
 # Los edictos por IUE no tienen tope propio: la fuente es `suscripciones` con
 # `edictos_avisar`, así que el tope es el de expedientes.
 
-# El techo de búsquedas hacia atrás baja con la edad de la cuenta: el cupo es más
-# grande cuando una persona legítima arma sus cosas (su nombre, el de un familiar,
-# un apellido mal escrito) y más chico en el largo plazo, que es donde viviría
-# quien barre. En el peor caso son 33 búsquedas el primer año y 24 en régimen.
-# La ventana es de 30 días en todos los tramos: así ninguna búsqueda vuelve a
-# entrar en la cuenta después de haber salido, y la fecha de liberación cae
-# siempre dentro del mes. La edad se cuenta desde la primera búsqueda
-# (`min(hecha_at)`), no desde el alta: quien se registra y vuelve dos meses
-# después no tiene que llegar al tercer tramo sin haber usado nada.
-# Cada tramo es (hasta qué edad en días, techo, días de ventana); el último vale
-# de ahí en adelante.
+# El cupo de búsquedas hacia atrás baja con la edad de la cuenta: más al principio, cuando alguien arma lo suyo, y menos
+# después, que es donde viviría quien barre (en el peor caso, 33 el primer año y 24 en régimen). Ventana de 30 días en todos los
+# tramos, así la fecha de liberación cae dentro del mes. La edad se cuenta desde la primera búsqueda.
+# Cada tramo es (hasta qué edad en días, techo, días de ventana); el último vale en adelante.
 TRAMOS_BUSQUEDAS_EDICTOS = ((30, 6, 30), (60, 4, 30), (90, 3, 30), (None, 2, 30))
 
 # El tramo fija el promedio y el día fija la ráfaga: sin este tope, el techo del
@@ -543,7 +527,7 @@ MAX_REENVIOS_ENLACE_EDICTOS = 3
 # Contadas en postgres y por hora fija, para que valgan igual con dos procesos de
 # la web y el texto pueda decir desde qué hora se vuelve a preguntar.
 MAX_PREGUNTAS_EDICTO_HORA = 12
-# El PDF del edicto, el único que la persona pide a propósito. Frena un bucle, no
+# El PDF del edicto, el único que la persona pide. Frena un bucle, no
 # a una persona: bajarlo, perderlo y abrirlo en otro aparato no pasa de cinco o
 # seis. Por día calendario, así que "desde mañana" es cierto.
 MAX_PDF_EDICTO_DIA = 20
@@ -556,8 +540,8 @@ SEGUNDOS_PAUSA_PAGINA_EDICTO = 1
 # darlo por perdido y decir que no pudimos consultar. Es el mismo número que el
 # servidor: gunicorn corta un pedido a los 60 s (`--timeout`) y nginx deja de
 # esperarlo a los 60 s (`proxy_read_timeout`), así que pasado eso la respuesta ya
-# no puede llegar. Esperar menos cortaría consultas que iban a volver —con el
-# Poder Judicial lento, cuatro pedidos por edicto de hasta 8 s cada uno— y la
+# no puede llegar. Esperar menos cortaría consultas que iban a volver (con el
+# Poder Judicial lento, cuatro pedidos por edicto de hasta 8 s cada uno) y la
 # apertura ya estaría gastada.
 SEGUNDOS_ESPERA_PAGINA_EDICTO = 60
 
@@ -577,14 +561,9 @@ SEGUNDOS_VIDA_BUSQUEDA_EDICTO = 300
 # el plazo, para que la respuesta llegue con margen.
 SEGUNDOS_PRESUPUESTO_PJ = 40
 
-# El precálculo por edicto de lo que dice el poder judicial.
-# `/e/<token>/pj` nunca espera al poder judicial: lo contesta de la tabla
-# `edictos_pj` y, si no está, arranca la consulta en segundo plano y la página
-# sondea. La consulta tiene un tope total —conexión y lectura juntas— porque el
-# `timeout` de `requests` es por operación de socket y un servidor que gotea
-# bytes lo estira sin límite; se reintenta una vez tras una pausa. El sano
-# contesta en menos de un segundo, así que 10 s deja un
-# margen de diez veces.
+# Precálculo por edicto de lo que dice el Poder Judicial: `/e/<token>/pj` lee de `edictos_pj` y, si no está, consulta en segundo
+# plano mientras la página sondea. Tope total de la consulta (el `timeout` de `requests` es por operación de socket) y un
+# reintento.
 SEGUNDOS_TOPE_CONSULTA_PJ = 10
 SEGUNDOS_ANTES_DEL_REINTENTO_PJ = 5
 # Una consulta que quedó «consultando» más tiempo que esto se dio por muerta
@@ -637,7 +616,7 @@ SEGUNDOS_MINIMOS_FORMULARIO = 2
 # Los techos que el resumen mide todos los días: cuántos expedientes chequea el
 # worker y cuántos envíos despacha el sender por corrida. Son configuración, no
 # física: subirlos no cuesta nada hasta el techo por tiempo.
-MAX_EXPEDIENTES_POR_CORRIDA = 400
+MAX_EXPEDIENTES_POR_CORRIDA = 800
 
 # El worker lee el texto de cada resolución nueva (en memoria, R2) para decir en el aviso si cita a una audiencia.
 # Lee DESPUÉS de encolar el aviso, así que no lo frena; el tope de espera y el de resoluciones por expediente acotan cuánto
@@ -708,8 +687,8 @@ SEGUNDOS_CORTE_PJ = 60
 # es que el PJ se cae seguido, y eso hay que saberlo aunque nadie reclame. El
 # número de cortes sale en el resumen siempre, llegue o no a este.
 CORTES_PJ_ALERTA_DIA = 3
-# Cuántos envíos por correo puede rechazar SES en un día antes de alertar. Chico
-# a propósito: con pocos usuarios, cinco fallas ya son un patrón. Sin medir.
+# Cuántos envíos por correo puede rechazar SES en un día antes de alertar. Chico:
+# con pocos usuarios, cinco fallas ya son un patrón. Sin medir.
 SES_FALLAS_API_ALERTA_DIA = 5
 
 
@@ -754,8 +733,8 @@ HORAS_ENTRE_AVISOS_CAIDA = 6
 # El enlace «Tus expedientes» del pie de cada correo dura por lo menos una semana: al armar el correo, un token de
 # cuenta al que le quedan 7 días o menos no se reusa, se emite uno nuevo.
 DIAS_MINIMOS_ENLACE_CUENTA = 7
-# El enlace de «Tus expedientes» es personal y se guarda en favoritos: no vence en la práctica (diez
-# años); se anula a mano con «Generar un enlace nuevo».
+# El enlace de «Tus expedientes» es personal: no vence solo (diez años); lo anula el que llega en el correo
+# siguiente (`bot.repositorio.anular_otros_enlaces`).
 DIAS_ENLACE_CUENTA = 3650
 
 
@@ -825,7 +804,7 @@ def _codigo_publicado(entorno=os.environ):
 CODIGO_URL = _codigo_publicado()
 
 # Consultas al poder judicial sin cuenta, por hora y para todo el sistema.
-# Estimados y chicos a propósito: el resumen dice el pico de cada día, y es más
+# Estimados y chicos: el resumen dice el pico de cada día, y es más
 # fácil subirlos con un número que bajarlos después de un abuso. El cupo es propio
 # y no se resta de `MAX_CONSULTAS_PJ_HORA`: quien no dejó un correo no puede dejar
 # sin consulta al bot. Son dos cupos para que quien cosecha nombres de edictos no

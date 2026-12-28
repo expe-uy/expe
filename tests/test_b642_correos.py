@@ -1,4 +1,4 @@
-"""B642 (chat de decisiones y el responsable, 03/11/2026): lo que encontró la galería de correos y pantallas fuera de Telegram."""
+"""Lo que encontró la galería de correos y pantallas fuera de Telegram."""
 import textos
 from sender import edictos
 from tests.test_b617_correos import RepoConBaja
@@ -19,7 +19,7 @@ def test_B642_el_correo_de_busqueda_sin_resultados_lleva_a_la_web_y_no_nombra_un
 
 
 def test_B642_el_aviso_de_telegram_sigue_con_su_comando():
-    assert "/buscar_edictos" in textos.EDICTOS_PROBAR_OTRO_NOMBRE
+    assert "/edictos" in textos.EDICTOS_PROBAR_OTRO_NOMBRE
 
 
 def test_B642_el_correo_de_reserva_dice_que_el_expediente_paso_a_ser_reservado():
@@ -29,15 +29,15 @@ def test_B642_el_correo_de_reserva_dice_que_el_expediente_paso_a_ser_reservado()
 
 def test_B642_el_pie_fijo_es_el_corto_de_responsable():
     assert textos.PIE == "Este aviso es automático y no reemplaza las notificaciones del juzgado."
-    # B1055 («quitar los dos»): el pie del correo ya no dice que expe no es el Poder Judicial.
+    # El pie del correo ya no dice que expe no es el Poder Judicial.
     assert "Poder Judicial" not in textos.PIE
 
 
 def test_B642_los_textos_de_los_botones_son_los_que_pidio_el_chat():
-    """La lista del chat de decisiones (03/11/2026): lo que dice cada botón según la frase que lo precede en el texto."""
+    """La lista del chat de decisiones: lo que dice cada botón según la frase que lo precede en el texto."""
     from sender import html_correo
     esperado = {
-        "Confirmá tu dirección acá:": "Confirmar dirección de correo",
+        "Para verlo, entrá a tu cuenta:": "Ingresar a expe",
         "Para ver cómo está hoy, entrá acá:": "Ver expediente",
         "Entrá acá:": "Ver expediente",
         "Para ver el detalle, entrá acá:": "Ver novedades",

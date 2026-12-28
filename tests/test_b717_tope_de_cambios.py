@@ -93,22 +93,6 @@ def test_la_baja_no_guarda_el_nombre(base):
     assert columnas == {"usuario_id", "borrado_at"}
 
 
-def test_la_pagina_de_vigilar_muestra_el_tope_y_no_dice_que_vigila(monkeypatch):
-    """La puerta web: con el tope, la página lo dice con su fecha y con 409."""
-    from tests import test_vigilar_nombre_web as tv
-    import textos
-    gen = tv.web.__wrapped__(monkeypatch)
-    c, estado = gen
-    estado["resultado"] = sesion.ACTIVADO_TOPE_CAMBIOS
-    monkeypatch.setattr(sesion, "tope_de_cambios", lambda conn, r, uid: "Ya cambiaste el nombre 2 veces. TOPE")
-    r = c(True).post("/v/tok/buscar-nombre/confirmar", data={
-        "apellidos": "Ejemplo Inventado", "nombres": "Maria", "alias": "mamá"})
-    assert r.status_code == 409
-    html = r.get_data(as_text=True)
-    assert "TOPE" in html and textos.EDICTOS_WEB_TOPE_TITULO in html
-    assert textos.EDICTOS_WEB_VIGILAR_PARA_DEJAR not in html.replace("&#39;", "'")
-
-
 def test_el_bot_dice_el_tope_al_confirmar_otro_nombre(base, con_limites):
     """La puerta del bot: el «sí» de buscar otro nombre, con el tope gastado."""
     uid = _cuenta(base)

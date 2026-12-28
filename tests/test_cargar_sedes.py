@@ -1,16 +1,5 @@
-"""
-La carga de la tabla de sedes y la búsqueda de una dirección.
-
-TODAS LAS LÍNEAS SON INVENTADAS (R5): la estructura del listado de autoridades
-del PJ con juzgados y turnos que no existen. El PDF real no entra a los tests.
-
-Lo que se sostiene acá, además de lo que ya sostiene `test_sedes_pj.py`:
-- que solo entre lo usable, y lo dudoso quede vacío;
-- que una carga con menos sedes que la anterior no sobrescriba;
-- que el mismo PDF dos veces no haga nada, y una carga vacía nunca se aplique;
-- que el reporte no copie las notas del PDF;
-- que la búsqueda prefiera el nombre, y ante una estructura compartida no
-  devuelva nada.
+"""Carga de sedes y búsqueda de direcciones, con líneas inventadas (R5): solo entra lo usable, una carga más chica no sobrescribe,
+una repetida o vacía no hace nada, el reporte no copia notas y ante estructura compartida no devuelve nada.
 """
 
 import pathlib
@@ -62,14 +51,13 @@ def _por_nombre(datos):
     return {f["nombre"]: f for f in datos["cargar"]}
 
 
-# --- qué entra ----------------------------------------------------------------
+# --- Qué entra ----------------------------------------------------------------
 
 def test_solo_entran_las_sedes_con_direccion_usable():
     cargar = _por_nombre(_datos())
     assert set(cargar) == {"Jdo.Ldo. Flores 97 T", "Jdo.Ldo. Flores 97 T Penal",
                            "Jdo.Ldo. Flores 96 T", "Jdo.Ldo. Flores 99 T"}
-    # la de nota "Asumió" y la suprimida no están: lo que no se puede usar no
-    # está (sección 14.6)
+    # La de nota "Asumió" y la suprimida no están: lo que no se puede usar no está (sección 14.6)
     assert not any("95" in n or "Paz" in n for n in cargar)
 
 
@@ -95,7 +83,7 @@ def test_la_fecha_sale_del_encabezado_de_la_pagina_2():
     assert _datos()["fecha"] == date(2099, 2, 1)
 
 
-# --- las guardas de la carga --------------------------------------------------
+# --- Las guardas de la carga --------------------------------------------------
 
 class Cursor:
     def __init__(self, fila=None):
@@ -174,7 +162,7 @@ def test_una_carga_vacia_no_se_aplica_ni_aceptando_menos():
     assert conn.ejecutado == []
 
 
-# --- el reporte ---------------------------------------------------------------
+# --- El reporte ---------------------------------------------------------------
 
 def test_el_reporte_no_copia_las_notas_del_pdf():
     """Una nota "Asumió" puede traer el nombre de una persona (sección 14.6)."""
@@ -202,7 +190,7 @@ def test_el_reporte_no_puede_quedar_en_el_repo_fuera_de_local():
     assert cargar_sedes._destino_permitido(cargar_sedes.RAIZ / "local" / "sedes")
 
 
-# --- la búsqueda --------------------------------------------------------------
+# --- La búsqueda --------------------------------------------------------------
 
 class ConexionSedes:
     def __init__(self, filas):
@@ -236,7 +224,7 @@ def test_un_nombre_sin_lugar_no_se_busca_por_estructura():
     assert conn.consultas == ["clave"]
 
 
-# --- la migración -------------------------------------------------------------
+# --- La migración -------------------------------------------------------------
 
 def test_la_migracion_lee_el_ddl_del_esquema():
     from db.migraciones import _cargar_migracion

@@ -1,13 +1,4 @@
-"""B366: una coincidencia es una persona, no dos palabras cercanas.
-
-TODO ES INVENTADO ENTERO Y POR ESTRUCTURA (R5, R8): ninguna persona, ninguna IUE
-y ninguna carátula salen de un edicto real. Los apellidos son TORRES, MONTES,
-PAREDES y LUGONES, y los nombres Alfa, Beta, Gama, Delta, Epsilon y Zeta.
-
-Los cuatro casos de la fila (A6-b) más los bordes de cada separador y de cada
-barrera, porque una mutación sobre un separador solo se pone roja si hay un test
-cuya respuesta depende de ESE separador y de ningún otro.
-"""
+"""Una coincidencia es una persona, no dos palabras cercanas; casos y bordes de cada separador, con nombres inventados (R5, R8)."""
 from tests.taller_marca import solo_en_el_taller
 import pytest
 
@@ -49,7 +40,7 @@ def test_a_la_persona_que_si_esta_en_su_grupo_es_fuerte():
 def test_cada_barrera_del_cuerpo_corta_el_grupo(corte):
     """Con una frase de cuatro palabras que la barrera parte en dos. Sin la
     barrera sería UNA parte de cuatro palabras y saldría fuerte."""
-    # TERMINA EN UN NÚMERO a propósito: es lo que corta la frase del cierre
+    # TERMINA EN UN NÚMERO: es lo que corta la frase del cierre
     # «Edicto Nro.», que si no se le pegaría y la dejaría de más de cinco palabras
     # con o sin la barrera que se está probando.
     texto = f"Gama TORRES {corte} Delta MONTES 5."
@@ -92,7 +83,7 @@ def test_d_una_sola_persona_con_nombre_y_segundo_apellido_es_fuerte():
     assert _hallazgo(texto, "Paredes", "Zeta") == (True, False)
 
 
-# --- el corte de las seis palabras --------------------------------------------
+# --- El corte de las seis palabras --------------------------------------------
 
 def test_una_parte_de_seis_o_mas_palabras_no_alcanza_por_contencion_sola():
     """Puede contener dos personas. Con cinco, sí; con seis, no."""
@@ -102,7 +93,7 @@ def test_una_parte_de_seis_o_mas_palabras_no_alcanza_por_contencion_sola():
     assert _hallazgo(seis, "Paredes", "Zeta") == (False, True)
 
 
-# --- el resultado trae la marca y las fuertes van primero ---------------------
+# --- El resultado trae la marca y las fuertes van primero ---------------------
 
 def test_con_debiles_trae_las_dos_clases_y_las_fuertes_primero():
     """Un mismo nombre con una aparición débil ANTES de una fuerte: la fuerte
@@ -137,19 +128,17 @@ def test_la_tanda_no_ve_una_coincidencia_debil():
 
 
 def test_una_busqueda_hacia_atras_conserva_las_debiles_hasta_que_haya_donde_plegarlas():
-    """B417 es el que las pliega. Mientras tanto la búsqueda al pedirla NO las
-    saca: sacarlas diría «no apareció» de algo que sí aparece. Y el aviso que
-    llega solo, que es el otro plan de la misma lectura, no las recibe."""
+    """Es el que las pliega. Mientras tanto la búsqueda al pedirla NO las saca: sacarlas diría «no apareció» de algo
+    que sí aparece. Y el aviso que llega solo, que es el otro plan de la misma lectura, no las recibe."""
     debil = _entrada(PADRONES)
     pedidos = [(0, "Torres", "Delta"), (1, "Torres", "Zeta")]
     assert list(tanda_edictos._buscar_en([debil], pedidos, rastreos=frozenset({0}))) == [0]
     assert tanda_edictos._buscar_en([debil], pedidos, rastreos=frozenset({0, 1})).keys() == {0, 1}
 
 
-# --- B418 (1): UNA CARÁTULA CON SALTOS DE LÍNEA SE PARTE IGUAL ----------------
-# El PJ rompe la carátula en renglones donde quiere, y el separador queda pegado
-# a un salto: «ALFA TORRES y⏎BETA MONTES». Sin normalizar, « y » no coincide, la
-# parte es una sola de cinco palabras y el caso (b) de la fila salía FUERTE.
+# --- UNA CARÁTULA CON SALTOS DE LÍNEA SE PARTE IGUAL ---------------- El PJ rompe la carátula en renglones donde
+# quiere, y el separador queda pegado a un salto: «ALFA TORRES y⏎BETA MONTES». Sin normalizar, « y » no coincide,
+# la parte es una sola de cinco palabras y el caso (b) de la fila salía FUERTE.
 
 @pytest.mark.parametrize("separador", ["y", "Y", "-", "c/", "C/"])
 @pytest.mark.parametrize("como", [" {s}\n", "\n{s} ", "\n{s}\n", "\r\n{s}\r\n", "  {s}\t"],
@@ -186,10 +175,9 @@ def test_un_nombre_partido_en_dos_renglones_sigue_siendo_una_persona():
     assert _hallazgo(texto, "Torres", "Alfa") == (True, False)
 
 
-# --- B418 (2): LO QUE VA ANTES DE LA CARÁTULA TAMBIÉN ES CANDIDATO ------------
-# El juzgado nombra a veces a la persona ANTES de decir los autos («Cítese a ALFA
-# TORRES en los autos caratulados…»): esa es la persona del edicto, y solo se
-# miraba lo que venía después de la IUE.
+# --- LO QUE VA ANTES DE LA CARÁTULA TAMBIÉN ES CANDIDATO ------------ El juzgado nombra a veces a la persona
+# ANTES de decir los autos («Cítese a ALFA TORRES en los autos caratulados…»): esa es la persona del edicto, y
+# solo se miraba lo que venía después de la IUE.
 
 def test_una_persona_nombrada_antes_de_la_caratula_es_fuerte():
     texto = (f"Cítese a ALFA TORRES. En autos caratulados: OTRA PERSONA MONTES"
@@ -213,9 +201,8 @@ def test_el_texto_anterior_no_junta_el_nombre_de_uno_con_el_apellido_de_otro():
     assert _hallazgo(texto, "Torres", "Beta") == (False, True)
 
 
-# --- B420: LA REGLA DEL CUERPO, MISMO GRUPO ENTRE BARRERAS Y A MENOS DE N -----
-# Un grupo del cuerpo casi nunca tiene cinco palabras o menos, y con el corte de
-# seis el 91 % de las personas nombradas ahí quedaba sin aviso.
+# --- LA REGLA DEL CUERPO, MISMO GRUPO ENTRE BARRERAS Y A MENOS DE N ----- Un grupo del cuerpo casi nunca tiene
+# cinco palabras o menos, y con el corte de seis el 91 % de las personas nombradas ahí quedaba sin aviso.
 
 FRASE_LARGA = ("Cítese: el juzgado cita y emplaza por el término de treinta días"
                " a TORRES, ALFA, quien deberá comparecer.")
@@ -229,11 +216,9 @@ def test_b420_una_frase_larga_del_juzgado_con_la_persona_es_fuerte():
 
 
 def test_b420_una_lista_de_hermanos_en_un_grupo_sale_fuerte_y_es_comportamiento_conocido():
-    """COMPORTAMIENTO CONOCIDO Y ACEPTADO (decisión del 19/10/2026): en «Alfa
-    TORRES y Beta MONTES» el nombre de uno y el apellido del otro no son una
-    persona, y sale fuerte igual, porque están en un solo grupo y a menos de N
-    palabras. Se eligió el aviso de más: en un edicto el silencio pesa más. Si
-    este test se pone rojo, alguien cambió esa decisión."""
+    """COMPORTAMIENTO CONOCIDO Y ACEPTADO (decisión): en «Alfa TORRES y Beta MONTES» el nombre de uno y el apellido del
+    otro no son una persona, y sale fuerte igual, porque están en un solo grupo y a menos de N palabras. Se eligió
+    el aviso de más: en un edicto el silencio pesa más. Si este test se pone rojo, alguien cambió esa decisión."""
     texto = "Cítese a Alfa TORRES y Beta MONTES, herederos."
     assert _hallazgo(texto, "Montes", "Alfa") == (True, False)
     assert _hallazgo(texto, "Torres", "Alfa") == (True, False)
@@ -275,7 +260,7 @@ def test_b420_la_distancia_se_mide_dentro_del_grupo_y_no_cruzando_una_barrera():
     assert _hallazgo(texto, "Torres", "Alfa") == (False, True)
 
 
-# --- B426: el instrumento mide el cuerpo, como lo juzga la producción ---------
+# --- El instrumento mide el cuerpo, como lo juzga la producción ---------
 
 def _medidor():
     import pathlib

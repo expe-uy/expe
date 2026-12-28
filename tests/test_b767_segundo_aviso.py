@@ -1,12 +1,5 @@
-"""B767 (el responsable, bandeja 25/11/2026 13:17): no se deja de seguir al primer aviso de inactividad.
-
-«si dejamos de seguir, luego de un 2do intento de inactividad que le mandemos». Si la persona no contesta el primero,
-`DIAS_HASTA_BAJA` después sale un segundo que dice que es el segundo; la baja llega `DIAS_HASTA_BAJA` después del
-segundo, y los dos avisos dicen esa fecha en el primer párrafo. El criterio son las tres situaciones (contesta el
-primero, contesta el segundo, no contesta ninguno) y el control fuerte: nunca se deja de seguir sin dos avisos mandados.
-
-Contra Postgres real, con el job y el sender de verdad: la vuelta (`inactividad.repositorio.CICLO`) es SQL y la cuentan
-los dos, que es justo lo que un doble no puede sostener. Datos inventados (R5). Las fechas van letra por letra (14.3).
+"""No se deja de seguir sin dos avisos de inactividad: se prueban las tres situaciones y el control. Contra Postgres, porque la
+vuelta es SQL (R5).
 """
 from datetime import date, datetime, time, timedelta
 
@@ -15,10 +8,10 @@ from inactividad import job
 from sender import envio as sender_envio
 from sender import repositorio as sender_repo
 from sender import transporte
-from tests.test_integracion import _alta, base  # noqa: F401  (la fixture)
+from tests.test_integracion import _alta, base  # noqa: F401 (la fixture)
 
-D0 = date(2026, 12, 1)          # el primer aviso
-QUIETO_DESDE = date(2026, 3, 2)  # nueve meses antes
+D0 = date(2026, 12, 1)          # El primer aviso
+QUIETO_DESDE = date(2026, 3, 2)  # Nueve meses antes
 
 
 def _quieto(conn):

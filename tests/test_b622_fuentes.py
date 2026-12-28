@@ -1,11 +1,11 @@
-"""B622 (01/11/2026, el responsable, texto literal): la frase de las dos fuentes en la página del edicto. El texto se escribe ACÁ, literal (14.3).
+"""La frase de las dos fuentes en la página del edicto. El texto se escribe ACÁ, literal (14.3).
 
-B639 (el responsable, 02/11/2026): la frase pasa a ser más corta: «También podés verlo en el Poder Judicial: en Edictos, buscando el número {iue}, o en Expedientes.»"""
+La frase pasa a ser más corta: «También podés verlo en el Poder Judicial: en Edictos, buscando el número {iue}, o en Expedientes.»"""
 import re
 
 import textos
 from tests import test_web
-from tests.test_web import IUE_EDICTO, _con_iues, montar  # noqa: F401  (fixture)
+from tests.test_web import IUE_EDICTO, _con_iues, montar  # noqa: F401 (fixture)
 
 
 def _frase(html):

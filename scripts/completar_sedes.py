@@ -1,33 +1,8 @@
-"""Lo que la guía de oficinas le agrega a `sedes` sin pisar nada.
-
-Dos cosas, y las dos son agregar: **completa los campos vacíos** y **marca las
-sedes que la guía da por suprimidas**.
-
-**No reemplaza nada.** Solo escribe donde la tabla no tiene nada, y el `update`
-lleva `is null` además del chequeo previo: si entre el reporte y la carga
-alguien llenó ese campo, no se pisa. Lo que difiere se mira y no se
-toca.
-
-**La marca de suprimida no vacía la fila**:
-las 19 sedes así comparten domicilio con una sede que la guía no marca, o sea
-que el dato lleva al edificio donde efectivamente hay que ir. Se marca con
-quién lo dice y cuándo lo leímos, y la ficha lo muestra.
-
-Las dos fuentes son del Poder Judicial —el PDF de autoridades y la guía— y a
-ninguna la curó nadie a mano, así que no hay motivo para preferir una. Por eso
-esto completa y no corrige.
-
-    python3 -m scripts.completar_sedes # dice qué haría
-    python3 -m scripts.completar_sedes --aplicar # respalda y escribe
-
-**Se vuelve a correr después de cada carga del PDF, y eso no es opcional:**
-`cargar_sedes.py --aplicar` hace `delete from sedes` y reinserta, así que se
-lleva puesto lo completado **sin que nada falle**. Correrlo de nuevo es barato
-—es idempotente, lo ya lleno no se toca— y no correrlo devuelve los huecos en
-silencio, que es la 14.1.
-
-El respaldo va antes de escribir y a `local/sedes/`, fuera del repo, porque es
-una copia de la tabla de producción (R6).
+"""Lo que la guía de oficinas le agrega a `sedes`: completa campos vacíos y marca las sedes suprimidas, sin reemplazar nada (el
+`update` lleva `is null`). Una sede suprimida no se vacía, porque el domicilio sigue sirviendo.
+  python3 -m scripts.completar_sedes             # dice qué haría
+  python3 -m scripts.completar_sedes --aplicar   # respalda en local/sedes/ y escribe (R6)
+Hay que correrlo después de cada `cargar_sedes --aplicar`, que borra lo completado sin que nada falle.
 """
 import argparse
 import datetime
@@ -43,14 +18,8 @@ import psycopg.rows
 
 from scripts import cruce_guia as C
 
-# La excepción a «no reemplaza nada». Son cuatro
-# diferencias de TELÉFONO: ahí el que
-# publica la ficha en línea de la guía REEMPLAZA al del listado de autoridades.
-# La regla general (la guía solo completa lo vacío) sigue valiendo para todo
-# lo demás. Cada número se leyó en la ficha en línea, y esa fecha
-# es hasta cuándo alguien lo verificó. Va acá y no como un `update` suelto
-# porque `cargar_sedes --aplicar` borra y reinserta la tabla: un reemplazo
-# hecho a mano se perdería sin que nada falle.
+# La excepción a «no reemplaza nada»: cuatro teléfonos donde la ficha en línea de la guía reemplaza al del listado. Va acá y no
+# como `update` suelto, porque cargar el PDF de nuevo lo perdería.
 TELEFONO_EN_LINEA_VERIFICADO = "2026-10-18"
 TELEFONO_EN_LINEA = {
     "JDO PAZ 11 SECC SORIANO": "4530 2164",

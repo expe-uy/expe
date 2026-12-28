@@ -1,63 +1,18 @@
-"""
-Calendario de días hábiles judiciales. Cargado a mano, con fuente y con
-fecha de caducidad.
-
-Para qué. Decirle a la persona hace cuántos días hábiles que su expediente
-está donde está. "Hace 3 días" cuenta sábado y domingo, y en enero, con feria
-judicial, un mes corrido puede ser casi cero días hábiles: decir "hace 30 días
-que no pasa nada" sería alarmante y falso.
-
-Lo que no hace, y no va a hacer. **No calcula plazos procesales ni
-vencimientos.** El web service no dice si hay un plazo ni de quién es, así que
-cualquier cuenta hacia adelante sería inventar. Medir hacia atrás es
-aritmética sobre una fecha que ya ocurrió; medir hacia adelante sería
-asesoramiento. Si alguien viene a agregar `dias_habiles_hasta`, esto es lo
-que se lo prohíbe.
-
-Qué se calcula y qué no. Casi todo se calcula: los feriados nacionales
-(fechas fijas más la aritmética de Pascua) y **las dos ferias judiciales
-ordinarias, que las fija el artículo 86 de la Ley 15.750**. Lo único que se
-carga a mano son las ferias EXTRAORDINARIAS, que por definición no están en
-ninguna norma previa, y los días inhábiles sueltos de alcance nacional, que
-declara la Suprema Corte por resolución.
-
-`catalogodatos.gub.uy` no tiene dataset de feriados nacionales (ni con
-`feriados`, `feriado`, `asueto` ni `días inhábiles`). No hace falta: son
-computables.
-
-Las dos condiciones para mostrar el número. Un calendario cargado a mano falla
-de dos maneras distintas y hay que cubrir las dos:
-
-1. **Puede quedar viejo.** Por eso `VIGENTE_HASTA`: pasada esa fecha el dato
-   no se muestra y el resumen diario avisa. La caducidad es explícita y
-   ruidosa, no silenciosa.
-2. **Puede estar completo y estar mal.** Existen ferias EXTRAORDINARIAS: en
-   2020 la Corte declaró feria sanitaria de un día para el otro. Ningún
-   calendario cargado en enero la tiene. Por eso la segunda condición es que
-   no haya una anomalía abierta (`anomalia.py`), que se detecta midiendo.
-
-`hay_calendario` es la primera; la segunda la aporta quien llama.
-
-La lista de acá abajo vale mientras no haya algo mejor: el calendario MEDIDO.
-Si ningún expediente seguido se mueve en todo un día, ese día probablemente no
-fue hábil. Con pocos expedientes la señal alcanza solo para alertar; con
-volumen alcanzaría para reemplazar la lista y detectar la feria extraordinaria
-el día que ocurre. **La alerta y el dato salen de la misma medición**, y
-`anomalia.py` es la alerta.
+"""Calendario de días hábiles judiciales, para decir hace cuántos días hábiles que un expediente está donde está.
+No calcula plazos ni vencimientos, y no debe hacerlo: el WS no dice si hay un plazo, así que contar hacia adelante sería
+asesoramiento (no agregar `dias_habiles_hasta`).
+Se calculan los feriados nacionales y las dos ferias ordinarias (art. 86 de la Ley 15.750). A mano van las ferias
+extraordinarias y los días inhábiles sueltos.
+El número se muestra solo si el calendario está vigente (`VIGENTE_HASTA`, `hay_calendario`) y no hay una anomalía abierta
+(`anomalia.py`), que detecta lo que ningún calendario cargado de antemano tiene.
 """
 
 from datetime import date, timedelta
 
 import fechas
 
-# Hasta cuándo es válido este archivo: **"hasta cuándo me consta que el
-# artículo 86 de la Ley 15.750 sigue con la misma redacción"**. Las fechas de
-# las ferias las fija esa ley, y las circulares solo designan qué magistrados
-# actúan durante el receso. Es una afirmación mucho más barata de sostener: se
-# verifica en IMPO en un minuto, y se puede extender un año entero sin
-# mentir, porque una ley no cambia sin que quede registrado ahí.
-# Lo que NO cubre, y por eso sigue existiendo: una feria EXTRAORDINARIA, que
-# no está en ninguna norma previa. Para eso está `anomalia.py`.
+# Hasta cuándo me consta que el artículo 86 de la Ley 15.750 sigue con la misma redacción (se verifica en IMPO). No cubre ferias
+# extraordinarias: para eso está `anomalia.py`.
 VIGENTE_HASTA = date(2027, 12, 31)
 
 # Cuánto antes de caducar empieza a avisar, y el aviso sale todos los días
@@ -65,22 +20,10 @@ VIGENTE_HASTA = date(2027, 12, 31)
 # puede perder no es una alerta, es una casualidad.
 DIAS_DE_AVISO = 15
 
-# --- Feriados nacionales ---------------------------------------------------
-# La cita, verificada, y lo que no dice.
-# La Ley 16.805 regula CUÁNDO se observan los feriados, no cuáles son
-# laborables. Su artículo 2 lista los que se observan siempre en su fecha, sin
-# moverse al lunes más cercano, y **los cinco de acá abajo están en esa
-# lista**: eso es lo que hace que calcularlos por fecha fija sea correcto. Si
-# alguno se moviera al lunes, esta tabla estaría mal todos los años.
-# Lo que la ley NO hace es separar laborables de no laborables: esa distinción
-# viene de otro lado y no está verificada. Por eso la exclusión de los
-# laborables, más abajo, es una decisión nuestra a confirmar con un abogado, y
-# no sale de esta cita.
-# Los llamados "feriados laborables" (6/1, 19/4, 18/5, 19/6, 12/10, 2/11) NO
-# están: son días en que se trabaja, y si las oficinas judiciales abren o no
-# está sin confirmar. Incluirlos de más haría que
-# la cuenta diga MENOS días de los que pasaron, que es el error que le resta
-# urgencia a un expediente quieto.
+# --- Feriados nacionales ---
+# Ley 16.805, art. 2: los cinco de abajo se observan siempre en su fecha, por eso se calculan fijos. La ley no distingue
+# laborables de no laborables: excluir los laborables (6/1, 19/4, 18/5, 19/6, 12/10, 2/11) es decisión nuestra, a confirmar con
+# un abogado. Incluirlos de más haría contar menos días de los que pasaron.
 FIJOS = (
     (1, 1),    # Año Nuevo
     (1, 5),    # Día de los Trabajadores
@@ -124,22 +67,9 @@ def feriados(anio):
             {p + timedelta(days=n) for n in MOVILES})
 
 
-# --- Ferias judiciales ordinarias ------------------------------------------
-# Las fija la ley, no una circular. Artículo 86 de la Ley 15.750, en la
-# redacción dada por el artículo 4º de la Ley 19.830 del 18/09/2019:
-# "los períodos de receso de los Tribunales, que serán dos: uno del
-# veinticinco de diciembre de cada año al treinta y uno de enero
-# subsiguiente, y del primero al quince de julio"
-# Y el inciso siguiente aclara qué hace la Corte cada año:
-# "La Suprema Corte de Justicia designará los magistrados y funcionarios
-# que actuarán durante los periodos de receso."
-# o sea que la resolución anual reparte la guardia, no fija las fechas. La
-# Resolución 78/2026, comunicada por la Circular 60/2026, designa ministros en
-# dos tramos —01 al 07 y 08 al 15 de julio— DENTRO del período que la ley ya
-# fijaba.
-# Por eso estas dos se calculan y no se cargan: cargarlas a mano sería copiar
-# todos los años un dato que la norma ya da, con la posibilidad de copiarlo
-# mal. La mayor va del **25 de diciembre** al 31 de enero, no del 1 de enero.
+# --- Ferias judiciales ordinarias ---
+# Las fija el art. 86 de la Ley 15.750 (redacción de la Ley 19.830): del 25 de diciembre al 31 de enero y del 1 al 15 de julio.
+# La Corte solo designa la guardia, así que se calculan y no se cargan.
 
 FERIA_MAYOR_DESDE = (25, 12)  # Hasta el 31/01 del año siguiente
 # `ferias_ordinarias` las lee de acá, y el texto de mantenimiento manda a corregirlas acá.
@@ -170,21 +100,10 @@ def ferias_ordinarias(anio):
 FERIAS = ()
 
 
-# --- Días inhábiles SUELTOS, de alcance NACIONAL ---------------------------
-# La Suprema Corte declara inhábiles días puntuales por resolución y los
-# comunica por circular, fuera de las ferias: el 24/12/2025 cae un día antes de
-# que empiece la mayor. Sin esta lista la cuenta de días hábiles los sumaría, y
-# `anomalia.py` no los vería, porque sin padrón suficiente está callado.
-# Solo los de todas las sedes del país, con su circular. Los de una sede, una
-# ciudad o un edificio van en
-# `DIAS_INHABILES_SEDE`, abajo; mientras esa tabla no los tenga, para esas
-# sedes la cuenta da de más.
-# La inhabilidad de los plazos procesales cuenta como día no hábil, a propósito:
-# el número le dice a la persona cuánto tiempo judicial
-# pasó, y con los plazos suspendidos no pasó.
-# Fuente: la circular que nombra cada fila, en poderjudicial.gub.uy/circulares,
-# con el dato en el texto de la página. La 036/2021 trae el suyo solo en el PDF
-# y no está en la tabla.
+# --- Días inhábiles sueltos, de alcance nacional ---
+# Los declara la Suprema Corte por circular, fuera de las ferias. Solo los de todo el país, cada uno con su circular
+# (poderjudicial.gub.uy/circulares); los de una sede van en `DIAS_INHABILES_SEDE`. Cuentan como no hábiles porque los plazos
+# están suspendidos.
 DIAS_INHABILES = (
     (date(2025, 2, 10), "Circular 7/2025: resolución SCJ nº 6 del 11/02/2025, todas las sedes del país"),
     (date(2025, 2, 11), "Circular 7/2025: resolución SCJ nº 6 del 11/02/2025, todas las sedes del país"),
@@ -192,18 +111,8 @@ DIAS_INHABILES = (
 )
 _INHABILES = frozenset(dia for dia, _ in DIAS_INHABILES)
 
-# Los días inhábiles de una sola sede. Son la
-# mayoría de las circulares —por un juzgado, una ciudad o un edificio— y el
-# calendario nacional no los ve, así que van en una tabla
-# aparte y la cuenta los recibe junto con la sede del expediente.
-# CADA FILA: (día, la sede tal como la escribe el web service, la fuente). Se
-# compara normalizada (`worker.reglas.normalizar`), así que las mayúsculas, las
-# tildes y los espacios no importan; el nombre sí.
-# Arranca vacía, a propósito. Cargar una fila es leer una circular —las avisa
-# la alerta semanal del resumen— y decidir a qué sede, con su nombre del
-# web service, se refiere. Un edificio o una ciudad son varias sedes, y un
-# mapeo adivinado da una cuenta mal en silencio, que es peor que una cuenta de
-# más con el calendario nacional. Sin fuente no entra, como las de arriba.
+# Días inhábiles de una sola sede: (día, sede como la escribe el WS, fuente). Se compara normalizada. Cargar una fila es leer
+# una circular y decidir a qué sedes se refiere; un mapeo adivinado cuenta mal en silencio. Sin fuente no entra.
 DIAS_INHABILES_SEDE = ()
 
 
@@ -225,7 +134,7 @@ def hay_calendario(hasta=None):
     """¿El calendario cubre hasta esta fecha?
 
     Es la PRIMERA de las dos condiciones para mostrar el número. La segunda
-    —que no haya una anomalía abierta— la aporta quien llama, porque un
+    (que no haya una anomalía abierta) la aporta quien llama, porque un
     calendario completo también puede estar mal (feria extraordinaria).
     """
     return (hasta or fechas.hoy()) <= VIGENTE_HASTA
@@ -244,16 +153,8 @@ def por_caducar(hoy=None):
 
 
 def es_habil(dia, del_anio=None, sede=None):
-    """Un día hábil judicial, hasta donde este archivo sabe.
-
-    Es la única definición, y `dias_habiles` la usa en vez de repetirla.
-
-    No consultar sin haber preguntado antes por `hay_calendario`: fuera de
-    la vigencia esto sigue contestando, y contestaría con datos viejos.
-
-    `del_anio` son los feriados ya calculados, para quien cuenta muchos días
-    seguidos. Sin él se calculan acá. `sede`, la del expediente tal como la
-    escribe el web service, suma sus días inhábiles propios.
+    """Un día hábil judicial, hasta donde este archivo sabe. Antes hay que preguntar por `hay_calendario`: fuera de la vigencia
+    contesta con datos viejos. `del_anio` son los feriados ya calculados; `sede` suma sus días inhábiles.
     """
     if del_anio is None:
         del_anio = feriados(dia.year)

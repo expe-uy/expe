@@ -1,4 +1,4 @@
-"""B1137: las páginas públicas no desbordan a 320 px con el texto al 200 % (WCAG 1.4.10).
+"""Las páginas públicas no desbordan a 320 px con el texto al 200 % (WCAG 1.4.10).
 
 HERRAMIENTA DE TALLER (Playwright y Chromium, solo en la Mac): sin ellos se SALTA con su motivo."""
 import pytest

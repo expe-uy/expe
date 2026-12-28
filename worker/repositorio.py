@@ -1,11 +1,4 @@
-"""
-Todo el SQL del worker. Nada de reglas de negocio acá.
-
-R1: ninguna consulta de este módulo escribe la carátula. El WS la devuelve en
-cada respuesta y el worker la descarta sin tocarla.
-R2: no hay tabla de decretos. Se guarda `movimientos.decreto`, que es el
-número, nunca el texto.
-"""
+"""Todo el SQL del worker, sin reglas de negocio. No escribe la carátula (R1) ni hay tabla de decretos: solo el número (R2)."""
 
 import logging
 from datetime import timedelta
@@ -17,7 +10,7 @@ import politicas
 log = logging.getLogger("worker.repositorio")
 
 # Tope del backoff exponencial: la espera más larga es 2^FALLOS_TOPE veces
-# `HORAS_ENTRE_CHEQUEOS`. Un tope corto es a propósito: un expediente que falló
+# `HORAS_ENTRE_CHEQUEOS`. Un tope corto es intencional: un expediente que falló
 # durante una caída del PJ vuelve a chequearse poco después de que el servicio
 # se recupere, en vez de quedarse a oscuras una semana. Y para el PJ es
 # irrelevante: con la espera más larga, ese expediente es menos de una consulta
@@ -89,20 +82,8 @@ def expediente_caido(conn):
 
 
 def guardar_movimientos(conn, expediente_id, filas, historico=False):
-    """Paso 3. `filas` es lo que devuelve `reglas.filas_de`:
-    [(fecha, tipo, decreto, sede, hash, posicion, ocurrencia)].
-
-    Devuelve solo los movimientos que no estaban. El unique
-    (expediente_id, hash) es lo que hace idempotente la corrida: si el worker
-    corre dos veces el mismo día, la segunda no encola nada.
-
-    **La posición se refresca en cada consulta, no solo al insertar**.
-    Ese es el punto: mientras todas las filas de un día entren en la misma
-    consulta, el orden de inserción alcanza; el día que un día reciba
-    movimientos en dos consultas, la fila nueva entra con un id más alto y se
-    ordena mal. El web service manda la respuesta entera cada vez, así que la
-    posición se vuelve a fijar siempre, y **el `update` no puede marcar nada
-    como nuevo**: toca una columna que no está en el hash y no encola nada.
+    """Paso 3: `filas` viene de `reglas.filas_de`; devuelve los nuevos. El unique (expediente_id, hash) hace la corrida
+    idempotente. La posición se refresca en cada consulta, sin marcar nada como nuevo.
     """
     # La guarda que impide avisar repeticiones viejas: una repetición de un día
     # que no es el más nuevo que ya teníamos no es una novedad, es una fila que no
@@ -131,14 +112,8 @@ def guardar_movimientos(conn, expediente_id, filas, historico=False):
             (expediente_id, *fila, historico or vieja),
         )
         encontrado = cur.fetchone()
-        # `do update` devuelve fila también cuando SOLO corrigió la posición:
-        # `xmax = 0` es lo único que distingue el insert del update, y sin eso
-        # un reordenamiento se avisaría como si fuera un movimiento nuevo.
-        # Y la repetición vieja no se devuelve: se guarda, para que el
-        # recorrido del día quede completo, pero no es una novedad y no puede
-        # disparar un envío. Lo que sí entra en `nuevos` con `historico=True`
-        # es la primera corrida entera, que es lo que alimenta la cola del
-        # diccionario de tipos.
+        # `xmax = 0` distingue el insert de un update de posición, que no es un movimiento nuevo. La repetición vieja se guarda
+        # pero no dispara envíos.
         if encontrado is not None and encontrado[3] and not vieja:
             nuevos.append({"id": encontrado[0], "fecha": encontrado[1],
                            "tipo": encontrado[2], "decreto": encontrado[4]})
@@ -212,14 +187,8 @@ def registrar_fallo(conn, expediente_id):
 
 
 def registrar_tipo_desconocido(conn, tipo):
-    """Cola de trabajo para completar el diccionario.
-
-    Devuelve (veces, expedientes_distintos) para que el worker decida si
-    dispara la alerta. `expedientes_distintos` se recalcula contando sobre
-    `movimientos`, que ya tiene el vínculo: así esta tabla queda agregada por
-    tipo, sin filas por aparición ni referencia a expedientes concretos.
-
-    Llamar DESPUÉS de insertar los movimientos nuevos, o la cuenta va atrasada.
+    """Cola para completar el diccionario. Devuelve (veces, expedientes distintos); la tabla queda agregada por tipo. Llamar
+    después de insertar los movimientos.
     """
     cur = conn.execute(
         """
@@ -260,16 +229,11 @@ def destinos_a_avisar(conn, expediente_id):
         return cur.fetchall()
 
 
-# Motivos de envío y quién produce cada uno. Ninguno queda sin productor: un
-# motivo declarado que nadie inserta es una funcionalidad que no existe y que
-# los tests parametrizados por motivo hacen parecer que sí.
-# - `movimiento`: este worker, cuando hay movimientos nuevos que pasan el nivel.
-# - `desaparicion`: este worker, cuando el expediente deja de estar en el sistema.
-# - `reserva`: este worker, cuando el expediente pasa a tener reserva.
+# Motivos de envío y quién produce cada uno:
+# - `movimiento`, `desaparicion`, `reserva`: este worker.
 # - `inactividad`: `inactividad/job.py`.
-# - `renovacion`: la página, cuando alguien pide un enlace nuevo.
-# - `bienvenida`: el alta web, al confirmar; es lo que deja el enlace de baja
-#   en la casilla desde el primer minuto.
+# - `renovacion`: la página.
+# - `bienvenida`: ya nadie la encola; quedan los envíos viejos.
 MOTIVO_MOVIMIENTO = "movimiento"
 MOTIVO_DESAPARICION = "desaparicion"
 MOTIVO_RESERVA = "reserva"
@@ -284,17 +248,8 @@ _EXENTOS = politicas.MOTIVOS_EXENTOS_SQL
 
 def encolar_envio(conn, suscripcion_id, destino_id, fecha_lote,
                   motivo=MOTIVO_MOVIMIENTO):
-    """Paso 4. Devuelve True si encoló, False si ya había uno ese día.
-
-    La agrupación diaria no se decide acá: la impone el unique
-    (suscripcion_id, destino_id, fecha_lote). Un día con 7 movimientos
-    produce 1 fila, no 7.
-
-    Si el choque es con un aviso de
-    movimiento que ya salió (`enviado`) o está saliendo (`enviando`), ese aviso ya leyó su lote y el movimiento de ahora
-    no entra. Se encola en el lote del día siguiente, que el sender manda desde las
-    `politicas.HORA_AVISO_CORRIDO` y que trae lo del día anterior visto después de aquel aviso. Con el aviso del día
-    `pendiente` o `reintentar` no hace falta: todavía no leyó su lote, y lo va a traer.
+    """Paso 4: True si encoló. El unique (suscripcion_id, destino_id, fecha_lote) impone un aviso por día. Si el del día ya salió o
+    está saliendo (o es de otro motivo), se encola en el lote siguiente, que se manda desde `HORA_AVISO_CORRIDO`.
     """
     if _insertar_envio(conn, suscripcion_id, destino_id, fecha_lote, motivo):
         return True
@@ -303,18 +258,18 @@ def encolar_envio(conn, suscripcion_id, destino_id, fecha_lote,
     fila = conn.execute(
         "select estado, id, motivo from envios where suscripcion_id = %s and destino_id = %s and fecha_lote = %s"
         " and motivo not in " + _EXENTOS, (suscripcion_id, destino_id, fecha_lote)).fetchone()
-    if fila is not None and fila[0] == "descartado" and fila[2] == MOTIVO_MOVIMIENTO:
+    if fila is not None and fila[0] in ("descartado", "fallido") and fila[2] == MOTIVO_MOVIMIENTO:
         # Un aviso de movimiento `descartado` no llevó nada
-        # (`SIN_VISIBLES`; un corrido que salió vacío, por ejemplo), así que no gastó el mensaje del día. Si se queda
+        # (`SIN_VISIBLES`; un corrido que salió vacío, por ejemplo), y uno `fallido` no llegó: ninguno gastó el mensaje del día. Si se queda
         # así, tapa todo movimiento de su día. Vuelve a `pendiente` y el sender lo arma otra vez, ahora con lo nuevo.
         # Un corrido revivido sigue siendo corrido: espera su hora como antes.
         volvio = conn.execute(
-            "update envios set estado = 'pendiente', error = null, proximo_intento_at = null"
-            " where id = %s and estado = 'descartado'", (fila[1],)).rowcount > 0
-        log.info("suscripción %s, destino %s: el aviso del %s estaba descartado; vuelve a pendiente (%s)",
-                 suscripcion_id, destino_id, fecha_lote, "sí" if volvio else "ya lo había tomado otro")
+            "update envios set estado = 'pendiente', error = null, proximo_intento_at = null, intentos = 0"
+            " where id = %s and estado in ('descartado', 'fallido')", (fila[1],)).rowcount > 0
+        log.info("suscripción %s, destino %s: el aviso del %s estaba %s; vuelve a pendiente (%s)",
+                 suscripcion_id, destino_id, fecha_lote, fila[0], "sí" if volvio else "ya lo había tomado otro")
         return volvio
-    if fila is None or fila[0] not in ("enviado", "enviando"):
+    if fila is None or (fila[2] == MOTIVO_MOVIMIENTO and fila[0] not in ("enviado", "enviando")):
         return False
     siguiente = fecha_lote + timedelta(days=1)
     encolo = _insertar_envio(conn, suscripcion_id, destino_id, siguiente, motivo)

@@ -4,5 +4,7 @@
 {% block contenido %}
   <h1>{{ textos.EDICTO_LLANO_TITULO }}</h1>
   {% set caja_id = "en-llano-edicto" %}{% include "_en_llano_edicto.html" %}
-  <p><a class="boton secundario boton-accion" href="/e/{{ token }}?completo=1">{{ textos.EDICTO_LLANO_VOLVER }}</a></p>
+  {% import "_barra_abajo.html" as abajo with context %}
+  {{ abajo.barra(atras="/e/" ~ token ~ "?completo=1", atras_texto=textos.EDICTO_LLANO_VOLVER,
+                 inicio=volver_cuenta.removesuffix("/edictos") if volver_cuenta else none) }}
 {% endblock %}

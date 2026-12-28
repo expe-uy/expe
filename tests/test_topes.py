@@ -1,11 +1,4 @@
-"""
-Topes por hora contra la automatización (sección 8).
-
-Los números son para enterarse, no para proteger. Lo que estos tests sostienen
-es la forma: que cuenten por hora, que el tope de una cuenta no gaste el de
-todas, que se cuente lo que queda afuera, y que nada de lo que se guarda diga
-qué se buscó.
-"""
+"""Topes por hora: por hora, el de una cuenta no gasta el de todas, se cuenta lo que queda afuera y no se guarda qué se buscó."""
 
 import inspect
 import pathlib
@@ -22,7 +15,7 @@ def test_cuenta_por_hora_y_corta_pasado_el_maximo():
     conn = dobles.ConexionFalsa()
     assert all(topes.consumir(conn, "x", 3, HORA) for _ in range(3))
     assert not topes.consumir(conn, "x", 3, HORA + timedelta(minutes=30))
-    # la hora siguiente arranca de cero
+    # La hora siguiente arranca de cero
     assert topes.consumir(conn, "x", 3, HORA + timedelta(hours=1))
 
 

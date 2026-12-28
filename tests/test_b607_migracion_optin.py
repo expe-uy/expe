@@ -1,4 +1,4 @@
-"""B607 punto 1: la migración 036 reemplaza el texto libre de `optin_texto` por la constante, sin imprimir ni guardar el texto viejo."""
+"""La migración 036 reemplaza el texto libre de `optin_texto` por la constante, sin imprimir ni guardar el texto viejo."""
 import importlib.util
 import os
 import pathlib
@@ -58,7 +58,7 @@ def test_texto_libre_pasa_a_la_constante_y_lo_demas_queda_igual(conn):
     libre = _destino(conn, "telegram", "9990001", LIBRE)
     constante = _destino(conn, "telegram", "9990002", m.CONSTANTE)
     nula = _destino(conn, "telegram", "9990003", None)
-    email = _destino(conn, "email", "x@example.com", LIBRE)  # no es telegram: no se toca
+    email = _destino(conn, "email", "x@example.com", LIBRE)  # No es telegram: no se toca
     cambiadas = m.aplicar(conn)
     assert cambiadas >= 1
     assert _optin(conn, libre) == m.CONSTANTE

@@ -1,9 +1,9 @@
-"""B616 (01/11/2026, el responsable, textos literales y sin consulta): las mejoras de la portada. Los textos se escriben ACÁ, literales (14.3), y no se leen de `textos`."""
+"""Las mejoras de la portada. Los textos se escriben ACÁ, literales (14.3), y no se leen de `textos`."""
 import _base_css
 import pathlib
 import re
 
-from tests.test_web import montar  # noqa: F401  (fixture)
+from tests.test_web import montar  # noqa: F401 (fixture)
 
 import politicas
 import textos
@@ -38,7 +38,7 @@ def test_el_paso_elegi_por_donde_con_el_correo(montar, monkeypatch):
 
 
 def test_la_frase_de_accesibilidad_va_en_por_que_expe_y_no_en_el_paso_de_los_canales(montar, monkeypatch):
-    """B1356: la frase salió de «Elegí por dónde» y es el punto «Accesible». Lo de B616 que sigue:
+    """La frase salió de «Elegí por dónde» y es el punto «Accesible». Lo de B616 que sigue:
     la web no es «ágil» y no se afirma que cumple las pautas."""
     for web in (False, True):
         plano = _plano(montar, monkeypatch, web=web, bot=True)
@@ -54,7 +54,8 @@ def test_el_logo_de_la_barra_sube_un_veinticinco_por_ciento_en_las_dos_barras():
 
 
 def test_la_bajada_es_la_de_responsable_con_su_punto_y_sin_un_segundo_punto(montar, monkeypatch):
-    """B616 suma (01/11/2026, el responsable): «Seguimiento de edictos y expedientes judiciales para gente de a pie de todo Uruguay.» y a continuación «Te explicamos las palabras raras.»"""
+    """Suma (01/11/2026, el responsable): «Seguimiento de edictos y expedientes judiciales para gente de a pie de todo
+    Uruguay.» y a continuación «Te explicamos las palabras raras.»"""
     cliente, *_ = montar()
     html = cliente.get("/").get_data(as_text=True)
     assert ('<p class="px-bajada">Seguimiento de edictos y expedientes judiciales para gente de a pie de todo Uruguay. '

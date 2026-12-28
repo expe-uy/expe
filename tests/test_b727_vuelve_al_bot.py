@@ -1,6 +1,6 @@
-"""Las dos secuencias de la prueba del responsable en producción del 21/11/2026, con una cuenta que ya sigue dos
-expedientes: `/start` y tocar un botón; `/alta` y tocar un botón. Contra Postgres, por el adaptador entero.
-Los números son de ejemplo (R5)."""
+"""Las dos secuencias de la prueba del responsable en producción, con una cuenta que ya sigue dos expedientes:
+`/start` y tocar un botón; `/alta` y tocar un botón. Contra Postgres, por el adaptador entero. Los números son
+de ejemplo (R5)."""
 import textos
 from bot import repositorio as bot_repo
 from bot import sesion
@@ -89,8 +89,8 @@ def test_a_alguien_nuevo_se_le_pide_el_numero_sin_botones(base):
 
 
 def test_las_otras_preguntas_siguen_cortandose_a_la_primera(base):
-    """Lo decidido el 22/09/2026 para las demás preguntas no cambia: el arreglo es de la pregunta del número, que
-    tiene su «Cancelar»."""
+    """Lo decidido para las demás preguntas no cambia: el arreglo es de la pregunta del número, que tiene su
+    «Cancelar»."""
     api, uid = _con_dos_expedientes(base)
     adaptador.procesar(base, api, _mensaje("/ultimos", 2), _sin_pj)
     assert sesion.eleccion_vigente(bot_repo.estado(base, uid)) is not None

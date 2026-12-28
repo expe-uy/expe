@@ -1,12 +1,5 @@
-{# La ficha del expediente (alias, IUE y, detrás del token, la carátula completa): una sola definición para las páginas que la muestran. Dos copias del mismo
-   bloque divergen sin que nadie lo note, y la de la página del decreto tiene que quedar idéntica a la del expediente.
-
-   Una sola tarjeta: el nombre que puso la persona, el número, la carátula, el juzgado y «Último
-   movimiento» en una línea. Antes el último movimiento era otra tarjeta, con un desplegable y una caja adentro: tres
-   cajas para una línea.
-
-   `compacta` lo pone quien incluye: las páginas que no traen días usan la
-   ficha con menos aire. #}
+{# La ficha del expediente (alias, IUE y, detrás del token, carátula): una sola tarjeta con juzgado y último movimiento.
+   `compacta` para las páginas sin días. #}
 <div class="ficha{% if compacta %} ficha--compacta{% endif %}">
   {# Cuándo consultamos, primera línea y sola. Sale de `textos.visto(...,
      ficha=True)`, que es la misma función que la forma pegada y la suelta:
@@ -20,7 +13,7 @@
   {% if atrasado and not caido %}<p class="aviso ficha__consulta">{{ atrasado }}</p>{% endif %}
   <div class="cabezal">
     <h1>{{ sus.alias }}</h1>
-    <span class="iue">{{ sus.iue }}</span>
+    {% import "_numero.html" as chip with context %}{{ chip.numero(sus.iue) }}
   </div>
   {# Tal como la da el Poder Judicial, para distinguir un expediente de otro. Solo en las páginas con token, que no
      se indexan; nunca en el título ni en las metas, que son las que arman la vista previa de un enlace. #}
@@ -46,13 +39,21 @@
   {% endif %}
 
   {# Lo nuevo: lo que más le importa a la persona, antes de cualquier texto de resolución. Solo datos ya
-     extraídos. El edicto encontrado hoy sale con su frase; al día siguiente queda como «Edicto del …». #}
-  {# La banda va sin enlace: con dos edictos, un enlace apuntaría a uno solo. #}
-  {% if edictos_hoy %}
+     extraídos. Si el expediente tiene edictos, se dice acá, sean de cuando sean. #}
+  {# El botón a la página de los edictos va solo donde abajo no hay una tarjeta del edicto con su enlace (la de resoluciones, u
+     otra página de la historia). Un aviso suele traer varios en el mismo enlace; si son de avisos distintos, uno por cada uno. #}
+  {% if edictos_exp %}
     <p class="hallazgo">
-      {{ textos.FICHA_EDICTO_HOY if edictos_hoy | length == 1
-         else textos.FICHA_EDICTOS_HOY.format(n=edictos_hoy | length) }}
+      {{ textos.FICHA_EDICTO if edictos_exp | length == 1
+         else textos.FICHA_EDICTOS.format(n=edictos_exp | length) }}
     </p>
+    {% set con_tarjeta = (dias or []) | selectattr("edicto") | selectattr("edicto.token") | list %}
+    {% set enlaces = [] if con_tarjeta else edictos_exp | selectattr("token") | list | unique(attribute="token") | list %}
+    {% for e in enlaces %}
+      <p class="cuenta-ver"><a class="boton boton-accion pie-ver" href="/e/{{ e.token }}">
+        {%- if enlaces | length > 1 %}{{ textos.FICHA_EDICTO_DEL.format(fecha=e.fecha | fecha_corta) }}
+        {%- else %}{{ textos.CUENTA_EDICTO_VER_VARIOS if edictos_exp | length > 1 else textos.CUENTA_EDICTO_VER }}{% endif %}</a></p>
+    {% endfor %}
   {% endif %}
   {# «Último movimiento»: solo en un expediente que dejó de aparecer, que no tiene «Lo nuevo». Solo en la primera
      página de la historia, y sin la explicación de la oficina. #}
@@ -64,7 +65,7 @@
 </div>
 {# Lo nuevo va en su propia tarjeta, fuera de la ficha: pegado al título se pasa de largo. Un renglón por
    cosa nueva, con su rótulo; sin ninguna, no hay tarjeta. Solo datos ya extraídos. La audiencia primero: es lo que
-   tiene fecha para ir. El edicto encontrado hoy ya lo dice la banda de la ficha. #}
+   tiene fecha para ir. El edicto ya lo dice la banda de la ficha. #}
 {% include "_lo_ultimo.html" %}
 {# Las audiencias que vienen y que ninguna resolución visible muestra: justo debajo de «Lo último», donde se ven. #}
 {% for a in audiencias_aparte or [] %}{% include "_audiencia.html" %}{% endfor %}

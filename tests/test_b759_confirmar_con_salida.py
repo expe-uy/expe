@@ -1,16 +1,10 @@
-"""Borrar todo y la baja tienen al lado del «sí» una salida que no hace nada, y lo que borra no se ve como cualquier
-otro paso (tablero de B903, n.º 3).
-
-- La baja: «Sí, dejá de seguirlo» lleno y, al lado, «No, dejalo como está» con borde, que lleva a la portada.
-- Borrar todo: al revés. «No, no borres nada» lleno y «Sí, borrá todo» solo con borde: es lo único que no tiene vuelta.
-- El correo que pide confirmar dice qué se borra y que no se puede deshacer, antes del enlace.
-
-Lo esperado va escrito acá a mano.
+"""En borrar todo y la baja hay al lado una salida que no hace nada; lo irreversible no se ve como un paso más (en borrar todo,
+«No» es el lleno). El correo de confirmación dice qué se borra.
 """
 import html
 import re
 
-from tests.test_integracion import _borrar_hasta_el_correo, base  # noqa: F401  (fixture)
+from tests.test_integracion import _borrar_hasta_el_correo, base  # noqa: F401 (fixture)
 
 
 def _formulario(pagina, accion):
@@ -38,23 +32,23 @@ def test_borrar_todo_tiene_al_lado_la_salida_llena_y_el_boton_con_borde(base, mo
     assert texto == "Sí, borrá todo"
     assert "secundario" in clases, "el botón que borra todo no puede tener el relleno de cualquier paso"
     clases, destino, texto = _salida(form)
-    assert (destino, texto) == (f"{enlace}/no", "No, no borres nada")   # B1232
+    assert (destino, texto) == (f"{enlace}/no", "No, no borres nada")   # 2
     assert "secundario" not in clases and "boton" in clases, "la salida que no borra nada va llena"
     assert form.index("<button") < form.index("<a "), "la salida va después del botón, en el mismo renglón"
-    # B1232: con la base de verdad, la salida dice que no se borró nada y el enlace de borrar sigue sirviendo.
+    # Con la base, la salida dice que no se borró nada y el enlace de borrar sigue sirviendo.
     assert "Tu cuenta sigue como estaba." in cliente.get(destino).get_data(as_text=True)
     assert cliente.get(enlace).status_code == 200
 
 
-def test_la_baja_tiene_al_lado_la_salida_con_borde(base, monkeypatch):
+def test_la_baja_tiene_al_lado_la_salida_llena(base, monkeypatch):
     cliente, _, baja, _ = _borrar_hasta_el_correo(base, monkeypatch)
     pagina = cliente.get(f"/b/{baja}").get_data(as_text=True)
     form = _formulario(pagina, f"/b/{baja}")
     clases, texto = _boton(form)
-    assert texto == "Sí, dejá de seguirlo" and "secundario" not in clases
+    assert texto == "Sí, dejá de seguirlo" and "secundario" in clases
     clases, destino, texto = _salida(form)
     assert (destino, texto) == ("/", "No, dejalo como está")
-    assert "secundario" in clases
+    assert "secundario" not in clases
     # El formulario de «Quiero borrar todo» sigue sin salida al lado: no borra, manda el correo.
     assert "<a " not in _formulario(pagina, f"/b/{baja}/borrar")
 

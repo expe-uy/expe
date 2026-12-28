@@ -1,0 +1,20 @@
+[Unit]
+Description=Borra las copias de la base de más de 15 días
+# Si termina con error, avisa por el bot de prueba.
+OnFailure=expe-caido@%n.service
+
+[Service]
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+# Lo único que puede escribir: la carpeta de las copias, que es de `postgres`.
+ReadWritePaths=/var/lib/postgresql/respaldos
+Type=oneshot
+User=postgres
+WorkingDirectory=/opt/expe
+EnvironmentFile=/etc/expe/env
+ExecStart=/bin/sh /opt/expe/despliegue/podar_respaldos.sh /var/lib/postgresql/respaldos 15
+ExecStopPost=-/opt/expe/.venv/bin/python -m latido %n
+StandardOutput=journal
+StandardError=journal

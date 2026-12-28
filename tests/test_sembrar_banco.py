@@ -1,4 +1,4 @@
-"""B373 (a): los datos sintéticos del banco. Todo inventado entero (R5), solo en una base de prueba (R6)."""
+"""Los datos sintéticos del banco. Todo inventado entero (R5), solo en una base de prueba (R6)."""
 import bases
 import pathlib
 import sys
@@ -69,10 +69,10 @@ def test_se_niega_a_sembrar_donde_no_es_una_base_de_prueba(nombre):
 
 def test_siembra_y_limpia_solo_lo_suyo(base):
     with psycopg.connect(base) as c:
-        # una cuenta "de otra persona", fuera del rango sintético: no se puede tocar
+        # Una cuenta "de otra persona", fuera del rango sintético: no se puede tocar
         ajeno = c.execute("insert into usuarios default values returning id").fetchone()[0]
         c.execute("insert into destinos (usuario_id, tipo, valor, optin_texto) values (%s, 'telegram', '12345', 'x')", (ajeno,))
-        # y otra con un chat_id ALTO, como podría llegar a tenerlo una persona real: sin la marca, no se toca
+        # Y otra con un chat_id ALTO, como podría llegar a tenerlo una persona real: sin la marca, no se toca
         alto = c.execute("insert into usuarios default values returning id").fetchone()[0]
         c.execute("insert into destinos (usuario_id, tipo, valor, optin_texto) values (%s, 'telegram', '9000000123', 'real')", (alto,))
         plan = sembrar_banco.generar(12, 5)

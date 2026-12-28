@@ -1,5 +1,5 @@
-"""La página del expediente dice el lugar sin repetirlo (B714), y desde B1134 hay un solo recorrido: «Está en» en
-«Lo nuevo», un renglón por día con su fecha, y la tarjeta «Desde el aviso» solo con resoluciones y edictos."""
+"""La página del expediente dice el lugar sin repetirlo, y hay un solo recorrido: «Está en» en «Lo nuevo», un
+renglón por día con su fecha, y la tarjeta «Desde el aviso» solo con resoluciones y edictos."""
 from datetime import date, timedelta
 
 from tests.test_web import AHORA, ficha_estado, fila, montar, mov, recorridos  # noqa: F401

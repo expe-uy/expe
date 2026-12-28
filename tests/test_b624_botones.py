@@ -1,4 +1,4 @@
-"""B624 M16: los cuatro teclados que ponían dos botones en una fila pasan a uno por fila.
+"""Los cuatro teclados que ponían dos botones en una fila pasan a uno por fila.
 
 Con la fuente agrandada en un teléfono angosto Telegram corta el rótulo con «…» si van de a dos, y lo destructivo («Dejar de seguir», «Sí, dejá de seguirlo») no
 puede quedar pegado a su vecino (14.6). Los cuatro: «Sí, seguí este expediente | No estoy seguro», «Sí, dejá de seguirlo | No, dejalo como está»,

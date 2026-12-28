@@ -1,4 +1,4 @@
-"""B967 (el responsable 28/11/2026 22:54): el resumen en lenguaje llano puede salir a producción. La llave es de `politicas`
+"""El resumen en lenguaje llano puede salir a producción. La llave es de `politicas`
 (`EXPE_LLANO_IA=1`, apagada por defecto) y ya no pide el Poder Judicial inventado; la clave de la API sale del entorno
 (en producción, `/etc/expe/env`) y sin ella la web no arranca; /privacidad y /faqs dicen a dónde va el texto, solo con
 la llave prendida; cada pedido se cuenta por día y por cómo terminó, sin texto. Sin red."""
@@ -15,13 +15,14 @@ import metricas
 import politicas
 from tests import dobles
 from tests.test_b959_llano_ia import CORTA, RESUMEN, Modelo
-from tests.test_web import DECRETOS, fila, montar  # noqa: F401  (fixture)
+from tests.test_web import DECRETOS, fila, montar  # noqa: F401 (fixture)
 import web.app as mod_app
 
 RAIZ = Path(__file__).resolve().parent.parent
 
 
-# --- la llave ------------------------------------------------------------------------------------------------------
+# --- La llave
+# ------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("entorno, prendida", [
     ({}, False),
@@ -46,7 +47,8 @@ def test_la_llave_que_lee_llano_ia_es_la_de_politicas(monkeypatch):
     assert llano_ia.habilitado({"EXPE_LLANO_IA": "1"}) is False
 
 
-# --- la clave ------------------------------------------------------------------------------------------------------
+# --- La clave
+# ------------------------------------------------------------------------------------------------------
 
 def test_la_clave_sale_del_entorno_y_va_en_la_cabecera(monkeypatch):
     monkeypatch.setenv("EXPE_LLANO_IA", "1")
@@ -87,13 +89,14 @@ def _importar_con(entorno_extra, codigo):
 
 
 def test_sin_clave_el_worker_y_el_sender_arrancan_igual():
-    """La clave la exige la web y nadie más: una clave que falta no puede frenar un aviso (B726, 1)."""
+    """La clave la exige la web y nadie más: una clave que falta no puede frenar un aviso."""
     salida = _importar_con({"EXPE_LLANO_IA": "1"},
                            "import politicas, worker.chequeo, sender.envio; print(politicas.LLANO_IA_ACTIVO)")
     assert salida.split() == ["True"]
 
 
-# --- las dos oraciones ---------------------------------------------------------------------------------------------
+# --- Las dos oraciones
+# ---------------------------------------------------------------------------------------------
 
 _LEER = ("import json, textos; print(json.dumps({"
          "'faq': 'apretá «' + textos.EXPLICACION_BOTON_IA in ' '.join(' '.join(r for _, r in textos.FAQ).split()), "
@@ -103,21 +106,21 @@ _LEER = ("import json, textos; print(json.dumps({"
 
 def test_con_la_llave_prendida_faqs_y_privacidad_dicen_a_donde_va_el_texto():
     assert json.loads(_importar_con({"EXPE_LLANO_IA": "1"}, _LEER)) == {
-        "faq": True, "priv": True, "fecha": "Última actualización: 14 de diciembre de 2026."}
+        "faq": True, "priv": True, "fecha": "Última actualización: 28 de diciembre de 2026."}
 
 
 def test_con_la_llave_apagada_no_hablan_de_un_boton_que_no_esta():
     assert json.loads(_importar_con({}, _LEER)) == {
-        "faq": False, "priv": False, "fecha": "Última actualización: 14 de diciembre de 2026."}
+        "faq": False, "priv": False, "fecha": "Última actualización: 28 de diciembre de 2026."}
 
 
 def test_la_oracion_del_proveedor_dice_lo_que_pidio_el_responsable():
     import textos
-    for frase in (textos.LLANO_IA_PRIVACIDAD,):  # B1355: /faqs ya no nombra al proveedor
+    for frase in (textos.LLANO_IA_PRIVACIDAD,):  # /faqs ya no nombra al proveedor
         assert f"«{textos.EXPLICACION_BOTON_IA}»" in frase
     # La privacidad nombra al proveedor, bajo «Qué proveedores usamos».
     assert "Anthropic" in textos.LLANO_IA_PRIVACIDAD
-    # Del proveedor se afirma solo lo de sus condiciones (bandeja 13/12/2026 19:40), no qué guarda.
+    # Del proveedor se afirma solo lo de sus condiciones, no qué guarda.
     assert "Anthropic, que según sus condiciones no lo usa para entrenar" in textos.LLANO_IA_PRIVACIDAD
     assert "Anthropic no guarda" not in textos.LLANO_IA_PRIVACIDAD
 
@@ -132,7 +135,8 @@ def test_las_paginas_muestran_las_oraciones_con_la_llave_prendida():
     assert json.loads(salida.strip().splitlines()[-1]) == [True, True]
 
 
-# --- la cuenta por día ---------------------------------------------------------------------------------------------
+# --- La cuenta por día
+# ---------------------------------------------------------------------------------------------
 
 @pytest.fixture
 def con_modelo(monkeypatch):

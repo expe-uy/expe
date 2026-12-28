@@ -1,14 +1,5 @@
-"""
-El relleno en frío de las líneas de los avisos ya guardados (B307).
-
-POR QUÉ LLEVA TESTS SIENDO UN SCRIPT: **un error en el producto rompe una
-pantalla; uno en el instrumento produce un informe creíble y falso** (14.3), y
-este además ESCRIBE en la base de producción. Lo que decide es qué línea le
-corresponde a cada coincidencia de un aviso que ya salió, y una línea mal
-puesta muestra el edicto de otra persona —que la huella atajaría, pero la
-huella la escribe este mismo script—.
-
-Nombres e IUEs inventados (R5). No toca ninguna base ni la red.
+"""El relleno de líneas escribe en producción, así que se prueba: una línea mal puesta mostraría el edicto de otra persona. Datos
+inventados (R5).
 """
 
 from datetime import date

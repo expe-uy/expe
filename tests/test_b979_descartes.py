@@ -1,4 +1,4 @@
-"""B979 (el responsable, bandeja 30/11/2026 09:29): tres chequeos de claridad pasan a `llano_ia.verificar` como descarte.
+"""Tres chequeos de claridad pasan a `llano_ia.verificar` como descarte.
 
 Sobre los 35 resúmenes de la tanda `b959-5` dieron 0 («limpio en todos»): futuro del subjuntivo, oración con dos
 gerundios y palabra de juzgado sin traducir en su oración. Si alguien los saca de `verificar`, estos tests fallan.

@@ -1,4 +1,4 @@
-"""B732: el Poder Judicial inventado del banco. Lo que importa primero es el punto 4 de la fila: que no pueda prenderse en
+"""El Poder Judicial inventado del banco. Lo que importa primero es el punto 4 de la fila: que no pueda prenderse en
 producción (con la base o el `BASE_URL` de producción se niega y lo dice, falla cerrado y no sale a la red) y que sin la
 variable el módulo ni se importa. Después, que los escenarios digan lo que prometen."""
 import datetime
@@ -34,17 +34,18 @@ class SesionQueExplota:
         raise AssertionError("salió a la red")
 
 
-# --- el punto 4: producción ---------------------------------------------------------------------------------------------
+# --- El punto 4: producción
+# ---------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("entorno", [
-    {"DATABASE_URL": "postgresql:///expe", "BASE_URL": "http://127.0.0.1:5003"},                      # la base de producción
-    {"DATABASE_URL": "postgresql:///expe?host=/var/run/postgresql", "BASE_URL": "http://127.0.0.1"},  # la del servidor
-    {"DATABASE_URL": "", "BASE_URL": "http://127.0.0.1"},                                               # sin base
-    {"DATABASE_URL": "postgresql:///expe_banco_prueba", "BASE_URL": "https://expe.com.uy"},            # el dominio
-    {"DATABASE_URL": "postgresql:///expe_banco_prueba", "BASE_URL": "http://" + ".".join(["8"] * 4)},  # una IP pública (por partes: B969)
-    {"DATABASE_URL": "postgresql:///expe_banco_prueba", "BASE_URL": ""},                                # sin BASE_URL
+    {"DATABASE_URL": "postgresql:///expe", "BASE_URL": "http://127.0.0.1:5003"},                      # La base de producción
+    {"DATABASE_URL": "postgresql:///expe?host=/var/run/postgresql", "BASE_URL": "http://127.0.0.1"},  # La del servidor
+    {"DATABASE_URL": "", "BASE_URL": "http://127.0.0.1"},                                               # Sin base
+    {"DATABASE_URL": "postgresql:///expe_banco_prueba", "BASE_URL": "https://expe.com.uy"},            # El dominio
+    {"DATABASE_URL": "postgresql:///expe_banco_prueba", "BASE_URL": "http://" + ".".join(["8"] * 4)},  # Una IP pública
+    {"DATABASE_URL": "postgresql:///expe_banco_prueba", "BASE_URL": ""},                                # Sin BASE_URL
     {"DATABASE_URL": "postgresql:///expe", "BASE_URL": "http://mac.local:5003"},                      # .local, base real
-    {"DATABASE_URL": "postgresql:///expe_banco_prueba", "BASE_URL": "https://local.expe.com.uy"},      # no termina en .local
+    {"DATABASE_URL": "postgresql:///expe_banco_prueba", "BASE_URL": "https://local.expe.com.uy"},      # No termina en .local
 ])
 def test_fuera_del_banco_se_niega_y_dice_por_que(entorno):
     motivo = p.motivo_de_negarse(entorno)
@@ -56,7 +57,7 @@ def test_fuera_del_banco_se_niega_y_dice_por_que(entorno):
 def test_en_el_banco_corre():
     assert p.motivo_de_negarse(BANCO) is None
     assert p.motivo_de_negarse({**BANCO, "BASE_URL": "http://localhost:5003"}) is None
-    # B961: el banco usa el nombre Bonjour de la Mac en vez de la IP del día.
+    # El banco usa el nombre Bonjour de la Mac en vez de la IP del día.
     assert p.motivo_de_negarse({**BANCO, "BASE_URL": "http://fedes-mac.local:5003"}) is None
 
 
@@ -108,7 +109,8 @@ def test_sin_la_variable_ningun_proceso_importa_el_modulo():
     assert r.stdout.split() == ["False", "False"]
 
 
-# --- los escenarios ---------------------------------------------------------------------------------------------------
+# --- Los escenarios
+# ---------------------------------------------------------------------------------------------------
 
 def test_todas_las_iue_son_inventadas_y_distintas():
     iues = [e["iue"] for e in p.escenarios().values()]
@@ -166,8 +168,8 @@ def test_un_numero_que_no_es_de_ningun_escenario_no_se_encuentra(banco):
 
 
 def test_desaparece_y_pasa_a_reserva_contestan_su_estado_despues_de_avanzar(banco):
-    """B733, tanda 2: el aviso de desaparición y el de reserva necesitan un expediente que primero se vea y después no.
-    Los estados son los que el worker reconoce (`worker/reglas.py`)."""
+    """Tanda 2: el aviso de desaparición y el de reserva necesitan un expediente que primero se vea y después no. Los
+    estados son los que el worker reconoce (`worker/reglas.py`)."""
     from worker import reglas
     for nombre, estado in (("desaparece", reglas.ESTADO_NO_ESTA), ("pasa_a_reserva", reglas.ESTADO_RESERVA)):
         iue = p.escenarios()[nombre]["iue"]

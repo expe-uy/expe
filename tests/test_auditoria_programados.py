@@ -1,12 +1,6 @@
-"""B540 (27/10/2026): `despliegue/auditoria_programados.sh` SOLO LEE. Corre como root en producción, así que lo sostiene este test.
-
-Las mismas exigencias que el diagnóstico del servidor (B529), y dos más propias:
-  - ninguna redirección a un archivo (`2>&1` y `2>/dev/null` están permitidas), ni `tee`, `rm`, `mv`, `cp`, `chmod`, `chown`, `ln`, `kill`, `dd`;
-  - `systemctl` solo con subcomandos de lectura (`show`, `list-timers`, `list-unit-files`, `is-active`); nada de `curl`, `wget`, `pip install`;
-  - NUNCA imprime una línea del journal: solo cuenta (`grep -c`), porque una línea puede traer una IUE o un nombre (R1, R8);
-  - la línea que el responsable pega no lleva signo de pesos (regla del 27/10/2026: el importador de Google Docs toma dos en una línea como una ecuación);
-  - sintaxis válida y cubre los ocho puntos que pidió la fila.
-LO QUE NO CUBRE: que un comando de lectura tenga un efecto lateral propio; se leyó uno por uno.
+"""`despliegue/auditoria_programados.sh` solo lee (corre como root): sin redirecciones ni comandos que escriban, `systemctl` solo
+de lectura, sin red, del journal solo cuenta (R1, R8) y la línea a pegar sin signo de pesos. No cubre efectos laterales de un
+comando de lectura.
 """
 import pathlib
 import re

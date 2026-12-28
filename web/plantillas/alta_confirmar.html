@@ -33,7 +33,7 @@
         {% endif %}
       {% endif %}
       {% if accion == "/alta" %}{% include "_prueba_envio.html" %}{% endif %}
-      <button type="submit" class="boton-accion">{{ boton or textos.ALTA_CONFIRMAR_BOTON }}</button>
+      <button type="submit" class="boton-accion">{{ boton }}</button>
     </form>
     {% if accion == "/alta" %}<script src="{{ estatico('prueba_de_trabajo.js') }}" defer></script>{% endif %}
   </div>

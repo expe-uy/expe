@@ -1,28 +1,8 @@
-"""
-La consulta de ubicación por IUE de la Ventanilla Única del Poder Judicial.
-
-Da el teléfono del juzgado donde está HOY el expediente de un edicto encontrado
-por nombre (R8, extensión). El nombre del juzgado que escribió el edicto contesta
-dónde estaba; esta consulta contesta dónde está. Si no trae la sede, entra el
-emparejamiento por nombre, y después el texto sin teléfono.
-
-De la respuesta se toman cuatro campos y ninguno más: la sede actual, su
-dirección, su ciudad y su teléfono. La fila trae además los autos (la carátula),
-la fiscalía, el número de denuncia, la marca de la Ley 19.580 y la de reserva.
-Nada de eso se lee, se devuelve ni se loggea (R1, R7). Se accede a la fila por
-el nombre de cada uno de los cuatro campos: el resto no se toca.
-
-La IUE no va al log. Es la de un edicto encontrado por nombre, y en el log
-quedaría atada a un nombre declarado (R8, extensión).
-
-NUNCA LANZA. Tres estados, que la página muestra distinto: la encontró, el
-número no existe, o no pudimos consultar.
-
-La sede
-que devuelve coincide por estructura con la del último movimiento y no con el
-origen, así que es la actual. Con una IUE inexistente devuelve un texto de error
-en lugar de la lista. **Qué devuelve un expediente en reserva no está
-verificado**: no hay uno propio en ese estado, y no se busca uno ajeno.
+"""La consulta de ubicación por IUE de la Ventanilla Única del PJ: el teléfono del juzgado donde está hoy el expediente de un
+edicto encontrado por nombre (R8).
+Se toman solo cuatro campos (sede, dirección, ciudad y teléfono), por nombre; la carátula y el resto no se leen (R1, R7). La IUE
+no va al log, porque quedaría atada a un nombre.
+Nunca lanza: encontrada, no existe o no pudimos consultar. No está verificado qué devuelve un expediente en reserva.
 """
 
 import json

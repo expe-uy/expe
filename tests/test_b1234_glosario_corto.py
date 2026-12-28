@@ -1,4 +1,4 @@
-"""B1234 (el responsable, 08/12/2026 18:40): las definiciones cortas del glosario, sin números de artículo.
+"""Las definiciones cortas del glosario, sin números de artículo.
 
 Son las 23 que el responsable vio y aprobó, con la 7 reescrita y la 20 con la frase de la víctima. Van escritas acá
 enteras: si una cambia en `web/glosario.py` sin que el responsable lo decida, esto se pone rojo."""

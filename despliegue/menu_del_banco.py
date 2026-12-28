@@ -1,25 +1,7 @@
 #!/usr/bin/env python3
-"""Confirma qué menú quedó registrado en el bot de prueba.
-
-.venv/bin/python despliegue/menu_del_banco.py [raiz_del_banco]
-
-Por qué: `banco.sh` recarga el bot y **nadie verifica que el menú haya
-quedado**, y un log que solo dice «publicado: 16» no distingue el menú viejo del
-nuevo cuando los dos tienen 16 comandos (se cambió uno por otro). Es la
-misma idea que preguntar por `/salud` en vez de dar por hecho
-que la web quedó al día.
-
-Compara contra el commit al que movió el banco, no contra el árbol de trabajo:
-el banco corre el commit desplegado, así que su menú puede ser legítimamente
-distinto del que uno tiene escrito en ese momento.
-
-Con un reintento corto, y se dice por qué: la hipótesis de que `getMyCommands`
-devuelva el valor anterior **no se reprodujo** —0 de 5 lecturas,
-unos 800 ms cada una— así que el reintento no es lo que arregla nada; está
-porque una lectura puede fallar por red y un solo intento convertiría eso en
-«no coincide», que es otro hecho.
-
-No toca nada: solo lee. Publicar es del arranque del bot.
+"""Confirma qué menú quedó registrado en el bot de prueba: `.venv/bin/python despliegue/menu_del_banco.py [raiz_del_banco]`.
+`banco.sh` recarga el bot y el log solo dice cuántos comandos publicó. Compara contra el commit desplegado en el banco, no
+contra el árbol de trabajo, con un reintento por si falla la red. Solo lee.
 """
 import hashlib
 import os
@@ -59,7 +41,7 @@ def entorno_del_bot(archivo):
     """Las variables de `prueba.env`, que son las que tiene el bot de prueba al arrancar.
 
     El menú depende de ellas: con `BOT_PUBLICO_PRUEBA=1` el menú publicado cambia, y calcularlo sin ese
-    entorno daba otro menú que el del bot y un «NO» que no era un banco con otro menú sino una pregunta mal hecha.
+    entorno daba otro menú que el del bot y un «NO» que salía de una pregunta mal hecha.
     Solo `KEY=VALOR` en una línea; los comentarios y las líneas en blanco no cuentan."""
     variables = {}
     for linea in archivo.read_text().splitlines():

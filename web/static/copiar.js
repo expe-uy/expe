@@ -11,7 +11,7 @@
   function visible(nodo) {
     if (nodo.nodeType === 3) { return nodo.nodeValue; }
     if (nodo.nodeType !== 1 || nodo.classList.contains("solo-lector") || nodo.classList.contains("mapa-chico") ||
-        nodo.classList.contains("definicion") || nodo.classList.contains("corte")) { return ""; }
+        nodo.classList.contains("definicion") || nodo.classList.contains("no-copiar") || nodo.classList.contains("corte")) { return ""; }
     return Array.prototype.map.call(nodo.childNodes, visible).join("");
   }
   function renglon(nodo) { return visible(nodo).replace(/\s+/g, " ").trim(); }

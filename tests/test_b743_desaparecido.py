@@ -1,4 +1,4 @@
-"""B743 (el responsable, bandeja 23/11/2026 23:24): la página que abre «Ver lo último que registramos» del correo de desaparición
+"""La página que abre «Ver lo último que registramos» del correo de desaparición
 cumple lo que promete. Antes mostraba solo la cabecera: el enlace está atado al envío de la desaparición, que no trae
 movimientos, y decía «Consultado hoy» como si la consulta hubiera traído el expediente.
 
@@ -9,7 +9,7 @@ import marcado
 import politicas
 import textos
 from bot import sesion
-from tests.test_web import fila, mod_app, montar, mov  # noqa: F401  (fixtures)
+from tests.test_web import fila, mod_app, montar, mov  # noqa: F401 (fixtures)
 from worker import reglas
 
 AVISADO = datetime(2099, 11, 20, 9, 30, tzinfo=politicas.TZ)
@@ -37,7 +37,7 @@ def test_muestra_los_movimientos_guardados_aunque_el_envio_no_traiga_ninguno(mon
 def test_no_dice_consultado_hoy(montar):
     html = _pagina(montar, reglas.ESTADO_NO_ESTA)
     # Por el comienzo de las dos constantes y no por una frase escrita acá: si el texto cambia, el test no queda
-    # pasando sin mirar nada (B909 cambió «Consultado hoy» por «La última revisión…»).
+    # pasando sin mirar nada.
     assert textos.FICHA_CONSULTADO_HOY.split("{")[0] not in html and textos.FICHA_CONSULTADO.split("{")[0] not in html
     assert textos.CONSULTADO_AL_PIE.split("{")[0] not in html
 

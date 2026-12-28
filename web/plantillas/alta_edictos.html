@@ -1,16 +1,7 @@
 {% extends "base.html" %}
 
-{# El alta de edictos por web.
-
-   La misma forma que `alta.html` y no una pantalla propia: las dos son la
-   misma clase de página —un formulario con el correo y lo que se pide— y dos
-   maquetaciones distintas para lo mismo serían dos lugares donde arreglar un
-   problema de layout. Lo que cambia es qué se pide.
-
-   Los apellidos primero, que es decisión de R8: son los que mandan en la
-   coincidencia. Y son dos campos y no uno, por lo mismo que en el bot: con un
-   solo campo no se sabe dónde terminan los apellidos, y la regla exige todos
-   los apellidos y al menos el primer nombre. #}
+{# El alta de edictos, con la misma forma que `alta.html`. Los apellidos primero y en campos separados (R8): la coincidencia
+   exige todos los apellidos y el primer nombre. #}
 
 {% block faqs_href %}/faqs{% endblock %}
 
@@ -22,7 +13,7 @@
   {# Qué es un edicto y por qué importa, y después qué hacemos: el título pregunta, la definición va antes de
      todo, y la línea dice buscar y avisar en ese orden. #}
   <p class="entrada">{{ textos.EDICTO_QUE_ES_Y_POR_QUE }}</p>
-  <p class="entrada">{{ textos.EDICTOS_ALTA_LINEA_RP if (resultado_primero and medios is defined and medios.modo != "ambos") else textos.EDICTOS_ALTA_LINEA }}</p>
+  <p class="entrada">{{ textos.EDICTOS_ALTA_LINEA_RP if resultado_primero else textos.EDICTOS_ALTA_LINEA }}</p>
 
   {# El error dentro de la tarjeta, arriba del campo que falló (ver `alta.html`); el que no es de un campo sale arriba del primero. #}
   {% macro error_del(campo) %}{% if error and (campo_error == campo or (not campo_error and campo == "apellidos")) %}
@@ -54,8 +45,6 @@
       <input type="text" id="sitio" name="sitio" value="" tabindex="-1"
              autocomplete="off">
     </div>
-    {# Con los dos medios, a este formulario se llega tocando «Por correo»: el resultado no vuelve a preguntar. #}
-    {% if medios is defined and medios.modo == "ambos" %}<input type="hidden" name="medio" value="correo">{% endif %}
     <input type="hidden" name="desafio" value="{{ desafio_pow() }}">
     <input type="hidden" name="solucion" value="">
     <p class="tenue" id="estado-busqueda" role="status" data-espera="{{ textos.EDICTOS_PT_ESPERA }}" data-error="{{ textos.EDICTOS_PT_ERROR }}" data-sin-soporte="{{ textos.EDICTOS_PT_SIN_SOPORTE }}"></p>
@@ -97,7 +86,10 @@
   <script src="{{ estatico('prueba_de_trabajo.js') }}" defer></script>
   {% endset %}
   {% endif %}
+  {# En «resultado primero» el canal se elige una sola vez, después del resultado, igual que en `alta.html`. #}
+  {% if resultado_primero and (medios is not defined or medios.modo != "telegram") %}{{ formulario }}{% else %}
   {% with formulario=formulario, elegir_primero=true, ayuda_medios=textos.EDICTOS_ALTA_AYUDA_MEDIOS, ayuda_telegram=textos.EDICTOS_ALTA_AYUDA_TELEGRAM, boton_telegram=textos.EDICTOS_ALTA_BOTON_TELEGRAM %}{% include "_medios.html" %}{% endwith %}
+  {% endif %}
   {# Con «resultado primero», la misma «otra puerta» que el paso 1 de `/alta`, con las MISMAS condiciones de aparición
      (solo cuando la página no pregunta por el medio, o sea `modo == "correo"`; con los dos medios el selector ya ofrece
      Telegram) y el enlace con `start=edictos`. #}
@@ -109,7 +101,8 @@
     <p class="ayuda">{{ textos.EDICTOS_ALTA_AYUDA_TELEGRAM }}</p>
   </section>
   {% endif %}
-  <p class="tenue"><a href="/mis-expedientes">{{ textos.MIS_EXPEDIENTES_ENLACE }}</a></p>
+  <p class="tenue"><a class="boton secundario boton-accion" href="/mis-expedientes">{{ textos.MIS_EXPEDIENTES_ENLACE }}</a></p>
+  {% include "_volver.html" %}
   <script src="{{ estatico('foco.js') }}" defer></script>
 </div>
 {% endblock %}

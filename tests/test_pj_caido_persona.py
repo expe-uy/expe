@@ -1,4 +1,4 @@
-"""B465 (23/10/2026): lo que ve la persona si entra mientras el Poder Judicial no responde.
+"""Lo que ve la persona si entra mientras el Poder Judicial no responde.
 
 Una sola función para la línea (`textos.pj_caido` por `fuentes_pj.linea`), usada en la ficha web, en
 `/ultimos` del bot y en el cuerpo del edicto; la fecha sale siempre de la última consulta buena."""
@@ -13,8 +13,8 @@ import fuentes_pj as fp
 import politicas
 import textos
 from tests.test_fuentes_pj import mins, T0
-from tests.test_integracion import base  # noqa: F401  (fixture)
-from tests.test_web import fila, montar  # noqa: F401  (fixture)
+from tests.test_integracion import base  # noqa: F401 (fixture)
+from tests.test_web import fila, montar  # noqa: F401 (fixture)
 from web import app as mod_app
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -26,7 +26,7 @@ def _cae(conn, fuente=fp.EXPEDIENTES):
         fp.registrar(conn, fuente, fp.MANTENIMIENTO, mins(m))
 
 
-# --- la función ----------------------------------------------------------------------------
+# --- La función ----------------------------------------------------------------------------
 
 def test_sin_caida_no_hay_linea():
     assert textos.pj_caido(False, ULTIMA_BUENA) == ""
@@ -49,7 +49,7 @@ def test_la_linea_de_la_base_sale_solo_si_la_fuente_cae(base):
     _cae(base)
     assert "22/10/2026" in fp.linea(base, fp.EXPEDIENTES, ULTIMA_BUENA)
     fp.registrar(base, fp.EXPEDIENTES, fp.OK, mins(40))
-    assert fp.linea(base, fp.EXPEDIENTES, ULTIMA_BUENA) == ""      # vuelve y desaparece sola
+    assert fp.linea(base, fp.EXPEDIENTES, ULTIMA_BUENA) == ""      # Vuelve y desaparece sola
 
 
 def test_un_intento_fallido_no_cambia_la_fecha_mostrada(base):
@@ -69,7 +69,7 @@ def test_edictos_sin_fecha_propia_usa_la_ultima_consulta_buena_de_la_fuente(base
 def test_la_linea_nunca_lanza_aunque_la_base_no_tenga_la_tabla(base):
     base.execute("drop table pj_episodios; drop table pj_fuentes")
     assert fp.linea(base, fp.EXPEDIENTES, ULTIMA_BUENA) == ""
-    assert base.execute("select 1").fetchone() == (1,)               # y la transacción sigue sana
+    assert base.execute("select 1").fetchone() == (1,)               # Y la transacción sigue sana
 
 
 def test_los_dias_sin_mirar_se_dicen_en_vez_de_no_aparecio_nada(base):
@@ -97,7 +97,7 @@ def test_el_dia_que_agoto_sus_intentos_no_promete_volver_a_intentar(base):
     assert fp.dias_sin_leer(base, date(2026, 10, 1), agotados=True) == [d20]
 
 
-# --- los lugares ---------------------------------------------------------------------------
+# --- Los lugares ---------------------------------------------------------------------------
 
 def test_la_ficha_web_muestra_la_linea_solo_con_la_fuente_caida(montar, monkeypatch):
     f = fila(ultimo_chequeo_at=ULTIMA_BUENA)

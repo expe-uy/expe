@@ -1,4 +1,4 @@
-"""B472 (23/10/2026): TODO despliegue deja una copia legible de la base antes de tocar el código.
+"""TODO despliegue deja una copia legible de la base antes de tocar el código.
 
 Se corre DE VERDAD `respaldar_base` (extraída del guion) contra una base de prueba, con `sudo` transparente. LO QUE NO
 CUBRE: el cambio de usuario (`sudo -u postgres`) ni los permisos de `/var/lib/postgresql`; eso se mira en el servidor."""
@@ -76,7 +76,7 @@ def test_el_despliegue_hace_su_copia_antes_del_merge_y_sin_repetirla_si_migrar_y
     antes_del_merge = GUION.index('if [ "$respaldo_hecho" = no ]; then')
     assert antes_del_merge < GUION.index("g merge -q --ff-only origin/main")
     assert GUION.count("respaldar_base") >= 3, "la definición, `--migrar` y el paso previo al merge"
-    # y migrar_pendientes usa la misma función, no una copia de su cuerpo
+    # Y migrar_pendientes usa la misma función, no una copia de su cuerpo
     migrar = GUION[GUION.index("migrar_pendientes() {"):GUION.index("migrar_pendientes() {") + 4000]
     assert "respaldar_base" in migrar and "pg_dump" not in migrar
 

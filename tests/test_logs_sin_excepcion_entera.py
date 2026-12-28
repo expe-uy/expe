@@ -1,4 +1,4 @@
-"""B1011 (hallazgo 3 de B1005): los `log.*` de producción que reciben la excepción entera.
+"""Los `log.*` de producción que reciben la excepción entera.
 
 El mensaje de una excepción puede traer datos que la sección 3 no deja loguear (la URL con una IUE ajena, el cuerpo de
 una respuesta, un valor de la base). Por defecto, un log dentro de un `except` loguea `type(e).__name__`. Cada log que

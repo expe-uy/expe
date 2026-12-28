@@ -1,20 +1,16 @@
 {% extends "base.html" %}
 {# Preguntas frecuentes en la cabecera, igual que en la portada: al pie sería
    lo último que se lee. #}
-{% block faqs_href %}/v/{{ sus.token }}/faqs{% endblock %}
+{% block faqs_href %}{% if lectura %}/faqs{% else %}/v/{{ sus.token }}/faqs{% endif %}{% endblock %}
 {% block titulo %}{{ textos.TITULO_TODO_EL_EXPEDIENTE if todo else textos.TITULO_DETALLE }}{% endblock %}
 {% block contenido %}
   {# Los enlaces de días van con la ruta entera: la página también es la respuesta del botón de explicar, que
      queda en /v/<token>/explicacion, y un «?desde=» relativo caería en esa ruta, que solo acepta POST. #}
-  {% set pagina_base = "/v/" ~ sus.token ~ ("/actual" if todo else "") %}
+  {% set pagina_base = lectura.base if lectura else "/v/" ~ sus.token ~ ("/actual" if todo else "") %}
   {# «volver al aviso» solo en la página del estado actual.
      En la del aviso, un enlace arriba a «Ver estado actual del expediente»
      diría lo mismo que la tarjeta de estado de abajo. La salida nuestra va al
      pie, como único botón lleno. #}
-  {% if volver %}
-    <p class="volver-arriba"><a href="{{ volver.href }}">{{ volver.texto }}</a></p>
-  {% endif %}
-
   {# Lo que identifica al expediente, y nada más. La IUE va acá y en la
      página sí: es lo único con lo que la persona puede confirmar
      que está mirando SU expediente, porque el alias lo eligió ella y la sede
@@ -69,30 +65,29 @@
 
   {% include "_recorrido.html" %}
 
-  {# La paginación, un hecho por línea y el enlace en la suya, y no pegado al final de la oración. #}
-  {# La navegación de la historia. La primera página solo ofrece ir hacia atrás; la última,
-     solo volver; las del medio, las dos. «Hay N días más…» dice lo que hay
-     hacia atrás, así que desaparece cuando no hay más. «Posteriores» lleva a
-     la página anterior en el orden de lectura —la más reciente—, y desde la
-     segunda a la primera. Sin flechas. #}
+  {# La historia en una línea: flecha hacia atrás, cuántos días quedan y flecha hacia lo más reciente. La que no
+     lleva a ningún lado queda apagada, así las dos no cambian de lugar. «Posteriores» lleva a la página anterior
+     en el orden de lectura, la más reciente: va a la izquierda, y hacia los días anteriores se avanza por la derecha. #}
   {% if quedan > 0 or desde > 0 %}
     <div class="paginacion">
-      {% if quedan > 0 %}
-        <p class="tenue">{{ textos.MAS_DIAS.format(n=quedan) }}</p>
-      {% endif %}
       <p class="acciones">
-        {% if quedan > 0 %}
-          <a class="boton boton-accion" href="{{ pagina_base }}?desde={{ desde + por_pagina }}">{{ textos.VER_MAS_DIAS }}</a>
-        {% endif %}
         {% if desde > 0 %}
-          <a class="boton boton-accion" href="{{ pagina_base }}?desde={{ [desde - por_pagina, 0] | max }}">{{ textos.VER_DIAS_POSTERIORES }}</a>
+          <a class="boton secundario boton-accion paginacion__despues" href="{{ pagina_base }}?desde={{ [desde - por_pagina, 0] | max }}"><span class="solo-lector">{{ textos.VER_DIAS_POSTERIORES }}</span></a>
+        {% else %}
+          <span class="paginacion__despues paginacion__apagada" aria-hidden="true"></span>
+        {% endif %}
+        <span class="paginacion__dias">{% if quedan > 0 %}{{ textos.MAS_DIAS_UNO if quedan == 1 else textos.MAS_DIAS.format(n=quedan) }} <span>{{ textos.MAS_DIAS_DETALLE }}</span>{% endif %}</span>
+        {% if quedan > 0 %}
+          <a class="boton secundario boton-accion paginacion__antes" href="{{ pagina_base }}?desde={{ desde + por_pagina }}"><span class="solo-lector">{{ textos.VER_MAS_DIAS }}</span></a>
+        {% else %}
+          <span class="paginacion__antes paginacion__apagada" aria-hidden="true"></span>
         {% endif %}
       </p>
     </div>
   {% endif %}
 
   {# Abajo, en este orden y nada más: «Ver el expediente completo» como único botón, pegado a lo último que
-     se leyó; el glosario plegado; y dos preguntas con su misma letra, que llevan a un lugar. #}
+     se leyó; las dos preguntas que llevan a un lugar; y al final, en letra de apoyo, las palabras subrayadas. #}
   {% if ver_completo %}
     <p class="acciones ver-completo"><a class="boton boton-accion" href="{{ ver_completo }}">{{ textos.VER_EXPEDIENTE_COMPLETO }}</a></p>
   {% endif %}
@@ -100,9 +95,12 @@
   {# Las oficinas del glosario: la de «Está en» y las del recorrido. Lo que se enlaza es lo que se explica. #}
   {% set donde = [[ubicacion[0]]] if lo_nuevo and ubicacion else [] %}
   {% set oficinas = oficinas_explicadas(donde + (recorridos | map(attribute="recorrido") | list)) %}
-  {% include "_glosario.html" %}
 
   {% include "_preguntas_finales.html" %}
+  {% include "_glosario.html" %}
+  {% import "_barra_abajo.html" as abajo with context %}
+    {{ abajo.barra(atras=volver.href if volver else volver_cuenta, atras_texto=volver.texto if volver else (volver_cuenta_texto or textos.CUENTA_VOLVER_A_MI_CUENTA),
+                   inicio=volver_cuenta.removesuffix("/edictos") if volver_cuenta else none) }}
 
   <script src="{{ estatico('plegar.js') }}" defer></script>
   <script src="{{ estatico('copiar.js') }}" defer></script>

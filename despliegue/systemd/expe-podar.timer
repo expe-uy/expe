@@ -1,0 +1,11 @@
+[Unit]
+Description=Borra las copias viejas de la base, todos los días
+
+[Timer]
+# Todos los días y no cada 15: corriendo cada 15, una copia podría durar 30.
+OnCalendar=*-*-* 04:15:00 America/Montevideo
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

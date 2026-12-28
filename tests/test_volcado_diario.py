@@ -1,6 +1,6 @@
-"""B558: la copia diaria de la base (scripts/volcado_diario.sh) sube cifrado, verifica, borra solo lo viejo y falla fuerte.
+"""La copia diaria de la base (scripts/volcado_diario.sh) sube cifrado, verifica, borra solo lo viejo y falla fuerte.
 
-Contra rclone de verdad con un remoto `crypt` sobre una carpeta local (sin red, sin datos reales) y un `pg_dump` de juguete.
+Contra rclone con un remoto `crypt` sobre una carpeta local (sin red, sin datos reales) y un `pg_dump` de juguete.
 """
 import os
 import pathlib
@@ -22,7 +22,7 @@ def _mundo(tmp_path, pg_dump_ok=True):
     (tmp_path / "rclone.conf").write_text("")
     falso = tmp_path / "pg_dump_falso.sh"
     if pg_dump_ok:
-        # escribe el archivo que le piden con -f
+        # Escribe el archivo que le piden con -f
         falso.write_text('#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -f ] && out=$2; shift; done\nprintf "%s" "$CONTENIDO_FALSO" > "$out"\n')
     else:
         falso.write_text("#!/bin/sh\nexit 3\n")
@@ -57,7 +57,7 @@ def test_sube_el_volcado_cifrado_y_lo_deja_legible(tmp_path):
     r = _correr(env, VOLCADO_AHORA="20261028-033000")
     assert r.returncode == 0, r.stdout + r.stderr
     assert _remoto(env) == ["expe-20261028-033000.dump"]
-    # en disco el remoto está cifrado: ningún nombre ni contenido en claro
+    # En disco el remoto está cifrado: ningún nombre ni contenido en claro
     todo = [p for p in crudo.rglob("*") if p.is_file()]
     assert todo and all("expe-2026" not in p.name for p in todo)
     assert all(CONTENIDO[:16] not in p.read_bytes() for p in todo)
@@ -85,11 +85,12 @@ def test_la_retencion_borra_lo_de_mas_de_15_dias_y_nada_mas_nuevo(tmp_path):
     for marca in ("20261010-033000", "20261012-033000", "20261013-033000", "20261020-033000", "20261027-033000"):
         r = _correr(env, VOLCADO_AHORA=marca, VOLCADO_DIAS="3650")
         assert r.returncode == 0, r.stdout
-    # un archivo ajeno en la carpeta no se toca aunque sea viejo
+    # Un archivo ajeno en la carpeta no se toca aunque sea viejo
     ajeno = tmp_path / "ajeno.txt"
     ajeno.write_text("x")
     subprocess.run(["rclone", "copyto", str(ajeno), "probac:volcados-servidor/notas-viejas.txt"], env=env, check=True)
-    # hoy es el 28/10 a las 03:30: corte = 13/10 03:30 -> sobreviven 13/10 03:30 (no es MENOR que el corte) y lo posterior
+    # Hoy es el 28/10 a las 03:30: corte = 13/10 03:30 -> sobreviven 13/10 03:30 (no es MENOR que el corte) y lo
+# posterior
     r = _correr(env, VOLCADO_AHORA="20261028-033000")
     assert r.returncode == 0, r.stdout
     assert _remoto(env) == ["expe-20261013-033000.dump", "expe-20261020-033000.dump", "expe-20261027-033000.dump",
@@ -100,7 +101,7 @@ def test_la_retencion_borra_lo_de_mas_de_15_dias_y_nada_mas_nuevo(tmp_path):
 def test_con_el_remoto_inalcanzable_sale_distinto_de_cero(tmp_path):
     env, _ = _mundo(tmp_path)
     env["RCLONE_CONFIG_PROBAC_REMOTE"] = str(tmp_path / "no" / "existe" / "ni" / "se" / "puede" / "crear")
-    # una carpeta bajo un archivo no se puede crear ni listar
+    # Una carpeta bajo un archivo no se puede crear ni listar
     (tmp_path / "archivo").write_text("x")
     env["RCLONE_CONFIG_PROBAC_REMOTE"] = str(tmp_path / "archivo" / "adentro")
     r = _correr(env, VOLCADO_AHORA="20261028-033000")
@@ -146,7 +147,7 @@ def test_la_unit_y_el_timer_estan_y_el_latido_se_llama_expe_dump():
 
 
 def _rclone_que_falla_en(tmp_path, env, subcomando, imprime=None):
-    """Un `rclone` delante en el PATH que falla (o miente) en un subcomando y delega el resto en el de verdad."""
+    """Un `rclone` delante en el PATH que falla (o miente) en un subcomando y delega el resto en el."""
     real = shutil.which("rclone")
     carp = tmp_path / "bin"
     carp.mkdir(exist_ok=True)

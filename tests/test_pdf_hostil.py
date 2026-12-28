@@ -1,12 +1,5 @@
-"""B519 (26/10/2026, hallazgo 2.a de B360 parte 3): el lector de PDF tiene techo de bytes, de páginas y de memoria.
-
-LOS PDF SE FABRICAN ACÁ, sin binarios en el repo (R5). Qué se afirma:
-  - la descarga corta al pasar el tope de bytes, mirando `Content-Length` y por pedazos, sin cargar el cuerpo entero;
-  - un PDF que pasa el tope se trata como una publicación NO LEÍDA (no como «sin publicación», no como LEÍDA);
-  - una publicación con más páginas que el tope no se extrae, y `se_puede_abrir` dice que no;
-  - en Linux la extracción corre en un hijo con `RLIMIT_AS` y una bomba de descompresión se vuelve «no leída»;
-  - lo que se loguea es la CLASE de la excepción, nunca su mensaje (R8, R2).
-LOS NÚMEROS SALEN DE `politicas`, que los trae con su medición; acá se bajan para no fabricar archivos enormes.
+"""El lector de PDF tiene techo de bytes, páginas y memoria; lo que se pasa queda como no leída y se loggea solo la clase del error
+(R2, R8). Los PDF se fabrican acá (R5).
 """
 import io
 import logging
@@ -138,8 +131,8 @@ def test_una_publicacion_con_mas_paginas_que_el_tope_no_se_extrae(monkeypatch):
     assert ae.se_puede_abrir(datos) is False
     with pytest.raises(pdf_acotado.PdfDemasiadoGrande):
         edictos.paginas_de_pdf(datos)
-    # y quien lee en vivo ya la trata como no leída: ni una ficha ni una excepción
-    assert resultado_edictos.fichas(datos, date(2099, 1, 5), 1, edictos.PorNombre("Inventado", "Ana")) is None  # B596 (H16): None y no ([], 0)
+    # Y quien lee en vivo ya la trata como no leída: ni una ficha ni una excepción
+    assert resultado_edictos.fichas(datos, date(2099, 1, 5), 1, edictos.PorNombre("Inventado", "Ana")) is None  # None y no ([], 0)
 
 
 def test_una_publicacion_dentro_del_tope_se_extrae_igual(monkeypatch):
@@ -177,7 +170,7 @@ def test_en_linux_una_bomba_de_descompresion_es_una_publicacion_no_leida_y_no_ma
 
 def test_el_protocolo_del_hijo_anda_en_cualquier_sistema_sin_limite(monkeypatch):
     """El camino hijo (lanzar, pasar el pedido, leer la respuesta) se ejerce acá con el límite en 0 («sin límite», que es lo único que
-    macOS admite); lo que `RLIMIT_AS` hace de verdad lo ejercen los tests de Linux."""
+    macOS admite); lo que `RLIMIT_AS` hace lo ejercen los tests de Linux."""
     monkeypatch.setattr(politicas, "MAX_MEMORIA_EXTRACCION_PDF", 0)
     datos = pdf_de_paginas(2)
     assert edictos._paginas_en_hijo(datos, None) == edictos._paginas_de_pdf(datos, None)

@@ -1,11 +1,6 @@
-"""B982 (el responsable 30/11/2026 09:36), puntos (2) y (3).
-
-(2) Opción A: cada término del glosario lleva una explicación «en una línea», y el prompt del resumen con IA y el control
-las leen de ahí; ninguna explicación de palabra de juzgado queda escrita a mano en `llano_ia.py`, salvo «personal» en
-«notifíquese personalmente», que no entra al glosario (ficha 1, sin validar por el abogado).
-(3) «¿Se entendió?»: Sí y No debajo del resumen, «Gracias por responder.» igual para las dos, un contador por versión del
-prompt y respuesta en `metricas_diarias`, sin texto, resolución, expediente ni persona (R2).
-Los textos son inventados enteros (R5)."""
+"""Cada término del glosario tiene una explicación de una línea, de donde la leen el prompt y el control; «¿Se entendió?» cuenta
+por versión, sin texto ni persona (R2). Datos inventados (R5).
+"""
 import _base_css
 import re
 from pathlib import Path
@@ -15,8 +10,8 @@ import pytest
 import llano_ia
 import metricas
 import textos
-from tests.test_b959_llano_ia import CORTA, RESUMEN, Modelo, con_modelo  # noqa: F401  (fixture)
-from tests.test_web import DECRETOS, fila, montar  # noqa: F401  (fixture)
+from tests.test_b959_llano_ia import CORTA, RESUMEN, Modelo, con_modelo  # noqa: F401 (fixture)
+from tests.test_web import DECRETOS, fila, montar  # noqa: F401 (fixture)
 from web import glosario
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -131,13 +126,13 @@ def test_responder_cuenta_una_vez_y_dice_gracias_igual(montar, con_modelo, monke
     contadas = []
     monkeypatch.setattr(metricas, "contar", lambda conn, fecha, clave, cuanto=1: contadas.append((clave, cuanto)))
     r = cliente.post("/v/tok/entendio", data={"respuesta": respuesta})
-    # B998: 204 sin cuerpo, el navegador no cambia de página; el mensaje lo pone `llano.js` en el mismo lugar.
+    # 204 sin cuerpo, el navegador no cambia de página; el mensaje lo pone `llano.js` en el mismo lugar.
     assert r.status_code == 204 and r.get_data() == b""
     assert contadas == [(f"llano_entendio:b959-16:{respuesta}", 1)]
 
 
 def test_el_formulario_trae_el_mensaje_en_la_region_viva_y_el_script_es_propio(montar, con_modelo):
-    """B998: sin scripts en línea; el texto sale de `textos` por `data-gracias`; la región está vacía y oculta."""
+    """Sin scripts en línea; el texto sale de `textos` por `data-gracias`; la región está vacía y oculta."""
     con_modelo(Modelo())
     cliente, _ = montar(fila(), decretos=DECRETOS, decreto_texto=CORTA)
     html = cliente.post("/v/tok/explicacion", data={"numero": "3031/2026"}).get_data(as_text=True)
@@ -146,7 +141,7 @@ def test_el_formulario_trae_el_mensaje_en_la_region_viva_y_el_script_es_propio(m
     assert re.search(r'<script src="/static/llano\.js\?v=[0-9a-f]{10}" defer></script>', html)
     assert not re.search(r"<script(?![^>]*\bsrc=)", html) and "fetch(" not in html
     js = (Path(__file__).resolve().parent.parent / "web" / "static" / "llano.js").read_text(encoding="utf-8")
-    # B1223: el único pedido del archivo es el de la explicación; la respuesta a «¿Se entendió?» sigue siendo el POST normal.
+    # El único pedido del archivo es el de la explicación; la respuesta a «¿Se entendió?» sigue siendo el POST normal.
     assert js.count("fetch(") == 1 and "XMLHttpRequest" not in js and "data-gracias" in js
 
 
@@ -180,6 +175,6 @@ def test_con_la_llave_apagada_no_cuenta(montar, monkeypatch):
 
 
 def test_el_atributo_hidden_gana_dentro_del_formulario_de_entendio():
-    """B998: la captura a 360 px mostró Sí y No a la vista después de responder (un `display` de botón pisaba `hidden`)."""
+    """La captura a 360 px mostró Sí y No a la vista después de responder (un `display` de botón pisaba `hidden`)."""
     base = _base_css.leer((RAIZ / "web" / "plantillas" / "base.html"))
     assert re.search(r"\.llano__entendio \[hidden\]\s*\{\s*display:\s*none;?\s*\}", base)

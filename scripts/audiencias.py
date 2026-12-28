@@ -1,63 +1,10 @@
-"""¿Un decreto CONVOCA a una audiencia, y con qué datos?
-
-Cuatro clases y no dos, decidido después de
-abrir los decretos de la primera medición. Esa medición estaba mal **en las dos
-direcciones**: no veía la hora de dos decretos que la traen, y contaba como
-«nombran audiencia» otros tres que solo usan la palabra.
-
-    CON_FECHA_Y_HORA convoca, y se puede armar el aviso
-    CON_FECHA convoca y no dice a qué hora
-    SIN_FECHA convoca y difiere la fecha («se señalará oportunamente»)
-    MENCIONA usa la palabra sin convocar: NO es una audiencia
-
-**Solo las tres primeras cuentan para.** La cuarta es la que inflaba el
-número viejo.
-
-Lo que separa una de otra es la proximidad, y está medido. El verbo solo no
-alcanza: `prorrógase` aparece en un decreto clasificado a mano como
-MENCIONA, **a 166 palabras de «audiencia»**, mientras que en los dos que
-convocan el verbo está **a 6**. La fecha, a 139 contra 3. O sea que lo que
-decide no es qué palabras hay sino si están juntas, igual que las partes de un
-nombre en un edicto.
-
-El umbral está acotado, no ajustado: con 6 contra 166, cualquier valor entre 7
-y 138 acierta los cinco casos de calibración, así que la muestra **no distingue**
-dentro de ese rango. Se usa 10, que es el que el proyecto ya eligió para las
-partes de un nombre (`politicas.PALABRAS_ENTRE_PARTES_EDICTOS`), y queda
-escrito que es una elección y no una medición.
-
-No devuelve ni una letra del texto: la clase, los patrones que
-coincidieron y las distancias.
-
-La hora y la fecha no se miden contra «audiencia» a la misma distancia que el
-verbo. Las dos formas que convocan con fecha y hora (descritas sin el texto, R2): «Convócase para audiencia a {partes} con asistencia
-letrada para el día {N} de {mes} de {AAAA} a la hora {HH.MM}» (la fecha a unas 16
-palabras de «audiencia») y «Convócase a las partes a audiencia {tipo} a
-celebrarse el día {N} de {Mes} de {AAAA} a la hora {HH.MM}» (a unas 11). Un solo
-número no sirve para tres cosas distintas, y cada una tiene su propia distancia:
-
-  - EL VERBO contra «audiencia»: `PALABRAS = 10`, SIN CAMBIOS. Es lo que separa
-    convocar de mencionar (6 contra 166) y no se toca.
-  - LA FECHA contra el verbo que convoca o contra «audiencia»: `PALABRAS_FECHA`.
-  - LA HORA contra el FINAL de la fecha que se encontró, y solo DESPUÉS de ella:
-    `PALABRAS_HORA`. La hora no es de la audiencia sino de la fecha; medirla contra
-    «audiencia» la perdía apenas había partes con nombres largos de por medio.
-
-Cómo se eligió cada ventana, con lo medido y no con lo que hace falta para que
-salgan los casos. LA FECHA: el peor caso que SÍ convoca está a 16 palabras de
-«audiencia» (las dos formas de arriba); el mejor caso que solo menciona, a 139
-(`prorrógase`). Cualquier valor de 17 a 138 separa las dos
-muestras, así que la muestra no distingue dentro de ese rango; se usa 30, que es
-**el doble del peor caso que convoca** y queda a un quinto de 139. LA HORA: en
-todas las formas medidas (las cinco de calibración y las dos nuevas) la hora
-empieza entre 0 y 3 palabras después del final de la fecha; se usa 6, **el doble
-del peor caso**. Las dos son elecciones acotadas y no mediciones finas, y se dice
-acá para que nadie las «corrija» creyendo que son un redondeo.
-
-Lo que esto no cubre, y se dice: una hora escrita ANTES de la fecha («a las 10
-horas del día 17 de marzo») no cuenta como hora de esa fecha (se busca solo
-después); si aparece en decretos reales saldrá como «convoca con fecha, sin
-hora», que avisa igual y cuenta como alarma.
+"""¿Un decreto convoca a una audiencia, y con qué datos? Cuatro clases: CON_FECHA_Y_HORA, CON_FECHA, SIN_FECHA (difiere) y MENCIONA
+(usa la palabra sin convocar, no cuenta). No devuelve texto (R2).
+Decide la proximidad, con tres distancias en palabras:
+- verbo que convoca contra «audiencia»: `PALABRAS = 10` (en lo medido, 6 cuando convoca y 166 cuando solo menciona);
+- fecha contra el verbo o «audiencia»: `PALABRAS_FECHA = 30` (peor caso que convoca, 16);
+- hora después del final de la fecha: `PALABRAS_HORA = 6` (lo visto va de 0 a 3).
+Son elecciones acotadas y no mediciones finas. Una hora escrita antes de la fecha no se toma.
 """
 import re
 
@@ -67,8 +14,8 @@ SIN_FECHA = "convoca sin fecha"
 MENCIONA = "menciona sin convocar"
 # No es una de las cuatro clases: un decreto que no dice «audiencia» no
 # habla de ninguna, así que queda FUERA de la clasificación. Mezclarlo en
-# MENCIONA infla esa clase y borra la pregunta que importa —cuántos hablan
-# de una audiencia sin convocarla— que es la mitad del error que el
+# MENCIONA infla esa clase y borra la pregunta que importa (cuántos hablan
+# de una audiencia sin convocarla) que es la mitad del error que el
 # responsable encontró (un contador para dos hechos).
 NO_NOMBRA = "no nombra audiencia"
 
@@ -83,7 +30,7 @@ PALABRAS_HORA = 6
 AUDIENCIA = re.compile(r"audiencia", re.I)
 
 # Verbos de señalamiento, los enumerados a mano y
-# las formas que aparecieron de verdad en los cinco de calibración.
+# las formas que aparecieron en los cinco de calibración.
 VERBOS = {
     "señálase": r"se[ñn][aá]la(?:se|ndo|r[aá]|miento|da)?\b",
     "cítase": r"c[ií]ta(?:se|ndo|ci[oó]n)?\b",
@@ -99,8 +46,8 @@ FECHAS = {
 }
 
 # Las dos que faltaban, leídas de 172/2026 y 445/2026 (paso 1):
-# «a las NN horas» — la hora entera, sin minutos
-# «a las NN, NN horas» — los minutos separados por COMA
+# «a las NN horas» (la hora entera, sin minutos
+# «a las NN, NN horas») los minutos separados por COMA
 # El patrón viejo buscaba `a la hora` y `HH:MM`, así que no veía ninguna de las
 # dos. Es la forma de 14.3: el instrumento no encontraba y se concluyó sobre la
 # fuente.
@@ -115,8 +62,8 @@ HORAS = {
     "hora N.N": r"\bhora\s*:?\s*\d{1,2}[.:,]\d{2}\b",
 }
 # «15 y 30» SE DESCARTÓ: se mantenía
-# solo si 172 o 445 escribieran la hora así, y **ninguno lo hace** —445 usa la
-# coma—. En los 33 de la primera medición marcó una vez y era una enumeración,
+# solo si 172 o 445 escribieran la hora así, y **ninguno lo hace** (445 usa la
+# coma). En los 33 de la primera medición marcó una vez y era una enumeración,
 # así que hoy ese patrón **solo puede marcar de más**, y una verificación que
 # grita por nada se deja de escuchar.
 

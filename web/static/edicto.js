@@ -1,26 +1,6 @@
-/* Lo del Poder Judicial, cuando la persona lo pide. La página del edicto se dibuja con lo del archivo, y cada
-   pregunta —en qué juzgado está, dónde más se publicó— se le pide a
-   /e/<token>/pj?que=… al apretar su botón, ya dibujada por el servidor con las
-   mismas macros que la página completa. Nada de afuera, nada que se guarde.
-
-   Por qué al apretar y no al cargar: lo que cuesta un pedido afuera va detrás
-   de un botón, y pedir porque la página cargó sería consultar sin que nadie
-   lo pidiera.
-
-   Lo que tiene que cumplir una respuesta que llega después, y cómo se cumple
-   cada cosa acá:
-   - Lo que llega se anuncia. La zona de cada pregunta es una región viva
-     (`aria-live="polite"`); al pedir se le pone `aria-busy="true"` y se baja al
-     dibujar, así que el lector de pantalla espera y lee lo nuevo. Cuánto puede
-     tardar lo dice el texto que está al lado del botón, antes de apretarlo.
-   - Si no vuelve, la página lo dice. Pasados `data-espera` segundos —los mismos
-     que el servidor y nginx le dan a un pedido, de `politicas.py`— se da por
-     perdido y la zona muestra el estado que corresponda, dibujado en la página.
-     Lo mismo si contesta con error. Nunca queda una espera colgada.
-   - SIN `fetch` (un navegador viejo), la página completa de siempre.
-   - Si este archivo no llega nunca, los botones no se ven (`.pj-preguntas` en
-     `base.html` los muestra solo con `data-pj`) y el respaldo de CSS deja «no
-     pudimos consultar»: un botón que no puede hacer nada es peor que no estar. */
+/* Lo del PJ, al apretar el botón: pide `/e/<token>/pj?que=…` ya dibujado por el servidor, sin nada de afuera ni guardado.
+   Lo que llega se anuncia (región viva con `aria-busy`); pasados `data-espera` segundos o con error muestra el estado
+   correspondiente; sin `fetch`, la página completa; sin este script los botones no se ven. */
 (function () {
   var origen = document.getElementById("pj-origen");
   if (!origen) { return; }
@@ -105,15 +85,8 @@
     if (todas.length) { todas[0].setAttribute("tabindex", "-1"); try { todas[0].focus(); } catch (e) { /* sin foco programático: queda donde estaba */ } }
   }
 
-  /* Una pregunta, todos los edictos de la página. La respuesta trae un bloque
-     por edicto, así que un botón contesta esa pregunta en todos: con tres
-     coincidencias, apretar tres veces lo mismo sería gastar tres preguntas del
-     tope por una sola respuesta.
-
-     De a uno a medida que llegan.
-     Un resultado con varios edictos puede tardar más que el plazo de un pedido, así que el servidor consulta lo que entra en su
-     presupuesto y dice desde cuál sigue. Cada tanda se dibuja apenas llega, y la
-     que no vuelva deja sus zonas con su estado. */
+  /* Una pregunta contesta todos los edictos de la página, para no gastar varias. Las tandas se dibujan a medida que llegan,
+     porque el servidor dice desde cuál sigue. */
   function preguntar(que) {
     var terminado = false;
     var i, todas = sin_respuesta(que);
@@ -222,12 +195,20 @@
   /* La página se arma sola. El servidor contesta enseguida
      con las fechas y arranca la lectura de las publicaciones en segundo plano;
      acá se pregunta cada `data-entre` segundos, hasta `data-maximo`. Cada
-     pregunta contesta al instante —nunca espera a la lectura—. Cuando llega el
-     cuerpo se reemplaza la zona viva (`aria-busy` baja y el lector de pantalla
-     lo lee); si no llega en el plazo, o contesta con error, la página lo dice
+     pregunta contesta al instante (nunca espera a la lectura). Cuando llega el
+     cuerpo se reemplaza y un renglón aparte se lo dice al lector de pantalla; si no llega en el plazo, o contesta con error, la página lo dice
      con el texto ya dibujado. Nunca queda una espera colgada. */
   var buscar = origen.getAttribute("data-buscar");
   var cuerpo = document.getElementById("edicto-cuerpo");
+  /* Lo que se le dice al lector de pantalla cuando llega el cuerpo va en un renglón aparte. El cuerpo no es zona viva: si
+     lo es, abrir una palabra o la explicación adentro hace que VoiceOver en Safari saltee lo que queda del edicto. */
+  function anunciar(selector) {
+    var aviso = document.getElementById("edicto-aviso"), dicho = cuerpo.querySelector(selector);
+    if (!aviso || !dicho) { return; }
+    aviso.textContent = dicho.textContent.trim();
+    // Ya dicho, se borra: si queda, quien recorre la página lo oye dos veces.
+    window.setTimeout(function () { aviso.textContent = ""; }, 3000);
+  }
   function sondear() {
     var entre = parseInt(origen.getAttribute("data-entre"), 10) * 1000;
     var maximo = parseInt(origen.getAttribute("data-maximo"), 10) * 1000;
@@ -237,7 +218,7 @@
       terminado = true;
       var plantilla = document.getElementById("pj-busqueda-perdida");
       cuerpo.innerHTML = plantilla ? plantilla.innerHTML : "";
-      cuerpo.setAttribute("aria-busy", "false");
+      anunciar("p");
     }
     function otra() {
       if (terminado) { return; }
@@ -249,13 +230,35 @@
           if (!datos.listo) { window.setTimeout(otra, entre); return; }
           terminado = true;
           cuerpo.innerHTML = datos.html;
-          cuerpo.setAttribute("aria-busy", "false");
           enlazar();
+          var contestado = cuerpo.querySelector("#si");
+          if (contestado) { contestado.focus(); }
           if (window.expeGlosario) { window.expeGlosario(); }
+          anunciar(".fecha-dia");
         })
         .catch(perder);
     }
     otra();
   }
+  /* «Sí, es mío» se contesta en el lugar, sin cambiar de página. Si algo falla, el formulario se manda como siempre. */
+  function contestar(ev) {
+    var formulario = ev.target;
+    if (!formulario.matches || !formulario.matches(".reconoce > form")) { return; }
+    ev.preventDefault();
+    var bloque = formulario.parentNode;
+    fetch(formulario.action, { method: "POST", body: new URLSearchParams(new FormData(formulario)), credentials: "same-origin",
+                               headers: { "X-En-El-Lugar": "1" } })
+      .then(function (r) { if (!r.ok) { throw new Error(String(r.status)); } return r.json(); })
+      .then(function (datos) {
+        if (datos.recargar) { window.location.assign(datos.recargar); return; }
+        var caja = document.createElement("div");
+        caja.innerHTML = datos.html.trim();
+        var listo = caja.firstElementChild;
+        bloque.parentNode.replaceChild(listo, bloque);
+        listo.focus();
+      })
+      .catch(function () { formulario.submit(); });
+  }
+  if (document.addEventListener) { document.addEventListener("submit", contestar); }
   if (buscar && cuerpo) { sondear(); } else { enlazar(); }
 })();

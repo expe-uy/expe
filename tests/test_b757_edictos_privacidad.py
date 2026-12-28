@@ -1,9 +1,8 @@
-"""B757: /edictos y /privacidad dicen lo mismo sobre guardar los edictos.
+"""/edictos y /privacidad dicen lo mismo sobre guardar los edictos.
 
-/edictos decía «no guardamos los nombres que aparecen en los edictos», y
-/privacidad (aprobada) dice que guardamos las publicaciones, que traen nombres.
-La frase nueva es la de la bandeja del 25/11/2026 (01:35) y dice lo que hace R8.
-"""
+/edictos decía «no guardamos los nombres que aparecen en los edictos», y /privacidad (aprobada) dice que
+guardamos las publicaciones, que traen nombres. La frase nueva es la de la bandeja (01:35) y dice lo que hace
+R8."""
 
 import politicas
 import textos

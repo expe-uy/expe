@@ -1,24 +1,8 @@
-"""El envío de los recordatorios de audiencia.
-
-La persona pidió «Recordármela» —una semana, un día o una hora antes, combinables— y `audiencias_db.recordar` dejó una fila en `recordatorios_audiencia` con la hora
-de envío en hora de Montevideo. Este módulo las manda, y es lo que hace cierta la promesa «te lo recordaremos» (`scripts/promesas.py`).
-
-Por el canal del aviso: a todos los destinos verificados y no bloqueados de la persona, como los demás avisos. Telegram sin el pie; el correo con el pie fijo y la baja.
-
-Lo que manda: el alias, la fecha y la hora, la fecha de la resolución que la citó (que es lo que la persona verifica), si después hubo otra y de qué fecha, el juzgado
-(nombre, dirección, mapa y teléfono, si la tabla de sedes los tiene), el número de expediente y el enlace a la resolución. NUNCA
-la carátula ni el texto de nada (R2), ni nada del expediente en el asunto o la primera línea.
-
-Dos decisiones que cambian qué pasa cuando algo falla, y se escriben acá:
-  - **Un recordatorio que llega tarde no se manda**: «mañana» dicho dos días después es peor que nada. Cada tipo tiene su vida (`politicas.VIDA_RECORDATORIO_AUDIENCIA`); lo que la
-    pasa se BORRA y se cuenta (`RECORDATORIOS_AUDIENCIA_VENCIDOS`), y el resumen diario lo muestra con alerta: sin eso, un sender caído no dejaría ningún rastro de lo que no mandó.
-  - **Al menos una vez, no a lo sumo una**: se marca enviado DESPUÉS de mandar. Si el proceso muere en el medio, el próximo pase lo repite. Para una audiencia, uno de más es mejor
-    que uno de menos.
-
-El sello es POR DESTINO:`destinos_enviados` guarda por dónde ya salió, y a ese destino no se le vuelve a mandar. `enviado_at` se pone
-recién cuando ningún destino quedó con una falla blanda, así que si Telegram salió y el correo falló, el correo se reintenta en la pasada
-siguiente y Telegram no se repite. Un destino bloqueado, o sin transporte o sin remitente, no deja pendiente al recordatorio: reintentarlo
-no lo arregla.
+"""Envío de los recordatorios de audiencia que la persona pidió (`recordatorios_audiencia`), a sus destinos verificados.
+Lleva alias, fecha y hora, fecha de la resolución, juzgado, número y enlace; nunca la carátula ni texto (R2).
+- Uno atrasado más que su vida (`politicas.VIDA_RECORDATORIO_AUDIENCIA`) se borra y se cuenta con alerta.
+- Al menos una vez: se marca después de mandar, por destino (`destinos_enviados`); `enviado_at` cuando no queda ninguna falla
+  blanda.
 """
 import logging
 from datetime import datetime, timedelta
@@ -113,25 +97,29 @@ def _mandar(conn, fila, transportes, base_url, remitente, ahora):
     faltan = [d for d in _destinos(conn, usuario_id) if d[0] not in set(ya_salio)]
     if not faltan:
         return [], 0
-    despues = _resoluciones_despues(conn, suscripcion_id, decreto_fecha)
+    # La que salió de un edicto no tiene resolución que abrir ni «hubo otra después»: su enlace es la página del expediente.
+    de_edicto = bool(conn.execute("select de_edicto from audiencias where uid = %s", (uid,)).fetchone()[0])
+    despues = None if de_edicto else _resoluciones_despues(conn, suscripcion_id, decreto_fecha)
     aud = {"fecha": fecha, "hora": hora, "decreto_fecha": decreto_fecha, "despues": despues}
     # «Ver la resolución» abre la resolución que citó a la audiencia (`/v/<token>/decreto/<n>`), no la lista.
     # El número sale del movimiento de ese día: `audiencias.decreto` no se llena nunca (R2). Si ese día hay más de una resolución, o
     # ninguna registrada, no se adivina: va a la lista de resoluciones (`/decretos`), con la que citó entre ellas. Si después hubo
     # otra, también va a la lista: el texto le pide leer la nueva, y ahí están las dos.
-    numero = None if despues[0] else _decreto_que_cito(conn, suscripcion_id, decreto_fecha)
+    numero = None if de_edicto or despues[0] else _decreto_que_cito(conn, suscripcion_id, decreto_fecha)
     token = repo.crear_token(conn, suscripcion_id, "vista", ahora + timedelta(days=politicas.TOKEN_VISTA_DIAS))
     raiz = f"{base_url.rstrip('/')}/v/{token}"
-    enlace = raiz + (f"/decreto/{numero}" if numero else "/decretos")
+    enlace = raiz if de_edicto else raiz + (f"/decreto/{numero}" if numero else "/decretos")
     agendar = f"{raiz}/audiencia/{uid}.ics"
     # El juzgado va en el cuerpo (nombre, dirección y teléfono): el de una hora antes llega a la pantalla bloqueada, y quien
     # no abre el enlace tiene que saber a dónde ir. Sin datos de la sede, el nombre de la sede; sin sede, nada.
     juzgado = juzgados.datos_aviso(_juzgado(conn, sede, ahora), textos, sede)
     mapa = juzgado["mapa"] if juzgado else None
-    texto = textos.audiencia_recordatorio(antes, alias, aud, iue, juzgado, mapa, agendar, enlace, correo=True)
+    # «Ver la resolución» no se ofrece de una audiencia que salió de un edicto.
+    enlace_res = None if de_edicto else enlace
+    texto = textos.audiencia_recordatorio(antes, alias, aud, iue, juzgado, mapa, agendar, enlace_res, correo=True)
     texto_telegram = textos.con_asunto(textos.audiencia_recordatorio_asunto(antes, hora),
                                        textos.audiencia_recordatorio(antes, alias, aud, iue, juzgado))
-    botones = textos.botones_audiencia(mapa, agendar, enlace)
+    botones = textos.botones_audiencia(mapa, agendar, enlace_res)
     salieron, blandas = [], 0
     for destino_id, tipo, valor, ultimo_msg_at in faltan:
         transp = transportes.get(tipo)

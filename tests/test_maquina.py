@@ -1,4 +1,4 @@
-"""EL GUARDIA DE LA MÁQUINA QUE MANDA (B108).
+"""EL GUARDIA DE LA MÁQUINA QUE MANDA.
 
 Una instancia restaurada trae el token y las credenciales adentro, así que lo
 que la distingue de la original no está en el disco sino en el nombre de la
@@ -48,7 +48,7 @@ def test_los_dos_procesos_que_mandan_se_niegan_a_arrancar(main, extra, monkeypat
         monkeypatch.setenv(k, v)
     monkeypatch.setattr("sys.argv", ["x"])
     assert main() == 1
-    # Y SE MIRA POR QUÉ (18/09/2026): cuando se agregó el control de la
+    # Y SE MIRA POR QUÉ: cuando se agregó el control de la
     # dirección base antes que este, el test siguió en verde porque el proceso
     # moría por la dirección, y el catálogo lo marcó como NO EJERCIDA. Un
     # "no arrancó" sin motivo se sostiene con cualquier control que vaya antes.
@@ -56,7 +56,7 @@ def test_los_dos_procesos_que_mandan_se_niegan_a_arrancar(main, extra, monkeypat
 
 
 # ───────────────────────────────────────────────────────────────────────────
-# LA GUARDA POR INSTANCIA (B343, 13/10/2026)
+# LA GUARDA POR INSTANCIA
 #
 # Distingue una COPIA RESTAURADA por el `instance-id` de la metadata, que no
 # viaja con el disco. Las tres direcciones, y la que importa es la tercera: que
@@ -67,7 +67,7 @@ import pathlib
 import re
 import sys
 
-import psycopg  # noqa: F401  (los arranques lo importan; falla temprano si falta)
+import psycopg  # noqa: F401 (los arranques lo importan; falla temprano si falta)
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 
@@ -106,7 +106,7 @@ def test_si_la_metadata_no_responde_con_la_variable_declarada_no_corre():
     assert "metadata" in motivo, "tiene que decir POR QUÉ: no es lo mismo que una copia"
 
 
-# LAS SEIS ENTRADAS QUE HABLAN HACIA AFUERA. Se llaman de verdad, con la
+# LAS SEIS ENTRADAS QUE HABLAN HACIA AFUERA. Se llaman, con la
 # variable declarada y una instancia que no es: lo que se verifica es que NO
 # ARRANQUEN y que lo digan, no que la línea esté escrita (14.3).
 def _entradas():
@@ -131,7 +131,7 @@ def _entradas():
 def test_cada_arranque_que_habla_hacia_afuera_se_niega_en_una_copia(nombre, monkeypatch, capsys):
     """El código de salida es el de ESTA guarda y no el de otra falla, y el
     motivo nombra la instancia: el test viejo de B108 quedó en verde una vez
-    porque el proceso moría por OTRO control que iba antes (18/09/2026)."""
+    porque el proceso moría por OTRO control que iba antes."""
     entradas = {n: (f, env) for n, f, env, _ in _entradas()}
     main, env = entradas[nombre]
     monkeypatch.setattr(maquina, "instancia_de_la_metadata", lambda timeout=2: "i-copia")
@@ -144,10 +144,9 @@ def test_cada_arranque_que_habla_hacia_afuera_se_niega_en_una_copia(nombre, monk
     assert "i-copia" in err and "i-de-produccion" in err, err
 
 
-# QUÉ VA ADENTRO Y QUÉ AFUERA, UNIDAD POR UNIDAD (decisión del 13/10/2026). Una
-# lista hecha a mano no tiene verificación (14.5), así que el test exige que
-# TODA unidad del repo figure en una de las dos: una unidad nueva obliga a
-# decidir, y la decisión queda escrita con su motivo.
+# QUÉ VA ADENTRO Y QUÉ AFUERA, UNIDAD POR UNIDAD (decisión). Una lista hecha a mano no tiene verificación (14.5),
+# así que el test exige que TODA unidad del repo figure en una de las dos: una unidad nueva obliga a decidir, y la
+# decisión queda escrita con su motivo.
 ADENTRO = {
     "expe-telegram": "bot: habla con las personas",
     "expe-sender": "manda los avisos",
@@ -168,6 +167,7 @@ AFUERA = {
                   "que poder avisar que sus unidades se niegan",
     "expe-caido@": "lo dispara OnFailure; avisa por el bot de prueba",
     "expe-recursos": "mira el certificado, el disco y la memoria de ESTA máquina (B561); solo avisa",
+    "expe-podar": "solo borra copias viejas de la base de ESTA máquina",
     "expe-dump": "sube la base de ESTA máquina (B558); en una copia la credencial del remoto no está "
                  "(se pone a mano en /etc/expe) y el script sale con 2 sin subir nada",
 }

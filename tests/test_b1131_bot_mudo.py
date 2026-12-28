@@ -1,4 +1,4 @@
-"""B1131: el bot activo que dejó de recibir de Telegram se le avisa al operador. Systemd no lo ve: el proceso está vivo."""
+"""El bot activo que dejó de recibir de Telegram se le avisa al operador. Systemd no lo ve: el proceso está vivo."""
 from datetime import timedelta
 
 import metricas
@@ -7,7 +7,7 @@ import vigia
 from telegram import adaptador
 from telegram import api as mod_api
 
-from test_integracion import base  # noqa: F401  (la base de prueba y su guarda)
+from test_integracion import base  # noqa: F401 (la base de prueba y su guarda)
 from test_vigia import AHORA, Api
 
 LAPSO = timedelta(minutes=politicas.MINUTOS_SIN_GETUPDATES)
@@ -78,7 +78,7 @@ def test_de_punta_a_punta_contra_la_base(base, tmp_path, monkeypatch):  # noqa: 
 
     ruta, api = tmp_path / "vigia.json", Api()
     assert vigia.pasada_bot(base, api, AHORA, ruta) == 0 and not api.mandados
-    # el aviso que no salió se reintenta: no queda dado por dado
+    # El aviso que no salió se reintenta: no queda dado por dado
     assert vigia.pasada_bot(base, Api(falla=True), AHORA + LAPSO, ruta) == 1
     assert vigia.pasada_bot(base, api, AHORA + LAPSO, ruta) == 0
     assert vigia.pasada_bot(base, api, AHORA + 2 * LAPSO, ruta) == 0

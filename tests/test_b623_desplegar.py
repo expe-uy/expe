@@ -1,6 +1,6 @@
-"""B623 (01/11/2026): `desplegar.sh` después de la revisión de calidad del noveno.
+"""`desplegar.sh` después de la revisión de calidad del noveno.
 
-Se corren las funciones del guion (extraídas del archivo) con git de verdad y `systemctl` / `sudo` de mentira, como `test_desplegar_units.py`.
+Se corren las funciones del guion (extraídas del archivo) con git y `systemctl` / `sudo` de mentira, como `test_desplegar_units.py`.
 LO QUE NO CUBRE: systemd ni el cambio de usuario reales; eso se mira en el primer despliegue que traiga units."""
 import bases
 import os
@@ -13,7 +13,7 @@ import uuid
 
 import pytest
 
-from test_desplegar_migrar import FUNCION, base, _existe_juguete  # noqa: F401  (el fixture `base` entra por nombre)
+from test_desplegar_migrar import FUNCION, base, _existe_juguete  # noqa: F401 (el fixture `base` entra por nombre)
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 DESPLEGAR = (RAIZ / "despliegue" / "desplegar.sh").read_text(encoding="utf-8")
@@ -70,7 +70,8 @@ def _de_datos(srv, g_roto=None):
     return subprocess.run(["sh", "-c", guion], capture_output=True, text=True)
 
 
-# ---- punto 1 y 5: lo MODIFICADO se ve, y un git roto no se lee como «no hay» ------------------------------------------------------------
+# ---- Punto 1 y 5: lo MODIFICADO se ve, y un git roto no se lee como «no hay»
+# ------------------------------------------------------------
 
 def test_una_migracion_de_datos_MODIFICADA_por_el_despliegue_se_lista(tmp_path):
     w, srv = _clones(tmp_path, {"036_datos.py": DATOS})
@@ -101,7 +102,7 @@ def test_una_modificada_se_aplica_con_migrar_y_lo_dice(base, tmp_path):
     """El criterio de aceptación: `--migrar` con una migración de datos MODIFICADA la aplica y lo dice (en el banco, base de prueba)."""
     w, srv = _clones(tmp_path, {"990_datos.py": DATOS})
     _publicar(w, srv, {"990_datos.py": DATOS + "# modificada\n"})
-    arbol = tmp_path / "arbol"            # el árbol real del repo (con `esquema.py`) más la migración de datos del origin de prueba
+    arbol = tmp_path / "arbol"            # El árbol real del repo (con `esquema.py`) más la migración de datos del origin de prueba
     arbol.mkdir()
     subprocess.run(f"git -C {RAIZ} archive HEAD | tar -x -C {arbol}", shell=True, check=True)
     (arbol / "db" / "migraciones" / "990_datos.py").write_text(DATOS + "# modificada\n")
@@ -139,7 +140,8 @@ def test_la_frase_de_nada_que_aplicar_nombra_lo_que_midio():
     assert frase and "datos" in frase.group(1) and "esquema" in frase.group(1)
 
 
-# ---- punto 10: --migrar --migraciones-aplicadas no saltea el aviso de datos ----------------------------------------------------------
+# ---- Punto 10: --migrar --migraciones-aplicadas no saltea el aviso de datos
+# ----------------------------------------------------------
 
 def test_el_aviso_de_datos_mira_si_esta_corrida_las_aplico_y_no_la_bandera_migrar():
     i = DESPLEGAR.index("datos_pendientes=$(migraciones_de_datos)")
@@ -151,7 +153,8 @@ def test_el_aviso_de_datos_mira_si_esta_corrida_las_aplico_y_no_la_bandera_migra
     assert "datos_aplicados=si" in _funcion("migrar_pendientes")
 
 
-# ---- punto 2, 3 y 11: el timer ------------------------------------------------------------------------------------------------------
+# ---- Punto 2, 3 y 11: el timer
+# ------------------------------------------------------------------------------------------------------
 
 def _reinstalar(tmp, viejo, nuevo, cargado_antes, cargado_despues, unit="expe-worker.timer", instalado=True, systemctl_roto=""):
     tmp_path = tmp / uuid.uuid4().hex[:6]
@@ -217,7 +220,8 @@ def test_si_un_systemctl_falla_reinstalar_units_devuelve_distinto_de_cero(tmp_pa
     assert r.returncode != 0
 
 
-# ---- punto 4: un fallo después del merge sale con 5 y dice cómo volver ---------------------------------------------------------------
+# ---- Punto 4: un fallo después del merge sale con 5 y dice cómo volver
+# ---------------------------------------------------------------
 
 def _instalar(tmp_path, roto):
     units, repo = tmp_path / "units", tmp_path / "repo"
@@ -253,7 +257,7 @@ def test_cada_paso_posterior_al_merge_pasa_por_fallo_tras_el_merge():
 
 @pytest.mark.parametrize("caida", ["expe-web", "expe-telegram"])
 def test_B1131_con_una_sola_de_las_dos_caida_el_despliegue_falla(caida):
-    """El `systemctl` de mentira hace lo que el de verdad: `is-active` con varias units sale con 0 si alguna está activa."""
+    """El `systemctl` de mentira hace lo que el: `is-active` con varias units sale con 0 si alguna está activa."""
     chequeo = "".join(f"{linea}\n" for linea in re.findall(r"^systemctl is-active.*$", DESPLEGAR, re.M))
     falso = f'systemctl() {{ shift; [ "$1" = --quiet ] && shift; for u in "$@"; do [ "$u" = {caida} ] || return 0; done; return 3; }}\n'
     guion = "REPO=/opt/expe\n" + falso + _funcion("fallo_tras_el_merge") + chequeo + "echo SIGUIO\n"
@@ -266,7 +270,8 @@ def test_fallo_tras_el_merge_esta_definida_antes_de_usarse():
     assert DESPLEGAR.index("fallo_tras_el_merge() {") < DESPLEGAR.index("instalar_units $units_nuevas ||")
 
 
-# ---- punto 6: la 036 dice qué copias hay de verdad -------------------------------------------------------------------------------------
+# ---- Punto 6: la 036 dice qué copias hay
+# -------------------------------------------------------------------------------------
 
 def test_la_036_nombra_el_respaldo_de_cada_despliegue_y_su_vencimiento():
     texto = (RAIZ / "db" / "migraciones" / "036_optin_texto_a_la_constante.py").read_text(encoding="utf-8")
@@ -276,4 +281,5 @@ def test_la_036_nombra_el_respaldo_de_cada_despliegue_y_su_vencimiento():
     assert 'podar_respaldos.sh" "$RESPALDOS" 15' in DESPLEGAR
 
 
-# ---- punto 7: el freno de catalogo-rojo ya tiene su test con git real -------------------------------------------------------------------
+# ---- Punto 7: el freno de catalogo-rojo ya tiene su test con git real
+# -------------------------------------------------------------------

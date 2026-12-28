@@ -1,0 +1,40 @@
+{# La tarjeta de un expediente, igual en «Tus expedientes» y en el enlace de solo lectura (`lectura`), que no lleva los comandos. #}
+          <div class="ficha"{% if not lectura %} id="menos-{{ e.id }}"{% endif %}>
+            <div class="cabezal">
+              <h2><a href="{{ e.enlace }}">{{ e.alias }}</a></h2>
+              {% if e.iue %}{{ chip.numero(e.iue) }}{% endif %}
+            </div>
+            {% if e.caratula %}<p class="ficha__caratula">{{ e.caratula }}</p>{% endif %}
+            {% if e.sede %}<p class="ficha__juzgado">{{ e.sede }}</p>{% endif %}
+            {% if e.menos and not lectura %}<p class="tenue">{{ textos.CUENTA_NIVEL_ESTADO_MENOS.format(avisa=lo_que_avisa) }}</p>{% endif %}
+            {% with de=e.alias, lo_nuevo=e.lo_nuevo, ubicacion=e.ubicacion, paso=e.paso, paso_oficinas=e.paso_oficinas, base=e.enlace, en_panel=true, lectura={"base": e.enlace} if lectura else none, edictos_exp=none, ultimo=e.ultimo %}{% include "_lo_ultimo.html" %}{% endwith %}
+            <p class="cuenta-ver cuenta-ver--dos"><a class="boton boton-accion pie-ver{% if not e.nuevo %} secundario{% endif %}" href="{{ e.enlace }}">{{ textos.CUENTA_VER }}</a>
+              <a class="boton boton-accion secundario pie-ver" href="{{ e.enlace }}/decretos">{{ textos.CUENTA_VER_RESOLUCIONES }}</a></p>
+          {% if not lectura %}<div class="cuenta-comandos">
+            <div class="cuenta-mas cuenta-mas--chica">
+              <form method="post" action="/m/{{ cuenta }}/nivel">
+                <input type="hidden" name="expediente" value="{{ e.id }}">
+                <input type="hidden" name="nivel" value="{{ 'MAS' if e.menos else 'MENOS' }}">
+                <button type="submit" class="secundario boton-accion pie-comando">{{ textos.CUENTA_BOTON_MAS if e.menos else textos.CUENTA_BOTON_MENOS }}</button>
+              </form>
+              <details class="cuenta-nombre"{% if e.error %} open{% endif %}>
+                <summary>{{ textos.BOTON_EDICTOS_ALIAS }}</summary>
+                <form method="post" action="/m/{{ cuenta }}/alias" class="campo" novalidate>
+                  <input type="hidden" name="expediente" value="{{ e.id }}">
+                  {% if e.error %}<div class="destacado error-campo" id="error-alias-{{ e.id }}" role="alert" tabindex="-1" data-foco>{{ e.error|parrafos }}</div>{% endif %}
+                  <label for="alias-{{ e.id }}">{{ textos.CUENTA_ALIAS_ETIQUETA }}</label>
+                  <input type="text" id="alias-{{ e.id }}" name="alias" value="{{ e.alias_pedido or e.alias }}" maxlength="{{ max_alias }}" spellcheck="false"{% if e.error %} aria-invalid="true" aria-describedby="error-alias-{{ e.id }}"{% endif %}>
+                  <button type="submit" class="secundario boton-accion">{{ textos.CUENTA_ALIAS_GUARDAR }}</button>
+                </form>
+              </details>
+              <details class="cuenta-nombre">
+                <summary>{{ textos.CUENTA_BAJA_BOTON }}</summary>
+                <form method="post" action="/m/{{ cuenta }}/baja" class="campo">
+                  <input type="hidden" name="expediente" value="{{ e.id }}">
+                  <p>{{ textos.CUENTA_BAJA_PREGUNTA }}</p>
+                  <button type="submit" class="secundario boton-accion">{{ textos.CUENTA_BAJA_CONFIRMAR }}</button>
+                </form>
+              </details>
+            </div>
+          </div>{% endif %}
+          </div>

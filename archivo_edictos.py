@@ -1,44 +1,14 @@
-"""
-El archivo de publicaciones de edictos (R8).
-
-Baja la publicación diaria del Poder Judicial y la guarda tal como la publica
-(el PDF crudo) con tres derivados que la hacen barata de leer: su texto, las
-entradas ya partidas y un índice IUE→línea que no lleva ningún nombre. Lo que R8
-prohíbe es un índice por nombre, no el archivo: sin un nombre dado no hay búsqueda
-posible sobre lo guardado. Se guarda para no pedirle al Poder Judicial los mismos
-PDF todos los días.
-
-Tres cosas en el mismo proceso, a propósito: la bajada de lo que falta, los
-reintentos de los días que no se pudieron leer, y la rotación. Si el que borra
-fallara solo, el archivo crecería sin que nadie lo note.
-
-Cada día es uno de tres, según lo que contestó el poder judicial, no el
-calendario, porque hay publicación en días de feria:
-
-- Sin publicación: la consulta por fecha contestó bien y sin PDF;
-- Leída: el PDF está en el archivo;
-- No pudimos leerla: el pedido falló, contestó algo que no se reconoce, o el
-  PDF no abre. Es el único hueco.
-
-Encima van dos controles que no deciden nada: el número correlativo (un salto
-entre dos leídas es una publicación perdida) y el calendario (un día hábil sin
-publicación, o uno inhábil con publicación). Los dos se cuentan para el resumen.
-
-El llenado inicial no arranca solo. Es `python -m archivo_edictos llenar`, lo
-ejecuta alguien a propósito, no corre en horario judicial, y queda anotado en
-`edictos_llenados`. Es lo más parecido a un scraper que hace el sistema, y por
-eso va partido: cada corrida baja hasta
-`politicas.MAX_PUBLICACIONES_LLENADO_POR_NOCHE`, de lo más nuevo a lo más viejo,
-y se repite en noches distintas hasta cubrir la ventana. Mientras falte, la tanda
-no da ningún rastreo por hecho.
-
-No corre con la ventana sin fijar (`politicas.VENTANA_EDICTOS_FIJADA`): la
-ventana es cuánto se guarda, y guardar publicaciones por un plazo que nadie
-decidió es justo lo que no se hace. La corren `expe-edictos.timer` (07:00) y
-`expe-edictos-noche.timer` (20:00, seguida de la tanda).
-
-La bajada, la rotación y la tanda toman el mismo candado de Postgres: la que
-llega segunda sale y lo intenta en su corrida siguiente.
+"""El archivo de publicaciones de edictos (R8).
+Baja la publicación diaria del Poder Judicial y guarda el PDF con tres derivados: su texto, las entradas partidas y un índice
+IUE→línea sin nombres. R8 prohíbe indexar por nombre, no archivar, y así no se piden los mismos PDF todos los días. El mismo
+proceso reintenta los días que fallaron y rota lo viejo.
+Cada día queda, según lo que contestó el Poder Judicial (hay publicaciones en feria), como sin publicación, leída o no leída (el
+único hueco). El número correlativo y el calendario son controles que solo se cuentan para el resumen.
+El llenado inicial (`python -m archivo_edictos llenar`) lo ejecuta una persona, fuera del horario judicial, en tandas de
+`politicas.MAX_PUBLICACIONES_LLENADO_POR_NOCHE`, de lo nuevo a lo viejo; mientras falte, la tanda no da ningún rastreo por
+hecho.
+No corre con la ventana sin fijar (`politicas.VENTANA_EDICTOS_FIJADA`). Lo lanzan `expe-edictos.timer` y
+`expe-edictos-noche.timer`. La bajada, la rotación y la tanda comparten un candado de Postgres.
 """
 
 import argparse
@@ -86,27 +56,16 @@ def directorio():
 
 
 def inicio_ventana(hoy, dias_ventana=None):
-    """El primer día de una ventana. Por defecto la del archivo.
-
-    La ventana va como parámetro porque son dos constantes: quien lee por nombre
-    —la tanda y el bot— pasa `politicas.DIAS_NOMBRE_EDICTOS`, y la bajada y la
-    rotación usan el default, `DIAS_ARCHIVO_EDICTOS`. Hoy valen lo mismo; si la
-    del nombre fuera más corta, no tendría que esperar a que el archivo entero
-    esté completo.
+    """El primer día de una ventana (por defecto, la del archivo). Va como parámetro porque quien lee por nombre pasa
+    `politicas.DIAS_NOMBRE_EDICTOS` y la bajada usa `DIAS_ARCHIVO_EDICTOS`.
     """
     return hoy - timedelta(days=politicas.DIAS_ARCHIVO_EDICTOS
                            if dias_ventana is None else dias_ventana)
 
 
 def ventana_cubierta(dias, hoy, dias_ventana=None):
-    """Si cada día de la ventana hasta anteayer tiene su estado en `dias`.
-
-    La miran dos: la tanda, para no dar por hecho un rastreo sobre un archivo a
-    medio llenar, y el bot, para decírselo en el momento a quien activa. Una sola
-    cuenta para los dos, así hay una sola idea de qué es «completo».
-
-    Hasta anteayer y no hasta ayer: la bajada no registra un día sin publicación
-    hasta que termina, así que ayer puede no estar cerrado todavía.
+    """Si cada día de la ventana hasta anteayer tiene su estado en `dias`. La usan la tanda y el bot, para que haya una sola idea
+    de «completo». Hasta anteayer porque un día sin publicación no se registra hasta que termina.
     """
     desde = inicio_ventana(hoy, dias_ventana)
     ayer = hoy - timedelta(days=1)
@@ -297,21 +256,9 @@ def _escribir(final, datos):
 
 
 def guardar_texto(carpeta, fecha, datos, conn=None):
-    """El texto ya extraído de la publicación, al lado del PDF.
-
-    POR QUÉ: extraer el texto es casi todo lo que tarda una búsqueda hacia
-    atrás sobre los PDF, y se rehace en cada búsqueda sobre las mismas
-    publicaciones. Guardado, la búsqueda lee texto, y ocupa menos que el PDF.
-
-    El texto guardado no contradice R8: los nombres ya están en disco dentro de
-    los PDF, así que el texto no agrega información, hace más barato leerla. Lo
-    que cambia es cuánto cuesta explotarla ante una filtración —un `grep` en vez
-    de una extracción—, igual que con las páginas de la coincidencia. **Lo que sigue prohibido es el
-    índice por nombre**, que es lo único que daría menos de un segundo y es lo
-    que R8 existe para no construir.
-
-    Si extraer falla no se guarda nada y devuelve False: `bajar_dia` registra el
-    día `no_leida` y no escribe el PDF.
+    """Guarda el texto extraído al lado del PDF, porque extraerlo es casi todo lo que tarda una búsqueda hacia atrás. No contradice
+    R8 (los nombres ya están en el PDF); lo prohibido es el índice por nombre.
+    Si extraer falla no guarda nada y devuelve False: `bajar_dia` registra el día como `no_leida` y no escribe el PDF.
     """
     try:
         paginas = edictos.paginas_de_pdf(datos)
@@ -329,21 +276,9 @@ def guardar_texto(carpeta, fecha, datos, conn=None):
 
 
 def escribir_derivados(carpeta, fecha, paginas, conn=None):
-    """El único escritor del `.pre` y del `.iue`.
-
-    Por qué existe: lo escriben DOS caminos —la bajada diaria, de las páginas
-    en memoria, y `scripts/precomputar_edictos.py`, que lee el `.txt`—, y cada uno
-    por su lado produciría archivos distintos para la misma publicación (uno con
-    `\r` crudo y otro sin, porque la lectura en modo texto los traduce). Es el
-    mismo hecho con dos escritores, y nada falla cuando divergen.
-
-    Un test que corra el mismo texto por los dos caminos y exija el mismo archivo
-    prueba que coinciden ese día, no que no se puedan separar. Con una sola
-    función, el test es la guarda de que nadie abra un segundo camino.
-
-    Los dos salen de la misma lista de entradas, en el mismo orden: el número de
-    línea del índice es la posición en el precomputado, así que salir de la misma
-    lista es lo que hace que no puedan desalinearse.
+    """El único escritor del `.pre` y del `.iue`. Lo usan la bajada diaria y `scripts/precomputar_edictos.py`: con dos escritores
+    los archivos divergen sin que nada falle. Los dos salen de la misma lista de entradas, así la línea del índice coincide con
+    la posición en el precomputado.
     """
     c = Path(carpeta)
     c.mkdir(parents=True, exist_ok=True)
@@ -364,17 +299,9 @@ _SIGUIENTE = ("select fecha, numero from edictos_dias where fecha > %s and estad
 
 
 def _controlar_numero(conn, fecha, numero, hoy):
-    """Un salto de número entre dos leídas es una publicación que se perdió, aunque
-    la consulta de los días del medio haya dicho que no hubo.
-
-    Se compara con las dos vecinas, porque el llenado va de lo más nuevo a lo más
-    viejo: comparando solo con la anterior, al guardar un día viejo nadie lo
-    compararía con el más nuevo, y la publicación perdida del medio no se
-    contaría. Y solo cuando todos los días del medio tienen su estado: con uno sin
-    consultar todavía, el salto se contaría como pérdida sin serlo.
-
-    Lo que no cubre: si un día sin leer del medio se lee más tarde, el salto que
-    lo rodea se puede contar de nuevo ese día.
+    """Un salto de número entre dos leídas es una publicación perdida. Se compara con las dos vecinas (el llenado va de lo nuevo a
+    lo viejo) y solo cuando todos los días del medio tienen estado. Si un día sin leer del medio se lee más tarde, el salto se
+    puede contar de nuevo.
     """
     if numero is None:
         return
@@ -530,7 +457,7 @@ def bajar(conn, cliente, carpeta, hoy):
 
 
 def llenar(conn, cliente, carpeta, hoy, maximo=None):
-    """Una corrida del llenado inicial, anotada. Lo ejecuta alguien a propósito.
+    """Una corrida del llenado inicial, anotada. Lo ejecuta alguien.
 
     PARTIDO: baja hasta `maximo` publicaciones y para. Va de lo más nuevo a lo
     más viejo, así la rotación nunca descarta lo que llenó una noche anterior.
@@ -590,22 +517,9 @@ def estado_archivo(carpeta=None):
 
 @contextmanager
 def lineas_de(ruta):
-    """Las líneas de un derivado, partidas SOLO en «\n».
-
-    **En binario y no en modo texto, y es la diferencia entre leer el archivo y
-    perderlo.** El texto que extrae `pypdfium2` en el servidor trae retornos de
-    carro (muchos) y en modo texto
-    Python los reconoce como terminador de línea, así que **una entrada se
-    parte en varias y el precomputado revienta con «1 campos y no 12»**. En
-    binario, `readline` parte solo en `\n`, que es el separador que el
-    precomputado usa de verdad.
-
-    Así se leen los derivados escritos sin regenerarlos. El `\r` queda adentro del campo del texto, y las
-    formas precomputadas no dependen de él.
-
-    Y `newline=""` no alcanza: con esa opción `readline` sigue
-    reconociendo `\r` como terminador —solo deja de traducirlo— así que parte
-    igual. La única forma de partir nada más que en `\n` es el modo binario.
+    r"""Las líneas de un derivado, partidas solo en «\n», leyendo en binario.
+    El texto de `pypdfium2` en el servidor trae retornos de carro: en modo texto (también con `newline=""`) Python los toma como
+    fin de línea, una entrada se parte en varias y el precomputado falla.
     """
     with open(ruta, "rb") as fh:
         yield (linea.decode("utf-8") for linea in fh)
@@ -671,20 +585,8 @@ def main(argv=None):
 
 
 def sin_reintentos(conn, hoy):
-    """Los días de la ventana que AGOTARON los reintentos, como estado.
-
-    Es lo único que produce un agujero definitivo. Un día `no_leida` con
-    intentos por debajo del tope se recupera solo en la corrida siguiente, así
-    que no es un problema: es algo que todavía no pasó. Uno que agotó los intentos
-    **no se va a recuperar nunca por su cuenta**, y no puede salir mezclado con
-    los otros en "publicaciones sin leer", que es la misma línea para dos hechos
-    distintos.
-
-    Se calcula mirando cómo está el archivo y no sumando eventos, por lo mismo
-    que `perdidas_en_la_ventana`: así se corrige solo si alguna vez se llena a
-    mano, y no puede contar dos veces.
-
-    Lo que no cubre: por qué fallaron. Eso está en el log de la bajada.
+    """Los días de la ventana que agotaron los reintentos: no se van a recuperar solos, y por eso se informan aparte de los que
+    todavía se pueden leer. Se calcula mirando el archivo, no sumando eventos.
     """
     fila = conn.execute(
         "select count(*) from edictos_dias where estado = %s and intentos >= %s"
@@ -694,29 +596,10 @@ def sin_reintentos(conn, hoy):
 
 
 def leidas_sin_archivo(conn, hoy, carpeta=None):
-    """Los días de la ventana que la fila dice «leida» y cuyo PDF NO está en
-    disco, como ESTADO.
-
-    Pasa cuando el llenado corre con `EDICTOS_ARCHIVO` apuntando a una carpeta
-    temporal mientras las filas quedan en la base, que es permanente.
-
-    LA FORMA, que es lo que esto cubre: dos mitades del mismo hecho con vidas
-    distintas —una fila que no caduca y un archivo que sí— y nada que las cruce.
-    El resumen ya lee el disco para decir cuántas publicaciones hay
-    (`estado_archivo`) y lee las filas para las tres cuentas del día, y las dos
-    lecturas nunca se comparan: cada una es coherente consigo misma.
-
-    Degrada bien y miente igual: la tanda pide la publicación, no está, y el día
-    va a `dias_por_releer`. O sea que no se pierde un edicto; lo que pasa es que
-    el rastreo tarda sin que nadie sepa por qué, y **el estado «leida» dice que
-    está lo que no está**.
-
-    Se calcula mirando cómo está el archivo y no sumando eventos, igual que
-    `perdidas_en_la_ventana`: se corrige solo cuando el PDF vuelve, y no puede
-    contar dos veces.
-
-    Lo que no cubre: al revés, un PDF en disco sin su fila. Eso no miente —nada
-    lo cuenta como archivo— y la bajada lo vuelve a pedir.
+    """Los días marcados «leida» cuyo PDF no está en disco (pasa si el llenado corrió con `EDICTOS_ARCHIVO` en una carpeta temporal
+    y las filas quedaron en la base).
+    No se pierde el edicto, porque la tanda lo manda a releer, pero el rastreo se demora. Se calcula mirando el archivo; no
+    detecta el caso inverso (PDF sin fila), que la bajada vuelve a pedir.
     """
     c = Path(carpeta or directorio())
     filas = conn.execute(
@@ -733,35 +616,17 @@ def leidas_sin_archivo(conn, hoy, carpeta=None):
 
 
 def atraso_del_archivo(conn, hoy):
-    """Hace cuántos días que el archivo no registra un día nuevo, o None.
-
-    Por qué no es lo mismo que "la bajada falló". La bajada se pone al día sola hasta
-    `politicas.DIAS_PONERSE_AL_DIA_EDICTOS` días. Pasado eso, **lo que faltó
-    deja de estar al alcance de la corrida diaria** y hay que volver al llenado
-    a mano, que es un paso que alguien ejecuta a propósito. O sea que el proceso
-    muerto no se vuelve un agujero el primer día: se vuelve un agujero el
-    día siguiente a ese plazo, y hasta entonces no lo dice nadie.
-
-    Mide el atraso del ARCHIVO y no la salud del proceso, que es lo que
-    importa: un proceso que corre y no consigue nada deja el mismo hueco.
+    """Hace cuántos días que el archivo no registra un día nuevo, o None. La bajada se pone al día sola hasta
+    `politicas.DIAS_PONERSE_AL_DIA_EDICTOS`; pasado eso hay que volver al llenado a mano.
     """
     fila = conn.execute("select max(fecha) from edictos_dias").fetchone()
     return None if not fila or fila[0] is None else (hoy - fila[0]).days
 
 
 def perdidas_en_la_ventana(conn):
-    """Cuántas publicaciones faltan HOY entre las que tenemos, como estado.
-
-    Se calcula mirando cómo está el archivo, no sumando eventos: con un contador,
-    tres días A (leída, número 100), X (sin leer) y B (leída, 103) contarían la
-    misma pérdida al guardar B y otra vez cuando X se lee con el 101. Así no
-    cuenta dos veces por construcción, y se corrige solo cuando un día sin leer se
-    recupera.
-
-    QUÉ CUENTA: por cada par de leídas consecutivas, cuántos números faltan
-    entre ellas descontando los días que no pudimos leer, **y solo cuando todos
-    los días del medio tienen su estado**. Con uno sin consultar todavía, el
-    salto no es una pérdida: es algo que no miramos.
+    """Cuántas publicaciones faltan hoy entre las leídas. Por cada par de leídas consecutivas cuenta los números que faltan,
+    descontando los días no leídos y solo si todos los días del medio tienen estado. Se calcula sobre el archivo para no contar
+    dos veces la misma pérdida.
     """
     filas = conn.execute(
         "select fecha, estado, numero from edictos_dias order by fecha"

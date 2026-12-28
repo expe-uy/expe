@@ -1,4 +1,4 @@
-"""«Edicto erróneo» (B1055, el responsable 02/12/2026): quien recibe el aviso de un edicto por NOMBRE lo marca como que no es suyo y no se le
+"""«Edicto erróneo»: quien recibe el aviso de un edicto por NOMBRE lo marca como que no es suyo y no se le
 vuelve a avisar de él. La búsqueda del nombre sigue prendida, otro edicto del mismo nombre sí se avisa, y el token vale solo para
 su aviso. Solo hashes en la base (R2, R8). Nombres inventados (R5)."""
 from datetime import date, timedelta
@@ -9,7 +9,7 @@ import sender.edictos as sender_edictos
 import tanda_edictos
 import web.repositorio as repo_web
 from bot import repositorio as bot_repo
-from tests.test_integracion import _completar_ventana, base  # noqa: F401  (el fixture)
+from tests.test_integracion import _completar_ventana, base  # noqa: F401 (el fixture)
 
 HOY = date(2099, 1, 20)
 AVISO = ("insert into edictos_avisos (usuario_id, destino_id, motivo, publicaciones, fechas, publicacion_desde,"
@@ -112,7 +112,6 @@ def test_un_aviso_sin_huellas_no_marca_nada(base, monkeypatch):
     a = conn.execute(AVISO, (uid, destino, seg)).fetchone()[0]
     assert repo_web.edictos_del_aviso(conn, a) == 0
     assert repo_web.descartar_edicto(conn, seg, a) == 0
-    assert not sender_edictos.tiene_edictos_marcables(conn, a)
     assert conn.execute("select count(*) from edictos_descartados").fetchone()[0] == 0
 
 

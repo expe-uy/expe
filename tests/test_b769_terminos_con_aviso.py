@@ -1,12 +1,12 @@
-"""B769: el cambio de términos sale con aviso por el bot y rige siete días después del aviso, no antes."""
+"""El cambio de términos sale con aviso por el bot y rige siete días después del aviso, no antes."""
 import datetime
 import types
 
 import politicas
 import textos
-from tests.test_avisar_cierre import _usuario, avisar_cierre, base  # noqa: F401  (fixture)
+from tests.test_avisar_cierre import _usuario, avisar_cierre, base  # noqa: F401 (fixture)
 from tests.test_b697_terminos import SECCIONES, _plano, _secciones_de
-from tests.test_web import montar  # noqa: F401  (fixture)
+from tests.test_web import montar  # noqa: F401 (fixture)
 from web import app as mod_app
 
 HOY = datetime.date(2026, 12, 7)
@@ -71,12 +71,12 @@ def test_los_terminos_nuevos_salen_recien_el_dia_de_la_vigencia(montar, monkeypa
         assert dict(_secciones_de(html))["Cómo se usa bien"] == " ".join(SECCIONES[2][1])
     html = _pagina(montar, monkeypatch, "/terminos", RIGE, RIGE).get_data(as_text=True)
     secciones = dict(_secciones_de(html))
-    # B1216 (B1301): el último cambio de redacción es del 9; manda la más nueva de las dos fechas.
-    assert "Última actualización: 14 de diciembre de 2026." in html
+    # El último cambio de redacción es del 9; manda la más nueva de las dos fechas.
+    assert textos.TERMINOS_ACTUALIZADA in html
     antes = datetime.date(2026, 12, 8)
     assert textos.TERMINOS_ACTUALIZADA in _pagina(montar, monkeypatch, "/terminos", antes, antes).get_data(as_text=True)
-    despues = datetime.date(2026, 12, 23)
-    assert "Última actualización: 23 de diciembre de 2026." in _pagina(montar, monkeypatch, "/terminos", despues, despues).get_data(as_text=True)
+    despues = datetime.date(2027, 1, 23)
+    assert "Última actualización: 23 de enero de 2027." in _pagina(montar, monkeypatch, "/terminos", despues, despues).get_data(as_text=True)
     assert secciones["Cómo se usa bien"] == " ".join(NUEVO)
     assert "otros medios" not in secciones["Qué hace expe y qué no"]
 

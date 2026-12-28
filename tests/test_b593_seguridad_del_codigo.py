@@ -1,4 +1,4 @@
-"""B593 (31/10/2026): lo que encontró la revisión de seguridad del código (un informe interno, no publicado): M1, B1, B2 y B5. Datos inventados (R5)."""
+"""Lo que encontró la revisión de seguridad del código (un informe interno, no publicado): M1, B1, B2 y B5. Datos inventados (R5)."""
 import logging
 import re
 
@@ -9,7 +9,7 @@ import textos
 import topes
 import dobles
 from sender import transporte
-from tests.test_alta import montar, IUE  # noqa: F401  (fixture)
+from tests.test_alta import montar, IUE  # noqa: F401 (fixture)
 
 AJENO = "[Seguí acá](https://sitio-falso.example/x)"
 
@@ -22,7 +22,7 @@ def _parrafos(cliente):
 
 def test_lo_que_escribio_un_tercero_no_se_vuelve_un_enlace_a_su_sitio(montar):
     cliente, *_ = montar()
-    html = str(_parrafos(cliente)(textos.EDICTOS_WEB_LISTO.format(nombre=f"{AJENO} Pérez", email="p@e.test")))
+    html = str(_parrafos(cliente)(textos.EDICTOS_RP_NINGUNO_CUERPO.format(nombre=f"{AJENO} Pérez", de_la_ventana="del último año")))
     assert "sitio-falso.example" in html and 'href="https://sitio-falso' not in html
     assert "[Seguí acá](https://sitio-falso.example/x)" in html, "queda como texto, a la vista"
 
@@ -76,7 +76,7 @@ def test_un_post_de_otro_origen_da_403_sin_tocar_la_base(montar, abierta, ruta):
 
 @pytest.mark.parametrize("ruta", RUTAS)
 def test_origin_null_da_403_siempre_y_el_origin_real_del_sitio_pasa(montar, abierta, ruta):
-    """B597 (ensayo del 10/11/2026, sobre 609a1c3; chat de decisiones 02:35): con `Referrer-Policy: no-referrer` el navegador manda `Origin: null` en CADA POST,
+    """Con `Referrer-Policy: no-referrer` el navegador manda `Origin: null` en CADA POST,
     también al propio sitio, y la regla rechazaba todos los formularios. NO se arregla aceptando `null` (un iPhone con iOS anterior a 16.4 no manda `Sec-Fetch-Site`
     y quedaba con 403): se arregla con `same-origin`, con la que el navegador pone el origen real en los POST al propio sitio. Por eso `null` vuelve a ser 403
     SIEMPRE, con o sin `Sec-Fetch-Site`, y el `Origin` real del sitio es lo que pasa."""
@@ -89,7 +89,7 @@ def test_origin_null_da_403_siempre_y_el_origin_real_del_sitio_pasa(montar, abie
 
 
 def test_la_web_manda_referrer_policy_same_origin_en_las_rutas_con_formulario(montar, abierta):
-    """B597: es lo que hace que el navegador mande el `Origin` real en los POST. Con `no-referrer` vuelve el `Origin: null` y las cuatro rutas dan 403."""
+    """Es lo que hace que el navegador mande el `Origin` real en los POST. Con `no-referrer` vuelve el `Origin: null` y las cuatro rutas dan 403."""
     cliente, *_ = montar()
     for ruta in ("/alta", "/edictos/alta", "/"):
         assert cliente.get(ruta).headers["Referrer-Policy"] == "same-origin", ruta
@@ -103,10 +103,10 @@ def test_un_post_del_propio_sitio_o_de_un_cliente_viejo_pasa_igual_que_antes(mon
 
 
 def test_ninguna_ruta_post_acepta_un_origen_ajeno(montar, abierta):
-    """B1017: recorre las reglas de la app; cada una que acepta POST (de cualquier blueprint) da 403 con `Sec-Fetch-Site` ajeno, con `Origin` ajeno y con `Origin: null`,
+    """Recorre las reglas de la app; cada una que acepta POST (de cualquier blueprint) da 403 con `Sec-Fetch-Site` ajeno, con `Origin` ajeno y con `Origin: null`,
     y con el origen propio no da 403. Una ruta POST nueva queda cubierta sola."""
     cliente, *_ = montar()
-    cliente.application.config["PROPAGATE_EXCEPTIONS"] = False  # el repo falso no tiene todo: un 500 con el origen propio sirve, solo no puede ser 403
+    cliente.application.config["PROPAGATE_EXCEPTIONS"] = False  # El repo falso no tiene todo: un 500 con el origen propio sirve, solo no puede ser 403
     rutas = [re.sub(r"<[^>]+>", "x", r.rule) for r in cliente.application.url_map.iter_rules() if "POST" in r.methods]
     assert len(rutas) >= 10 and "/contacto" in rutas and "/alta" in rutas, rutas
     for ruta in rutas:

@@ -1,13 +1,4 @@
-"""El esquema no guarda carátula ni texto de decreto (B1010, hallazgo 2 de B1005).
-
-R1: la carátula no se guarda, se trae en vivo. R2: el texto de los decretos no se
-persiste. Hasta acá lo sostenía el test del parser (`test_garantias`), que cubre lo
-que trae el WS y no lo que alguien agregue a una migración. Este lee `db/schema.sql`
-y las migraciones y falla si aparece una columna con ese nombre.
-
-Sin Postgres: es lectura de texto. Los comentarios SQL y los docstrings no cuentan
-(el esquema explica justamente que no existe `caratula`).
-"""
+"""El esquema no tiene columnas de carátula ni de texto de decreto (R1, R2), leyendo `schema.sql` y las migraciones."""
 
 import ast
 import pathlib

@@ -1,8 +1,8 @@
-"""EL ANCHO, LOS QUIEBRES (B112) Y EL SISTEMA TIPOGRÁFICO (B115).
+"""EL ANCHO, LOS QUIEBRES Y EL SISTEMA TIPOGRÁFICO.
 
 El estilo vive en UN bloque de `base.html` y ninguna plantilla trae inline, así
 que estas reglas se pueden leer del archivo. Lo que sostienen no es el diseño
-—eso se mira, no se testea— sino las dos formas con las que ya nos tropezamos:
+(eso se mira, no se testea) sino las dos formas con las que ya nos tropezamos:
 un quiebre que no aplica, y una garantía que se cumple por efecto lateral.
 """
 
@@ -56,19 +56,7 @@ def _bloques_media(css):
 
 
 def test_ningun_quiebre_repite_lo_que_ya_hizo_uno_mas_chico():
-    """UN QUIEBRE QUE NO APLICA ES PEOR QUE NO TENERLO (B112, 16/09/2026).
-
-    Había dos de escritorio, 48rem y 40rem, y los dos ponían el MISMO
-    `padding-top` en el `body`: todo lo que mide 48 mide también 40, así que el
-    de 48 no cambiaba nada. Y tenía doce renglones de comentario explicando una
-    decisión que el código aplicaba en el otro, que es el comentario que afirma
-    una garantía (14.3).
-
-    Lo que el test mira es lo que se puede mirar mecánicamente: que dos quiebres
-    no pongan la misma propiedad con el mismo valor en el mismo selector. No
-    dice que un quiebre sirva —eso se ve mirando la página— pero sí agarra el
-    caso que ya pasó.
-    """
+    """Dos quiebres no ponen la misma propiedad con el mismo valor en el mismo selector."""
     bloques = _bloques_media(_estilo())
     anchos = sorted(bloques)
     repetidas = [(chico, grande, clave)
@@ -81,14 +69,7 @@ def test_ningun_quiebre_repite_lo_que_ya_hizo_uno_mas_chico():
         "cambian nada: %s" % repetidas)
 
 
-# Los valores de interlineado que NO salen de un token, cada uno con su motivo
-# escrito donde está: hoy solo el `inherit` de la fecha del decreto, que es la
-# decisión de no cambiar el del renglón donde flota. El 1.4 del chip de la IUE
-# va dentro del shorthand `font:` y por eso no aparece acá.
-#
-# EL `1` SE FUE CON EL ISOTIPO (19/09/2026): era el de la inicial en un
-# cuadrado, que centraba un glifo en vez de separar renglones. El isotipo nuevo
-# son tres hexágonos en SVG y no tiene texto adentro.
+# Interlineados fuera de token, cada uno con su motivo en la hoja: solo el `inherit` de la fecha del decreto.
 INTERLINEADO_A_MANO = {"inherit"}
 
 
@@ -98,21 +79,7 @@ def _a_mano(css, prop):
 
 
 def test_los_pesos_el_interlineado_y_los_radios_salen_de_un_token():
-    """EL SISTEMA EXISTÍA PARA COLOR Y ESPACIO Y NO PARA TIPOGRAFÍA (B115).
-
-    Medido el 16/09/2026 sobre este mismo archivo: color 46 de 46 desde token,
-    espacio 81 de 82, y tipografía 31 de 52 — con los CATORCE pesos y los CINCO
-    interlineados escritos a mano. Eso es justo lo que el responsable veía: letras grandes
-    y chicas sin criterio. Un valor a mano no es un error en sí; lo que no hay
-    con catorce es forma de saber si 650 y 600 son dos niveles o el mismo dicho
-    de dos maneras.
-
-    LO QUE ESTE TEST NO CUBRE, y es la parte que importa: que la jerarquía sea
-    la correcta. Un peso que sale de un token puede estar puesto en el elemento
-    equivocado, y eso se ve mirando la página, no leyendo el archivo (14.3, lo
-    visual no se aprueba leyendo). Lo que sostiene es más chico y es lo que se
-    puede sostener: que los valores tengan un solo dueño.
-    """
+    """Pesos, interlineado y radios salen de tokens. No prueba que la jerarquía sea la correcta."""
     css = _estilo()
     assert not _a_mano(css, "font-weight"), \
         "pesos escritos a mano: %s" % _a_mano(css, "font-weight")
@@ -130,21 +97,7 @@ ESCALA = {"--t-xs", "--t-sm", "--t-base", "--t-lg", "--t-xl", "--t-decreto"}
 
 
 def test_la_escala_son_cinco_pasos_mas_la_voz_del_juzgado():
-    """SIETE TAMAÑOS NO SON UNA ESCALA (B115, 16/09/2026).
-
-    Había 13, 15, 17, 19, 22, 26 y un 32 escrito a mano en el único quiebre de
-    escritorio, y el 19 con dos usos: el texto del decreto, que tiene decisión
-    escrita (6.2), y la entradilla de la portada, que no tenía ninguna. Un
-    tamaño que se usa para dos cosas distintas deja de decir cuál es cuál, y el
-    32 era además el único valor a mano que quedaba de toda la tipografía.
-
-    El test exige las dos mitades: que ningún tamaño se escriba a mano, y que
-    los tokens sean estos y no uno más. Agregar un paso tiene que costar esta
-    línea, que es donde alguien va a leer por qué son cinco.
-
-    LO QUE NO CUBRE, igual que el de los pesos: que cada elemento tenga el paso
-    que le corresponde. Eso se mira.
-    """
+    """La escala son cinco pasos más la voz del juzgado; ningún tamaño a mano y agregar uno cuesta esta línea."""
     css = _estilo()
     assert not _a_mano(css, "font-size"), \
         "tamaños escritos a mano: %s" % _a_mano(css, "font-size")
@@ -154,14 +107,7 @@ def test_la_escala_son_cinco_pasos_mas_la_voz_del_juzgado():
 
 
 def test_el_sistema_declara_tres_pesos_y_dos_radios():
-    """Y EL NÚMERO ES PARTE DEL SISTEMA, no solo de dónde sale cada valor.
-
-    Pasar los catorce pesos a token no alcanza si los tokens son cinco: 600 y
-    650 no se distinguen en pantalla, así que un token más es un nivel que la
-    persona no puede ver y que quien escriba la próxima regla va a tener que
-    elegir igual. Este test se pone rojo cuando se agrega uno, para que agregar
-    un nivel sea una decisión con su motivo y no el camino de menor esfuerzo.
-    """
+    """Tres pesos y dos radios: agregar un token es una decisión."""
     raiz = re.search(r":root \{(.*?)\n\}", _estilo(), re.S).group(1)
     pesos = re.findall(r"--peso-[a-z]+: *(\d+);", raiz)
     radios = re.findall(r"--radio(?:-[a-z]+)?: *([\d.]+rem);", raiz)
@@ -181,17 +127,7 @@ def test_el_estilo_va_en_un_solo_bloque_y_ninguna_plantilla_trae_inline():
 
 
 def test_la_medida_de_lectura_la_ponen_los_bloques_y_no_el_contenedor():
-    """UNA GARANTÍA QUE EXISTE POR EFECTO LATERAL NO ES UNA GARANTÍA (14.3).
-
-    La prosa se leía angosta porque el `body` estaba topado, no porque alguien
-    lo hubiera decidido: el día que la página se ensanche —que es justo lo que
-    B112 propone— la prosa se iría con ella sin que nada falle. El tope tiene
-    que vivir donde vive la decisión, que es el bloque de texto.
-
-    Lo que el test exige es eso y no un número: que la prosa lleve la medida, y
-    que la medida sea LA MISMA constante que declara la sección 6.2, no un valor
-    escrito al lado (14.4).
-    """
+    """La medida de lectura la ponen los bloques de texto y no el contenedor."""
     css = _estilo()
     assert re.search(r"main p \{[^}]*max-width: *var\(--medida\)", css), \
         "la prosa volvió a depender del ancho del contenedor"
@@ -201,14 +137,7 @@ def test_la_medida_de_lectura_la_ponen_los_bloques_y_no_el_contenedor():
 
 
 def test_en_el_indice_de_la_faq_el_grupo_no_se_viste_de_enlace():
-    """"TODO EN EL MISMO COLOR CONFUNDE" (19/09/2026, el responsable, sobre
-    una captura). El grupo y las preguntas iban en dorado, que es el color de
-    los enlaces (6.2), y el índice se leía como una sola lista. Eligió la
-    variante B mirándola en claro y en oscuro: el grupo en el gris de apoyo,
-    chico y en mayúsculas; las preguntas siguen doradas.
-
-    LO QUE NO CUBRE: que se VEA bien. Esto mira cómo está declarado, y lo
-    visual se aprueba con la pantalla delante (14.3)."""
+    """En el índice de preguntas el grupo no tiene el color de los enlaces."""
     css = _estilo()
     m = re.search(r"\.faq-indice > ol > li > a \{(.*?)\}", css, re.S)
     assert m, "el grupo del índice no tiene su regla"
@@ -219,19 +148,7 @@ def test_en_el_indice_de_la_faq_el_grupo_no_se_viste_de_enlace():
 
 
 def test_ningun_var_apunta_a_un_token_que_no_existe():
-    """UNA VARIABLE QUE NO EXISTE NO FALLA: LA PROPIEDAD SE DESCARTA (B198,
-    20/09/2026, y lo encontró la pantalla, no la lectura).
-
-    La portada se escribió con `margin-top: var(--e-10)`, y la escala de
-    espacio va 1, 2, 3, 4, 6, 8, 12, 16: el 10 no existe. El CSS no avisa
-    —`var()` sin valor y sin respaldo vuelve la declaración inválida y el
-    elemento se queda con el valor inicial, o sea cero— así que el botón quedó
-    pegado al texto y nada dijo nada. Es la 14.1 en la hoja de estilo: el modo
-    degradado se ve como una decisión de diseño.
-
-    LO QUE NO CUBRE: un token que existe pero con el valor equivocado. Eso se
-    mira (14.3).
-    """
+    """Ningún `var()` apunta a un token que no existe: la declaración se descartaría sin avisar."""
     css = _estilo()
     definidos = set(re.findall(r"(--[a-z0-9-]+)\s*:", css))
     usados = set(re.findall(r"var\((--[a-z0-9-]+)\s*[,)]", css))
@@ -240,23 +157,13 @@ def test_ningun_var_apunta_a_un_token_que_no_existe():
 
 
 def test_ningun_selector_se_declara_dos_veces_con_la_misma_propiedad():
-    """LA COLISIÓN DE CASCADA, QUE NO FALLA: GANA LA DE ABAJO (06/10/2026).
-
-    El caso: dos reglas `.dia > h2`, una con el peso del cuerpo y otra con el
-    medio. La hoja es válida, la regla que uno acaba de escribir está ahí, y el
-    navegador aplica la otra. **Y se verificó leyendo el archivo**, que es
-    justamente lo que no alcanza: lo visual no se aprueba leyendo (14.3).
-
-    LO QUE MIRA: que ningún selector declare DOS VECES la misma propiedad. Un
-    selector repetido con propiedades distintas es normal —así se arma un estado
-    o un quiebre—, y repetir la misma es o un resto o una pelea.
-    """
+    """Ningún selector declara dos veces la misma propiedad: gana la de abajo sin que nada falle."""
     import collections
     import re
     # SOLO LA CASCADA BASE: adentro de un quiebre, repetir una propiedad que la
     # base ya puso es para lo que el quiebre existe, y contarlo ahí haría gritar
-    # al test por tres casos correctos —y una verificación que grita por nada se
-    # deja de escuchar (14.3)—.
+    # al test por tres casos correctos (y una verificación que grita por nada se
+    # deja de escuchar (14.3)).
     hoja = _sin_quiebres(_estilo())
     vistas = collections.defaultdict(collections.Counter)
     for bloque in re.finditer(r"([^{}@]+)\{([^{}]*)\}", hoja):
@@ -271,14 +178,12 @@ def test_ningun_selector_se_declara_dos_veces_con_la_misma_propiedad():
 
 
 def test_el_titulo_de_una_tarjeta_nunca_es_menor_que_su_cuerpo():
-    """LA REGLA FIJA DE LA ESPECIFICACIÓN DEL 06/10/2026, y es el defecto de
-    fondo que se arrastró cinco vueltas: **los títulos quedaron en 15 y el
-    cuerpo en 17**, o sea el encabezado más chico que lo que encabeza.
+    """LA REGLA FIJA DE LA ESPECIFICACIÓN, y es el defecto de fondo que se arrastró cinco vueltas: **los títulos
+    quedaron en 15 y el cuerpo en 17**, o sea el encabezado más chico que lo que encabeza.
 
     Se verifica sobre los TOKENS y no sobre píxeles escritos a mano, que es lo
     que la escala existe para evitar: si alguien baja el título un paso sin
-    bajar el cuerpo, esto se pone rojo.
-    """
+    bajar el cuerpo, esto se pone rojo."""
     import re
     hoja = _estilo()
     pasos = {m.group(1): float(m.group(2))
@@ -306,15 +211,7 @@ def _regla(css, selector):
 
 
 def test_el_ultimo_movimiento_es_una_linea_de_la_ficha_y_no_una_tarjeta():
-    """B975 (B973, E3: «todo con tus sugerencias»). Antes, B326: «Último movimiento:» era el título
-    subrayado de una tarjeta propia. Ahora es una línea de la ficha, en el tamaño del cuerpo, con el rótulo en el peso
-    de los títulos de tarjeta, y la hoja no le da ni borde ni fondo: lo que se sacó fueron tres cajas.
-
-    **SE COMPARA CONTRA OTRAS REGLAS, no contra números escritos acá**: el rótulo pesa lo que el título de una
-    tarjeta del día (`.dia > h2`), y la línea mide lo que el cuerpo (`--t-base`).
-
-    LO QUE NO CUBRE: que se vea bien. Eso se mira en las capturas de `informes/b975/` (14.3).
-    """
+    """El último movimiento es una línea de la ficha, sin borde ni fondo, comparada con otras reglas."""
     css = _estilo()
     linea = _regla(css, ".ficha__estado")
     assert "font-size: var(--t-base)" in linea
@@ -327,21 +224,13 @@ def test_el_ultimo_movimiento_es_una_linea_de_la_ficha_y_no_una_tarjeta():
 
 
 def test_abajo_la_nota_va_sin_caja_y_el_glosario_plegado_sin_mayusculas():
-    """B975 (B973, E1, E2, E5 y E6). Lo que dice la propuesta, medido en la hoja:
-
-    - la nota del abogado sin fondo ni radio, con una línea arriba (era una caja más entre cinco del mismo peso);
-    - el glosario es un `details` con un título común: sin MAYÚSCULAS y en el color del texto;
-    - lo secundario pasa de 15 a 16 px (`--t-sm`), y 13 queda solo para el pie;
-    - «Todo el expediente», del tamaño del título de la página.
-
-    LO QUE NO CUBRE: que se vea bien. Eso se mira en las capturas de `informes/b975/` (14.3).
-    """
+    """Abajo, la nota sin caja, el glosario plegado sin mayúsculas, lo secundario en 16 px y 13 solo para el pie."""
     css = _estilo()
     nota = _regla(css, ".nota-abogado")
     assert "background" not in nota and "border-radius" not in nota
     assert "border-top: 1px solid var(--borde)" in nota
     resumen = _regla(css, "details.glosario > summary")
-    assert "uppercase" not in resumen and "color: var(--texto)" in resumen
+    assert "uppercase" not in resumen and "color: var(--texto-2)" in resumen
     assert "h2.glosario" not in css
     assert re.search(r"--t-sm:\s*1rem;", css), "lo secundario en 16 px"
     assert re.search(r"--t-xs:\s*0\.8125rem;", css), "13 px, el pie"
@@ -349,15 +238,12 @@ def test_abajo_la_nota_va_sin_caja_y_el_glosario_plegado_sin_mayusculas():
 
 
 def test_el_enlace_al_poder_judicial_es_un_enlace_como_los_otros():
-    """B329, decisión del responsable (07/10/2026): el enlace al sistema del Poder
-    Judicial lleva **el mismo estilo que todos los enlaces —15, peso 400,
-    subrayado y el color de los enlaces—, sin negrita y sin flecha**. Sigue
-    siendo un botón de un `form` (el buscador es POST), así que la hoja tiene
-    que dar todo eso y no el botón: lo que se compara es **contra la regla de
-    los enlaces y contra los tokens, no contra números escritos acá**.
+    """Decisión del responsable: el enlace al sistema del Poder Judicial lleva **el mismo estilo que todos los enlaces
+    (15, peso 400, subrayado y el color de los enlaces), sin negrita y sin flecha**. Sigue siendo un botón de un
+    `form` (el buscador es POST), así que la hoja tiene que dar todo eso y no el botón: lo que se compara es
+    **contra la regla de los enlaces y contra los tokens, no contra números escritos acá**.
 
-    LO QUE NO CUBRE: que se vea bien. Eso se mira en la captura (14.3).
-    """
+    LO QUE NO CUBRE: que se vea bien. Eso se mira en la captura (14.3)."""
     css = _estilo()
     regla = _regla(css, ".salida-pj button")
     enlace = _regla(css, "a")
@@ -383,37 +269,24 @@ def _reglas(css):
 
 
 def test_nada_mas_en_la_hoja_le_cambia_el_estilo_al_enlace_al_poder_judicial():
-    """La revisión independiente de B329 (07/10/2026) encontró que el test de arriba
-    mira UNA regla, no el estilo efectivo: el botón tiene `class="secundario"`, así
-    que una regla de `button.secundario` que fijara el peso le devolvía la negrita
-    y el test seguía en verde. Acá se mira la hoja entera.
-
-    LO QUE EXIGE: que ninguna regla fuera de la lista de abajo, con un selector que
-    pueda alcanzar al botón, toque lo que lo hace parecer un enlace; que su regla
-    sea una sola; y que su hover cancele el `filter` del botón lleno, que un enlace
-    no tiene. La lista son las reglas que ya existen y no le ganan: `button` y
-    `.boton` valen menos que `.salida-pj button`.
-
-    LO QUE NO CUBRE: un selector que alcance al botón sin nombrarlo (`form >
-    :last-child`). Eso se mira en la captura.
-    """
+    """Ninguna otra regla cambia el estilo del enlace al Poder Judicial; no cubre un selector que no lo nombre."""
     reglas = _reglas(_estilo())
     mias = [cuerpo for selector, cuerpo in reglas if selector == ".salida-pj button"]
     assert len(mias) == 1, "la regla del enlace al Poder Judicial tiene que ser una sola"
     for propiedad in ("font-weight", "font-size", "text-decoration", "text-underline-offset"):
         assert mias[0].count(propiedad + ":") == 1, f"{propiedad} declarado más de una vez"
     permitidas = {".salida-pj button", ".salida-pj button:hover", "button", ".boton",
-                  # B1333: en la página del expediente la salida es una pregunta con la letra del
+                  # En la página del expediente la salida es una pregunta con la letra del
                   # glosario; vive en `.pregunta-final`, que no toca al enlace de las otras páginas.
                   ".pregunta-final .verificar button", ".pregunta-final .verificar button:hover",
                   "button:hover", ".boton:hover",
-                  # B517: el botón LLENO (15 px, peso medio) y la excepción de la portada. Los dos excluyen
+                  # El botón LLENO (15 px, peso medio) y la excepción de la portada. Los dos excluyen
                   # `.secundario`, que es la clase del enlace al PJ, o solo existen en la portada, que no lo lleva.
                   "button:not(.secundario):not(.como-enlace)", ".boton:not(.secundario)",
                   "body.portada button", "body.portada .boton",
-                  # B620 (5): el botón de acción toma la forma de los de la portada (padding y letra); no es el enlace al Poder Judicial.
+                  # El botón de acción toma la forma de los de la portada (padding y letra); no es el enlace al Poder Judicial.
                   ".boton-accion", ".boton-accion:not(.secundario)",
-                  # B653: la letra del botón lleno de las pantallas del alta sigue siendo la del sitio (15 px, 600), porque dentro de `.pantalla-paso` el cuerpo es de 18 px; excluye `.secundario`.
+                  # La letra del botón lleno de las pantallas del alta sigue siendo la del sitio (15 px, 600), porque dentro de `.pantalla-paso` el cuerpo es de 18 px; excluye `.secundario`.
                   ".pantalla-paso .boton-accion.boton-accion:not(.secundario)"}
     propiedades = ("font-weight", "font-size", "text-decoration", "text-underline-offset",
                    "filter")
@@ -440,23 +313,12 @@ def _tamanio_en_rem(css, selector):
 
 
 def test_no_queda_una_regla_huerfana_del_enlace_de_la_banda():
-    """B326: el enlace de la banda del hallazgo ya no existe, y su regla tampoco. (Lo que este test medía además, la
-    frase y el rótulo de la tarjeta de estado, se fue con la tarjeta en B975.)"""
+    """El enlace de la banda del hallazgo ya no existe, y su regla tampoco."""
     assert ".hallazgo .accion" not in _estilo()
 
 
 def test_un_hecho_y_su_enlace_se_separan_igual_en_los_dos_lugares():
-    """B330 (f), decidido por el responsable el 08/10/2026: 8 px en los dos.
-
-    EL CRITERIO 6 DE 6.2 pide el mismo espacio para lo mismo, y eran **4 px en
-    la paginación contra 16 efectivos en el enlace del edicto**. Los 16 no
-    estaban escritos en ningún lado: los 12 de `.accion-pie` **colapsaban**
-    contra el margen inferior del párrafo de arriba, y el colapso toma el máximo.
-    Por eso no alcanzaba con bajar ese margen.
-
-    COMPARA LAS DOS REGLAS ENTRE SÍ y no contra un número copiado: un literal
-    deja de ser cierto cuando cambia la escala, y el test no se entera.
-    """
+    """El mismo hecho se separa igual en la paginación y en el enlace del edicto, comparando las dos reglas."""
     css = _estilo()
     paginacion = _regla(css, ".paginacion p + p")
     enlace = _regla(css, ".accion-pie")

@@ -1,4 +1,4 @@
-"""B576 (29/10/2026, decisión del responsable: «activemos resultado primero, yo tomo la decisión»): `ALTA_RESULTADO_PRIMERO` VALE TRUE EN PRODUCCIÓN.
+"""`ALTA_RESULTADO_PRIMERO` VALE TRUE EN PRODUCCIÓN.
 
 Estos tests NO usan la llave apagada ni prendida a mano: ponen en el módulo EL VALOR QUE DA PRODUCCIÓN (`politicas._alta_resultado_primero({})`, sin ninguna variable de prueba)
 y las dos puertas del alta (`ALTA_WEB_ACTIVA`, `BOT_PUBLICO`) como estén en producción hoy: apagadas. Datos inventados (R5)."""
@@ -8,9 +8,9 @@ import pytest
 
 import politicas
 import textos
-from tests.test_alta import montar, IUE  # noqa: F401  (fixture)
+from tests.test_alta import montar, IUE  # noqa: F401 (fixture)
 from tests.test_alta_resultado_primero import _con_base_compartida, _plano
-from tests.test_alta_edictos_resultado_primero import (  # noqa: F401  (fixtures)
+from tests.test_alta_edictos_resultado_primero import (  # noqa: F401 (fixtures)
     APELLIDOS, ENTRADA, NOMBRES, _buscar, archivo_con,
 )
 
@@ -63,11 +63,11 @@ def test_con_las_dos_puertas_apagadas_el_post_de_edictos_da_200_con_resultado(mo
     _con_base_compartida(repo, monkeypatch)
     r = cliente.post("/edictos/alta/buscar", data=_buscar())
     assert r.status_code == 200
-    assert "encontramos al menos un edicto" in _plano(r.get_data(as_text=True))
+    assert "encontramos ese nombre en un edicto" in _plano(r.get_data(as_text=True))
 
 
 def test_con_las_dos_puertas_apagadas_la_pagina_que_ofrece_el_formulario_sigue_redirigiendo(montar, monkeypatch):
-    """Las puertas abren el 7/11 (B579): hasta entonces nadie llega a estas búsquedas desde la portada ni desde una dirección conocida."""
+    """Las puertas abren el 7/11: hasta entonces nadie llega a estas búsquedas desde la portada ni desde una dirección conocida."""
     _produccion(monkeypatch)
     cliente, *_ = montar()
     assert cliente.get("/alta").status_code == 303
@@ -97,7 +97,7 @@ def test_expediente_con_el_bot_y_el_correo_ofrece_los_dos_y_el_enlace_al_bot_no_
     assert bot and all("start=expediente" in e for e in bot), enlaces
     assert not [e for e in enlaces if IUE in e or IUE.replace("/", "%2F") in e], "el número no va en ninguna dirección"
     plano = _plano(cuerpo)
-    assert "se abre telegram. tocá iniciar" not in plano   # B653 rehecha: una sola línea de ayuda
+    assert "se abre telegram. tocá iniciar" not in plano   # rehecha: una sola línea de ayuda
     assert 'action="/alta"' in cuerpo
 
 

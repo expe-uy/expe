@@ -1,9 +1,10 @@
-"""B27 (23/10/2026): la página de la CUENTA, el índice de quien entra por correo.
+"""B27: la página de la CUENTA, el índice de quien entra por correo.
 
 Contra Postgres real: lo que decide es el aislamiento entre cuentas y la caducidad, y un doble afirma lo que se le
 programó. La página no muestra IUE ni carátula (R1): solo el alias y el enlace propio de cada expediente."""
 
 from worker import reglas
+import pathlib
 import re
 from datetime import datetime, timedelta
 
@@ -13,7 +14,7 @@ import politicas
 import textos
 from bot import repositorio as bot_repo
 from sender import transporte
-from tests.test_integracion import DSN, IUE, base  # noqa: F401  (la fixture)
+from tests.test_integracion import DSN, IUE, base  # noqa: F401 (la fixture)
 from web import alta as mod_alta
 from web import app as mod_app
 
@@ -64,7 +65,7 @@ def test_la_pagina_lista_los_alias_con_el_enlace_propio_de_cada_expediente(clien
     enlace = re.search(r'<a href="(/v/[A-Za-z0-9_\-]+)">mamá</a>', html)
     assert enlace, html[:600]
     assert http.get(enlace.group(1)).status_code == 200, "el enlace de cada expediente abre"
-    # R1 acotada (B901): el número sí, detrás del token; la carátula no, porque no se guarda
+    # R1 acotada: el número sí, detrás del token; la carátula no, porque no se guarda
     assert f">{IUE}<" in html and "PEREZ" not in html
     assert r.headers["X-Robots-Tag"] == "noindex, nofollow"
     assert "no-store" in r.headers["Cache-Control"]
@@ -90,7 +91,7 @@ def test_solo_las_suscripciones_activas(cliente):
     otra = bot_repo.alta(conn, uid, "999-99997/2099", "999-99997/2099", None, "si")
     conn.execute("update suscripciones set alias = 'dada de baja', activa = false where id = %s", (otra["id"],))
     html = http.get(f"/m/{bot_repo.token_de_cuenta(conn, uid, _vence())}").get_data(as_text=True)
-    activas = html.split("Dejaste de seguir")[0]   # la baja aparece solo en su lista, para volver a seguirla
+    activas = html.split("Dejaste de seguir")[0]   # La baja aparece solo en su lista, para volver a seguirla
     assert "viva" in activas and "dada de baja" not in activas
 
 
@@ -130,7 +131,8 @@ def test_robots_no_invita_a_la_cuenta_y_nginx_la_enmascara(cliente):
     assert "(v|b|s|e|m)" in open(conf, encoding="utf-8").read()
 
 
-# --- el enlace «Ver todos tus expedientes» en el pie de cada correo de aviso (23/10/2026, 21:58) ---------------------
+# --- El enlace «Ver todos tus expedientes» en el pie de cada correo de aviso (23/10/2026, 21:58)
+# ---------------------
 
 def test_el_token_de_un_correo_dura_por_lo_menos_siete_dias(base):
     """Con el vigente a 8 días se reusa; con 7 o menos se emite uno nuevo: el enlace de un correo recién llegado dura
@@ -160,7 +162,7 @@ def _correo_de_aviso(cliente_conn, monkeypatch):
         return {"estado": reglas.ESTADO_OK, "iue_consultada": IUE, "caratula": "", "movimientos": movs}
     monkeypatch.setattr(chequeo.pj, "consultar_iue", lambda s, u, i, timeout=None: respuesta(historial))
     exp = next(e for e in worker_repo.expedientes_a_chequear(conn) if e["iue"] == IUE)
-    chequeo.procesar(conn, None, exp, HOY)                      # la primera corrida no avisa
+    chequeo.procesar(conn, None, exp, HOY)                      # La primera corrida no avisa
     monkeypatch.setattr(chequeo.pj, "consultar_iue", lambda s, u, i, timeout=None: respuesta(historial + [nuevo]))
     conn.execute("update expedientes set ultimo_chequeo_at = now() - interval '1 day'")
     exp = next(e for e in worker_repo.expedientes_a_chequear(conn) if e["iue"] == IUE)
@@ -172,18 +174,49 @@ def _correo_de_aviso(cliente_conn, monkeypatch):
 
 
 def test_el_correo_de_aviso_lleva_tus_expedientes_con_un_token_de_esa_cuenta_que_abre_la_pagina(cliente, monkeypatch):
-    """B702 (chat de decisiones, 17/11/2026 11:25): todo correo de expe lleva al pie «Tus expedientes», la entrada a la página
-    de la cuenta, que es el índice de quien entra por correo. Deja sin efecto lo de B651 (11/11), que lo había sacado de
-    los avisos. El token es de ESA cuenta, vence, y abre la página. Desde B901 el número va en el cuerpo, nunca en el asunto."""
+    """Todo correo de expe lleva al pie «Tus expedientes», la entrada a la página de la cuenta, que es el índice de
+    quien entra por correo. Deja sin efecto lo de B651 (11/11), que lo había sacado de los avisos. El token es de
+    ESA cuenta, vence, y abre la página. el número va en el cuerpo, nunca en el asunto."""
     http, conn = cliente
     correo, uid = _correo_de_aviso((http, conn), monkeypatch)
     cuerpo = correo.get_body(preferencelist=("plain",)).get_content()
-    assert "Tus expedientes" in cuerpo and "/m/" in cuerpo
+    assert "Ingresar a expe" in cuerpo and "/m/" in cuerpo
     assert IUE not in correo["Subject"] and IUE not in cuerpo.split("\n", 1)[0], "B901: ni en el asunto ni en la primera línea"
     tokens = conn.execute("select token, vence_at from tokens_cuenta where usuario_id = %s", (uid,)).fetchall()
     assert len(tokens) == 1 and tokens[0][1] is not None, "un token de esta cuenta, que vence"
     assert f"/m/{tokens[0][0]}" in cuerpo
     assert http.get(f"/m/{tokens[0][0]}").status_code == 200
+
+
+def test_cada_correo_trae_un_enlace_nuevo_y_anula_el_anterior(cliente, monkeypatch):
+    """El enlace que la persona ya tenía deja de servir cuando el correo sale, no antes, y quien lo
+    abre ve que use el del último correo."""
+    from bot import repositorio as bot_repo
+    http, conn = cliente
+    correo, uid = _correo_de_aviso((http, conn), monkeypatch)
+    enviado = re.search(r"/m/([A-Za-z0-9_-]+)", correo.get_body(preferencelist=("plain",)).get_content()).group(1)
+    nuevo = bot_repo.token_de_cuenta_nuevo(conn, uid)
+    assert nuevo != enviado and http.get(f"/m/{enviado}").status_code == 200, "si no sale, el anterior sigue sirviendo"
+    bot_repo.anular_otros_enlaces(conn, nuevo)
+    viejo = http.get(f"/m/{enviado}")
+    assert viejo.status_code == 410 and "último correo" in viejo.get_data(as_text=True)
+    assert http.get(f"/m/{nuevo}").status_code == 200
+    assert bot_repo.token_de_cuenta(conn, uid, None) == nuevo, "la web y Telegram usan el vigente"
+
+
+def test_el_aviso_que_sale_anula_el_enlace_que_habia(cliente, monkeypatch):
+    from bot import repositorio as bot_repo
+    original = bot_repo.token_de_cuenta_nuevo
+    antes = []
+
+    def con_uno_previo(conn, usuario_id):
+        antes.append(original(conn, usuario_id))
+        return original(conn, usuario_id)
+
+    monkeypatch.setattr(bot_repo, "token_de_cuenta_nuevo", con_uno_previo)
+    http, conn = cliente
+    _correo_de_aviso((http, conn), monkeypatch)
+    assert antes and http.get(f"/m/{antes[0]}").status_code == 410
 
 
 def test_en_telegram_el_aviso_no_lleva_la_linea_de_la_cuenta():
@@ -206,16 +239,16 @@ def test_la_pagina_de_la_cuenta_no_enlaza_a_una_vista_que_esta_por_vencer(client
 
 
 def test_B763_la_cuenta_muestra_el_numero_la_sede_y_el_ultimo_movimiento_de_cada_expediente(cliente):
-    """B517, hallazgo 15, y B763 (tablero de B903, n.º 7): «mamá · Número de expediente: … · Juzgado … · Último movimiento: …»
-    para distinguir un expediente de otro (la persona que sigue el propio y el de su madre) y no cambiar o dar de baja el
-    equivocado. El número va detrás del token de la cuenta (R1 acotada en B901); la carátula no, porque no se guarda."""
+    """Hallazgo 15, y B763: «mamá · Número de expediente: … · Juzgado … · Último movimiento: …» para distinguir un
+    expediente de otro (la persona que sigue el propio y el de su madre) y no cambiar o dar de baja el equivocado.
+    El número va detrás del token de la cuenta; la carátula no, porque no se guarda."""
     http, conn = cliente
     uid, sid = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
     conn.execute("update expedientes set sede = 'Jdo.Ldo. Ejemplo 2ºT', ultimo_mov_at = '2026-09-03' where iue = %s", (IUE,))
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
     html = " ".join(http.get(f"/m/{token}").get_data(as_text=True).split())
-    assert re.search(r'<a href="/v/[^"]+">mamá</a></h2> <span class="iue">' + re.escape(IUE)
-                     + r'</span> </div> <p class="ficha__juzgado">Juzgado Letrado de Ejemplo de 2º Turno</p> <section class="ficha__nuevo"[^>]*> <h3>[^<]+</h3> <ul class="lista-sola"> <li>Último movimiento: 03/09/2026</li>', html), html[-900:]
+    assert re.search(r'<a href="/v/[^"]+">mamá</a></h2> <span class="iue">(?:<span class="solo-lector">Número de expediente: </span>)?' + re.escape(IUE)
+                     + r'</span> </div> <p class="ficha__juzgado">Juzgado Letrado de Ejemplo de 2º Turno</p> <section class="ficha__nuevo"[^>]*> <h3>[^<]+</h3> <ul class="lista-sola"> <li><strong>Último movimiento:</strong> 03/09/2026</li>', html), html[-900:]
     assert "PEREZ" not in html
 
 
@@ -228,8 +261,8 @@ def test_B763_con_dos_expedientes_cada_numero_va_con_su_alias(cliente):
     conn.execute("update suscripciones set alias = 'el mío' where id = %s", (sus["id"],))
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
     html = " ".join(http.get(f"/m/{token}").get_data(as_text=True).split())
-    assert re.search(r'>mamá</a></h2> <span class="iue">' + re.escape(IUE) + '</span>', html), html[-1500:]
-    assert re.search(r'>el mío</a></h2> <span class="iue">' + re.escape(otro) + '</span>', html), html[-1500:]
+    assert re.search(r'>mamá</a></h2> <span class="iue">(?:<span class="solo-lector">Número de expediente: </span>)?' + re.escape(IUE) + '</span>', html), html[-1500:]
+    assert re.search(r'>el mío</a></h2> <span class="iue">(?:<span class="solo-lector">Número de expediente: </span>)?' + re.escape(otro) + '</span>', html), html[-1500:]
 
 
 def test_B517_un_expediente_sin_sede_ni_fecha_sale_con_su_alias_y_su_numero_sin_huecos(cliente):
@@ -237,12 +270,12 @@ def test_B517_un_expediente_sin_sede_ni_fecha_sale_con_su_alias_y_su_numero_sin_
     uid, sid = _cuenta(conn, IUE, "el de la casa", "a@ejemplo.uy")
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
     html = " ".join(http.get(f"/m/{token}").get_data(as_text=True).split())
-    assert re.search(r'<a href="/v/[^"]+">el de la casa</a></h2> <span class="iue">' + re.escape(IUE)
-                     + r'</span> </div> (?:<section class="ficha__nuevo"|<p class="cuenta-ver">)', html), html[-600:]
+    assert re.search(r'<a href="/v/[^"]+">el de la casa</a></h2> <span class="iue">(?:<span class="solo-lector">Número de expediente: </span>)?' + re.escape(IUE)
+                     + r'</span> </div> (?:<section class="ficha__nuevo"|<p class="cuenta-ver cuenta-ver--dos">)', html), html[-600:]
 
 
 def test_el_enlace_de_la_cuenta_es_personal_y_no_vence_en_la_practica(base):
-    """se guarda en favoritos. Diez años, y se anula a mano."""
+    """Se guarda en favoritos. Diez años, y se anula a mano."""
     uid, _ = _cuenta(base, IUE, "mamá", "a@ejemplo.uy")
     tok = bot_repo.token_de_cuenta(base, uid, _vence(1))
     dias = base.execute("select extract(epoch from vence_at - now()) / 86400 from tokens_cuenta where token = %s", (tok,)).fetchone()[0]
@@ -268,47 +301,6 @@ def test_dejar_de_seguir_no_toca_un_expediente_de_otra_cuenta(cliente):
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
     http.post(f"/m/{token}/baja", data={"expediente": ajena["id"]})
     assert conn.execute("select activa from suscripciones where id = %s", (ajena["id"],)).fetchone()[0] is True
-
-
-def test_generar_un_enlace_nuevo_anula_el_anterior_y_abre_el_nuevo(cliente):
-    http, conn = cliente
-    uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
-    viejo = bot_repo.token_de_cuenta(conn, uid, _vence())
-    r = http.post(f"/m/{viejo}/enlace-nuevo")
-    assert r.status_code == 303
-    nuevo = r.headers["Location"].split("/m/")[1].split("?")[0]
-    assert nuevo != viejo
-    assert http.get(f"/m/{nuevo}").status_code == 200
-    assert http.get(f"/m/{viejo}").status_code == 410, "el anterior deja de servir"
-
-
-def test_el_enlace_nuevo_se_muestra_y_se_manda_por_correo(base):
-    """«Generar enlace nuevo» no dejaba ver el enlace ni lo mandaba: la persona quedaba con una página que ya no podía volver a abrir."""
-    t = transporte.TransporteFalso()
-    app = mod_app.crear_app(dsn=DSN, sesion_pj=object(), transporte=t, remitente="avisos@ej.uy", base_url="https://ej.uy")
-    app.config["TESTING"] = True
-    http = app.test_client()
-    uid, _ = _cuenta(base, IUE, "mamá", "a@ejemplo.uy")
-    viejo = bot_repo.token_de_cuenta(base, uid, _vence())
-    r = http.post(f"/m/{viejo}/enlace-nuevo")
-    destino = r.headers["Location"]
-    nuevo = destino.split("/m/")[1].split("/")[0]
-    html = http.get(destino).get_data(as_text=True)
-    assert f"https://ej.uy/m/{nuevo}" in html and textos.CUENTA_ENLACE_NUEVO_CORREO in html
-    (m,) = t.enviados
-    assert m["To"] == "a@ejemplo.uy" and f"/m/{nuevo}" in m.get_content()
-
-
-def test_sin_correo_el_enlace_nuevo_se_muestra_y_dice_que_se_guarde(cliente):
-    http, conn = cliente
-    uid = conn.execute("insert into usuarios default values returning id").fetchone()[0]
-    conn.execute("insert into destinos (usuario_id, tipo, valor, verificado_at) values (%s, 'telegram', '123', now())", (uid,))
-    sus = bot_repo.alta(conn, uid, IUE, IUE, None, "si")
-    viejo = bot_repo.token_de_cuenta(conn, uid, _vence())
-    destino = http.post(f"/m/{viejo}/enlace-nuevo").headers["Location"]
-    html = http.get(destino).get_data(as_text=True)
-    assert "https://ej.uy/m/" in html and textos.CUENTA_ENLACE_NUEVO_GUARDALO in html
-    assert textos.CUENTA_ENLACE_NUEVO_CORREO not in html
 
 
 def test_mis_expedientes_responde_igual_exista_o_no_el_correo(cliente):
@@ -340,16 +332,20 @@ def test_la_cuenta_ofrece_seguir_otro_hasta_el_tope(cliente, monkeypatch):
     assert "Seguir otro expediente" not in html and "el máximo" in html
 
 
-def test_el_expediente_ofrece_volver_a_la_cuenta_solo_si_se_llego_desde_ahi(cliente):
+def test_lo_que_se_abre_de_un_aviso_siempre_ofrece_volver_a_la_cuenta(cliente):
+    """Desde el correo o Telegram no hay otra vuelta; si se llegó desde la cuenta, es la misma dirección."""
     http, conn = cliente
     uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
     html = http.get(f"/m/{token}").get_data(as_text=True)
     enlace = re.search(r'<a href="(/v/[A-Za-z0-9_\-]+)">mamá</a>', html).group(1)
-    desde = http.get(enlace, headers={"Referer": f"http://localhost/m/{token}"}).get_data(as_text=True)
-    assert f'<a href="/m/{token}">Volver a tus expedientes</a>' in desde
-    assert "Volver a tus expedientes" not in http.get(enlace).get_data(as_text=True)
-    assert "Volver a tus expedientes" not in http.get(enlace, headers={"Referer": f"https://otro.sitio/m/{token}"}).get_data(as_text=True)
+    for ruta in (enlace, enlace + "/actual", enlace + "/decretos"):
+        for cabeceras in ({}, {"Referer": f"http://localhost/m/{token}"}, {"Referer": "https://otro.sitio/m/ajeno"}):
+            pagina = http.get(ruta, headers=cabeceras).get_data(as_text=True)
+            assert pagina.count('class="barra-abajo"') == 1, (ruta, cabeceras)   # Una sola vuelta, abajo
+            barra = pagina[pagina.index('class="barra-abajo"'):]
+            barra = barra[:barra.index("</nav>")]
+            assert re.findall(r'href="(/m/[\w-]+)">Inicio</a>', barra) == [f"/m/{token}"], (ruta, cabeceras)
 
 
 def test_la_solapa_de_edictos_muestra_el_nombre_si_no_hay_alias_y_las_dos_cosas_si_lo_hay(cliente, monkeypatch):
@@ -359,25 +355,25 @@ def test_la_solapa_de_edictos_muestra_el_nombre_si_no_hay_alias_y_las_dos_cosas_
     uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
     html = http.get(f"/m/{token}/edictos").get_data(as_text=True)
-    assert "Todavía no buscás ningún nombre" in html and "/buscar" in html
-    # la solapa está en el menú de la cuenta y la actual va marcada
+    assert "Todavía no buscás ningún nombre" in html and f'href="/m/{token}/edictos/agregar"' in html
+    # La solapa está en el menú de la cuenta y la actual va marcada
     assert f'href="/m/{token}/edictos" aria-current="page"' in html
     bot_repo.activar_edictos(conn, uid, "Apellidoinventado", "Nombreinventado", False)
     html = http.get(f"/m/{token}/edictos").get_data(as_text=True)
-    assert "<h3>Nombreinventado Apellidoinventado</h3>" in html and "nombre 1" not in html
+    assert "<h2>Nombreinventado Apellidoinventado</h2>" in html and "nombre 1" not in html
     bot_repo.cambiar_alias_vigilado(conn, uid, bot_repo.nombres_vigilados(conn, uid)[0]["id"], "la tía")
     html = http.get(f"/m/{token}/edictos").get_data(as_text=True)
-    assert "<h3>la tía</h3>" in html and "Nombreinventado Apellidoinventado" in html
-    # en la solapa de expedientes el nombre no sale: es la de los expedientes
+    assert "<h2>la tía</h2>" in html and "Nombreinventado Apellidoinventado" in html
+    # En la solapa de expedientes el nombre no sale: es la de los expedientes
     assert "Apellidoinventado" not in http.get(f"/m/{token}").get_data(as_text=True)
 
 
-def test_la_configuracion_tiene_el_enlace_nuevo_y_borrar_todo(cliente):
+def test_la_configuracion_tiene_borrar_todo(cliente):
     http, conn = cliente
     uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
     html = http.get(f"/m/{token}/configuracion").get_data(as_text=True)
-    assert "Generar enlace nuevo" in html and "Borrar todo" in html and f'action="/m/{token}/borrar"' in html
+    assert "Generar enlace nuevo" not in html and "Borrar todo" in html and f'action="/m/{token}/borrar"' in html
 
 
 def test_dejar_de_vigilar_y_cambiar_el_nombre_desde_la_cuenta(cliente, monkeypatch):
@@ -390,8 +386,8 @@ def test_dejar_de_vigilar_y_cambiar_el_nombre_desde_la_cuenta(cliente, monkeypat
     ajeno = bot_repo.activar_edictos(conn, otro, "Otroinventado", "Nombreinventado", False, alias="ajeno")
     token = bot_repo.token_de_cuenta(conn, uid, _vence())
     html = http.post(f"/m/{token}/edicto/alias", data={"edicto": seg, "alias": "tía Ana"}).get_data(as_text=True)
-    assert "ahora se llama" in html and "<h3>tía Ana</h3>" in html
-    # un id de otra cuenta no se toca
+    assert "ahora se llama" in html and "<h2>tía Ana</h2>" in html
+    # Un id de otra cuenta no se toca
     http.post(f"/m/{token}/edicto/baja", data={"edicto": ajeno})
     assert [v["alias"] for v in bot_repo.nombres_vigilados(conn, otro)] == ["ajeno"]
     html = http.post(f"/m/{token}/edicto/baja", data={"edicto": seg}).get_data(as_text=True)
@@ -479,7 +475,7 @@ def test_volver_a_seguir_solo_toca_lo_propio_y_respeta_el_maximo(cliente):
     token_a = bot_repo.token_de_cuenta(conn, a, _vence())
     http.post(f"/m/{token_a}/volver", data={"expediente": sid_b})
     assert not conn.execute("select activa from suscripciones where id = %s", (sid_b,)).fetchone()[0], "ajena: no se toca"
-    # con tres activas, no vuelve otra
+    # Con tres activas, no vuelve otra
     for n in (1, 2):
         bot_repo.alta(conn, a, f"999-9999{n}/2099", f"999-9999{n}/2099", None, "si")
     uno = conn.execute("select id from suscripciones where usuario_id = %s and activa order by id limit 1", (a,)).fetchone()[0]
@@ -492,7 +488,7 @@ def test_volver_a_seguir_solo_toca_lo_propio_y_respeta_el_maximo(cliente):
 
 def test_entrar_pide_la_prueba_de_trabajo_y_sin_ella_no_manda_nada(cliente, monkeypatch):
     import prueba_de_trabajo
-    monkeypatch.setattr(mod_alta, "motivo_de_la_prueba", LA_DE_VERDAD)   # la suite la apaga; acá vale la de verdad
+    monkeypatch.setattr(mod_alta, "motivo_de_la_prueba", LA_DE_VERDAD)   # La suite la apaga; acá vale la
     monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
     http, conn = cliente
     _cuenta(conn, IUE, "viva", "a@ejemplo.uy")
@@ -507,7 +503,7 @@ def test_entrar_pide_la_prueba_de_trabajo_y_sin_ella_no_manda_nada(cliente, monk
 
 
 def test_entrar_con_el_correo_manda_el_enlace_del_tablero_no_el_de_un_expediente(base):
-    """quien sigue un expediente y pedía entrar recibía el enlace de ESE expediente (/v/), no su cuenta."""
+    """Quien sigue un expediente y pedía entrar recibía el enlace de ESE expediente (/v/), no su cuenta."""
     correo = transporte.TransporteFalso()
     app = mod_app.crear_app(dsn=DSN, sesion_pj=object(), transporte=correo,
                             remitente="avisos@ej.uy", base_url="https://ej.uy")
@@ -520,7 +516,7 @@ def test_entrar_con_el_correo_manda_el_enlace_del_tablero_no_el_de_un_expediente
 
 
 def test_dentro_de_la_cuenta_el_menu_dice_mi_cuenta_y_vuelve_al_tablero(cliente, monkeypatch):
-    """ya adentro, «Entrar» pedía el correo de nuevo."""
+    """Ya adentro, «Entrar» pedía el correo de nuevo."""
     monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
     http, conn = cliente
     uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
@@ -539,13 +535,13 @@ def test_entrar_enviado_no_ofrece_reenviar_y_vuelve_a_pedir_el_acceso(cliente, m
     for correo in ("a@ejemplo.uy", "nadie@ejemplo.uy"):
         html = http.post("/mis-expedientes", data={"email": correo}).get_data(as_text=True)
         assert textos.ENTRAR_ENVIADO_TITULO in html and "carpeta de spam" in html and "no está registrado" in html
-        assert textos.ALTA_REENVIAR_BOTON not in html and 'name="reenvio"' not in html
+        assert 'name="reenvio"' not in html
         assert "Volver a pedir" not in html and "Volver a enviar" not in html
         assert textos.ENTRAR_PRIMERA_VEZ in html and 'href="/alta">' in html
 
 
 def test_entrar_orienta_a_quien_nunca_siguio_nada(cliente, monkeypatch):
-    """quien entra por primera vez nunca recibe el correo; la pantalla le dice por dónde empezar (igual para todos)."""
+    """Quien entra por primera vez nunca recibe el correo; la pantalla le dice por dónde empezar (igual para todos)."""
     monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
     monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
     http, _ = cliente
@@ -565,3 +561,35 @@ def test_el_menu_de_un_aviso_dice_mi_cuenta_y_lleva_al_tablero(cliente, monkeypa
     assert r.status_code == 303 and r.headers["Location"].startswith("/m/")
     assert http.get(r.headers["Location"]).status_code == 200
     assert http.get("/v/inventado/cuenta").status_code == 404
+
+
+def test_la_cuenta_dice_cuando_se_abrio_la_vez_anterior(cliente):
+    """La primera vez no hay nada que decir; pasar de una solapa a otra es la misma visita; y al volver, sale la anterior."""
+    web, conn = cliente
+    uid, _ = _cuenta(conn, "999-99999/2099", "el mío", "vez@ejemplo.uy")
+    tok = bot_repo.token_de_cuenta(conn, uid, _vence())
+    ver = lambda ruta="": web.get(f"/m/{tok}{ruta}").get_data(as_text=True)
+    assert "La última vez que se abrió" not in ver() and "La última vez que se abrió" not in ver("/configuracion")
+    conn.execute("update tokens_cuenta set usado_at = '2026-01-05 15:30:00-03' where token = %s", (tok,))
+    for ruta in ("", "/configuracion"):
+        html = ver(ruta)
+        assert "La última vez que se abrió fue el 05/01/2026 15:30" in html, ruta
+        assert html.index("Abriste esta página el") < html.index("La última vez que se abrió")
+
+
+def test_en_las_dos_tarjetas_el_alias_va_segundo():
+    """Expedientes: Menos avisos, Cambiar alias, Dejar de seguir. Edictos: Avisame si sale otro, el alias, Borrar el nombre."""
+    carpeta = pathlib.Path(__file__).resolve().parent.parent / "web/plantillas"
+    plantilla = "".join((carpeta / n).read_text(encoding="utf-8") for n in ("_comandos_nombre.html", "_tarjeta_expediente.html"))
+    for clases in (("CUENTA_EDICTO_AVISAR", "CUENTA_EDICTO_ALIAS_PONER", "CORREO_ENLACE_BORRAR_NOMBRE"), ("CUENTA_BOTON_MENOS", "/alias", "CUENTA_BAJA_BOTON")):
+        desde = plantilla.index(clases[0])
+        assert desde < plantilla.index(clases[1], desde) < plantilla.index(clases[2], desde)
+
+
+def test_salir_de_expe_esta_en_las_tres_solapas(cliente, monkeypatch):
+    http, conn = cliente
+    monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
+    uid, _ = _cuenta(conn, IUE, "mamá", "a@ejemplo.uy")
+    token = bot_repo.token_de_cuenta(conn, uid, _vence())
+    for ruta in ("", "/edictos", "/configuracion"):
+        assert textos.CUENTA_SALIR in http.get(f"/m/{token}{ruta}").get_data(as_text=True), ruta

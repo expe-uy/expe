@@ -1,4 +1,4 @@
-"""B614 (04/11/2026, el resto): los tres caminos del final de la página del expediente van en un bloque alineado a la izquierda, la nota del abogado alinea su TEXTO con el borde del contenido, y el
+"""Los tres caminos del final de la página del expediente van en un bloque alineado a la izquierda, la nota del abogado alinea su TEXTO con el borde del contenido, y el
 recuadro de la cita ocupa el ancho de su tarjeta guardando la medida de lectura con el relleno. Es estructura: lo que se ve lo miran los volcados de `informes/b614/` y axe."""
 import _base_css
 import pathlib
@@ -17,17 +17,17 @@ def _regla(selector, css=BASE, contiene=""):
 
 
 def test_abajo_va_el_boton_el_glosario_y_la_nota_con_el_poder_judicial_en_ese_orden():
-    """B975 (B973, E5): el bloque de los «caminos» de B614 se deshizo. Abajo van, en este orden y
-    nada más, «Ver el expediente completo» como único botón, el glosario plegado y desde B1333, las
-    dos preguntas: la del abogado y la del Poder Judicial."""
-    orden = [DETALLE.index(p) for p in ("VER_EXPEDIENTE_COMPLETO", '{% include "_glosario.html" %}',
-                                        '{% include "_preguntas_finales.html" %}')]
+    """El bloque de los «caminos» de B614 se deshizo. Abajo van, en este orden y
+    nada más, «Ver el expediente completo» como único botón, las dos preguntas (la del abogado y la del
+    Poder Judicial) y, al final y con menos peso, las palabras subrayadas."""
+    orden = [DETALLE.index(p) for p in ("VER_EXPEDIENTE_COMPLETO", '{% include "_preguntas_finales.html" %}',
+                                        '{% include "_glosario.html" %}')]
     assert orden == sorted(orden), orden
     assert 'class="caminos"' not in DETALLE and ".caminos" not in BASE
 
 
 def test_la_pagina_del_expediente_no_ofrece_vigilar_un_nombre():
-    """Buscar un nombre no tiene que ver con el expediente que se mira: se ofrece en la portada y el menú (B700)."""
+    """Buscar un nombre no tiene que ver con el expediente que se mira: se ofrece en la portada y el menú."""
     assert "VIGILAR_NOMBRE_ENLACE" not in DETALLE and "/buscar" not in DETALLE
 
 
@@ -37,8 +37,8 @@ def test_el_boton_va_a_la_izquierda():
 
 
 def test_la_nota_del_abogado_alinea_su_texto_con_el_borde():
-    """B614 le daba relleno y margen negativo para que el texto, adentro de su fondo, quedara alineado con el borde
-    del contenido. Desde B975 la nota no tiene fondo: sin relleno ni margen a los lados, el texto queda alineado solo."""
+    """Le daba relleno y margen negativo para que el texto, adentro de su fondo, quedara alineado con el borde del
+    contenido. la nota no tiene fondo: sin relleno ni margen a los lados, el texto queda alineado solo."""
     regla = _regla(".nota-abogado", contiene="border-top")
     assert "padding-inline" not in regla and "margin-inline" not in regla and "background" not in regla
     assert not re.search(r"\.nota-abogado\s*\{[^}]*(padding-inline|margin-inline)", BASE)

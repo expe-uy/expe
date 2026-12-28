@@ -1,27 +1,7 @@
 """La dirección base de los enlaces que mandamos: pública, o no arranca.
-
-POR QUÉ. En una máquina de desarrollo un enlace a `localhost:5001` es lo correcto, porque la
-página se abre ahí; en producción no puede pasar, y no alcanza con exigir que `BASE_URL`
-EXISTA: hay que mirar QUÉ DICE. Con un
-`BASE_URL` local en `/etc/expe/env`, cada aviso a una persona real llevaría un enlace que no
-abre, y nada fallaría.
-
-LA REGLA: contra una base que NO es de prueba (`bases.es_base_de_prueba`), la
-dirección es https, sin puerto, y con un nombre que no sea local ni una IP
-privada. Contra una base de prueba vale cualquier cosa. La llaman al arrancar
-los tres procesos que arman enlaces para personas —el bot, el despacho y la
-web—, en el mismo lugar donde ya muere toda falla de configuración.
-
-Y contra una base de prueba hay una sola condición:
-si la dirección es una IP privada, **tiene que ser una de esta máquina**. El
-banco corre en una máquina de la red de casa y su `BASE_URL` es la IP que le da el router:
-el día que cambia, **cada enlace que el bot manda apunta a otra máquina y no abre**, y no
-falla nada. Es lo mismo que el modo degradado del párrafo de
-arriba, del lado del banco, y se arregla igual: muere al arrancar.
-
-Lo que no cubre: que el nombre público sea EL NUESTRO. Un dominio ajeno bien
-escrito pasa. Eso lo ve el resumen diario, que no depende de esto. Ni que el
-servidor del banco esté levantado: esto mira la dirección, no si contesta.
+Con una base que no es de prueba, `BASE_URL` tiene que ser https, sin puerto, con un nombre que no sea local ni una IP privada.
+Con base de prueba vale cualquier cosa salvo una IP privada que no sea de esta máquina. Lo comprueban al arrancar el bot, el
+despacho y la web. No verifica que el dominio sea el nuestro ni que el servidor responda.
 """
 import ipaddress
 import os
@@ -66,14 +46,7 @@ def revisar_base_url(entorno=None):
 
 
 def _motivo_en_el_banco(valor):
-    """El banco acepta cualquier cosa MENOS una IP privada que no es de acá.
-
-    Una IP ajena no es un gusto, es un enlace muerto: el bot lo manda igual, la
-    persona lo toca y no abre, y del lado del sistema no pasa nada.
-
-    `localhost`, un nombre `.local` o un dominio no se tocan: los primeros dos
-    siguen a la máquina sola, y un dominio es decisión de quien lo puso.
-    """
+    """El banco acepta cualquier cosa menos una IP privada que no es de acá, que sería un enlace muerto."""
     try:
         host = (urlsplit(valor).hostname or "").lower()
     except ValueError:

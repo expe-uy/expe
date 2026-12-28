@@ -1,7 +1,7 @@
-"""B554 (28/10/2026): la limpieza del servidor de riesgo bajo, versionada en `despliegue/` y con su prueba.
+"""La limpieza del servidor de riesgo bajo, versionada en `despliegue/` y con su prueba.
 
 Cubre: las nueve directivas del drop-in de ssh, el `resolved` sin LLMNR ni mDNS, la poda que NOMBRA y no toca un respaldo
-vacío, y las secciones nuevas del diagnóstico (que siguen siendo de solo lectura: lo dice el test de B529).
+vacío, y las secciones nuevas del diagnóstico.
 LO QUE NO CUBRE: que sshd acepte el archivo en el servidor (para eso el paso hace `sshd -t` antes de recargar), ni que
 `resolved` lo tome; eso lo miden las pruebas del documento del despliegue.
 """

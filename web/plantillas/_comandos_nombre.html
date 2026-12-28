@@ -1,0 +1,28 @@
+          <div class="cuenta-comandos">
+            <div class="cuenta-mas cuenta-mas--chica">
+              {% if v.solo_busqueda %}
+              <form method="post" action="/m/{{ cuenta }}/edicto/avisar">
+                <input type="hidden" name="edicto" value="{{ v.id }}">
+                <button type="submit" class="secundario boton-accion pie-comando">{{ textos.CUENTA_EDICTO_AVISAR }}</button>
+              </form>
+              {% endif %}
+              <details class="cuenta-nombre">
+                <summary>{{ textos.BOTON_EDICTOS_ALIAS if v.alias and v.nombre else textos.CUENTA_EDICTO_ALIAS_PONER }}</summary>
+                <form method="post" action="/m/{{ cuenta }}/edicto/alias" class="campo" novalidate>
+                  <input type="hidden" name="edicto" value="{{ v.id }}">
+                  <label for="alias-edicto-{{ v.id }}">{{ textos.CUENTA_ALIAS_ETIQUETA }}</label>
+                  <input type="text" id="alias-edicto-{{ v.id }}" name="alias" value="{{ v.alias }}" maxlength="{{ max_alias }}" spellcheck="false">
+                  <button type="submit" class="secundario boton-accion">{{ textos.CUENTA_ALIAS_GUARDAR }}</button>
+                </form>
+              </details>
+              <details class="cuenta-nombre">
+                <summary>{{ textos.CORREO_ENLACE_BORRAR_NOMBRE if v.solo_busqueda else textos.CUENTA_EDICTO_DEJAR }}</summary>
+                <form method="post" action="/m/{{ cuenta }}/edicto/baja" class="campo">
+                  <input type="hidden" name="edicto" value="{{ v.id }}">
+                  <p>{{ textos.CUENTA_EDICTO_BORRAR_PREGUNTA if v.solo_busqueda else textos.CUENTA_EDICTO_BAJA_PREGUNTA }}</p>
+                  {% if v.ver %}<p><strong>{{ textos.CUENTA_EDICTO_SE_BORRA }}</strong></p>{% endif %}
+                  <button type="submit" class="secundario boton-accion">{{ textos.EDICTOS_BORRAR_BUSCADO_BOTON if v.solo_busqueda else textos.CUENTA_EDICTO_BAJA_CONFIRMAR }}</button>
+                </form>
+              </details>
+            </div>
+          </div>

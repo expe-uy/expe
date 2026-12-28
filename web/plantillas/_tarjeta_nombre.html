@@ -1,0 +1,18 @@
+{# La tarjeta de un nombre buscado, igual en «Tus edictos» y en el enlace de solo lectura (`lectura`), que no lleva los comandos. #}
+          <div class="ficha">
+            <div class="cabezal">
+              <h2>{% if v.ver %}<a href="{{ v.ver }}">{{ v.alias or v.nombre }}</a>{% else %}{{ v.alias or v.nombre }}{% endif %}</h2>
+              {% for n, enlace in v.numeros %}{{ chip.numero(n, enlace) }}{% endfor %}
+            </div>
+            {% if v.alias and v.nombre %}<p class="ficha__caratula">{{ v.nombre }}</p>{% endif %}
+            {% if v.solo_busqueda %}<p class="ficha__juzgado">{{ textos.CUENTA_EDICTO_BUSQUEDA }}</p>{% endif %}
+            {% if v.ver or v.renglones %}{% set titulo = textos.CUENTA_EDICTO_NUEVO if v.nuevo else textos.LO_NUEVO_TITULO %}<section class="ficha__nuevo{% if not v.ver %} ficha__nuevo--sin{% endif %}" aria-label="{{ titulo }}: {{ v.alias or v.nombre }}">
+              <h3>{{ titulo }}</h3>
+              <ul class="lista-sola">
+                {% if v.ver %}<li><strong>{{ textos.CUENTA_EDICTO_ROTULO }}</strong> <a href="{{ v.ver }}">{{ v.hallado }}</a></li>{% endif %}
+                {% for rotulo, dato in v.renglones %}<li>{% if rotulo %}<strong>{{ rotulo }}</strong> {% endif %}{{ dato }}</li>{% endfor %}
+              </ul>
+            </section>{% endif %}
+            {% if v.ver %}<p class="cuenta-ver"><a class="boton boton-accion pie-ver{% if not v.nuevo %} secundario{% endif %}" href="{{ v.ver }}">{{ textos.CUENTA_EDICTO_VER_VARIOS if v.varios else textos.CUENTA_EDICTO_VER }}</a></p>{% endif %}
+          {% if not lectura %}{% include "_comandos_nombre.html" %}{% endif %}
+          </div>

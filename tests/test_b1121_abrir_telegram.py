@@ -1,4 +1,4 @@
-"""«Por Telegram» abre Telegram directo y «Por correo» abre el formulario debajo, sin textos de ayuda entre los dos botones.
+"""El resultado pregunta por dónde: «Por Telegram» abre Telegram directo y «Por correo» abre el formulario, sin textos entre los dos.
 Vale para `/alta`, `/alta/buscar` y el resultado de `/edictos`. Datos inventados enteros (R5). Textos escritos acá (14.3)."""
 import pathlib
 import re
@@ -11,14 +11,14 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 import _base_css
 import politicas
-from tests.test_alta import montar  # noqa: F401  (fixture)
-from tests.test_alta_edictos_resultado_primero import (  # noqa: F401  (fixtures)
+from tests.test_alta import montar  # noqa: F401 (fixture)
+from tests.test_alta_edictos_resultado_primero import (  # noqa: F401 (fixtures)
     ENTRADA, _buscar, archivo_con, puerta)
 from tests.test_alta_resultado_primero import BUSCAR, _con_base_compartida
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 AYUDA = "Se abre Telegram. Tocá Iniciar (abajo de todo, o Start si tu Telegram está en inglés) y seguimos ahí."
-PREGUNTA = "¿Por dónde querés que te avisemos?"
+PREGUNTA = {"alta": "¿Por dónde querés ver el detalle y recibir los avisos?", "edictos": "¿Por dónde querés ver el detalle?"}
 GUARDA = "Si seguís por Telegram, guardamos unos minutos lo que buscaste."
 # «alta-paso-1» (GET /alta) ya no pregunta el canal: va directo el número; la elección es en el resultado.
 PAGINAS = [("alta", "expediente"), ("edictos", "edictos")]
@@ -47,13 +47,13 @@ def pagina(montar, puerta, archivo_con, monkeypatch):
 @pytest.mark.parametrize("cual,inicio", PAGINAS)
 def test_por_telegram_es_un_enlace_directo_al_bot_y_el_correo_un_boton_que_abre_el_formulario(pagina, cual, inicio):
     html = pagina(cual)
-    assert PREGUNTA in html[:html.index("medio-telegram")], "la pregunta va arriba de los dos botones"
+    assert PREGUNTA[cual] in html[:html.index("medio-telegram")], "la pregunta va arriba de los dos botones"
     assert re.search(rf'<a class="boton boton-accion medio-telegram" href="https://t\.me/ExpeUYbot\?start={inicio}"[^>]*>'
                      r'<svg.*?</svg>Por Telegram</a>', html, re.S)
     assert re.search(r'<button type="button" class="boton secundario boton-accion medio-correo-boton" '
                      r'aria-controls="formulario-correo" aria-expanded="false"><svg.*?</svg>Por correo</button>', html, re.S)
     assert '<div id="formulario-correo" class="formulario-correo" hidden>' in html
-    assert "aria-pressed" not in html and "elegido-marca" not in html and "paso-telegram" not in html
+    assert "dejá tu correo" not in html, "el correo se pide recién al elegirlo"
 
 
 @pytest.mark.parametrize("cual,_inicio", PAGINAS)
@@ -68,13 +68,14 @@ def test_con_los_dos_medios_no_hay_textos_debajo_de_los_botones(pagina, cual, _i
 @pytest.mark.parametrize("cual,accion", [("alta", "/alta/telegram"), ("edictos", "/edictos/alta/telegram")])
 def test_con_el_inicio_con_codigo_por_telegram_es_el_unico_boton_que_envia(pagina, cual, accion):
     html = pagina(cual, con_codigo=True)
-    assert f'action="{accion}"' in html and html.count(f'action="{accion}"') == 1
+    assert html.count(f'action="{accion}"') == 1
     assert re.search(r'<button type="submit" class="boton boton-accion medio-telegram"><svg.*?</svg>Por Telegram</button>', html, re.S)
 
 
 @pytest.mark.parametrize("cual", ["alta", "edictos"])
 def test_con_solo_telegram_se_dice_antes_del_boton_que_se_guarda(pagina, cual):
     html = pagina(cual, correo=False)
+    assert "seguí por Telegram." in html and "dejá tu correo" not in html
     assert html.count(GUARDA) == 1 and html.index(GUARDA) < html.index("medio-telegram")
 
 
@@ -90,14 +91,14 @@ def test_sin_el_script_queda_el_formulario_y_no_el_boton_del_correo():
 
 @pytest.mark.parametrize("con_js", [True, False])
 def test_en_un_navegador_el_correo_abre_el_formulario_y_telegram_sigue_siendo_un_enlace(monkeypatch, con_js):
-    """A 412 px, con el script de verdad. Sin Playwright o sin Chromium se salta con su motivo."""
+    """A 412 px, con el script. Sin Playwright o sin Chromium se salta con su motivo."""
     sync_api = pytest.importorskip("playwright.sync_api", reason="B1121: playwright solo está en la Mac")
     from werkzeug.serving import make_server
 
     from scripts import axe_paginas
     for llave in ("ALTA_WEB_ACTIVA", "BOT_PUBLICO"):
         monkeypatch.setattr(politicas, llave, True)
-    monkeypatch.setattr(politicas, "ALTA_RESULTADO_PRIMERO", False)  # con «resultado primero» /alta ya no pregunta el canal
+    monkeypatch.setattr(politicas, "ALTA_RESULTADO_PRIMERO", False)  # Con «resultado primero» /alta ya no pregunta el canal
     srv = make_server("127.0.0.1", 0, axe_paginas._montar_alta(monkeypatch), threaded=True)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:

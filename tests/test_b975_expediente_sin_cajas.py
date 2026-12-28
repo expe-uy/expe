@@ -1,10 +1,5 @@
-"""B975 (el responsable, 29/11/2026 10:14, «todo con tus sugerencias»; bandeja f2152ba3): la página del expediente y la de una
-resolución según la propuesta de B973, y la carátula debajo del nombre.
-
-Dos partes. La primera mira el HTML con los dobles de `tests/test_web.py`. La segunda abre las páginas en un navegador
-de verdad, con el armado de `scripts/captura_b975.py` (datos inventados enteros, R5): cuenta las cajas como las contó
-B973 y prueba que tocar una palabra abre el glosario plegado. Es herramienta de taller (Playwright y Chromium, solo en
-la Mac): sin ellos se SALTA con su motivo.
+"""La página del expediente y de la resolución sin cajas de más y la carátula bajo el nombre; la segunda parte usa un navegador
+real y sin él se salta.
 """
 import re
 import sys
@@ -21,7 +16,7 @@ from worker import chequeo
 
 RAIZ = Path(__file__).resolve().parents[1]
 CARATULA = "INVENTADO EJEMPLO, ANA MARÍA C/ FICTICIO GÓMEZ, BETO - DAÑOS Y PERJUICIOS - PROCESO ORDINARIO"
-# Desde B1319 «C/» sale subrayado como término del glosario.
+# «C/» sale subrayado como término del glosario.
 CARATULA_HTML = CARATULA.replace(" C/ ", ' <a class="termino" href="#def-c">C/</a> ')
 
 
@@ -46,10 +41,10 @@ def _ficha(html):
 
 @pytest.mark.parametrize("ruta", ["/v/tok", "/v/tok/actual", "/v/tok/decreto/3031/2026"])
 def test_la_caratula_va_debajo_del_nombre_que_puso_la_persona(montar, con_caratula, ruta):
-    """El agregado del responsable, textual: «les falta eso si el nombre de la caratula». Ya salía desde B728; en las capturas
-    de B973 faltaba porque el Poder Judicial de juguete no la traía. Va en la ficha de las tres páginas, debajo del
-    nombre y del número y antes del juzgado; en la del expediente, «Último movimiento» va después: desde B1334, en el
-    rectángulo de «Lo nuevo», fuera de la ficha."""
+    """El agregado del responsable, textual: «les falta eso si el nombre de la caratula». Ya salía ; en las capturas de
+    B973 faltaba porque el Poder Judicial de juguete no la traía. Va en la ficha de las tres páginas, debajo del
+    nombre y del número y antes del juzgado; en la del expediente, «Último movimiento» va después: en el rectángulo
+    de «Lo nuevo», fuera de la ficha."""
     html = _armar(montar).get(ruta).get_data(as_text=True)
     ficha = _ficha(html)
     orden = [ficha.index(p) for p in ("<h1>divorcio</h1>", 'class="iue"', f'<p class="ficha__caratula">{CARATULA_HTML}</p>',
@@ -63,17 +58,17 @@ def test_la_caratula_va_debajo_del_nombre_que_puso_la_persona(montar, con_caratu
 
 
 def test_la_pagina_del_expediente_no_tiene_las_cajas_de_antes(montar, con_caratula):
-    """B973: la tarjeta de «Último movimiento» con su desplegable y su caja amarilla, las cajitas del recorrido, el
+    """La tarjeta de «Último movimiento» con su desplegable y su caja amarilla, las cajitas del recorrido, el
     glosario en MAYÚSCULAS, el bloque de caminos y la nota con fondo. Ninguna queda."""
     cliente, _ = montar(fila(), movimientos=[mov("Decreto", "3031/2026"), mov("Notificaciones"), mov("Despacho")],
                         ultimos=[mov("Decreto", "3031/2026"), mov("Notificaciones"), mov("Despacho"), mov("Archivo")],
-                        decretos=DECRETOS)   # hay más que el aviso: el botón se ofrece
+                        decretos=DECRETOS)   # Hay más que el aviso: el botón se ofrece
     html = cliente.get("/v/tok").get_data(as_text=True)
     for clase in ('class="estado', 'class="recorrido__pasos', 'class="paso', '<h2 class="glosario',
                   'class="caminos', 'details class="oficina"'):
         assert clase not in html, clase
     assert textos.OFICINA_SIN_EXPLICACION not in html
-    # Un solo botón lleno abajo, «Ver el expediente completo»; el Poder Judicial es una de las preguntas (B1333).
+    # Un solo botón lleno abajo, «Ver el expediente completo»; el Poder Judicial es una de las preguntas.
     llenos = re.findall(r'class="boton boton-accion"[^>]*>([^<]+)<', html)
     assert llenos == [textos.VER_EXPEDIENTE_COMPLETO], llenos
     nota = html[html.index('<div class="preguntas-finales">'):]
@@ -107,7 +102,8 @@ def test_las_oficinas_del_glosario_van_una_vez_y_solo_las_que_tienen_explicacion
     assert all(explicacion for _, _, explicacion in vistas)
 
 
-# --- en el navegador -------------------------------------------------------------------------------------------------
+# --- En el navegador
+# -------------------------------------------------------------------------------------------------
 
 def _sin_chromium():
     if not (RAIZ / "scripts" / "captura_b973.py").exists():
@@ -140,11 +136,13 @@ def servidor():
 
 
 @en_el_navegador
-@pytest.mark.parametrize("ruta, tope", [("/v/tok", 11), ("/v/tok/actual", 11), ("/v/tok/decreto/3031/2026", 6)])
+# La barra de abajo «‹ | Inicio | Salir» suma una caja.
+@pytest.mark.parametrize("ruta, tope", [("/v/tok", 13), ("/v/tok/actual", 13), ("/v/tok/decreto/3031/2026", 8)])
 def test_las_cajas_quedan_como_en_la_propuesta(servidor, ruta, tope):
     """Medido como lo midió B973 (`MEDIR`: todo elemento con borde o fondo propio): el expediente pasa de 19 cajas a
-    10 y la resolución de 9 a 6, a 360 px. B1333: el expediente suma una, la raya entre las dos
-    preguntas del final."""
+    10 y la resolución de 9 a 6, a 360 px. El expediente suma una, la raya entre las dos
+    preguntas del final.
+    27/12/2026: una más, la fila de botones, que se ve como la parte de abajo de la caja de la resolución."""
     from playwright.sync_api import sync_playwright
     base, cb = servidor
     with sync_playwright() as pw:
@@ -154,16 +152,16 @@ def test_las_cajas_quedan_como_en_la_propuesta(servidor, ruta, tope):
         medida = p.evaluate(cb.MEDIR)
         nav.close()
     assert medida["cajas"] <= tope, medida["formas"]
-    assert len(medida["formas"]) <= 4, medida["formas"]
+    assert len(medida["formas"]) <= 6, medida["formas"]   # La sexta forma es la barra de abajo
     assert not [k for k in medida["letras"] if k.startswith("15px")], "lo secundario pasó a 16 px"
 
 
 @en_el_navegador
 def test_el_guion_abre_el_glosario_aunque_el_navegador_no_lo_haga(servidor):
-    """Los navegadores de hoy abren solos un `details` cuando se va a un ancla de adentro (medido el 29/11/2026:
-    Chromium y WebKit 27, con y sin `glosario.js`). El guion está para los que no lo hacen, que son los de un teléfono
-    viejo. Esto lo prueba solo: `replaceState` cambia el ancla sin navegar, así que lo único que puede abrir el glosario
-    al llegar el `hashchange` es el guion."""
+    """Los navegadores de hoy abren solos un `details` cuando se va a un ancla de adentro (medido: Chromium y WebKit
+    27, con y sin `glosario.js`). El guion está para los que no lo hacen, que son los de un teléfono viejo. Esto lo
+    prueba solo: `replaceState` cambia el ancla sin navegar, así que lo único que puede abrir el glosario al llegar
+    el `hashchange` es el guion."""
     from playwright.sync_api import sync_playwright
     base, _ = servidor
     with sync_playwright() as pw:
@@ -185,9 +183,9 @@ def test_el_guion_abre_el_glosario_aunque_el_navegador_no_lo_haga(servidor):
 @en_el_navegador
 @pytest.mark.parametrize("motor", ["chromium", "webkit"])
 def test_tocar_una_palabra_abre_el_glosario_plegado(servidor, motor):
-    """Desde B1223 tocar una oficina o una palabra subrayada abre la definición ahí mismo y el glosario de abajo sigue
-    plegado; llegar con el ancla en la dirección lo abre. En Chromium y en WebKit (el motor de Safari; si no está
-    instalado, ese caso se salta con su motivo)."""
+    """Tocar una oficina o una palabra subrayada abre la definición ahí mismo y el glosario de abajo sigue plegado;
+    llegar con el ancla en la dirección lo abre. En Chromium y en WebKit (el motor de Safari; si no está instalado,
+    ese caso se salta con su motivo)."""
     from playwright.sync_api import sync_playwright
     base, _ = servidor
     with sync_playwright() as pw:

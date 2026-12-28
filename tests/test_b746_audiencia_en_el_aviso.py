@@ -1,12 +1,5 @@
-"""B746: el aviso de una resolución que cita a una audiencia lo dice en el aviso.
-
-Sobre Postgres y con los escenarios del Poder Judicial inventado (`escenarios_pj.py`, R5): el worker trae los movimientos y el
-texto de la resolución del inventado, guarda la audiencia (solo fecha y hora, R2) y el sender arma el aviso por correo y por
-Telegram. Lo que importa primero es el punto de no frenar: el aviso ya está en la cola cuando empieza la lectura, y si leer
-falla el aviso sale igual, sin la línea. Y un aviso sin audiencia sale igual que antes de B746.
-
-LO QUE NO CUBRE: el Poder Judicial de verdad (el texto real puede escribir la fecha de otra forma: eso lo cubre
-`tests/test_audiencia_decreto.py`) ni la captura del aviso en un Telegram de verdad.
+"""El aviso de una resolución que cita a audiencia lo dice, sobre Postgres y el PJ inventado (R5, solo fecha y hora, R2). Si leer
+falla, el aviso sale igual. No cubre el texto real del PJ.
 """
 import logging
 from datetime import datetime, timedelta
@@ -21,7 +14,7 @@ import textos
 from sender import envio as sender_envio
 from sender import repositorio as sender_repo
 from sender import transporte
-from tests.test_integracion import DSN, base  # noqa: F401  (la fixture)
+from tests.test_integracion import DSN, base  # noqa: F401 (la fixture)
 from bot import repositorio as bot_repo
 from web import decreto as mod_decreto
 from worker import chequeo
@@ -147,7 +140,8 @@ def test_la_prorroga_dice_la_fecha_nueva_y_no_la_vieja(inventado):
     assert _linea(vieja["fecha"], "10:30") not in correo
 
 
-# --- el punto de no frenar ------------------------------------------------------------------------------------------------
+# --- El punto de no frenar
+# ------------------------------------------------------------------------------------------------
 
 def test_la_lectura_empieza_con_el_aviso_ya_en_la_cola_y_con_tope_de_espera(inventado, monkeypatch):
     conn = inventado
@@ -173,7 +167,7 @@ def test_si_leer_falla_el_aviso_sale_igual_sin_la_linea(inventado, monkeypatch, 
     _seguir(conn, "audiencia")
 
     def revienta(*a, **k):
-        raise RuntimeError("Señálase audiencia preliminar")   # un mensaje con texto de la resolución: no puede ir al log
+        raise RuntimeError("Señálase audiencia preliminar")   # Un mensaje con texto de la resolución: no puede ir al log
 
     import audiencia_decreto
     objetivo = {"traer": (mod_decreto, "traer"), "extraer": (audiencia_decreto, "extraer"),

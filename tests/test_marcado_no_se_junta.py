@@ -1,16 +1,4 @@
-"""Juntar un `Marcado` con `+` o con una f-string no se puede escribir (B187).
-
-POR QUÉ ES UN TIPO Y NO UN TEST. La regla estaba escrita arriba de `marcado.py`
-desde el primer día —«para juntar partes, `unir` y `armar`»— y **no evitó
-ninguna de las tres veces que pasó el 20/09/2026**: la pregunta repetida de
-`/borrar_todo` (B175), juntar los alias y pegar la viñeta (B185). Es la regla
-escrita que no impide el error que describe si nada la ejercita (14.3), y lo
-que la cierra no es otra regla: es que el camino fácil deje de estar
-disponible (sección 16).
-
-Y NINGUNA SE VE AL ESCRIBIRLA: las tres se leen perfectamente bien, y lo que
-sale es una pantalla con `<b>cautelar</b>` escrito.
-"""
+"""Juntar un `Marcado` con `+` o f-string no se puede: es un tipo que lo impide, porque la regla escrita no alcanzó."""
 
 import pytest
 

@@ -1,4 +1,4 @@
-"""B591 (31/10/2026): el alta de una segunda persona no se traga el aviso de la primera. Especificación: `docs/specs/B591-alta-de-la-segunda-persona.md`.
+"""El alta de una segunda persona no se traga el aviso de la primera. Especificación: `docs/specs/B591-alta-de-la-segunda-persona.md`.
 
 A sigue el expediente E; el Poder Judicial publica M después de la última corrida del worker; B se da de alta en E, y el alta ve M. Antes M quedaba guardado como histórico y A nunca recibía su aviso.
 Contra Postgres real. Todo número de expediente es inventado (R5)."""
@@ -239,8 +239,8 @@ def test_b591_el_alta_guarda_los_movimientos_antes_que_el_expediente(base, monke
 def test_b591_un_solo_lugar_inserta_movimientos():
     patron = re.compile(r"insert\s+into\s+movimientos\b", re.I)
     excluidos = ("tests", ".venv", "venv", "node_modules", ".git")
-    salvo = {"scripts/repeticiones_pasadas.py",     # script de una vez (B138), a propósito
-             "scripts/mutaciones.py"}               # el catálogo nombra el literal para mutarlo
+    salvo = {"scripts/repeticiones_pasadas.py",     # Script de una vez
+             "scripts/mutaciones.py"}               # El catálogo nombra el literal para mutarlo
     hallados = set()
     for p in RAIZ.rglob("*.py"):
         rel = p.relative_to(RAIZ).as_posix()

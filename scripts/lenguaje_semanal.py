@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
-"""
-El reporte semanal del lenguaje judicial: para la validación humana, no para la web.
-
-Imprime, por fuente, las `politicas.LENGUAJE_TOP` palabras y fórmulas más contadas de la semana. De las fórmulas salen solo las que ya tienen `texto` (5 fuentes distintas); las demás
-van como «N fórmulas más sin texto todavía, con M apariciones». De los edictos no se guarda nunca el texto: su reporte solo trae cuántas fórmulas y cuántas veces. Sin IUE, sin nombres, sin números de edicto: las tablas no los tienen, así que no hay de dónde sacarlos.
-
-Uso:
-    DATABASE_URL=postgresql:///expe python3 scripts/lenguaje_semanal.py [--semana AAAA-MM-DD]
+"""Reporte semanal del lenguaje judicial para validación humana: las `politicas.LENGUAJE_TOP` palabras y fórmulas más contadas por
+fuente. De las fórmulas salen las que ya tienen texto; de los edictos, solo cantidades. Sin IUE, nombres ni números de edicto.
+  DATABASE_URL=postgresql:///expe python3 scripts/lenguaje_semanal.py [--semana AAAA-MM-DD]
 """
 import argparse
 import os

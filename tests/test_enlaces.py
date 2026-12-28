@@ -1,14 +1,5 @@
-"""Ningún mensaje real puede llevar una dirección local (18/09/2026).
-
-El bot de prueba mandó un enlace a `localhost:5001`, que ahí está bien. Lo que
-no estaba bien es que NADA impedía que ese valor saliera en un aviso de
-producción: el despacho exigía que `BASE_URL` existiera y no miraba qué decía,
-y el bot aceptaba cualquier cosa. El texto estaba bien; el VALOR podía estar mal
-y nadie lo habría visto hasta que alguien tocara el enlace.
-
-Por eso no es un test de texto: es un test de ARRANQUE. Contra una base que no
-es de prueba, el proceso que manda mensajes no arranca con una dirección local,
-con puerto, sin https o vacía.
+"""Ningún mensaje puede salir con una dirección local: contra una base que no es de prueba, el proceso que manda no arranca con
+`localhost`, puerto, sin https o vacía.
 """
 import os
 import re
@@ -38,16 +29,15 @@ def test_en_produccion_se_acepta_la_publica():
 
 
 def test_contra_una_base_de_prueba_localhost_vale():
-    """El bot de prueba usa localhost a propósito: la página se abre en la Mac."""
+    """El bot de prueba usa localhost: la página se abre en la Mac."""
     assert enlaces.revisar_base_url(
         {"DATABASE_URL": PRUEBA, "BASE_URL": "http://localhost:5001"}) is None
 
 
 def test_en_el_banco_una_ip_que_no_es_de_esta_maquina_no_pasa(monkeypatch):
-    """B267 (25/09/2026), y el caso es real: el `BASE_URL` del banco apuntaba a
-    una IP de la red de casa que ya no era la de la Mac, así que **todos los
-    enlaces que mandaba el bot de prueba apuntaban a otra máquina y no abrían**.
-    No falló nada: lo encontró el responsable tocando el enlace de `/ultimos`.
+    """Y el caso es real: el `BASE_URL` del banco apuntaba a una IP de la red de casa que ya no era la de la Mac, así
+    que **todos los enlaces que mandaba el bot de prueba apuntaban a otra máquina y no abrían**. No falló nada: lo
+    encontró el responsable tocando el enlace de `/ultimos`.
 
     Una IP privada ajena no es un gusto, es un enlace muerto (14.1)."""
     monkeypatch.setattr(enlaces, "direcciones_de_esta_maquina",
@@ -60,13 +50,13 @@ def test_en_el_banco_una_ip_que_no_es_de_esta_maquina_no_pasa(monkeypatch):
 
 
 @pytest.mark.parametrize("valor", [
-    "http://localhost:5001",            # la máquina sola
-    "http://127.0.0.1:5001",            # lo mismo, escrito con números
-    "http://mi-mac.local:5001",  # el nombre sigue a la máquina
-    "https://expe.com.uy",              # un dominio es decisión de quien lo puso
+    "http://localhost:5001",            # La máquina sola
+    "http://127.0.0.1:5001",            # Lo mismo, escrito con números
+    "http://mi-mac.local:5001",  # El nombre sigue a la máquina
+    "https://expe.com.uy",              # Un dominio es decisión de quien lo puso
 ])
 def test_en_el_banco_lo_que_no_es_una_ip_de_la_red_sigue_valiendo(valor, monkeypatch):
-    """La regla nueva es angosta a propósito: mira SOLO una IP privada. Un
+    """La regla nueva es angosta: mira SOLO una IP privada. Un
     chequeo que además opinara sobre nombres frenaría al banco por gusto, y un
     chequeo que frena por gusto se desactiva (14.3)."""
     monkeypatch.setattr(enlaces, "direcciones_de_esta_maquina",
@@ -97,19 +87,7 @@ def _arranca(modulo, extra, tmp_path):
 
 
 def _murio_por_el_base_url(r):
-    """Que haya muerto POR LA DIRECCIÓN, y no por cualquier otra cosa.
-
-    LOS TRES TESTS DE ABAJO BUSCABAN `"BASE_URL" in r.stderr`, Y ESO NO
-    DISTINGUÍA NADA: **`DATABASE_URL` contiene `BASE_URL`**, así que cualquier
-    traceback que nombrara la base hacía pasar el test. Lo destapó el harness de
-    mutación el 01/10/2026 —el candado de B291 agregó un `connect` al arranque,
-    y con la mutación puesta el proceso reventaba ahí y el test seguía verde— y
-    es la sexta vez de la forma de 14.4: buscar una grafía en vez del hecho, con
-    la subcadena siendo nuestra.
-
-    Ahora se exige la frase del guardia, que es inequívoca, y `BASE_URL` anclado
-    en bordes de palabra, que no matchea adentro de `DATABASE_URL`.
-    """
+    """Exige la frase del guardia y `BASE_URL` con bordes de palabra, porque `DATABASE_URL` la contiene."""
     return (re.search(r"\bBASE_URL\b", r.stderr)
             and "no sirve para mandar enlaces a personas" in r.stderr)
 

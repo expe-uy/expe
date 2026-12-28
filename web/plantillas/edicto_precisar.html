@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{# Los cuatro campos del nombre, con lo que ya sabemos: se piden después de «No» en «¿Reconocés este edicto?». Es lo que deja afuera a los
+   de otras personas que se llaman parecido. «Sí» no pasa por acá. #}
+{% block titulo %}{{ textos.PRECISAR_TITULO_ESCRIBIR }}{% endblock %}
+{% block contenido %}
+<div class="pantalla-paso">
+  {% if listo is not none %}
+    <h1>{{ textos.PRECISAR_LISTO_TITULO }}</h1>
+    <p role="status">{{ textos.PRECISAR_LISTO.format(nombre=completo) }}{% if cambia and sigue %} {{ textos.PRECISAR_CAMBIADO }}{% endif %}{% if listo == 1 %} {{ textos.PRECISAR_SACADO_UNO }}{% elif listo > 1 %} {{ textos.PRECISAR_SACADOS.format(n=listo) }}{% endif %}</p>
+    {% import "_barra_abajo.html" as abajo with context %}
+    {{ abajo.barra(atras="/e/" ~ token, atras_texto=textos.EDICTO_LLANO_VOLVER,
+                   inicio=volver_cuenta.removesuffix("/edictos") if volver_cuenta else none) }}
+  {% else %}
+    <h1>{{ textos.PRECISAR_TITULO_ESCRIBIR }}</h1>
+    {% if sacado %}<p role="status">{{ textos.EDICTO_NO_ES_EXPLICA }}</p>{% endif %}
+    <form method="post" action="/e/{{ token }}/precisar" class="ficha alta__form" novalidate>
+      <input type="hidden" name="huella" value="{{ huella }}">
+      {% if error %}<div class="destacado error-campo" id="error-precisar" role="alert">{{ error|parrafos }}</div>{% endif %}
+      {% for campo, rotulo, valor in (("primer_nombre", textos.PRECISAR_PRIMER_NOMBRE, primer_nombre),
+                                      ("segundo_nombre", textos.PRECISAR_SEGUNDO_NOMBRE, segundo_nombre),
+                                      ("primer_apellido", textos.PRECISAR_PRIMER_APELLIDO, primer_apellido),
+                                      ("segundo_apellido", textos.PRECISAR_SEGUNDO_APELLIDO, segundo_apellido)) %}
+      <div class="campo">
+        <label for="{{ campo }}">{{ rotulo }}</label>
+        <input type="text" id="{{ campo }}" name="{{ campo }}" value="{{ valor }}" autocomplete="off" spellcheck="false">
+      </div>
+      {% endfor %}
+      <button type="submit" class="boton-accion">{{ textos.PRECISAR_BOTON }}</button>
+    </form>
+    {% import "_barra_abajo.html" as abajo with context %}
+    {{ abajo.barra(atras="/e/" ~ token, atras_texto=textos.EDICTO_LLANO_VOLVER,
+                   inicio=volver_cuenta.removesuffix("/edictos") if volver_cuenta else none) }}
+  {% endif %}
+</div>
+{% endblock %}

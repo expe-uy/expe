@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{# Lo que ve quien recibe el enlace para compartir. Se navega, pero todos los enlaces quedan adentro de lo compartido: ninguno llega a donde se cambia algo. #}
+{% block titulo %}{{ textos.COMPARTIDO_EDICTOS if nombres and not expedientes else textos.COMPARTIDO_TITULO }}{% endblock %}
+{% block contenido %}
+{% import "_numero.html" as chip with context %}
+  <h1>{{ textos.COMPARTIDO_EDICTOS if nombres and not expedientes else textos.COMPARTIDO_TITULO }}</h1>
+  {% if not expedientes and not nombres %}<p>{{ textos.COMPARTIDO_NADA }}</p>{% endif %}
+  {% if expedientes %}
+    <ul class="cuenta-lista" role="list">
+      {% for e in expedientes %}
+        <li>{% include "_tarjeta_expediente.html" %}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% if nombres %}
+    {% if expedientes %}<h2 class="seccion-edicto">{{ textos.COMPARTIDO_EDICTOS }}</h2>{% endif %}
+    <ul class="cuenta-lista" role="list">
+      {% for v in nombres %}
+        <li>{% include "_tarjeta_nombre.html" %}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% import "_barra_abajo.html" as abajo with context %}
+  {{ abajo.barra() }}
+{% endblock %}
+{% block pie_generada %}{% include "_generada.html" %}{% endblock %}

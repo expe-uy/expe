@@ -1,13 +1,7 @@
-"""La suma del formulario de contacto.
-
-QUÉ ES. El servidor elige dos números del 1 al 9 en cada carga y los escribe en la etiqueta del campo («¿cuánto es 3 + 4?»). En el formulario viaja una FICHA firmada: `v1.<emitido>.<azar>.<mac de la ficha>.<mac de la respuesta>`.
-La segunda firma es un HMAC de la suma verdadera, así que el resultado no se lee del HTML (solo los dos números, que la persona ve). Es un filtro para programas ingenuos y no una barrera: un programa que lee la etiqueta
-y suma la pasa. Es una capa más junto con la prueba de trabajo, el campo trampa y los topes del formulario, y no pretende ser otra cosa.
-
-Un solo uso, sin migración: la ficha se gasta en `topes_por_hora` con la clave `suma:<azar>` y la hora de SU EMISIÓN (como `prueba_de_trabajo.py`). Una respuesta equivocada GASTA la ficha igual: si no, un programa probaba las
-diecisiete sumas posibles con la misma ficha. La persona recibe otra suma y los demás campos conservan lo escrito.
-
-LA CLAVE es la de `firmas.py` (`EXPE_CLAVE_FIRMAS`), con una subclave propia de este uso. No lleva nada de la persona.
+"""La suma del formulario de contacto: dos números en la etiqueta y una ficha firmada con un HMAC del resultado. Es un filtro para
+programas ingenuos, una capa más.
+Un solo uso: se gasta en `topes_por_hora` con `suma:<azar>` y la hora de emisión, también con respuesta equivocada, para que no
+se prueben las sumas. Clave de `firmas.py`.
 """
 
 import secrets

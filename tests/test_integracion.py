@@ -1,20 +1,5 @@
-"""
-El ciclo completo contra Postgres real.
-
-Los dobles no agarran esta familia y no la van a agarrar nunca. Los tres bugs
-que aparecieron corriendo el ciclo estaban en el SQL o en la interacción entre
-dos decisiones correctas por separado:
-
-- `pg_advisory_xact_lock(1, bigint)` parsea y no existe.
-- `ON CONFLICT` contra un índice parcial necesita repetir el `WHERE`.
-- Sellar `visto_at` con `now()` en la primera corrida, más definir el lote por
-  `visto_at`, hacen que el primer aviso real del mismo día arrastre todo el
-  historial.
-
-Este test corre alta, primera corrida, segunda corrida y aviso, y verifica
-**cuántos movimientos lista el mail**, que es donde se ve el tercero.
-
-Se salta si no hay Postgres.
+"""El ciclo completo (alta, primera corrida, segunda y aviso) contra Postgres real, para lo que los dobles no ven. Se salta sin
+Postgres.
 """
 
 from worker import reglas
@@ -54,7 +39,7 @@ from bases import SUFIJOS_DE_PRUEBA, es_base_de_prueba, nombre_de_base  # noqa: 
 
 CONFIRMACION = "PERMITIR_BORRAR_BASE"
 HOY = datetime.now(politicas.TZ).date()
-IUE = "999-99999/2099"          # inventada entera (R5)
+IUE = "999-99999/2099"          # Inventada entera (R5)
 
 HISTORIAL = [
     {"fecha": "01/02/2026", "tipo": "Mesa De Giro", "decreto": "", "sede": "Jdo.Ldo. Ejemplo 2ºT"},
@@ -125,7 +110,7 @@ def test_el_primer_aviso_real_no_arrastra_el_historial(base, monkeypatch):
     sus = _alta(conn)
     assert sus["alias"] == "Expediente 1"
 
-    # --- primera corrida: registra y no avisa -------------------------------
+    # --- Primera corrida: registra y no avisa -------------------------------
     r1 = _corrida(conn, monkeypatch, HISTORIAL)
     assert r1["movimientos_nuevos"] == len(HISTORIAL)
     assert r1["encolados"] == 0
@@ -133,13 +118,13 @@ def test_el_primer_aviso_real_no_arrastra_el_historial(base, monkeypatch):
     assert conn.execute(
         "select bool_and(historico) from movimientos").fetchone()[0] is True
 
-    # --- segunda corrida, EL MISMO DÍA, con un movimiento nuevo -------------
+    # --- Segunda corrida, EL MISMO DÍA, con un movimiento nuevo -------------
     conn.execute("update expedientes set ultimo_chequeo_at = now() - interval '1 day'")
     r2 = _corrida(conn, monkeypatch, HISTORIAL + [NUEVO])
     assert r2["movimientos_nuevos"] == 1
     assert r2["encolados"] == 1
 
-    # --- el aviso lista SOLO el movimiento nuevo ---------------------------
+    # --- El aviso lista SOLO el movimiento nuevo ---------------------------
     transp = transporte.TransporteFalso()
     envio = sender_repo.reclamar(conn)[0]
     assert sender_envio.procesar(conn, {"email": transp}, envio,
@@ -152,7 +137,7 @@ def test_el_primer_aviso_real_no_arrastra_el_historial(base, monkeypatch):
     assert textos.DIA_RESOLVIO in lineas[0]
     assert f"{HOY:%d/%m/%Y}" in lineas[0]
 
-    # B901: el número y el juzgado van en el cuerpo, en su renglón; ni en el asunto ni en la primera línea
+    # El número y el juzgado van en el cuerpo, en su renglón; ni en el asunto ni en la primera línea
     asunto = transp.enviados[0]["Subject"]
     assert f"\nNúmero de expediente: {IUE}\nJuzgado: " in cuerpo
     assert IUE not in asunto and "Ejemplo" not in asunto
@@ -162,7 +147,7 @@ def test_el_primer_aviso_real_no_arrastra_el_historial(base, monkeypatch):
 def test_lo_publicado_entre_el_alta_y_la_primera_corrida_se_avisa(base, monkeypatch):
     """DESTACADO EN LA SECCIÓN 14.5. El alta guarda lo que consultó, y la
     primera corrida se decidía con `ultimo_chequeo_at` nulo, que el alta no
-    sellaba a propósito: lo publicado entre el alta y esa corrida quedaba
+    sellaba: lo publicado entre el alta y esa corrida quedaba
     histórico y no se avisaba nunca. Un alta un viernes de noche perdía el
     decreto del lunes temprano, que es la primera novedad real de esa persona."""
     from worker import reglas
@@ -312,11 +297,11 @@ def test_el_aviso_de_inactividad_encola_contra_el_indice_parcial(base):
     assert irepo.encolar_aviso(conn, sus["id"], destino, HOY) is False
 
 
-# --- el aviso de desaparición -----------------------------------------------
+# --- El aviso de desaparición -----------------------------------------------
 
 def test_el_expediente_que_desaparece_encola_una_sola_vez(base, monkeypatch):
     """La funcionalidad no existía: había texto, motivo y constante, y nadie
-    insertaba la fila. Acá se ejerce contra el índice parcial de verdad, que
+    insertaba la fila. Acá se ejerce contra el índice parcial, que
     es donde vivía el otro bug de esta misma familia."""
     conn = base
     _alta(conn)
@@ -352,6 +337,8 @@ def test_cuando_vuelve_a_aparecer_se_limpia_el_candado(base, monkeypatch):
                         lambda s, u, i, timeout=None: {"estado": reglas.ESTADO_NO_ESTA,
                                          "movimientos": []})
     chequeo.procesar(conn, None, worker_repo.expedientes_a_chequear(conn)[0], HOY)
+    conn.execute("update expedientes set ultimo_chequeo_at = now() - interval '1 day'")   # La corrida siguiente lo confirma
+    chequeo.procesar(conn, None, worker_repo.expedientes_a_chequear(conn)[0], HOY)
     assert conn.execute(
         "select estado_avisado_at is not null from expedientes").fetchone()[0]
 
@@ -362,7 +349,7 @@ def test_cuando_vuelve_a_aparecer_se_limpia_el_candado(base, monkeypatch):
         "select estado_avisado_at is null from expedientes").fetchone()[0]
 
 
-# --- una sola confirmación pendiente por vez --------------------------------
+# --- Una sola confirmación pendiente por vez --------------------------------
 
 def test_armar_una_confirmacion_borra_la_otra(base):
     """El comentario del esquema lo afirmaba y nadie lo ejercía. Es cierto
@@ -400,19 +387,10 @@ def test_un_comando_cualquiera_limpia_todo(base):
     assert e["iue_pendiente"] is None and e["confirmacion"] is None
 
 
-# --- el backoff SALTEA, no solo cuenta --------------------------------------
+# --- El backoff SALTEA, no solo cuenta --------------------------------------
 
 def test_el_backoff_saltea_el_expediente_que_viene_fallando(base):
-    """`fallos` se contaba y el `power(2, ...)` del select nunca se ejercía.
-    Contar un fallo y no saltear es un contador decorativo: el worker seguiría
-    golpeando al WS del PJ a la cadencia normal para siempre.
-
-    ESCRITO CONTRA LA CONSTANTE, no contra las horas. La versión anterior
-    decía "con un fallo la espera es 8h * 2^1 = 16h" y se rompió cuando la
-    cadencia pasó a ser horaria: el test estaba afirmando la cadencia vieja,
-    no el backoff. Lo que hay que sostener es que un fallo DUPLICA la espera,
-    valga lo que valga la espera.
-    """
+    """Un fallo duplica la espera del expediente, escrito contra la constante."""
     base_horas = politicas.HORAS_ENTRE_CHEQUEOS
     conn = base
     _alta(conn)
@@ -451,7 +429,7 @@ def test_una_corrida_buena_limpia_el_backoff(base):
     assert conn.execute("select fallos from expedientes").fetchone()[0] == 0
 
 
-# --- el contador de alias no reutiliza números ------------------------------
+# --- El contador de alias no reutiliza números ------------------------------
 
 def test_el_alias_automatico_no_reutiliza_numeros(base):
     """El recorrido completo, que es el que importa: tres altas, una baja, y
@@ -480,7 +458,7 @@ def test_el_alias_automatico_no_reutiliza_numeros(base):
     assert cuarta["alias"] == "Expediente 4"
 
 
-# --- la reserva -------------------------------------------------------------
+# --- La reserva -------------------------------------------------------------
 
 def _estado_fijo(monkeypatch, estado):
     monkeypatch.setattr(chequeo.pj, "consultar_iue",
@@ -503,15 +481,7 @@ def test_la_reserva_avisa_con_su_motivo_y_no_da_de_baja(base, monkeypatch):
 
 
 def test_retomamos_los_avisos_es_cierto(base, monkeypatch):
-    """El texto promete que si el expediente vuelve a estar disponible se
-    retoman los avisos. Esto lo verifica en vez de suponerlo.
-
-    Se sostiene por dos cosas que no son obvias: `expedientes_a_chequear` no
-    filtra por estado, así que se lo sigue consultando durante la reserva; y
-    `primera` ya es falso, así que los movimientos que ocurrieron MIENTRAS
-    estaba reservado entran como nuevos y se avisan. La persona se entera de
-    lo que se perdió, no solo de lo que pase después.
-    """
+    """«Si vuelve a estar disponible retomamos los avisos»: se sigue consultando y lo ocurrido en reserva se avisa."""
     conn = base
     _alta(conn)
     _corrida(conn, monkeypatch, HISTORIAL)
@@ -519,7 +489,7 @@ def test_retomamos_los_avisos_es_cierto(base, monkeypatch):
     conn.execute("update expedientes set ultimo_chequeo_at = now() - interval '1 day'")
     _estado_fijo(monkeypatch, reglas.ESTADO_RESERVA)
     chequeo.procesar(conn, None, worker_repo.expedientes_a_chequear(conn)[0], HOY)
-    conn.execute("delete from envios")               # el aviso de reserva, ya visto
+    conn.execute("delete from envios")               # El aviso de reserva, ya visto
 
     # Vuelve a estar disponible, y trajo un movimiento de mientras tanto.
     conn.execute("update expedientes set ultimo_chequeo_at = now() - interval '1 day'")
@@ -566,23 +536,16 @@ def test_el_aviso_de_reserva_no_promete_un_link(base, monkeypatch):
 
     cuerpo = transp.enviados[0].get_content()
     assert "https://ej.uy/v/" not in cuerpo
-    assert "https://ej.uy/b/" in cuerpo               # la baja sí va siempre
+    assert "https://ej.uy/b/" in cuerpo               # La baja sí va siempre
     assert f"Número de expediente: {IUE}" in cuerpo and IUE not in cuerpo.split("\n", 1)[0]   # B901
     assert conn.execute(
         "select count(*) from tokens where tipo = 'vista'").fetchone()[0] == 0
 
 
-# --- una baja no es definitiva ----------------------------------------------
+# --- Una baja no es definitiva ----------------------------------------------
 
 def test_volver_a_dar_de_alta_lo_que_se_dio_de_baja(base):
-    """`baja` deja la fila con `activa = false`, así que un insert pelado
-    chocaba con el unique (usuario_id, expediente_id) y la persona NO PODÍA
-    volver a seguir su propio expediente nunca más.
-
-    Apareció en la prueba real del bot: dio de baja, volvió a mandar la IUE, y
-    el bot le contestó que ya lo estaba siguiendo mientras MIS EXPEDIENTES le
-    decía que no seguía ninguno. Dos pantallas contradiciéndose.
-    """
+    """Volver a dar de alta lo que se dio de baja no choca con el unique."""
     conn = base
     sus = _alta(conn)
     usuario_id = conn.execute("select id from usuarios").fetchone()[0]
@@ -654,7 +617,7 @@ def test_revivir_una_suscripcion_respeta_el_tope_de_tres(base):
                       None, "si")
 
 
-# --- BORRAR TODO borra de verdad -------------------------------------------
+# --- BORRAR TODO borra -------------------------------------------
 
 def test_borrar_todo_borra_de_verdad(base):
     """No tenía test contra Postgres: el doble solo anotaba la llamada, así
@@ -674,7 +637,7 @@ def test_borrar_todo_borra_de_verdad(base):
     sender_repo.crear_token(conn, sus["id"], "vista", None, envio_id=envio_id)
     bot_repo.guardar_estado(conn, usuario_id, confirmacion="borrar")
     # Y los avisos de edictos con su token, que van en tablas propias
-    # (14/09/2026) y tienen que caer por la misma cascada.
+    #  y tienen que caer por la misma cascada.
     aviso = conn.execute(
         "insert into edictos_avisos (usuario_id, destino_id, motivo,"
         " publicacion_desde, publicacion_hasta, publicaciones, fechas, fecha_desde, fecha_hasta)"
@@ -686,10 +649,9 @@ def test_borrar_todo_borra_de_verdad(base):
     conn.execute("insert into edictos_seguimientos (usuario_id, apellidos, nombres, alias)"
                  " values (%s, 'Inventado Ejemplo', 'Nombre', 'mamá')", (usuario_id,))
     conn.execute("insert into edictos_cambios_nombre (usuario_id) values (%s)", (usuario_id,))
-    # LA CASA NUEVA DEL CUPO (16/10/2026): acá decía `edictos_rastreos_usados`,
-    # que la migración 026 descartó. La fila que arma el caso sale de
-    # `edictos_busquedas`, que es la que cuenta desde el 27/09/2026 (B284), y
-    # **cuelga del usuario igual**, que es lo que este test mide.
+    # LA CASA NUEVA DEL CUPO: acá decía `edictos_rastreos_usados`, que la migración 026 descartó. La fila que arma el
+    # caso sale de `edictos_busquedas`, que es la que cuenta, y **cuelga del usuario igual**, que es lo que este test
+    # mide.
     conn.execute("insert into edictos_busquedas (usuario_id) values (%s)", (usuario_id,))
 
     bot_repo.borrar_todo(conn, usuario_id)
@@ -728,7 +690,7 @@ def test_borrar_todo_no_borra_el_expediente_ni_sus_movimientos(base, monkeypatch
 
 
 def test_dos_cuentas_con_el_mismo_expediente_cada_una_recibe_su_aviso_una_vez(base, monkeypatch):
-    """B954 (reabre B295): una persona se da de alta por correo y por Telegram, y son
+    """Una persona se da de alta por correo y por Telegram, y son
     dos cuentas sobre una fila de `expedientes`. Cada una recibe el movimiento UNA
     vez, por su canal y con su alias; otra corrida el mismo día no duplica; y borrar
     una cuenta no le saca nada a la otra, que sigue recibiendo el siguiente."""
@@ -787,7 +749,7 @@ def test_dos_cuentas_con_el_mismo_expediente_cada_una_recibe_su_aviso_una_vez(ba
     assert len(transp["email"].enviados) == 1 and not transp["telegram"].enviados
 
 
-# --- la migración del hash --------------------------------------------------
+# --- La migración del hash --------------------------------------------------
 #
 # Cambiar la fórmula del hash sin recalcular las filas guardadas hace que la
 # próxima corrida vea TODO el historial como nuevo, lo inserte y encole un
@@ -825,7 +787,7 @@ def test_despues_de_migrar_la_corrida_no_encola_nada(base, monkeypatch):
 
     conn = base
     _alta(conn)
-    _corrida(conn, monkeypatch, HISTORIAL)          # crea el expediente
+    _corrida(conn, monkeypatch, HISTORIAL)          # Crea el expediente
     _sembrar_con_hash_viejo(conn, HISTORIAL)
     antes = conn.execute("select count(*) from movimientos").fetchone()[0]
     conn.execute("delete from envios")
@@ -900,7 +862,7 @@ def test_la_migracion_junta_los_que_solo_diferian_en_tildes(base, monkeypatch):
     assert conn.execute("select id from movimientos").fetchone()[0] == primero
 
 
-# --- el alta guarda lo que vio ---------------------------------------------
+# --- El alta guarda lo que vio ---------------------------------------------
 
 def test_el_alta_guarda_los_movimientos_que_consulto(base, monkeypatch):
     """Consultaba el WS, guardaba la fecha del último y tiraba el resto: MIS
@@ -946,8 +908,8 @@ def test_el_alta_no_encola_ningun_aviso(base, monkeypatch):
     bot_repo.alta(conn, usuario_id, IUE, IUE, datos["sede"], "si",
                   datos["ultimo_mov_at"], datos["movimientos"])
 
-    # Desde el 14/09/2026 el alta con lo consultado sella la consulta, así que
-    # el worker no lo toma hasta que pase el intervalo (sección 14.5).
+    # El alta con lo consultado sella la consulta, así que el worker no lo toma hasta que pase el intervalo (sección
+    # 14.5).
     conn.execute("update expedientes set ultimo_chequeo_at = now() - interval '1 day'")
     r1 = _corrida(conn, monkeypatch, HISTORIAL)
     conn.execute("update expedientes set ultimo_chequeo_at = now() - interval '1 day'")
@@ -992,19 +954,7 @@ def test_el_alta_arranca_en_el_nivel_inicial(base, monkeypatch):
 
 
 def test_la_pagina_muestra_los_movimientos_historicos(base):
-    """`historico` significa NO AVISAR, no NO MOSTRAR.
-
-    El alta guarda todo lo que consultó marcado `historico`, para no mandarle
-    a nadie su propio historial de primer aviso. La página de estado actual
-    filtraba por ese mismo campo, y el resultado era el peor posible: alguien
-    que se da de alta hoy abre la página de SU expediente y no ve NADA, sobre
-    un expediente que acabamos de leer entero. Se vio con veinte movimientos
-    guardados en dieciséis días y una página vacía que además decía
-    "20 movimientos, agrupados en 0 días".
-
-    Es la misma distinción que separa `ULTIMOS` de un aviso: lo que empujamos
-    se filtra, lo que la persona pide, no.
-    """
+    """La página muestra los movimientos históricos: `historico` es no avisar, no «no mostrar»."""
     from web import repositorio as web_repo
 
     conn = base
@@ -1024,7 +974,7 @@ def test_la_pagina_muestra_los_movimientos_historicos(base):
 
 
 def test_un_rebote_por_sns_bloquea_el_destino_de_esa_direccion(base):
-    """El SQL de verdad: sin distinguir mayúsculas, y dos veces sin error.
+    """El SQL: sin distinguir mayúsculas, y dos veces sin error.
 
     SNS puede entregar el mismo evento más de una vez. La segunda tiene que
     ser inofensiva y decir que no bloqueó nada.
@@ -1042,7 +992,7 @@ def test_un_rebote_por_sns_bloquea_el_destino_de_esa_direccion(base):
 
 def test_los_topes_por_hora_cuentan_en_postgres_y_se_barren(base):
     """El upsert que devuelve el acumulado, el pico del día y el barrido,
-    contra el SQL de verdad: el doble imita el upsert, no lo prueba."""
+    contra el SQL: el doble imita el upsert, no lo prueba."""
     from datetime import timedelta
     import topes
 
@@ -1079,12 +1029,10 @@ def test_la_cola_que_se_cuenta_es_la_que_se_despacha(base):
 
 
 def test_dentro_del_dia_todas_las_lecturas_van_del_mas_viejo_al_mas_nuevo(base):
-    """EL WS LISTA LO MÁS NUEVO PRIMERO, también dentro de un día (inferido el
-    14/09/2026 de las secuencias guardadas: "Mesa de Giro > Decreto > Despacho
-    del Juez" en 12 días, que leída al revés es el camino). Guardado en ese
-    orden, el id más bajo es el más nuevo. La página del aviso y el correo
-    ordenaban `fecha, id` y daban vuelta el día: el correo habría dicho "Ahora
-    está en" la oficina más vieja."""
+    """EL WS LISTA LO MÁS NUEVO PRIMERO, también dentro de un día (inferido de las secuencias guardadas: "Mesa de Giro
+    > Decreto > Despacho del Juez" en 12 días, que leída al revés es el camino). Guardado en ese orden, el id más
+    bajo es el más nuevo. La página del aviso y el correo ordenaban `fecha, id` y daban vuelta el día: el correo
+    habría dicho "Ahora está en" la oficina más vieja."""
     import dias
     from web import repositorio as web_repo
     from sender import repositorio as sender_repo
@@ -1107,7 +1055,7 @@ def test_dentro_del_dia_todas_las_lecturas_van_del_mas_viejo_al_mas_nuevo(base):
     }
     for nombre, filas in lecturas.items():
         assert [f["tipo"] for f in filas] == cronologico, nombre
-        # B228: la última del día es donde está, en todas las lecturas igual.
+        # La última del día es donde está, en todas las lecturas igual.
         assert dias.donde_esta(filas) == ("Mesa de giro", date(2026, 9, 8)), nombre
         # Las filas de acá no traen número de decreto, y la detección es por
         # el campo (sección 6.1): "Decreto" sin número cuenta como oficina.
@@ -1115,10 +1063,9 @@ def test_dentro_del_dia_todas_las_lecturas_van_del_mas_viejo_al_mas_nuevo(base):
 
 
 def test_los_decretos_son_todos_salvo_que_se_pida_un_limite(base):
-    """B162 (10/10/2026). `bot_repo.decretos` cortaba en 50 por defecto, y la
-    página de resoluciones —«todas las que registramos»— heredaba el corte. Hoy
-    `limite=None` son todos y el bot pide uno de más que su tope. Contra
-    Postgres porque `limit NULL` y el orden son del SQL, que un doble no ve."""
+    """`bot_repo.decretos` cortaba en 50 por defecto, y la página de resoluciones («todas las que registramos»)
+    heredaba el corte. Hoy `limite=None` son todos y el bot pide uno de más que su tope. Contra Postgres porque
+    `limit NULL` y el orden son del SQL, que un doble no ve."""
     conn = base
     sus = _alta(conn)
     exp_id = conn.execute("select expediente_id from suscripciones where id = %s",
@@ -1170,9 +1117,9 @@ def test_la_migracion_de_edictos_es_idempotente_y_sale_del_esquema(base):
         "m006", "db/migraciones/006_edictos_avisos.py")
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
-    # SIN `edictos_rastreos_usados` (16/10/2026): la migración 026 la descartó,
-    # así que dropearla acá revienta. La 006 tampoco la crea más —su `ddl()`
-    # sale de `db/schema.sql`, donde ya no está—, y por eso el conjunto de
+    # SIN `edictos_rastreos_usados`: la migración 026 la descartó,
+    # así que dropearla acá revienta. La 006 tampoco la crea más (su `ddl()`
+    # sale de `db/schema.sql`, donde ya no está), y por eso el conjunto de
     # abajo, que sale del módulo, sigue cuadrando sin tocarlo.
     base.execute("drop table edictos_avisos_huellas; drop table edictos_descartados;"
                  " drop table edictos_tokens; drop table edictos_avisos;"
@@ -1185,13 +1132,11 @@ def test_la_migracion_de_edictos_es_idempotente_y_sale_del_esquema(base):
     tablas = {r[0] for r in base.execute(
         "select table_name from information_schema.tables"
         " where table_name like 'edictos_%'").fetchall()}
-    # LA LISTA SALE DEL MÓDULO Y NO DE UNA COPIA ACÁ (14.5): una tabla nueva
-    # en la 006 entra sola a este test en vez de quedar sin cubrir.
-    # LA QUE SE RESTA NO ES DE ESTA MIGRACIÓN y el `drop` de arriba no la toca:
-    # `edictos_busquedas` es de la 021. Se nombra, en vez de filtrar por algo,
-    # para que una tabla nueva de la 006 siga entrando sola a este test (14.5).
-    # `edictos_iues` estaba acá hasta el 05/10/2026, y se fue con la 022.
-    # `edictos_bajas_nombre` es de la 038.
+    # LA LISTA SALE DEL MÓDULO Y NO DE UNA COPIA ACÁ (14.5): una tabla nueva en la 006 entra sola a este test en vez
+    # de quedar sin cubrir. LA QUE SE RESTA NO ES DE ESTA MIGRACIÓN y el `drop` de arriba no la toca:
+    # `edictos_busquedas` es de la 021. Se nombra, en vez de filtrar por algo, para que una tabla nueva de la 006 siga
+    # entrando sola a este test (14.5). `edictos_iues` estaba acá hasta, y se fue con la 022. `edictos_bajas_nombre`
+    # es de la 038.
     assert tablas - {"edictos_busquedas", "edictos_pj", "edictos_bajas_nombre"} == set(m.TABLAS)
 
 
@@ -1237,16 +1182,7 @@ def test_un_aviso_de_edicto_guarda_una_fecha_por_cada_numero(base):
 
 
 def test_apagar_los_edictos_de_un_expediente_se_lleva_sus_avisos_y_no_los_del_nombre(base):
-    """Migración 019: el aviso de un expediente cuelga de la suscripción y el de
-    una búsqueda por nombre no.
-
-    SE EJERCE EL EFECTO Y NO LA DECLARACIÓN (14.3): un test de la forma de la
-    columna —que es nullable, que tiene `cascade`— puede dar verde con el
-    `cascade` puesto en otra tabla. Lo que decide es qué pasa al borrar la
-    suscripción, y que el aviso de la búsqueda por nombre **sobreviva**: ese no
-    es de ningún expediente, y perderlo sería borrarle a la persona el resultado
-    de una búsqueda que sigue siendo suya.
-    """
+    """Borrar la suscripción se lleva los avisos de ese expediente y no el de la búsqueda por nombre (migración 019)."""
     conn = base
     _alta(conn)
     usuario_id = conn.execute("select id from usuarios").fetchone()[0]
@@ -1270,16 +1206,7 @@ def test_apagar_los_edictos_de_un_expediente_se_lleva_sus_avisos_y_no_los_del_no
 
 
 def test_sin_tope_el_reenvio_sale_igual_y_sigue_contando(base):
-    """B318: `tope=None` no mira `reenvios`, y los cuenta igual.
-
-    LAS DOS MITADES SON LA DECISIÓN. Que salga con el contador por encima del
-    tope es lo que hace que un edicto propio se pueda volver a abrir siempre;
-    que lo sume es lo que deja rastro de cuántos mensajes salieron.
-
-    Y SE VERIFICA CONTRA LA BASE Y NO CONTRA EL DOBLE, porque lo que decide es
-    el `where` del `update`: un doble con la firma correcta no dice nada sobre
-    qué filas toca.
-    """
+    """`tope=None` no mira `reenvios` y los sigue contando, contra la base."""
     from web import repositorio as web_repo
     conn = base
     _alta(conn)
@@ -1305,19 +1232,8 @@ def test_sin_tope_el_reenvio_sale_igual_y_sigue_contando(base):
 
 
 def test_con_dos_nombres_de_la_misma_persona_las_lecturas_no_eligen_una_al_azar(base):
-    """EL REEMPLAZO DEL TRIPWIRE DE LA 020 (etapa 5 de B269, 07/10/2026).
-
-    `bases.una_fila` reventaba si una cuenta tenía dos nombres, para que el día
-    que apareciera el segundo el código se parara y se viera. La etapa 5 hizo de
-    dos un estado legítimo, así que reventar sería un 500 nuestro. Lo que la
-    guarda protegía —que ninguna lectura ELIJA una fila al azar (14.1)— se
-    conserva de otra forma, y este es el test que lo ejerce contra Postgres:
-
-    - `seguimiento_edictos` (la lectura que no recibe un id) devuelve None con
-      varias, en vez de la primera;
-    - `nombres_vigilados` las trae a todas y NO trae el nombre (R8);
-    - `nombre_vigilado` filtra por la cuenta: el id viene del `callback_data`,
-      que lo manda el cliente y no es confiable.
+    """Con dos nombres, ninguna lectura elige uno al azar: `seguimiento_edictos` devuelve None, `nombres_vigilados` no trae el
+    nombre (R8) y `nombre_vigilado` filtra por cuenta.
     """
     import bot.repositorio as brepo
     import web.repositorio as wrepo
@@ -1349,19 +1265,7 @@ def test_con_dos_nombres_de_la_misma_persona_las_lecturas_no_eligen_una_al_azar(
 
 
 def test_cambiar_el_alias_de_un_nombre_no_toca_el_de_otra_cuenta(base):
-    """B269 (h), 14/10/2026: `cambiar_alias_vigilado` filtra por `usuario_id`
-    ADEMÁS del id, porque el id viene de un `callback_data` y eso lo manda el
-    cliente (14.6).
-
-    **ESTE TEST EXISTE PORQUE LA MUTACIÓN LO PIDIÓ**: sacarle el `and usuario_id
-    = %s` al update no ponía nada en rojo, y con dobles no se puede ver —un doble
-    no filtra, busca la fila por id—. O sea que la protección estaba escrita y
-    **no la ejercía nada**, que es lo que la 14.8 manda decir o arreglar.
-
-    Y VERIFICA LAS DOS DIRECCIONES: que el propio se cambie, y que el ajeno no
-    se toque ni devuelva error —un update que no encuentra fila no falla, así
-    que lo único que lo distingue es mirar la fila del otro—.
-    """
+    """`cambiar_alias_vigilado` filtra por `usuario_id`, porque el id viene del cliente; los dobles no lo ven."""
     import bot.repositorio as brepo
 
     conn = base
@@ -1396,7 +1300,7 @@ def test_cambiar_el_alias_de_un_nombre_no_toca_el_de_otra_cuenta(base):
 
 
 def test_el_alta_con_nombre_lo_usa_y_el_automatico_salta_el_que_la_persona_eligio(base):
-    """B700: el alta por correo puede traer el nombre que la persona eligió. Y como el automático es «Expediente N», con
+    """El alta por correo puede traer el nombre que la persona eligió. Y como el automático es «Expediente N», con
     mayúscula, una persona que escribió «Expediente 2» a mano no puede hacer chocar el siguiente automático contra el
     `unique` de la cuenta: se saltea ese número, comparado sin distinguir mayúsculas como `por_alias`."""
     conn = base
@@ -1424,16 +1328,7 @@ def test_el_alias_automatico_es_el_primero_libre_y_no_choca_con_uno_que_quedo(ba
 
 
 def test_con_dos_nombres_la_tanda_cierra_cada_uno_por_su_fila(base, monkeypatch):
-    """EL BUG LATENTE DE LA ETAPA 5 (07/10/2026): el `update` del final de
-    `_guardar` iba `where usuario_id`, sin el nombre, mientras su guarda de
-    arriba sí lo filtraba. Con dos nombres buscados cerrar uno pisaba
-    `ultima_publicacion_leida` y `rastreo_hecho_at` del OTRO, o sea que le daba
-    por hecha una búsqueda que no se hizo (14.2: las dos mitades de una misma
-    función no coincidían).
-
-    EL CASO DISCRIMINA: el primero tiene la búsqueda pendiente y el segundo ya la
-    hizo, con una marca de última publicación que el primero no puede tocar.
-    """
+    """Con dos nombres, la tanda cierra cada uno por su fila y no pisa al otro."""
     import tanda_edictos
     from datetime import timedelta
     conn = base
@@ -1466,7 +1361,7 @@ def test_con_dos_nombres_la_tanda_cierra_cada_uno_por_su_fila(base, monkeypatch)
                            "  from edictos_seguimientos where id = %s", (marca, hecho)).fetchone()
     assert intacto == (True, 999), (
         "cerrar el primero no puede tocar la marca del segundo")
-    # y el aviso es del nombre que lo encontró, con su id
+    # Y el aviso es del nombre que lo encontró, con su id
     avisos = conn.execute("select seguimiento_id, publicaciones from edictos_avisos"
                           " where motivo = 'rastreo'").fetchall()
     assert avisos == [(pendiente, [101])]
@@ -1498,25 +1393,17 @@ def test_la_demora_y_el_tope_miran_la_fila_y_no_la_cuenta(base):
 
     assert tanda_edictos._avisar_demora(conn, segs[pendiente], ahora) == 1
     assert conn.execute("select seguimiento_id from edictos_avisos").fetchall() == [(pendiente,)]
-    # y la marca es de la PERSONA: el tope del mismo día no le manda otro
+    # Y la marca es de la PERSONA: el tope del mismo día no le manda otro
     assert tanda_edictos._avisar_tope(conn, segs[pendiente]) == 0
 
 
 @pytest.mark.parametrize("como", ["termina", "se_borra"])
 def test_la_marca_de_demora_vuelve_a_null_y_la_busqueda_siguiente_avisa_otra_vez(base, como):
-    """El aviso de demora o de tope es uno por búsqueda, no uno por persona
-    (B694): la marca `usuarios.edictos_demora_avisada_at` se borra cuando la
-    búsqueda que la puso termina o se borra, y la búsqueda siguiente vuelve a
-    avisar. Contra Postgres y con la tanda entera, no con las funciones sueltas:
-    la marca se limpia al empezar la tanda, así que una llamada directa a
-    `_avisar_demora` no ejercería el arreglo.
-
-    Y el control del otro lado, en el mismo test: mientras la primera sigue
-    esperando, un segundo nombre pedido después del aviso no recibe otro."""
+    """El aviso de demora es uno por búsqueda: la marca se borra cuando esa búsqueda termina."""
     import tanda_edictos
     conn = base
     hoy = datetime.now(politicas.TZ).date()
-    sin_archivo = lambda f: []  # noqa: E731 — archivo vacío: la búsqueda queda esperando
+    sin_archivo = lambda f: []  # noqa: E731: archivo vacío: la búsqueda queda esperando
     uid = conn.execute("insert into usuarios default values returning id").fetchone()[0]
     conn.execute("insert into destinos (usuario_id, tipo, valor, verificado_at)"
                  " values (%s, 'telegram', '1', now())", (uid,))
@@ -1556,7 +1443,7 @@ def test_la_marca_de_demora_vuelve_a_null_y_la_busqueda_siguiente_avisa_otra_vez
 def test_apagar_un_nombre_se_lleva_sus_avisos_y_deja_los_del_otro(base, quien):
     """Decisión 2 y 6, contra Postgres: la cascada de `seguimiento_id` borra los
     enlaces de ESE nombre y nada más, y las cuentas sobreviven (R8). LAS DOS
-    operaciones —la del bot y la de la web— hacen lo mismo y las dos se ejercen:
+    operaciones (la del bot y la de la web) hacen lo mismo y las dos se ejercen:
     una sola cubierta dejaba la otra volver a borrar por cuenta."""
     import web.repositorio as wrepo
     repo = bot_repo if quien == "bot" else wrepo
@@ -1581,19 +1468,7 @@ def test_apagar_un_nombre_se_lleva_sus_avisos_y_deja_los_del_otro(base, quien):
 
 
 def test_la_ventana_de_busquedas_baja_con_la_edad_y_ninguna_vuelve_a_entrar(base):
-    """La tabla B, de punta a punta contra Postgres (migración 021).
-
-    LAS TRES DIRECCIONES QUE DECIDEN EL DISEÑO:
-
-    1. **El techo baja con la edad**: una cuenta nueva tiene seis y una de más de
-       noventa días, dos. La edad sale de la PRIMERA búsqueda y no del alta, que
-       es lo que se rompe en silencio si se implementa al revés.
-    2. **Ninguna búsqueda vuelve a entrar en la cuenta después de haber salido**,
-       que es el invariante por el que se eligió la tabla B contra la que
-       ensanchaba la ventana: pasado el mes, las viejas no cuentan más.
-    3. **Con el conteo por encima del techo devuelve cero y su fecha**, nunca un
-       número negativo: es lo que pasa al cambiar de tramo.
-    """
+    """La ventana baja con la edad de la primera búsqueda, ninguna vuelve a entrar y con el conteo de más devuelve cero."""
     from datetime import timedelta
     import bot.repositorio as brepo
     import edictos
@@ -1619,8 +1494,8 @@ def test_la_ventana_de_busquedas_baja_con_la_edad_y_ninguna_vuelve_a_entrar(base
     # 3. Cero y su fecha: la más vieja sale de la ventana a los 30 días.
     assert libre == hechas[0] + timedelta(days=30)
 
-    # 2. Cuarenta días después: la cuenta tiene 46 días —segundo tramo, techo
-    # cuatro— y NINGUNA de las seis sigue en la ventana de 30.
+    # 2. Cuarenta días después: la cuenta tiene 46 días (segundo tramo, techo
+    # cuatro) y NINGUNA de las seis sigue en la ventana de 30.
     despues = ahora + timedelta(days=40)
     assert edictos.tramo_de_busquedas((despues - hechas[0]).days) == (4, 30)
     assert edictos.busquedas_restantes(hechas, despues) == (4, None), (
@@ -1645,14 +1520,7 @@ def test_un_rastreo_sin_coincidencias_tambien_es_un_aviso(base):
 
 
 def test_la_migracion_del_aviso_de_demora_es_idempotente_y_es_lo_que_dice_el_esquema(base):
-    """B180 (b), 20/09/2026. La base se arma desde `db/schema.sql`, así que si
-    las sentencias corren dos veces sin cambiar nada, el esquema ya dice lo
-    mismo que la migración: una base nueva y una migrada nacen iguales.
-
-    LAS DOS DIRECCIONES. Un aviso de demora entra sin rango y sin fechas,
-    porque no leyó ninguna publicación; y uno CON rango no entra, porque en la
-    página se leería como un rastreo hecho. Lo que no se puede usar no está.
-    """
+    """La migración del aviso de demora es idempotente y el esquema dice lo mismo: entra sin rango ni fechas, y con rango no."""
     import importlib.util
     import psycopg
     conn = base
@@ -1735,14 +1603,12 @@ def test_el_seguimiento_de_edictos_contra_postgres(base):
 
 
 def test_otra_busqueda_con_otro_nombre_contra_postgres(base):
-    """B284, y antes los intentos de B236: otra búsqueda cambia el nombre, vuelve
-    la búsqueda a pendiente, borra los avisos del anterior y SUMA UNA AL CUPO, sin
-    contar un cambio de nombre.
+    """Y antes los intentos de B236: otra búsqueda cambia el nombre, vuelve la búsqueda a pendiente, borra los avisos
+    del anterior y SUMA UNA AL CUPO, sin contar un cambio de nombre.
 
     ACTUALIZA Y NO INSERTA porque el nombre nuevo reemplaza al anterior, y porque
     el código sigue asumiendo un nombre por cuenta: el esquema admite N desde la
-    migración 020, y la lectura revienta a propósito si vuelven dos.
-    """
+    migración 020, y la lectura revienta si vuelven dos."""
     from datetime import timedelta
     conn = base
     _alta(conn)
@@ -1864,7 +1730,7 @@ def test_el_archivo_de_edictos_contra_postgres(base, tmp_path, monkeypatch):
     ae.bajar(conn, c, tmp_path, manana)
     assert dia(3) not in c.pedidas
 
-    # Y ESE DÍA ES EL ÚNICO AGUJERO DEFINITIVO (B109, 17/09/2026): no se
+    # Y ESE DÍA ES EL ÚNICO AGUJERO DEFINITIVO: no se
     # reintenta más, así que se cuenta aparte de "sin leer", que es casi
     # siempre algo que todavía no pasó. Se mira por el TOPE de intentos: con
     # uno por debajo no cuenta, porque la corrida siguiente lo va a reintentar.
@@ -1895,7 +1761,7 @@ def test_un_dia_leido_sin_tamano_no_entra(base):
 
 def _completar_ventana(conn, hoy, dias):
     """Los días de la ventana que falten, como sin publicación: la tanda no da
-    ningún rastreo por hecho con el archivo incompleto (15/09/2026)."""
+    ningún rastreo por hecho con el archivo incompleto."""
     from datetime import timedelta
     for n in range(1, dias + 1):
         conn.execute("insert into edictos_dias (fecha, estado) values (%s, 'sin_publicacion')"
@@ -1948,7 +1814,7 @@ def test_sin_la_ventana_completa_el_rastreo_espera(base, monkeypatch):
 def test_si_la_bajada_de_la_noche_falla_la_tanda_corre_igual_y_no_gasta_rastreos(
         base, monkeypatch, tmp_path):
     """La corrida de las 20:00 baja y corre la tanda en el mismo proceso
-    (15/09/2026). Si la bajada falla, la tanda corre sobre lo que hay, y con el
+    . Si la bajada falla, la tanda corre sobre lo que hay, y con el
     archivo incompleto no da ningún rastreo por hecho. El resumen separa "no
     corrió" de "corrió y no encontró nada"."""
     from datetime import timedelta
@@ -1958,7 +1824,7 @@ def test_si_la_bajada_de_la_noche_falla_la_tanda_corre_igual_y_no_gasta_rastreos
     conn = base
     monkeypatch.setattr(politicas, "DIAS_ARCHIVO_EDICTOS", 10)
     monkeypatch.setattr(politicas, "DIAS_NOMBRE_EDICTOS", 10)
-    # La tanda mira el interruptor desde el 20/09/2026 (la bajada no).
+    # La tanda mira el interruptor (la bajada no).
     monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
     hoy = date(2099, 1, 20)
 
@@ -1984,19 +1850,7 @@ def test_si_la_bajada_de_la_noche_falla_la_tanda_corre_igual_y_no_gasta_rastreos
 
 def test_con_el_seguimiento_apagado_la_bajada_corre_igual_y_la_tanda_no(
         base, monkeypatch, tmp_path):
-    """20/09/2026, el día que se cargó el timer de la noche en producción.
-
-    LA BAJADA NO DEPENDE DEL SEGUIMIENTO: el archivo se llena y se mantiene
-    ANTES de prender, y tener la ventana completa es la condición para prender
-    (R8). La corrida de la noche le exigía además el interruptor, así que con
-    edictos apagado **salía sin bajar nada**, systemd la marcaba `failed` todas
-    las noches y el resumen no lo decía: timer prendido, archivo sin mantenerse
-    por esa vía y nadie enterándose (14.1).
-
-    LAS DOS DIRECCIONES, que es lo que hace que esto no se pueda aflojar de un
-    lado sin que se vea del otro: apagado baja y no corre la tanda; prendido
-    hace las dos.
-    """
+    """La corrida de la noche baja aunque edictos esté apagado, sin correr la tanda (R8)."""
     import archivo_edictos as ae
     import metricas as _m
     import tanda_edictos
@@ -2070,14 +1924,14 @@ def test_la_tanda_de_edictos_contra_postgres(base, monkeypatch):
     assert filas[ana] == ([101], [dia(5)], dia(5), dia(3), [dia(4)]), \
         "la fecha va junto al número: es la que sobrevive a la rotación"
     assert filas[beto] == ([], [], dia(5), dia(3), [dia(4)]), "sin coincidencias, el aviso sale igual"
-    # LA PÁGINA DE CADA COINCIDENCIA, alineada con la publicación (B128).
+    # LA PÁGINA DE CADA COINCIDENCIA, alineada con la publicación.
     paginas = dict((u, (d, h)) for u, d, h in conn.execute(
         "select usuario_id, paginas_desde, paginas_hasta from edictos_avisos"
         " where motivo = 'rastreo'").fetchall())
     assert paginas == {ana: ([7], [8]), beto: ([], [])}
     # CUÁNTAS LEYÓ, QUE NO ES EL RANGO DE NÚMEROS (B83): acá van del 101 al 103,
     # así que restar los extremos diría 3, y leídas hay 2. El mensaje de fin usa
-    # esta columna justamente porque la resta miente con un día sin leer en el
+    # esta columna porque la resta miente con un día sin leer en el
     # medio, que es el caso de este test.
     leidas_por_usuario = dict(conn.execute(
         "select usuario_id, publicaciones_leidas from edictos_avisos"
@@ -2117,18 +1971,7 @@ def test_la_tanda_de_edictos_contra_postgres(base, monkeypatch):
 
 
 def test_una_busqueda_resuelta_no_mira_hacia_adelante(base, monkeypatch):
-    """B179, 20/09/2026. /buscar_edictos pide el rastreo y no prende nada: la
-    tanda lo resuelve igual y después NO compara contra las publicaciones
-    nuevas, así que esa persona no recibe ningún aviso 'nuevo'.
-
-    EL CASO ES ASIMÉTRICO A PROPÓSITO (14.3): las dos personas tienen el mismo
-    nombre y aparecen en las mismas publicaciones, y la única diferencia es la
-    marca. Con las dos iguales, saltear o no saltear darían lo mismo.
-
-    Y LA FILA NO SE BORRA al resolverse: la página del resultado vuelve a
-    buscar el nombre adentro de la publicación, así que sin la fila el enlace
-    que acabamos de mandar no muestra nada.
-    """
+    """/buscar_edictos no mira hacia adelante y no borra la fila, que la página necesita para mostrar."""
     from datetime import timedelta
     import edictos
     import tanda_edictos
@@ -2179,7 +2022,7 @@ def test_una_busqueda_resuelta_no_mira_hacia_adelante(base, monkeypatch):
 
 
 def test_una_busqueda_de_una_vez_relee_sus_dias_sin_leer(base, monkeypatch):
-    """B1175. El resultado dice «Lo volvemos a intentar y, si aparece algo, te avisamos»: la tanda relee esos días, y
+    """El resultado dice «Lo volvemos a intentar y, si aparece algo, te avisamos»: la tanda relee esos días, y
     solo esos. Lo que ya se avisó no sale otra vez."""
     from datetime import timedelta
     import edictos
@@ -2262,8 +2105,8 @@ def test_la_tanda_respeta_el_tope_de_rastreos_del_dia(base, monkeypatch):
                         " where rastreo_hecho_at is null").fetchone()[0] == 1
     assert tanda_edictos.correr(conn, hoy, lambda f: [])["tope"] == 1, \
         "el tope es del día, no de la corrida"
-    # Y AL QUE QUEDÓ AFUERA SE LE AVISA (B274, 25/09/2026). Acá se verifica el
-    # CABLEADO —que la tanda lo llame— y no la función, que tiene el suyo: sin
+    # Y AL QUE QUEDÓ AFUERA SE LE AVISA. Acá se verifica el
+    # CABLEADO (que la tanda lo llame) y no la función, que tiene el suyo: sin
     # esto, sacar la llamada dejaba el test de la función en verde y la persona
     # sin mensaje, que es exactamente el silencio que B271 midió.
     avisos = conn.execute("select motivo, cardinality(publicaciones)"
@@ -2272,7 +2115,7 @@ def test_la_tanda_respeta_el_tope_de_rastreos_del_dia(base, monkeypatch):
 
 
 def test_sin_limites_la_tanda_no_aplica_el_tope_del_dia(base, monkeypatch):
-    """B234: en el banco, con `EDICTOS_SIN_LIMITES_PRUEBA`, el tope global no
+    """En el banco, con `EDICTOS_SIN_LIMITES_PRUEBA`, el tope global no
     corre. Mismo caso que el de arriba, con la política apagada."""
     import tanda_edictos
     conn = base
@@ -2317,7 +2160,7 @@ def test_la_tanda_no_escribe_si_el_nombre_cambio_mientras_leia(base, monkeypatch
 
 
 def test_la_migracion_de_las_paginas_es_idempotente_y_da_las_columnas_permitidas(base):
-    """B128: la migración 008 deja `edictos_avisos` con las columnas de la lista
+    """La migración 008 deja `edictos_avisos` con las columnas de la lista
     permitida, ni una más, y el check exige una página por publicación."""
     import importlib.util
     from tests.test_edictos_paginas import COLUMNAS_PERMITIDAS
@@ -2364,14 +2207,7 @@ def test_la_migracion_del_ultimo_fallo_es_idempotente_y_copia_solo_los_que_falla
 
 
 def test_un_dia_partido_en_dos_consultas_se_lee_en_el_orden_del_web_service(base):
-    """B138: EL ORDEN LO DABA EL ID, o sea el orden en que insertamos.
-
-    Sirve mientras todas las filas de un día entren en la misma consulta. Con
-    la cadencia de producción un día puede recibir movimientos en dos, y la
-    fila nueva entra con un id más alto: ordenada por id, cae última aunque el
-    web service la liste en el medio. Acá la segunda consulta trae un
-    movimiento que va PRIMERO en el día.
-    """
+    """El orden del día es el del web service aunque las filas entren en dos consultas."""
     import dias
     from web import repositorio as web_repo
     from worker import reglas, repositorio as worker_repo
@@ -2387,7 +2223,7 @@ def test_un_dia_partido_en_dos_consultas_se_lee_en_el_orden_del_web_service(base
     worker_repo.guardar_movimientos(conn, exp_id, reglas.filas_de(primera))
     # Segunda consulta, el mismo día: el movimiento nuevo cae EN EL MEDIO de
     # los dos que ya teníamos. Rompe las dos cosas a la vez: **corre la
-    # posición del que estaba** —el decreto pasa de segundo a tercero— y **el
+    # posición del que estaba** (el decreto pasa de segundo a tercero) y **el
     # id lo pone último**, porque es el que se insertó al final.
     segunda = [primera[0], {"fecha": dia, "tipo": "Mesa De Giro"}, primera[1]]
     nuevos = worker_repo.guardar_movimientos(conn, exp_id, reglas.filas_de(segunda))
@@ -2409,16 +2245,8 @@ def test_un_dia_partido_en_dos_consultas_se_lee_en_el_orden_del_web_service(base
 
 def test_un_dia_de_tres_oficinas_se_ve_en_el_orden_de_paso_de_punta_a_punta(
         base, monkeypatch):
-    """B233 (decisión del responsable, 10/10/2026): «dentro de un día, el orden
-    es el de paso (primero → último), que es lo que «pasó de A a B» afirma».
-
-    El web service lista lo más nuevo primero, así que lo que llega es
-    [Despacho, Actuaria, Mesa] y el paso fue Mesa → Actuaria → Despacho. Cada
-    tramo tenía su test por separado —la lectura de la base, el recorrido, la
-    frase—; esto es la cadena entera, desde la respuesta del Poder Judicial
-    hasta la página que abre la persona, con la base y la web de verdad. El caso
-    es ASIMÉTRICO: el orden de inserción (el id) es el contrario del de paso, así
-    que leer por id da el recorrido al revés.
+    """El orden dentro de un día es el de paso, desde la respuesta del PJ (que lista lo más nuevo primero) hasta la página; el id
+    de inserción va al revés, para que leer por id falle.
     """
     from datetime import timedelta
     conn = base
@@ -2437,7 +2265,7 @@ def test_un_dia_de_tres_oficinas_se_ve_en_el_orden_de_paso_de_punta_a_punta(
                                     datetime.now(politicas.TZ) + timedelta(days=30))
     html = _web_real(monkeypatch).get(f"/v/{token}").get_data(as_text=True)
 
-    # El recorrido es un renglón por día (B1134), en el orden de paso, con las flechas solo para la vista.
+    # El recorrido es un renglón por día, en el orden de paso, con las flechas solo para la vista.
     import re
     i = html.index('<li class="recorrido">')
     recorrido = html[i:html.index("</li>", i)]
@@ -2451,7 +2279,7 @@ def test_un_dia_de_tres_oficinas_se_ve_en_el_orden_de_paso_de_punta_a_punta(
 
 
 def test_la_misma_oficina_dos_veces_en_un_dia_se_guarda_dos_veces(base):
-    """B138: la segunda pasada se perdía contra el unique (fecha, tipo, decreto,
+    """La segunda pasada se perdía contra el unique (fecha, tipo, decreto,
     sede), y con ella el recorrido del día quedaba incompleto.
 
     Y LA PRIMERA CONSERVA SU HASH DE SIEMPRE: la ocurrencia entra solo desde la
@@ -2489,18 +2317,7 @@ def test_la_misma_oficina_dos_veces_en_un_dia_se_guarda_dos_veces(base):
 
 
 def test_una_repeticion_de_un_dia_viejo_no_avisa(base):
-    """B138: la guarda que impide avisar repeticiones viejas.
-
-    Hasta el 19/09/2026 la segunda pasada por la misma oficina el mismo día no
-    se guardaba nunca. Con la ocurrencia en el hash, la primera consulta con el
-    código nuevo las ve como nuevas, y lo nuevo se encola: alguien recibiría un
-    aviso de una Mesa De Giro de hace meses. Es el bug de los 44 por otra
-    puerta, y por eso no alcanza con acordarse de correr el script antes de
-    desplegar.
-
-    LO QUE NO SILENCIA, y es la mitad que importa: una repetición del día MÁS
-    NUEVO sí es que el expediente se volvió a mover, y avisa.
-    """
+    """Una repetición de un día viejo no avisa; una del día más nuevo sí."""
     from worker import reglas, repositorio as worker_repo
 
     conn = base
@@ -2532,7 +2349,7 @@ def test_una_repeticion_de_un_dia_viejo_no_avisa(base):
 def _busqueda_al_pedirla(base, monkeypatch):
     """Ana pidió su búsqueda; Beto sigue hacia adelante. Nombres inventados (R5).
 
-    `requests` REVIENTA SI SE LO LLAMA (B208): la búsqueda al pedirla corre cada
+    `requests` REVIENTA SI SE LO LLAMA: la búsqueda al pedirla corre cada
     minuto y no le puede pedir nada al Poder Judicial, así que el test no se
     apoya en leer el código para saberlo."""
     from datetime import timedelta
@@ -2599,12 +2416,12 @@ def test_la_busqueda_al_pedirla_resuelve_solo_los_rastreos(base, monkeypatch):
 
 def test_B1289_una_publicacion_que_no_se_extrae_queda_sin_leer_y_la_tanda_corre(
         base, tmp_path, monkeypatch):
-    """B1289 (b1277 P1). Una publicación que baja bien y cuya extracción falla (el
+    """Una publicación que baja bien y cuya extracción falla (el
     hijo con techo de memoria o de tiempo, que `se_puede_abrir` no ve) quedaba
     `leida` con el PDF solo. La bajada no la reintentaba y la tanda de la noche
     reventaba con `FileNotFoundError` PARA TODOS LOS NOMBRES SEGUIDOS, todas las
     noches: ningún aviso por nombre salía. Ahora es un día sin leer: se reintenta,
-    y la tanda lee el resto con el archivo de verdad."""
+    y la tanda lee el resto con el archivo."""
     from datetime import timedelta
     import archivo_edictos as ae
     import edictos
@@ -2653,20 +2470,8 @@ def test_la_busqueda_al_pedirla_que_no_lee_nada_cuenta_una_falla_y_no_se_gasta(
 
 def test_un_derivado_ILEGIBLE_no_le_dice_a_nadie_que_no_encontramos_nada(
         base, monkeypatch):
-    """B297, SEGUNDA MITAD (02/10/2026, decisión del responsable).
-
-    **EL CAMINO ENTERO, Y ES EL QUE ESTUVO ROTO EN PRODUCCIÓN DURANTE DÍAS.**
-    Con el `.pre` partido por los `\r`, `leer_del_archivo` devolvía lo que
-    alcanzó a leer, así que el día contaba como leído, el rastreo se daba por
-    hecho y a la persona le salía **«no encontramos el nombre que buscabas en
-    ningún edicto»** sobre un archivo que no se leyó. En edictos un falso
-    negativo puede ser un plazo corriendo (sección 5).
-
-    LO QUE ESTE TEST SOSTIENE, en las cuatro puntas que importan: el rastreo
-    **no** queda hecho, **no** se escribe ningún aviso, la falla **se cuenta**
-    —y ése es el camino hasta el resumen, que es lo que faltaba— y la búsqueda
-    al pedirla devuelve 1, o sea que la cuenta de fallas del día sube y pasado
-    el tope deja de intentar.
+    r"""Un `.pre` partido por `\r` no puede dar «no encontramos»: el rastreo no queda hecho, no hay aviso, la falla se cuenta y la
+    búsqueda devuelve 1.
     """
     import metricas as _m
     import tanda_edictos
@@ -2676,7 +2481,7 @@ def test_un_derivado_ILEGIBLE_no_le_dice_a_nadie_que_no_encontramos_nada(
     def ilegible(carpeta):
         def leer(fecha):
             raise tanda_edictos.ArchivoIlegible(f"el precomputado del {fecha}")
-            yield   # pragma: no cover  (generador, como el real)
+            yield   # pragma: no cover (generador, como el real)
         return leer
     monkeypatch.setattr(tanda_edictos, "leer_del_archivo", ilegible)
 
@@ -2698,12 +2503,12 @@ def test_un_derivado_ILEGIBLE_no_le_dice_a_nadie_que_no_encontramos_nada(
 
 def test_la_busqueda_al_pedirla_deja_de_intentar_pasado_el_tope_de_fallas(
         base, monkeypatch):
-    """Una falla que se repite no se reintenta 1.440 veces por día (B208)."""
+    """Una falla que se repite no se reintenta 1.440 veces por día."""
     from datetime import timedelta
     import metricas as _m
     import tanda_edictos
     conn, hoy, ana, _beto, publicado = _busqueda_al_pedirla(base, monkeypatch)
-    ahora = datetime(2099, 1, 20, 10, 0, tzinfo=politicas.TZ)   # en horario judicial
+    ahora = datetime(2099, 1, 20, 10, 0, tzinfo=politicas.TZ)   # En horario judicial
 
     def rompe(*a, **k):
         raise RuntimeError("una falla que no se esperaba")
@@ -2725,12 +2530,11 @@ def test_la_busqueda_al_pedirla_deja_de_intentar_pasado_el_tope_de_fallas(
                         " where usuario_id = %s", (ana,)).fetchone()[0]
 
 
-# --- borrar todo desde el correo (B148) ---------------------------------------
+# --- Borrar todo desde el correo ---------------------------------------
 
 def _web_real(monkeypatch):
-    """La web con la base de verdad. El transporte de correo es uno falso y queda
-    en `cliente.transporte`: desde B257 la web despacha en el acto, así que es ahí
-    donde se ven los correos que salen de un pedido de la persona."""
+    """La web con la base. El transporte de correo es uno falso y queda en `cliente.transporte`: la web despacha en el
+    acto, así que es ahí donde se ven los correos que salen de un pedido de la persona."""
     from web import app as mod_app
     transp = transporte.TransporteFalso()
     app = mod_app.crear_app(dsn=DSN, sesion_pj=object(), transporte=transp,
@@ -2753,7 +2557,7 @@ def _borrar_hasta_el_correo(conn, monkeypatch):
     cliente = _web_real(monkeypatch)
     r = cliente.post(f"/b/{baja}/borrar")
     assert textos.BORRAR_PEDIDO_TITULO in r.get_data(as_text=True)
-    # B257: el correo ya salió, en el acto, y no espera al sender.
+    # El correo ya salió, en el acto, y no espera al sender.
     assert conn.execute("select estado from envios where motivo = 'borrar'"
                         ).fetchone()[0] == "enviado"
     assert sender_repo.reclamar(conn) == [], "no queda nada para el sender"
@@ -2763,9 +2567,8 @@ def _borrar_hasta_el_correo(conn, monkeypatch):
 
 
 def test_borrar_todo_desde_el_correo_de_punta_a_punta(base, monkeypatch):
-    """B148, opción (B) del responsable: el botón de la baja NO borra, manda un
-    correo; el enlace del correo muestra qué se borra y NO borra al abrirlo; el
-    POST de ese enlace borra todo con la misma función que /borrar_todo."""
+    """Opción (B) del responsable: el botón de la baja NO borra, manda un correo; el enlace del correo muestra qué se
+    borra y NO borra al abrirlo; el POST de ese enlace borra todo con la misma función que /borrar_todo."""
     import textos
     conn = base
     cliente, usuario, baja, enlace = _borrar_hasta_el_correo(conn, monkeypatch)
@@ -2789,7 +2592,7 @@ def test_borrar_todo_desde_el_correo_de_punta_a_punta(base, monkeypatch):
     assert cliente.get(enlace).status_code == 404
 
 
-# --- los envíos que pide la persona salen en el acto (B257) -------------------
+# --- Los envíos que pide la persona salen en el acto -------------------
 
 def _envio_pendiente(conn, suscripcion_id, destino_id, motivo="renovacion"):
     return conn.execute(
@@ -2804,11 +2607,9 @@ def _estado_del_envio(conn, envio_id):
 
 
 def test_el_enlace_nuevo_sale_en_el_acto_y_no_espera_al_sender(base, monkeypatch):
-    """B257 (10/10/2026, decisión del responsable): «los tres tramos que
-    responden a una acción de la persona se envían en el acto». Con el sender
-    cada 15 minutos, quien tocaba «mandame un correo nuevo» esperaba 7,5 de media
-    y hasta 15. Acá, con la base y la web de verdad: la fila queda `enviado`, el
-    correo salió, y al sender no le queda nada."""
+    """«los tres tramos que responden a una acción de la persona se envían en el acto». Con el sender cada 15 minutos,
+    quien tocaba «mandame un correo nuevo» esperaba 7,5 de media y hasta 15. Acá, con la base y la web: la fila
+    queda `enviado`, el correo salió, y al sender no le queda nada."""
     import metricas
     import textos
     conn = base
@@ -2895,7 +2696,7 @@ def test_despachar_dos_veces_el_mismo_envio_manda_una_sola(base):
 def test_el_clic_de_baja_del_cliente_de_correo_no_borra_todo(base, monkeypatch):
     """El POST de /b/<token> es el que manda `List-Unsubscribe-Post` con un
     clic desde el cliente de correo. Da de baja y nada más: lo irreversible
-    tiene su ruta propia y su confirmación (B148)."""
+    tiene su ruta propia y su confirmación."""
     import textos
     conn = base
     sus = _alta(conn)
@@ -2966,7 +2767,7 @@ def test_la_migracion_de_borrar_es_idempotente_y_queda_aplicada(base):
 
 
 def test_la_busqueda_descartada_no_cuenta_como_hecha(base, monkeypatch):
-    """B227: si el nombre cambia mientras se lee, el guardado no escribe nada y
+    """Si el nombre cambia mientras se lee, el guardado no escribe nada y
     la búsqueda queda pendiente para la corrida siguiente. Esa corrida
     descartada NO cuenta como búsqueda hecha: si contara, el tope del día
     contaría una de más."""
@@ -2991,32 +2792,23 @@ def test_la_busqueda_descartada_no_cuenta_como_hecha(base, monkeypatch):
 
 
 def test_la_fuente_de_edictos_por_iue_sale_de_los_expedientes_que_sigue(base):
-    """B269 ETAPA 2: de dónde salen las IUE que se miran.
-
-    LA FUENTE ES `suscripciones` Y NO UNA TABLA PROPIA (decisión del
-    responsable del 27/09/2026, que es la del 26/09: el seguimiento llega por
-    defecto al dar de alta un expediente y se apaga por expediente). El
-    interruptor es `suscripciones.edictos_avisar`, de la migración 019.
-
-    CONTRA POSTGRES Y NO CON UN DOBLE: lo que se prueba es una consulta, y una
-    consulta con un doble prueba el doble (14.3).
-    """
+    """Las IUE a mirar salen de `suscripciones.edictos_avisar`, contra Postgres."""
     import tanda_edictos as tanda
     sus_id = _alta(base)["id"]
     assert sus_id
 
-    # por defecto el aviso está prendido, que es la decisión del 26/09
+    # Por defecto el aviso está prendido, que es la decisión del 26/09
     filas = tanda.iues_a_mirar(base)
     assert [f["suscripcion_id"] for f in filas] == [sus_id]
     assert filas[0]["iue"] == IUE, "la IUE sale de `expedientes`, no de una tabla nueva"
     assert filas[0]["alias"]
 
-    # y se apaga POR EXPEDIENTE
+    # Y se apaga POR EXPEDIENTE
     base.execute("update suscripciones set edictos_avisar = false where id = %s",
                  (sus_id,))
     assert tanda.iues_a_mirar(base) == []
 
-    # prendido de vuelta, pero la suscripción dada de baja: tampoco
+    # Prendido de vuelta, pero la suscripción dada de baja: tampoco
     base.execute("update suscripciones set edictos_avisar = true, activa = false"
                  " where id = %s", (sus_id,))
     assert tanda.iues_a_mirar(base) == [], (
@@ -3029,8 +2821,8 @@ def test_la_fuente_y_el_cruce_se_enchufan_sin_tocar_el_precomputado(base, tmp_pa
     separado: las IUE que da la fuente son las que el cruce sabe buscar.
 
     Y SE VERIFICA LA PROPIEDAD DE R8 EN EL CAMINO COMPLETO: con la IUE del
-    expediente que nadie publicó, el precomputado no se lee —el archivo tiene
-    un `.pre` que revienta si alguien lo abre—.
+    expediente que nadie publicó, el precomputado no se lee (el archivo tiene
+    un `.pre` que revienta si alguien lo abre).
     """
     import archivo_edictos as archivo
     import edictos as mod_edictos
@@ -3059,7 +2851,7 @@ def test_la_fuente_y_el_cruce_se_enchufan_sin_tocar_el_precomputado(base, tmp_pa
         "hay nada que traer y el precomputado no se toca")
 
     # Y LA OTRA MITAD, con la IUE del expediente seguido en el edicto y un
-    # precomputado de verdad: la entrada vuelve, o sea que las dos etapas se
+    # precomputado: la entrada vuelve, o sea que las dos etapas se
     # enchufan de punta a punta.
     otra = date(2099, 1, 13)
     suyas = [(0, "Cítase a INVENTADO EJEMPLO, ANA. I.U.E. 999-99999/2099. "
@@ -3075,18 +2867,7 @@ def test_la_fuente_y_el_cruce_se_enchufan_sin_tocar_el_precomputado(base, tmp_pa
 
 
 def _archivo_de_un_anio(conn, carpeta, hoy):
-    """Los doce meses cubiertos, con UNA publicación leída de otro expediente.
-
-    Hace falta porque la búsqueda hacia atrás por IUE espera la ventana del
-    ARCHIVO completa, igual que la de nombre espera la suya: una búsqueda sobre
-    un archivo a medio llenar cubre menos de lo que dice, y su aviso queda como
-    la marca de que ya se hizo.
-
-    Y CON UNA PUBLICACIÓN LEÍDA Y NO CON NINGUNA, porque un año sin ninguna no
-    es un caso real y además no es el que se quiere probar: lo que se prueba es
-    que la búsqueda termina en un aviso cuando NO encuentra, no cuando no hubo
-    nada que leer. Ese otro caso tiene su propio camino y su propia cuenta.
-    """
+    """Los doce meses cubiertos con una publicación de otro expediente, porque la búsqueda por IUE espera la ventana completa."""
     import politicas as _p
     conn.execute(
         "insert into edictos_dias (fecha, estado)"
@@ -3098,7 +2879,7 @@ def _archivo_de_un_anio(conn, carpeta, hoy):
                      "Citase a OTRO INVENTADO, LUIS. I.U.E. 2-88888/2088. "
                      "Edicto Nro. 5 - Aviso Nro. 400\n")
     # `bytes` NO ES OPCIONAL CON 'leida': el esquema exige que los dos vayan
-    # juntos, que es la forma de 14.6 —lo que no se puede usar no está—.
+    # juntos, que es la forma de 14.6 (lo que no se puede usar no está).
     conn.execute("update edictos_dias set estado = 'leida', numero = 400,"
                  " bytes = 1 where fecha = %s", (ajena,))
 
@@ -3127,13 +2908,12 @@ def _alta_con_telegram(conn):
 
 
 def test_la_busqueda_hacia_atras_por_iue_deja_un_aviso_aunque_no_encuentre(base, tmp_path):
-    """B269 ETAPA 4: la búsqueda hacia atrás sobre el archivo de doce meses.
+    """ETAPA 4: la búsqueda hacia atrás sobre el archivo de doce meses.
 
     EL AVISO SALE IGUAL SIN COINCIDENCIAS (R8): sin él, el silencio se lee como
     «no hay edictos de tu expediente», que es lo que la sección 5 dice que no
     podemos afirmar. Y ES LA MARCA de que la búsqueda ya se hizo, así que la
-    corrida siguiente no la repite.
-    """
+    corrida siguiente no la repite."""
     import tanda_edictos as tanda
     hoy = date(2099, 6, 1)
     usuario_id, sus = _alta_con_telegram(base)
@@ -3155,26 +2935,7 @@ def test_la_busqueda_hacia_atras_por_iue_deja_un_aviso_aunque_no_encuentre(base,
 
 
 def test_un_edicto_del_expediente_que_sigue_se_avisa_UNA_vez(base, tmp_path):
-    """Lo que evita avisar diez veces el mismo edicto, que se publica diez días
-    hábiles (artículo 89): la aparición del día siguiente se SUMA a su aviso y
-    no manda ningún mensaje nuevo (B315).
-
-    **ESTE TEST AFIRMABA LO CONTRARIO DE SU NOMBRE HASTA EL 06/10/2026**, y es
-    el caso de 14.3 completo: se llamaba `..._se_avisa_UNA_vez` y su aserción
-    era `avisos == 2` sobre el MISMO edicto en dos publicaciones. La mutación
-    pasaba igual, porque ejercía la propiedad débil —que la misma publicación no
-    se mire dos veces—, y de ahí salió la línea de CLAUDE.md que daba la fuerte
-    por implementada. El nombre decía la decisión; la aserción, el bug.
-
-    LAS TRES COSAS QUE SE EJERCEN, y las tres son el efecto y no la forma:
-
-    1. **un mensaje**, no dos: las dos publicaciones del mismo edicto dan un
-       solo aviso;
-    2. **las dos apariciones quedan guardadas**, que es lo que hace crecer
-       «salió en N publicaciones» en la historia del expediente;
-    3. **y la corrida siguiente no suma de nuevo**: sin la idempotencia por
-       número de publicación, cada noche duplicaría las posiciones.
-    """
+    """El mismo edicto en dos publicaciones da un solo aviso, guarda las dos apariciones y la corrida siguiente no suma de nuevo."""
     import archivo_edictos as archivo
     import tanda_edictos as tanda
     hoy = date(2099, 6, 1)
@@ -3215,7 +2976,7 @@ def test_un_edicto_del_expediente_que_sigue_se_avisa_UNA_vez(base, tmp_path):
     assert len(set(huellas)) == 1, f"es un edicto y no dos: {huellas}"
 
     # Y LA HISTORIA DEL EXPEDIENTE LO CUENTA COMO UNO, CON LAS DOS FECHAS, que
-    # es para lo que las apariciones se guardan (B313, punto 5).
+    # es para lo que las apariciones se guardan.
     import bot.repositorio as bot_repo
     hist = bot_repo.edictos_del_expediente(base, sus["id"])
     assert len(hist) == 1, hist
@@ -3239,11 +3000,10 @@ def _aviso_con_huella(conn, usuario_id, suscripcion_id, motivo, fecha, huella, h
 
 
 def test_un_edicto_publicado_antes_y_hallado_hoy_se_marca_hallado_hoy(base):
-    """B328 (2), decisión del responsable (08/10/2026): la banda «Hoy encontramos»
-    mide cuándo LO ENCONTRAMOS. Un edicto que salió hace meses y que la búsqueda
-    hacia atrás encontró hoy tiene `fecha` vieja y `hallado` de hoy; antes la banda
-    se encendía por `fecha` y lo dejaba sin marcar. Contra Postgres, porque lo que
-    decide es el SQL (el `creado_at` del aviso, en la zona de Montevideo)."""
+    """Decisión del responsable: la banda «Hoy encontramos» mide cuándo LO ENCONTRAMOS. Un edicto que salió hace meses
+    y que la búsqueda hacia atrás encontró hoy tiene `fecha` vieja y `hallado` de hoy; antes la banda se encendía
+    por `fecha` y lo dejaba sin marcar. Contra Postgres, porque lo que decide es el SQL (el `creado_at` del aviso,
+    en la zona de Montevideo)."""
     usuario_id, sus = _alta_con_telegram(base)
     _aviso_con_huella(base, usuario_id, sus["id"], "rastreo", date(2099, 1, 5), "h-viejo", 0)
     hoy = base.execute("select (now() at time zone 'America/Montevideo')::date").fetchone()[0]
@@ -3267,9 +3027,9 @@ def test_un_edicto_que_ya_habiamos_avisado_no_vuelve_a_ser_hallado_hoy(base):
 
 
 def test_B909_la_ficha_dice_que_no_encontramos_edictos_solo_con_la_busqueda_hecha_y_sin_publicaciones(base):
-    """B909 n.º 6 (bandeja 25/11/2026 14:35): «No encontramos edictos publicados de este expediente.» Contra Postgres,
-    porque lo decide el SQL. Sin la búsqueda hecha no afirma nada; con un aviso con publicaciones, aunque sea sin
-    huellas (que `edictos_del_expediente` deja afuera), tampoco; con los edictos apagados, tampoco."""
+    """«No encontramos edictos publicados de este expediente.» Contra Postgres, porque lo decide el SQL. Sin la
+    búsqueda hecha no afirma nada; con un aviso con publicaciones, aunque sea sin huellas (que
+    `edictos_del_expediente` deja afuera), tampoco; con los edictos apagados, tampoco."""
     usuario_id, sus = _alta_con_telegram(base)
     destino = base.execute("select id from destinos where usuario_id = %s", (usuario_id,)).fetchone()[0]
 
@@ -3299,7 +3059,7 @@ def test_un_edicto_DISTINTO_del_mismo_expediente_si_avisa_aparte(base, tmp_path)
     el segundo manda su mensaje aunque el primero ya tenga aviso.
 
     Sin esto, el arreglo del aviso por noche se comería el aviso de un edicto
-    nuevo —que es justo lo que la persona tiene que saber— y nada fallaría.
+    nuevo (que es justo lo que la persona tiene que saber) y nada fallaría.
     """
     import tanda_edictos as tanda
     hoy = date(2099, 6, 1)
@@ -3327,32 +3087,7 @@ def test_un_edicto_DISTINTO_del_mismo_expediente_si_avisa_aparte(base, tmp_path)
 
 
 def test_la_tanda_diaria_por_iue_no_avisa_cuando_no_hay_nada_nuevo(base, tmp_path):
-    """EL DÍA NORMAL NO MANDA NINGÚN MENSAJE, que es lo que pasa 364 días al año.
-
-    El rastreo hacia atrás sale SIEMPRE, con coincidencias o sin ellas, porque
-    «miramos doce meses y no hay nada» es información y se da una sola vez. La
-    tanda de todos los días es lo contrario: si avisara en vacío sería un
-    mensaje diario por expediente, o sea el ruido que el nivel existe para
-    evitar (sección 5).
-
-    Lo que lo separa es `_rastreo_iue_hecho`: el aviso del rastreo ES la marca
-    de que ya se hizo, así que la segunda corrida entra por el camino de lo
-    nuevo, que solo escribe por coincidencia.
-
-    EL ARCHIVO TIENE UNA PUBLICACIÓN LEÍDA y es de otro expediente: el caso que
-    se prueba es «hay algo que leer y no es tuyo», no «no hubo nada que leer»,
-    que tiene su propio camino y su propia cuenta (14.1).
-
-    QUÉ SOSTIENE LA MUTACIÓN Y QUÉ NO (14.8). La del catálogo da vuelta
-    `_rastreo_iue_hecho`, así que el rastreo se repite todos los días: ese es un
-    ruido diario y lo agarra la aserción. **La otra mitad —que el camino de lo
-    nuevo no escriba en vacío— no se puede mutar sin reventar**: probado el
-    03/10/2026, iterar las publicaciones leídas en vez de las coincidencias
-    termina en `KeyError` dentro de `_paginas`, y un rojo por excepción no
-    prueba que la aserción discrimine (14.3). Esa mitad la garantiza la forma
-    del código —el bucle recorre las coincidencias y no hay ninguna rama que
-    inserte sin una— y no una guarda que alguien pueda sacar.
-    """
+    """El rastreo hacia atrás avisa siempre; la tanda diaria no manda nada sin coincidencias."""
     import tanda_edictos as tanda
     hoy = date(2099, 6, 1)
     usuario_id, _ = _alta_con_telegram(base)
@@ -3417,8 +3152,8 @@ def test_con_el_archivo_incompleto_la_busqueda_por_iue_espera_y_se_cuenta(base, 
     assert base.execute("select count(*) from edictos_avisos where usuario_id = %s",
                         (usuario_id,)).fetchone()[0] == 0
 
-    # Y EL OTRO LADO, QUE ES EL CASO DE B181: la ventana FIGURA cubierta —las
-    # filas dicen que la publicación se leyó— y los archivos no están. Tampoco
+    # Y EL OTRO LADO, QUE ES EL CASO DE B181: la ventana FIGURA cubierta (las
+    # filas dicen que la publicación se leyó) y los archivos no están. Tampoco
     # sale el aviso, porque sería la marca de una búsqueda que no leyó nada.
     base.execute("delete from edictos_dias")
     _archivo_de_un_anio(base, tmp_path, hoy)
@@ -3431,26 +3166,8 @@ def test_con_el_archivo_incompleto_la_busqueda_por_iue_espera_y_se_cuenta(base, 
 
 
 def test_la_migracion_que_descarta_la_018_es_idempotente_y_reversible(base, request):
-    """B269 etapa 2: la 022, que ESPERA UNA DECISIÓN y por eso vive en
-    `db/migraciones/espera/`.
-
-    SE PRUEBA AUNQUE NO SE APLIQUE, que es lo que pidió el responsable: borrar
-    una tabla no tiene vuelta atrás, así que lo que se puede hacer sin él es
-    dejarla escrita y **probada contra Postgres**.
-
-    LAS TRES COSAS QUE TIENE QUE CUMPLIR: borrar, no hacer nada la segunda vez,
-    y negarse si la tabla tiene filas —porque el motivo del descarte es que
-    nunca tuvo un escritor, y si tiene datos esa afirmación dejó de ser cierta
-    y la decisión se toma de nuevo—.
-
-    Y LA CUARTA, DEL 03/10/2026: **EL VOLCADO QUEDA FUERA DEL REPO**. La regla
-    de la sección 16 pide guardar antes de borrar, y la primera versión escribía
-    en el directorio donde se corre, que para este test es la raíz del repo: o
-    sea que **era este test el que dejaba los CSV adentro**, y los frenó
-    `test_ningun_archivo_de_datos_crudos_versionado` cuando un `git add -A` los
-    levantó. Se verifica lo que PASA y no cómo está declarado (14.3): que el
-    archivo aparezca en `local/volcados/`, que está en el `.gitignore`, y que no
-    aparezca ninguno en la raíz.
+    """La migración 022 borra, no hace nada la segunda vez, se niega si la tabla tiene filas y vuelca a `local/volcados/`, fuera
+    del repo.
     """
     import os
     import pathlib
@@ -3467,10 +3184,10 @@ def test_la_migracion_que_descarta_la_018_es_idempotente_y_reversible(base, requ
         return base.execute(
             "select to_regclass('public.edictos_iues') is not null").fetchone()[0]
 
-    # LA BASE DE ESTE TEST SALE DE `schema.sql`, QUE YA NO LA TIENE (05/10/2026):
+    # LA BASE DE ESTE TEST SALE DE `schema.sql`, QUE YA NO LA TIENE:
     # la 022 se aplicó y los tres pasos sacaron la tabla del esquema. Así que la
     # crea la 018, que por eso NO se borró del repo sino del directorio que el
-    # guardia mira — y eso mismo es el paso 3, la reversión, probado dos veces.
+    # guardia mira: y eso mismo es el paso 3, la reversión, probado dos veces.
     assert not existe(), "schema.sql no puede traerla: la 022 ya se aplicó"
     r = correr("db/migraciones/espera/018_edictos_por_iue.py")
     assert r.returncode == 0, r.stderr
@@ -3478,9 +3195,9 @@ def test_la_migracion_que_descarta_la_018_es_idempotente_y_reversible(base, requ
 
     raiz = pathlib.Path(__file__).resolve().parents[1]
 
-    # Y SE LIMPIA LA RAÍZ AL TERMINAR, PASE O FALLE (03/10/2026). Hace falta por
+    # Y SE LIMPIA LA RAÍZ AL TERMINAR, PASE O FALLE. Hace falta por
     # la mutación que devuelve el volcado al directorio donde se corre: con ella
-    # puesta este test se pone rojo —que es lo que se le pide— **y el CSV queda
+    # puesta este test se pone rojo (que es lo que se le pide) **y el CSV queda
     # adentro del repo**, así que el commit siguiente lo frena R6. El harness
     # restaura el fuente que mutó, no lo que el test escribió.
     def _limpiar():
@@ -3526,22 +3243,12 @@ def test_la_migracion_que_descarta_la_018_es_idempotente_y_reversible(base, requ
 
 
 def test_dos_coincidencias_en_la_misma_publicacion_son_dos_FILAS(base, tmp_path):
-    """B307, Y ES EL CASO QUE LA MEDICIÓN ENCONTRÓ. Una publicación puede traer
-    dos entradas de la misma IUE: **203 de las 246 publicaciones del archivo de
-    producción tienen alguna IUE repetida, 129 IUE distintas, hasta 16 entradas**
-    (04/10/2026). Con una posición por publicación habría que elegir una línea y
-    tirar la otra, y entonces la entrada que no quedó se lee por página y el
-    número de edictos de B308 subcontaría.
-
-    SE EJERCE EL EFECTO (14.3): dos posiciones, con el número de publicación
-    REPETIDO, y las dos líneas distintas. Un caso con una sola coincidencia por
-    publicación se leería igual con el código viejo y con el nuevo.
-    """
+    """Dos entradas de la misma IUE en una publicación son dos filas: muchas publicaciones tienen IUE repetidas."""
     import tanda_edictos as tanda
     hoy = date(2099, 6, 1)
     usuario_id, sus = _alta_con_telegram(base)
     _archivo_de_un_anio(base, tmp_path, hoy)
-    tanda.correr_iues(base, hoy, tmp_path)  # la búsqueda hacia atrás, sin nada
+    tanda.correr_iues(base, hoy, tmp_path)  # La búsqueda hacia atrás, sin nada
 
     # DOS EDICTOS DISTINTOS DEL MISMO EXPEDIENTE, en la misma publicación.
     _publicacion_con(tmp_path, date(2099, 5, 20),
@@ -3563,18 +3270,7 @@ def test_dos_coincidencias_en_la_misma_publicacion_son_dos_FILAS(base, tmp_path)
 
 
 def test_el_aviso_a_quien_ya_estaba_sale_UNA_VEZ_y_no_lo_tapa_el_tope(base):
-    """B305, 05/10/2026: el mensaje a quien ya tenía un expediente cuando
-    edictos se prendió.
-
-    LAS DOS COSAS QUE LO DEFINEN, Y LAS DOS CONTRA POSTGRES:
-
-    1. **UNA SOLA VEZ**, y la marca es el histórico de `envios` —ninguna
-       columna nueva (14.4)—. Correr el disparador dos veces no encola dos.
-    2. **NO LO TAPA EL TOPE DE UN MENSAJE POR DÍA**: un expediente que se movió
-       ese mismo día tiene su `movimiento` encolado con la misma fecha, y sin la
-       exención el unique lo rechazaría. A un aviso que se repite el tope lo
-       posterga; a este, que sale una vez, **lo elimina**.
-    """
+    """El aviso a quien ya seguía sale una sola vez (la marca es el histórico de `envios`) y el tope diario no lo elimina."""
     import subprocess
     import sys
 
@@ -3614,21 +3310,7 @@ def test_el_aviso_a_quien_ya_estaba_sale_UNA_VEZ_y_no_lo_tapa_el_tope(base):
 
 
 def test_apagar_la_vigilancia_de_una_cuenta_no_toca_los_contadores_de_LA_OTRA(base):
-    """R8, LA SEGUNDA LECTURA DE «LAS DOS CUENTAS» (16/10/2026, aclarada por el
-    responsable: la dijo pensando en una cuenta de USUARIO, en el contexto de
-    B349 —una misma persona con cuenta en Telegram y en la web—).
-
-    La primera lectura, que ya estaba y queda, es la de los dos CONTADORES de
-    una misma cuenta: `edictos_cambios_nombre` y `edictos_busquedas` sobreviven
-    a apagar, porque si se fueran, apagar y prender saltearía el límite
-    (`test_edictos_apagar_web.py`, con un doble que anota el SQL).
-
-    Esta es la otra: **apagar la búsqueda de la cuenta A deja los dos
-    contadores de la cuenta B exactamente iguales, y al revés.** Va contra
-    Postgres de verdad y no contra un doble, porque lo que podría llevarse las
-    filas de otra cuenta es un `where` de más o de menos en el SQL, y eso un
-    doble que anota la consulta no lo ve.
-    """
+    """Apagar la búsqueda de una cuenta no toca los contadores de otra, contra Postgres."""
     from web import repositorio as web_repo
 
     conn = base
@@ -3651,8 +3333,8 @@ def test_apagar_la_vigilancia_de_una_cuenta_no_toca_los_contadores_de_LA_OTRA(ba
             " values (%s, %s, %s, 'rastreo', 1, 30, '{5}', '{2099-01-05}',"
             " '2099-01-01', '2099-01-30') returning id",
             (usuario_id, destino, seg)).fetchone()[0]
-        # LOS DOS CONTADORES, uno de cada clase: el de cambios de nombre y el
-        # de búsquedas hacia atrás, que es el que cuenta el cupo desde B284.
+        # LOS DOS CONTADORES, uno de cada clase: el de cambios de nombre y el de búsquedas hacia atrás, que es el que
+        # cuenta el cupo .
         conn.execute("insert into edictos_cambios_nombre (usuario_id) values (%s)",
                      (usuario_id,))
         conn.execute("insert into edictos_busquedas (usuario_id) values (%s)",
@@ -3683,7 +3365,7 @@ def test_apagar_la_vigilancia_de_una_cuenta_no_toca_los_contadores_de_LA_OTRA(ba
             f"apagar en la cuenta {quien} tocó algo de la cuenta {otro}")
 
 
-# --- B370: de una excepción de base no sale el valor (16/10/2026) ------------
+# --- De una excepción de base no sale el valor ------------
 #
 # VIVEN ACÁ Y NO EN `test_errores.py` PORQUE NECESITAN POSTGRES: la
 # `UniqueViolation` tiene que ser la REAL, con su `DETAIL` y su diagnóstico.
@@ -3696,7 +3378,7 @@ def _unique_de_verdad(base):
     """La excepción REAL, de Postgres, con su `DETAIL` y su diagnóstico.
 
     NO SE FABRICA A MANO: una `UniqueViolation` construida en Python no trae
-    `diag` ni `DETAIL`, así que el test pasaría sin tocar lo que pasó de verdad
+    `diag` ni `DETAIL`, así que el test pasaría sin tocar lo que pasó
     (14.3, un doble que no imita al real da confianza falsa).
     """
     import psycopg
@@ -3720,7 +3402,7 @@ def test_de_una_unique_real_no_sale_el_valor_ni_el_DETAIL(base):
     salida = errores.traza(e)
     assert CENTINELA_B370 not in salida, "el nombre salió en la traza"
     assert "DETAIL" not in salida, "el DETAIL salió en la traza"
-    # Y lo que SÍ tiene que estar, porque sin esto no se puede diagnosticar:
+    # Y lo que SÍ tiene que estar, porque sin esto no se puede diagnosticar
     assert "UniqueViolation" in salida and "sqlstate=23505" in salida, salida
     assert "centinela_b370_unico" in salida, salida
     assert "test_integracion.py" in salida, "se perdieron los marcos del traceback"
@@ -3754,18 +3436,8 @@ def test_una_excepcion_que_envuelve_a_una_de_base_tampoco_la_filtra(base):
 
 
 def test_el_SI_de_vigilar_un_nombre_de_punta_a_punta_y_el_nombre_repetido(base, monkeypatch):
-    """EL CAMINO QUE USA UNA PERSONA, Y HASTA HOY NO TENÍA NINGÚN TEST (B370,
-    16/10/2026). El 16/10 a las 14:00 UTC el responsable tocó «Sí, buscalo» en
-    producción y recibió «Algo falló de nuestro lado»: era un nombre que esa
-    cuenta ya vigilaba, el unique lo rechazó y la excepción subió hasta el
-    manejador del bucle.
-
-    VA CONTRA POSTGRES porque lo que falló es **la restricción**, y un doble que
-    la imite afirma lo que uno le programó. Los dos caminos: el nombre nuevo
-    —que tiene que quedar buscado— y el repetido, que tiene que contestar su
-    texto y **no** crear una segunda fila.
-
-    EL NOMBRE ES INVENTADO ENTERO (R5).
+    """Vigilar un nombre de punta a punta, contra Postgres: uno repetido contesta su texto sin crear otra fila (una vez subió la
+    excepción). Nombre inventado (R5).
     """
     from bot import repositorio as repo
 
@@ -3785,7 +3457,7 @@ def test_el_SI_de_vigilar_un_nombre_de_punta_a_punta_y_el_nombre_repetido(base, 
                                     lambda iue: {}, explicito=explicito)
 
     apellidos, nombres = "Inventadez Ejemplo", "Nombreinventado"
-    # --- el camino feliz: apellidos, nombres, alias y el «sí» ----------------
+    # --- El camino feliz: apellidos, nombres, alias y el «sí» ----------------
     contestar("buscar", explicito=True)
     contestar(apellidos)
     contestar(nombres)
@@ -3794,9 +3466,8 @@ def test_el_SI_de_vigilar_un_nombre_de_punta_a_punta_y_el_nombre_repetido(base, 
     assert textos.EDICTOS_YA_VIGILADO not in respuesta, respuesta
     assert repo.cuantos_nombres_vigilados(conn, usuario_id) == 1, respuesta
 
-    # --- el repetido, con OTRA CAJA: el unique no lo vería ------------------
-    # CON UN NOMBRE YA VIGILADO, `vigilar` CONTESTA LA LISTA y el segundo nombre
-    # entra por el botón «Buscar otro nombre», que es el argumento `OTRO`: es el
+    # --- El repetido, con OTRA CAJA: el unique no lo vería ------------------ CON UN NOMBRE YA VIGILADO, `vigilar`
+    # CONTESTA LA LISTA y el segundo nombre entra por el botón «Buscar otro nombre», que es el argumento `OTRO`: es el
     # camino exacto que recorrió el responsable el 16/10.
     contestar("buscar OTRO", explicito=True)
     contestar(apellidos.upper())
@@ -3817,20 +3488,7 @@ def test_el_SI_de_vigilar_un_nombre_de_punta_a_punta_y_el_nombre_repetido(base, 
 
 
 def test_toda_migracion_se_puede_correr_sobre_el_esquema_final_sin_romper(base):
-    """«ES IDEMPOTENTE» DEJA DE SER UNA FRASE DE CADA DOCSTRING (B379, 17/10/2026).
-
-    La 020 lo afirmaba y no era cierto: sobre una base donde ya estaba aplicada
-    reventaba. Lo encontró armar el CI, no leer. Este test corre **cada migración
-    del directorio** como la corre un humano —un proceso con `DATABASE_URL`— sobre
-    la base de los tests, que es el esquema final, y exige que todas terminen en
-    cero. Una migración nueva entra sola.
-
-    EL CAMINO REAL Y NO UN DOBLE: cada una corre como subproceso, con su `main()`
-    y su `APLICADA`, igual que en `desplegar.sh`. Lo que NO cubre, dicho: que
-    aplicar la migración sobre el esquema VIEJO produzca el esquema final, porque
-    no hay un esquema viejo en el repo (la copia de producción es R6 y vive en
-    `local/`). Eso lo cubren los casos negativos de `test_esquema.py`.
-    """
+    """Cada migración se corre como subproceso sobre el esquema final y termina en cero. No cubre aplicarla sobre un esquema viejo."""
     import subprocess
     import sys
 

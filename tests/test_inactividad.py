@@ -52,7 +52,7 @@ def correr(monkeypatch, **kwargs):
     return repo, conn, job.correr(conn, HOY)
 
 
-# --- fechas -----------------------------------------------------------------
+# --- Fechas -----------------------------------------------------------------
 
 def test_restar_meses_no_desborda_el_dia():
     """El 31 de marzo menos un mes es fin de febrero, no una fecha inválida."""
@@ -66,11 +66,11 @@ def test_los_cortes_salen_de_politicas(monkeypatch):
     corte_mov, corte_plazo, corte_seguir = repo.cortes["aviso"]
     assert corte_mov == job.restar_meses(HOY, politicas.MESES_INACTIVIDAD)
     assert corte_plazo == HOY - timedelta(days=politicas.DIAS_HASTA_BAJA)
-    # el corte de "contestó que sí" se compara contra la misma ventana
+    # El corte de "contestó que sí" se compara contra la misma ventana
     assert corte_seguir.date() == corte_mov
 
 
-# --- el orden ---------------------------------------------------------------
+# --- El orden ---------------------------------------------------------------
 
 def test_las_bajas_van_antes_que_los_avisos(monkeypatch):
     """Una avisada hace más de 30 días es candidata a las dos cosas. Si el
@@ -92,7 +92,7 @@ def test_sin_bajas_no_cuenta_cero(monkeypatch):
     assert dobles.contadas(conn) == []
 
 
-# --- los avisos -------------------------------------------------------------
+# --- Los avisos -------------------------------------------------------------
 
 def test_encola_con_la_fecha_de_hoy(monkeypatch):
     repo, _, total = correr(monkeypatch, para_aviso=[1])

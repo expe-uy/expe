@@ -1,4 +1,4 @@
-"""B747 (B902, situaciones 1, 2 y 7): la caja de la audiencia y la de un expediente que dejó de aparecer dicen a dónde ir
+"""La caja de la audiencia y la de un expediente que dejó de aparecer dicen a dónde ir
 y a quién llamar. La ficha del juzgado existía detrás de «+ Info», pero ningún recorrido la vio: la sede inventada no
 estaba en la tabla de sedes. Acá la tabla trae una sede inventada entera (R5), con dirección, teléfono y correo.
 
@@ -12,14 +12,14 @@ import pytest
 import juzgados
 import politicas
 import textos
-from tests.test_audiencias_web import CON_HORA, SIN_AUDIENCIA, SIN_HORA, falsas  # noqa: F401  (fixture)
-from tests.test_web import DECRETOS, fila, mod_app, montar, mov  # noqa: F401  (fixtures)
+from tests.test_audiencias_web import CON_HORA, SIN_AUDIENCIA, SIN_HORA, falsas  # noqa: F401 (fixture)
+from tests.test_web import DECRETOS, fila, mod_app, montar, mov  # noqa: F401 (fixtures)
 from worker import reglas
 
 SEDE = {"nombre": "Jdo.Ldo. Ejemplo 2ºT", "direccion": "Calle Inventada 123", "localidad": "Villa Inventada",
         "telefono": "1907 Int. 9901", "mail": "jinventado@poderjudicial.gub.uy",
         "tipo_juzgado": "Juzgado Letrado de Familia", "suprimida": False}
-# B1329: en la caja de la audiencia van «Lugar:», el nombre y la dirección; teléfono y correo quedan en la ficha.
+# En la caja de la audiencia van «Lugar:», el nombre y la dirección; teléfono y correo quedan en la ficha.
 
 
 @pytest.fixture

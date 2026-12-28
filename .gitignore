@@ -35,7 +35,7 @@ diccionario.xlsx
 # escaneo de R5 NO las agarra: busca IUEs, sedes, archivos de datos y tokens de
 # bot, o sea que habría dejado pasar una clave SSH entera en un `git add .`. Es
 # una verificación que da una garantía más chica que la que parece
-# dar: el riesgo no es la falla sino la confianza.
+# dar: el riesgo está en la confianza.
 *.pem
 *.key
 id_rsa*

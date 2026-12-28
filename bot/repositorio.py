@@ -32,7 +32,7 @@ def estado(conn, usuario_id):
             # `actualizado_at` viene porque es cuándo se armó lo que está
             # pendiente, y no solo cuándo se tocó la fila. Vale porque
             # `guardar_estado` pisa el estado entero: cada escritura o arma
-            # algo nuevo —y entonces el sello es el de esa pregunta— o limpia
+            # algo nuevo (y entonces el sello es el de esa pregunta) o limpia
             # todo, y entonces no hay nada pendiente que fechar.
             "select iue_pendiente, confirmacion, confirmacion_id,"
             "       confirmacion_at, eligiendo, eligiendo_id, eligiendo_arg,"
@@ -198,16 +198,10 @@ def _guardar_expediente(conn, iue, iue_original, sede, ultimo_mov_at, sellar):
 
 
 def _incorporar_lo_nuevo(conn, expediente_id, iue, filas, hoy):
-    """Lo que el alta vio de un expediente que otra persona ya seguía va
-    por el camino del worker: lo nuevo no es histórico y se le avisa a quien ya
-    lo seguía. Quien se da de alta todavía no tiene suscripción, así que no
-    entra en el aviso de lo que acaba de ver.
-
-    En su propio savepoint. Si falla, el alta se hace igual sin guardar lo
-    nuevo, y queda para el worker (que lo avisa también a quien se da de alta:
-    es el modo degradado). Se cuenta y se loguea: no es silencioso.
-
-    Devuelve True si lo guardó, False si falló."""
+    """Si otra persona ya seguía el expediente, lo nuevo que vio el alta se guarda por el camino del worker y se le avisa a quien
+    ya lo seguía (quien se da de alta todavía no tiene suscripción).
+    Va en su propio savepoint: si falla, el alta sigue, se cuenta, se loguea y lo toma el worker. Devuelve True si lo guardó.
+    """
     try:
         with conn.transaction():
             nuevos, encolados = chequeo.incorporar(
@@ -225,35 +219,14 @@ def _incorporar_lo_nuevo(conn, expediente_id, iue, filas, hoy):
 
 def alta(conn, usuario_id, iue, iue_original, sede, optin_texto,
          ultimo_mov_at=None, movimientos=None, alias=None):
-    """Crea el expediente si no existe, y la suscripción con el alias elegido o, sin él, el automático.
-
-    `alias` ya validado (`sesion.alias_de_expediente`): el alta por correo lo pide en el mismo formulario del «sí».
-
-    El tope de 3 lo impone un trigger, no esta función.
-
-    Guarda lo que el alta acaba de consultar, la sede y `ultimo_mov_at`: si no,
-    `MIS EXPEDIENTES`, que lee de la base, mostraría una fecha más vieja que la
-    que el bot acaba de decir en la pantalla anterior.
-
-    `greatest` ignora NULL, así que una consulta que no trae fecha no pisa la
-    que ya había. Es el mismo criterio que usa el worker.
-
-    CON `movimientos` (aunque sea una lista vacía) el alta consultó, y lo
-    sella solo si es la primera carga (expediente nuevo, sin historial, o que
-    nadie sigue): la consulta (`ultimo_chequeo_at`) y el historial cargado
-    (`historial_cargado_at`). Así la primera corrida del worker no marca como
-    histórico lo que el Poder Judicial publique después del alta, que se
-    perdería. Con `None` no se sabe qué se consultó, y no se sella
-    nada: la primera corrida del worker carga el historial.
-
-    Un expediente que otra persona ya seguía. Lo que el alta ve de nuevo
-    no es historial: es una novedad que el worker todavía no avisó. (1) Se
-    guarda por el camino del worker (`chequeo.incorporar`), no como histórico.
-    (2) Se le avisa a quien ya lo seguía. (3) No se sella `ultimo_chequeo_at`,
-    porque esta consulta no es la corrida del worker. (4) Quien se da de alta
-    no entra en ese aviso: los movimientos y el encolado van ANTES de su
-    suscripción, que va al final. Si ese camino falla, el alta se hace igual y
-    queda contado (`ALTA_NOVEDADES_FALLIDAS`): lo avisa el worker.
+    """Crea el expediente si no existe, y la suscripción con `alias` (ya validado) o con el automático. El tope de 3 lo impone un
+    trigger.
+    Guarda lo que el alta consultó (sede y `ultimo_mov_at`; `greatest` ignora NULL). Con `movimientos` (aunque sea una lista
+    vacía) y en la primera carga, sella `ultimo_chequeo_at` e `historial_cargado_at`, para que la primera corrida del worker no
+    tome como histórico lo publicado después del alta. Con None no sella nada.
+    Si otra persona ya seguía el expediente, lo nuevo se guarda por el camino del worker (`chequeo.incorporar`), se le avisa
+    antes de crear esta suscripción y no se sella la consulta. Si eso falla, el alta se hace igual y se cuenta
+    (`ALTA_NOVEDADES_FALLIDAS`).
     """
     consulto = movimientos is not None
     hoy = datetime.now(politicas.TZ).date()
@@ -303,16 +276,9 @@ def alta(conn, usuario_id, iue, iue_original, sede, optin_texto,
                 numero = cur.fetchone()["alias_seq"]
             alias = alias or textos.ALIAS_AUTOMATICO.format(n=numero)
 
-            # Una baja no es definitiva. `baja` deja la fila con `activa = false`,
-            # así que un insert pelado choca con el unique y la persona no puede
-            # volver a seguir su propio expediente NUNCA. El `do update` la
-            # revive.
-            # El `where not suscripciones.activa` es lo que distingue los dos
-            # casos: si ya la está siguiendo de verdad, no devuelve fila y quien
-            # llama lo sabe sin adivinar.
-            # Se conservan el alias y el nivel: es el mismo expediente y la
-            # persona ya lo bautizó. El opt-in se renueva, porque volver a darlo
-            # de alta es un consentimiento nuevo y la fecha tiene que decirlo.
+            # `baja` deja la fila con `activa = false`, así que volver a seguir choca con el unique: el `do update` la revive.
+            # El `where not suscripciones.activa` hace que no devuelva fila si ya la seguía. Se conservan alias y nivel; el
+            # opt-in se renueva.
             cur.execute(
                 """
                 insert into suscripciones (usuario_id, expediente_id, alias,
@@ -336,14 +302,8 @@ def alta(conn, usuario_id, iue, iue_original, sede, optin_texto,
 
 
 def decretos(conn, expediente_id, limite=None):
-    """Los decretos del expediente, del más nuevo al más viejo.
-
-    `limite=None` son TODOS, porque la página de resoluciones dice «todas las
-    que registramos» y es adonde manda el aviso del tope del bot. Quien quiere
-    menos lo pide: el bot, con `politicas.DECRETOS_EN_EL_BOT`.
-
-    Sale de `movimientos.decreto`, que guarda el NÚMERO y nunca el texto (R2).
-    El texto se trae en vivo recién cuando alguien abre uno.
+    """Los decretos del expediente, del más nuevo al más viejo. `limite=None` son todos (la página de resoluciones); el bot pide
+    `politicas.DECRETOS_EN_EL_BOT`. Sale de `movimientos.decreto`, que guarda el número y nunca el texto (R2).
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
@@ -405,13 +365,8 @@ def dias_con_actividad(conn, expediente_id, cuantos):
 
 
 def token_de_vista(conn, suscripcion_id, vence_at, minimo_dias=0):
-    """Get-or-create de un token de vista SIN envío atado.
-
-    Lo usan los comandos que se piden a mano. Reusar en vez de crear uno por
-    comando no es ahorro: cada token es una credencial viva, y `DECRETOS`
-    tres veces en un día no tienen por qué dejar tres.
-
-    El de `baja` hace lo mismo por el mismo motivo.
+    """Get-or-create de un token de vista sin envío atado, para los comandos pedidos a mano. Se reusa porque cada token es una
+    credencial viva.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
@@ -435,18 +390,10 @@ def token_de_vista(conn, suscripcion_id, vence_at, minimo_dias=0):
 
 
 def token_de_cuenta(conn, usuario_id, vence_at, minimo_dias=0):
-    """Get-or-create del token de CUENTA: la credencial de la página que lista los expedientes de esa cuenta.
-
-    Se reusa el vigente, por el mismo motivo que el de vista: cada token es una credencial viva, y pedirlo dos veces
-    no tiene por qué dejar dos. No es «uno solo»: con `minimo_dias` un token con menos de
-    ese margen se deja vivir y se emite otro, así que puede haber dos vigentes hasta `minimo_dias` días; y el
-    select+insert no tiene candado, así que dos senders a la vez pueden crear dos. Ninguno cruza cuentas y todos
-    vencen: se acepta. A diferencia del de vista **vence siempre** (`vence_at` no es nulo): abre la
-    lista de todos los expedientes, que pesa más que el de uno solo.
-
-    `minimo_dias`: solo se reusa uno al que le queden MÁS de esos días; si no, se emite uno nuevo.
-
-    La llama el sender para el pie «Tus expedientes» de cada correo (`sender/repositorio.token_de_cuenta`)."""
+    """Get-or-create del token de cuenta (la página que lista los expedientes). Vence siempre, porque abre todo. Con `minimo_dias`
+    solo se reusa uno al que le quede más que eso, así que puede haber dos vigentes; sin candado, dos senders pueden crear dos,
+    y se acepta. También lo usa el sender para el pie de los correos.
+    """
     vence_at = datetime.now(politicas.TZ) + timedelta(days=politicas.DIAS_ENLACE_CUENTA)  # una sola definición: el de la cuenta es permanente
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
@@ -462,9 +409,19 @@ def token_de_cuenta(conn, usuario_id, vence_at, minimo_dias=0):
         return cur.fetchone()["token"]
 
 
-def anular_enlaces_de_cuenta(conn, usuario_id):
-    """«Generar un enlace nuevo»: los enlaces de «Tus expedientes» de esta cuenta dejan de servir ya."""
-    conn.execute("update tokens_cuenta set vence_at = now() where usuario_id = %s and vence_at > now()", (usuario_id,))
+def token_de_cuenta_nuevo(conn, usuario_id):
+    """El enlace que va en un correo: uno nuevo cada vez. Los anteriores se anulan recién cuando el
+    correo salió (`anular_otros_enlaces`): si el envío falla, el que la persona tiene sigue sirviendo."""
+    vence_at = datetime.now(politicas.TZ) + timedelta(days=politicas.DIAS_ENLACE_CUENTA)
+    return conn.execute("insert into tokens_cuenta (token, usuario_id, vence_at) values (%s, %s, %s) returning token",
+                        (secrets.token_urlsafe(32), usuario_id, vence_at)).fetchone()[0]
+
+
+def anular_otros_enlaces(conn, token):
+    """Vence los demás enlaces de la cuenta de `token`. Quedan en la tabla, así quien abre uno ve que ya no sirve y
+    puede pedir otro. El de compartir es de otra tabla y no se toca."""
+    conn.execute("update tokens_cuenta set vence_at = 'epoch' where token <> %s"
+                 " and usuario_id = (select usuario_id from tokens_cuenta where token = %s)", (token, token))
 
 
 def baja(conn, suscripcion_id):
@@ -488,26 +445,10 @@ def reactivar(conn, suscripcion_id):
 
 
 def borrar_todo(conn, usuario_id):
-    """Borra el usuario, y con él todo lo suyo por `on delete cascade`.
-
-    Lo que cuelga, según la base y no según el esquema escrito:
-    suscripciones, destinos, conversación, tokens
-    (por suscripción), envíos (por suscripción Y por destino) y las de edictos
-    —seguimientos, cambios de nombre, búsquedas hechas (`edictos_busquedas`),
-    avisos y sus tokens.
-
-    Las dos cuentas sin nombre —los cambios y las búsquedas hechas— se borran a
-    propósito: sobreviven a apagar el seguimiento y a cambiar el nombre, pero no
-    a esto, porque acá la persona pidió que no quede nada (R8).
-
-    NO CUELGAN, y es correcto: `edictos_dias` y `edictos_llenados`, que son del
-    archivo de publicaciones y no de ninguna persona; los expedientes y sus
-    movimientos, que son compartidos entre usuarios y no son de nadie.
-
-    Este docstring enumera, así que envejece solo: lo que lo sostiene es el test
-    contra Postgres real, no la lista. Si una tabla no tiene cascade, borrar el
-    usuario falla con ForeignKeyViolation y la persona sigue viendo sus
-    expedientes después de pedir que se borrara todo.
+    """Borra el usuario y, por `on delete cascade`, suscripciones, destinos, conversación, tokens, envíos y todo lo de edictos,
+    incluidas las cuentas de cambios y búsquedas, porque la persona pidió que no quede nada (R8).
+    No cuelgan `edictos_dias`, `edictos_llenados`, los expedientes ni sus movimientos, que no son de nadie. Lo sostiene el test
+    contra Postgres, no esta lista.
     """
     conn.execute("delete from usuarios where id = %s", (usuario_id,))
 
@@ -527,27 +468,6 @@ def por_alias(conn, usuario_id, alias):
         return cur.fetchone()
 
 
-def pedir_consulta(conn, suscripcion_id, materia=None, departamento=None):
-    """Anota interés en consultar con un abogado. Devuelve True si es nueva.
-
-    Idempotente por el unique de la tabla: pedirla dos veces no crea dos
-    filas y la respuesta es la misma.
-
-    `materia` y `departamento` van vacíos: el WS de SGJWeb no los devuelve. Se
-    podrían inferir del texto de la sede, pero inferir un dato para una métrica
-    es peor que no tenerlo.
-    """
-    cur = conn.execute(
-        """
-        insert into derivaciones (suscripcion_id, materia, departamento)
-        values (%s, %s, %s)
-        on conflict (suscripcion_id) do nothing
-        returning id
-        """,
-        (suscripcion_id, materia, departamento),
-    )
-    return cur.fetchone() is not None
-
 
 def alias_de(conn, suscripcion_id):
     """Para los botones: el `callback_data` trae el id, no el alias."""
@@ -557,16 +477,8 @@ def alias_de(conn, suscripcion_id):
 
 
 def expediente_para_refrescar(conn, expediente_id, desde):
-    """La fila del expediente si conviene volver a consultarlo, o None.
-
-    `desde` es el momento antes del cual una consulta ya se considera vieja.
-    Con `ultimo_chequeo_at` más nuevo que eso se devuelve None y la lectura
-    contesta con lo guardado: el piso contra el botón apretado veinte veces
-    vive acá y no en cada adaptador.
-
-    Devuelve las mismas columnas que `expedientes_a_chequear`, porque lo que
-    sigue es `worker.chequeo.procesar`, que es UNA sola idea de qué es un
-    chequeo.
+    """La fila del expediente si conviene volver a consultarlo (la última consulta es anterior a `desde`), o None. El freno contra
+    el botón repetido vive acá. Devuelve las columnas de `expedientes_a_chequear`, para pasárselas a `worker.chequeo.procesar`.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
@@ -611,19 +523,8 @@ def visto_at(conn, expediente_id):
 # apagar y prender saltearía los dos límites (R8).
 
 def rastreos_trabados(conn, ahora):
-    """Los rastreos pedidos hace más de `politicas.HORAS_RASTREO_TRABADO` y
-    todavía sin resolver, del más viejo al más nuevo.
-
-    Mientras está pendiente, la persona no recibe nada, y el texto que leyó al
-    activar le dijo que le íbamos a escribir. Por eso alerta, y no es solo una
-    línea del resumen.
-
-    Es un estado y no una suma de eventos: se corrige solo cuando el
-    rastreo se resuelve y no puede contar dos veces.
-
-    Lo que no dice es por qué, y son tres cosas distintas que se ven en la misma
-    sección del resumen: que la tanda no corrió, que el archivo no cubre la
-    ventana, o que el tope del día lo dejó afuera.
+    """Los rastreos pedidos hace más de `politicas.HORAS_RASTREO_TRABADO` y sin resolver. Alertan porque la persona espera una
+    respuesta que no llega. La causa (tanda sin correr, archivo incompleto, tope del día) se ve en el resumen.
     """
     cur = conn.execute(
         """
@@ -639,16 +540,8 @@ def rastreos_trabados(conn, ahora):
 
 
 def ultimo_resultado_edictos(conn, usuario_id):
-    """El último aviso con coincidencias de esta persona, o None.
-
-    Es para ofrecerle volver a verlo, no para mostrar nada: de acá salen el id
-    del aviso y cuántas veces ya se mandó, y nada sobre el resultado. La página
-    sigue siendo la única que lee la publicación.
-
-    Solo los que ya se mandaron: uno que todavía está en la cola va a llegar
-    solo, y ofrecer reenviarlo sería ofrecer adelantar algo que ya está en
-    camino. `publicaciones <> '{}'` deja afuera el fin de búsqueda sin
-    coincidencias, que no tiene página ni enlace.
+    """El último aviso con coincidencias ya enviado de esta persona, o None, para ofrecerle verlo de nuevo. Devuelve solo id y
+    cantidad de envíos; los avisos sin publicaciones no tienen página.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
@@ -664,14 +557,8 @@ def ultimo_resultado_edictos(conn, usuario_id):
 
 
 def reenviar_resultado_edictos(conn, usuario_id, tope):
-    """Vuelve a encolar el último resultado para que salga con un enlace nuevo.
-
-    La misma operación que desde la web (`web/repositorio.reenviar_aviso_edictos`)
-    y con el mismo criterio: el sender lo despacha y crea el token. Acá se elige
-    el aviso —el último con coincidencias— porque el botón no lleva número.
-
-    Devuelve True si quedó encolado. El `where` verifica el tope en la misma
-    sentencia: dos toques seguidos no pueden pasar los dos.
+    """Vuelve a encolar el último resultado para que salga con un enlace nuevo. Devuelve True si quedó encolado; el `where`
+    verifica el tope en la misma sentencia, así dos toques seguidos no lo pasan.
     """
     cur = conn.execute(
         """
@@ -704,32 +591,14 @@ class TopeDeCambios(Exception):
 
 
 class YaVigilado(Exception):
-    """Esa cuenta ya busca ese nombre.
-
-    Es una excepción de dominio y no la de psycopg, y ahí está el punto: la
-    `UniqueViolation` trae en su mensaje el `DETAIL` **con los valores de la
-    clave**, o sea el nombre buscado, y eso no puede viajar hacia arriba para
-    que alguien lo loguee (R8: los logs son almacenamiento). Esto no lleva
-    ningún dato: el que la atrapa ya sabe de qué nombre estaba hablando.
+    """Esa cuenta ya busca ese nombre. Es una excepción propia porque la `UniqueViolation` de psycopg trae en el `DETAIL` el nombre
+    buscado, que no puede llegar a un log (R8).
     """
 
 
 def ya_vigila_el_nombre(conn, usuario_id, apellidos, nombres, excepto=None):
-    """Si esa cuenta ya busca ese nombre, sin tildes ni mayúsculas.
-
-    **Devuelve sí o no y ningún nombre** (R8), y la comparación usa
-    `reglas.normalizar`, que es la única definición de «¿es el mismo texto?» que
-    tiene el proyecto: escribirla otra vez en SQL serían dos respuestas
-    para la misma pregunta.
-
-    Por qué normalizado y no exacto como el unique: el unique compara las
-    cadenas tal cual, así que el mismo nombre con otra tilde o en minúscula
-    entra como distinto. Esto es más ancho a propósito —le contesta a la persona
-    antes de pedirle un alias para algo que ya tiene—, y el unique queda como
-    red contra la carrera.
-
-    `excepto` es la fila que se está editando: corregir un nombre no choca
-    consigo mismo.
+    """Si la cuenta ya busca ese nombre, sin tildes ni mayúsculas (`reglas.normalizar`). Devuelve sí o no, ningún nombre (R8). Es
+    más amplio que el unique, que compara exacto y queda como red contra la carrera. `excepto` es la fila que se está editando.
     """
     clave = (reglas.normalizar(apellidos), reglas.normalizar(nombres))
     with conn.cursor() as cur:
@@ -744,15 +613,8 @@ def ya_vigila_el_nombre(conn, usuario_id, apellidos, nombres, excepto=None):
 
 
 def nombres_vigilados(conn, usuario_id):
-    """Los nombres que busca esa cuenta, del más viejo al más nuevo.
-
-    **No devuelve el nombre, y eso es R8**: lo que la lista muestra es el alias,
-    que es lo que la persona puso. El nombre sale solo en la ficha de uno
-    —`nombre_vigilado`—, que es una pantalla que ella abrió a propósito.
-
-    Lo que sí trae es lo que las pantallas necesitan para decidir qué botones
-    van: si la búsqueda hacia atrás se pidió, si ya corrió, y si es una búsqueda
-    sin seguimiento.
+    """Los nombres que busca la cuenta, del más viejo al más nuevo, sin el nombre (R8): las listas muestran el alias. Trae lo que
+    las pantallas necesitan para elegir botones.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
@@ -783,12 +645,14 @@ def estado_vigilado(conn, usuario_id, seg_id):
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """
-            select s.activado_at, s.rastreo_hecho_at, s.revisado_at, s.nombre_desde,
+            select s.activado_at, s.rastreo_pedido_at, s.rastreo_hecho_at, s.revisado_at, s.nombre_desde,
                    cardinality(s.dias_por_releer) as sin_leer,
-                   u.token, u.hallado_at
+                   u.token, u.hallado_at,
+                   (select count(*) from edictos_avisos_huellas h where h.aviso_id = u.aviso_id and h.huella not in
+                      (select d.huella from edictos_descartados d where d.seguimiento_id = s.id)) as cuantos
               from edictos_seguimientos s
               left join lateral (
-                    select t.token, a.creado_at as hallado_at
+                    select t.token, a.creado_at as hallado_at, a.id as aviso_id
                       from edictos_avisos a join edictos_tokens t on t.aviso_id = a.id
                      where a.seguimiento_id = s.id and a.motivo in ('rastreo', 'nuevo') and cardinality(a.publicaciones) >= 1
                        and (not exists (select 1 from edictos_avisos_huellas h where h.aviso_id = a.id)
@@ -812,25 +676,9 @@ def cuantos_nombres_vigilados(conn, usuario_id):
 
 
 def seguimiento_edictos(conn, usuario_id):
-    """La fila de la persona, o None. `solo_busqueda` dice cuál de las dos es.
-
-    Una sola fila para las dos cosas: la búsqueda hacia
-    atrás y el seguimiento se reparten el cupo de búsquedas de la cuenta (R8,
-    medida 1). Quien pidió una búsqueda y después quiere el seguimiento
-    convierte la que tiene, y por eso no gasta otra.
-
-    **Tiene su guarda aunque se permitan varios nombres**.
-    Lo usan los caminos que **no reciben un id**: la página del
-    resultado de un aviso sin `seguimiento_id`, y los botones de un chat
-    anterior. Ahí no hay forma de saber de cuál hablan, y
-    **elegir uno al azar no se vería**: la página buscaría el nombre
-    equivocado y saldría vacía, que se lee igual que «no hay ningún edicto
-    tuyo».
-
-    Con un solo nombre devuelve ese, que es el caso habitual. Con varios
-    **devuelve None en vez de reventar**: dos filas son un estado legítimo, y un
-    500 sería nuestro bug y no una guarda. `None` lleva a cada camino a su texto
-    de «no queda nada que mostrar», que es el que ya existe.
+    """La fila de la persona, o None; `solo_busqueda` dice si es búsqueda suelta o seguimiento (comparten el cupo).
+    Es para los caminos que no reciben un id (un aviso sin `seguimiento_id`, botones de chats viejos). Con varios nombres
+    devuelve None: elegir uno al azar mostraría una página vacía sin que se note.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(f"select {_COLUMNAS_SEGUIMIENTO} from edictos_seguimientos"
@@ -851,15 +699,8 @@ def cambios_nombre_edictos(conn, usuario_id, desde):
 
 
 def busquedas_edictos(conn, usuario_id):
-    """Cuándo hizo cada búsqueda hacia atrás, de la más vieja a la más nueva.
-
-    Sin ventana en la consulta, a propósito: la ventana la elige el tramo, y el
-    tramo sale de la edad de la cuenta, que es `min(hecha_at)` de esta misma
-    lista. Filtrar acá obligaría a saber la ventana antes de saber la edad, o a
-    consultar dos veces (una sola cuenta, en un solo lugar).
-
-    Son unas pocas filas por persona —el techo del primer tramo son seis— así que
-    traerlas todas no cuesta nada.
+    """Cuándo hizo cada búsqueda hacia atrás, de la más vieja a la más nueva. Sin ventana en la consulta: la elige el tramo según
+    la edad de la cuenta, que sale de esta misma lista.
     """
     return [fila[0] for fila in conn.execute(
         "select hecha_at from edictos_busquedas where usuario_id = %s"
@@ -887,38 +728,13 @@ def ventana_edictos_cubierta(conn, hoy):
 
 def activar_edictos(conn, usuario_id, apellidos, nombres, con_rastreo,
                     solo_busqueda=False, alias=None):
-    """Activa el seguimiento y devuelve el id de la fila. Con el rastreo ya
-    usado, mira solo desde hoy.
-
-    `solo_busqueda` es el comando de buscar: pide el rastreo y **no deja
-    seguimiento**, o sea que la tanda lo resuelve y después no mira hacia
-    adelante. La fila queda, porque la página del resultado necesita el nombre
-    para volver a encontrar la entrada. Sin rastreo no hay búsqueda que pedir,
-    y por eso las dos van juntas.
-
-    **El alias es lo que el aviso puede decir**: con dos
-    nombres buscados, un aviso que no dice cuál es no se puede usar, y el
-    nombre no viaja (R1).
-
-    **Es opcional en la firma y no en el producto**, y conviene decir qué lo
-    sostiene: el bot siempre lo manda —lo pide en el alta— y sin él se usa el
-    contador de la fila, `nombre N`, que es la forma de los alias automáticos
-    y no revela nada. Así un camino que no lo pide no se queda sin alias, que
-    con `not null` sería un 500.
-
-    **Devuelve el id**: la unidad de todas las
-    operaciones es la fila y no la cuenta.
+    """Activa el seguimiento y devuelve el id de la fila. Con el rastreo ya usado, mira solo desde hoy.
+    `solo_busqueda` pide el rastreo sin dejar seguimiento; la fila queda porque la página del resultado necesita el nombre.
+    `alias` es lo que el aviso puede decir, porque el nombre no viaja (R1); sin alias se usa `nombre N`.
     """
     assert con_rastreo or not solo_busqueda, "una búsqueda sin rastreo no es nada"
-    # La red contra la carrera, y en su propio savepoint.
-    # `sesion` pregunta antes si el nombre ya está, pero entre esa pregunta y
-    # este `insert` hay tiempo: dos mensajes de la misma cuenta pueden cruzarse.
-    # La restricción es la verdad, así que acá no se comprueba de nuevo: se
-    # atrapa y se traduce a `YaVigilado`, que no lleva ningún dato.
-    # `conn.transaction` abre un savepoint cuando ya hay transacción, y es lo
-    # que deja la conexión usable después del rechazo: sin eso, el update sigue
-    # con la transacción abortada y lo próximo que toque la base revienta con
-    # otro error, que es el que se vería.
+    # `sesion` ya preguntó, pero dos mensajes pueden cruzarse: la restricción manda, y se traduce a `YaVigilado`, sin datos. El
+    # savepoint deja la conexión usable después del rechazo.
     try:
         with conn.transaction():
             _cobrar_baja_pendiente(conn, usuario_id)
@@ -1000,33 +816,17 @@ def _insertar_seguimiento(conn, usuario_id, apellidos, nombres, con_rastreo,
 
 
 def seguir_ademas_de_buscar(conn, seg_id):
-    """La búsqueda pedida pasa a ser también seguimiento, con el mismo nombre.
-
-    Por fila y no por cuenta: con dos nombres buscados, uno
-    puede ser una búsqueda suelta y el otro un seguimiento, y por `usuario_id`
-    esto prendería el que no es.
-
-    No gasta otro rastreo, y ese es el punto: es el mismo pedido, que ahora
-    además deja el seguimiento prendido. Sin esto habría que pedir el nombre de
-    nuevo y el rastreo ya estaría usado, así que la persona perdería su búsqueda
-    por querer además los avisos.
+    """La búsqueda pedida pasa a ser también seguimiento, con el mismo nombre, sin gastar otro rastreo. Va por fila porque con dos
+    nombres uno puede ser búsqueda suelta y el otro seguimiento.
     """
     conn.execute("update edictos_seguimientos set solo_busqueda = false"
                  " where id = %s and solo_busqueda", (seg_id,))
 
 
 def nueva_busqueda_edictos(conn, seg_id, apellidos, nombres):
-    """Otra búsqueda hacia atrás, con otro nombre, sobre esa fila.
-
-    La acota el cupo de búsquedas (`politicas.TRAMOS_BUSQUEDAS_EDICTOS`), el mismo
-    para la primera búsqueda y para esta.
-
-    Actualiza y no inserta porque el nombre nuevo reemplaza al anterior: la
-    persona dijo que el primero no era, y una fila más serían dos nombres. Con
-    él se reemplaza el seguimiento si estaba prendido. La búsqueda vuelve a pendiente y mira la ventana entera, y la tanda
-    la resuelve como cualquier otra. No cuenta como cambio de nombre: lo que la
-    cuenta es el cupo. Los avisos del nombre anterior se van con sus enlaces, como
-    al borrar el nombre: la página busca el nombre declarado, y ya no es ese.
+    """Otra búsqueda hacia atrás, con otro nombre, sobre esa fila, limitada por `politicas.TRAMOS_BUSQUEDAS_EDICTOS`. Actualiza
+    porque el nombre nuevo reemplaza al anterior (y a su seguimiento); no cuenta como cambio de nombre. Los avisos del nombre
+    anterior se borran con sus enlaces, porque la página busca el nombre declarado.
     """
     # Los avisos que se van son los de esa fila, y no los de la cuenta:
     # el nombre nuevo reemplaza a ESE, así que los enlaces que mueren son los
@@ -1036,7 +836,7 @@ def nueva_busqueda_edictos(conn, seg_id, apellidos, nombres):
     usuario_id = conn.execute(
         """
         update edictos_seguimientos
-           set apellidos = %s, nombres = %s, rastreo_pedido_at = now(),
+           set apellidos = %s, nombres = %s, segundo_nombre = null, segundo_apellido = null, rastreo_pedido_at = now(),
                rastreo_hecho_at = null, nombre_desde = null,
                ultima_publicacion_leida = null, dias_por_releer = '{}', revisado_at = null
          where id = %s
@@ -1055,7 +855,7 @@ def cambiar_nombre_edictos(conn, seg_id, apellidos, nombres, solo_nuevas):
     usuario_id = conn.execute(
         """
         update edictos_seguimientos
-           set apellidos = %s, nombres = %s, revisado_at = null,
+           set apellidos = %s, nombres = %s, segundo_nombre = null, segundo_apellido = null, revisado_at = null,
                nombre_desde = case when %s then (now() at time zone %s)::date
                                    else nombre_desde end
          where id = %s
@@ -1069,18 +869,8 @@ def cambiar_nombre_edictos(conn, seg_id, apellidos, nombres, solo_nuevas):
 
 
 def cambiar_alias_vigilado(conn, usuario_id, seg_id, alias):
-    """Cambia el alias de ese nombre buscado. Nada más.
-
-    **No cuenta un cambio de nombre, y es la distinción entera**. `cambiar_nombre_edictos` escribe en `edictos_cambios_nombre`
-    porque el tope de R8 existe para que nadie rote NOMBRES BUSCADOS; el alias
-    es cómo lo llama la persona y **no cambia qué se busca**, así que contarlo
-    le gastaría un cambio por renombrar algo que no afecta a nadie.
-
-    **Y no toca `nombre_desde`**, por lo mismo: la ventana de la búsqueda
-    depende de qué nombre se busca, y acá el nombre no se movió.
-
-    **Filtra por `usuario_id` además del id**, como todas las de esta familia: el
-    id viene de un botón y un botón viene del cliente.
+    """Cambia solo el alias. No cuenta como cambio de nombre ni toca `nombre_desde`, porque lo que se busca no cambia (el tope de
+    R8 es para nombres). Filtra por `usuario_id` además del id, que viene de un botón.
     """
     conn.execute(
         """
@@ -1097,17 +887,9 @@ def apagar_edictos(conn, usuario_id, seg_id):
     sin el nombre no queda nada que mostrar, y un enlace que abre una página
     vacía es peor que uno que no abre.
     """
-    # Los avisos se van por la cascada de `edictos_avisos.seguimiento_id`, así que borrar la fila
-    # alcanza; un `delete` por `usuario_id` se llevaría los enlaces del otro nombre buscado.
-    # Los avisos por nombre sin fila se van igual, y por eso son dos sentencias:
-    # un aviso por nombre puede tener los dos campos en nulo —sin saber de qué
-    # nombre es— y, apagado el último, lo que queda es un
-    # enlace que abre una página sin nada que mostrar (R8). Si todavía busca
-    # otro nombre no se toca ninguno: con dos, un aviso sin dueño podría ser de
-    # cualquiera de los dos.
-    # La baja queda pendiente, sin el nombre: si la cuenta anota otro dentro de
-    # la ventana, cuenta como un cambio (`_cobrar_baja_pendiente`). Una sola
-    # sentencia: solo se anota si de verdad se borró una fila de esta cuenta.
+    # Los avisos se van por la cascada de `seguimiento_id`. Los avisos por nombre sin fila se borran solo si ya no busca ningún
+    # otro nombre, para no dejar un enlace a una página vacía (R8). La baja queda anotada sin el nombre: anotar otro dentro de
+    # la ventana cuenta como cambio.
     conn.execute(
         "with borrada as (delete from edictos_seguimientos where id = %s and usuario_id = %s"
         " returning usuario_id)"
@@ -1123,15 +905,8 @@ def apagar_edictos(conn, usuario_id, seg_id):
         """, (usuario_id,))
 
 
-# El edicto como un día más en la historia del expediente.
-# Se arma con lo que ya se guarda y no agrega una sola columna: las
-# publicaciones del aviso, sus fechas y sus huellas (R2/R8). **La huella es lo
-# que agrupa**, igual que en la página de edictos: un edicto se publica diez
-# días hábiles (artículo 89), así que contar publicaciones diría diez edictos
-# de uno solo.
-# No devuelve ninguna IUE ni ningún nombre: lo que sale es cuándo salió cada
-# edicto, en cuántas publicaciones, y el token con el que la persona ya puede
-# abrirlo. La huella no se puede invertir sin tener el archivo y la línea.
+# El edicto como un día más en la historia del expediente, armado con lo ya guardado (R2, R8): publicaciones, fechas y huellas.
+# Agrupa por huella porque un edicto se publica diez días hábiles. No devuelve IUE ni nombres.
 EDICTOS_DEL_EXPEDIENTE = """
 select a.id, a.publicaciones, a.fechas, a.huellas,
        (select t.token from edictos_tokens t
@@ -1147,13 +922,8 @@ select a.id, a.publicaciones, a.fechas, a.huellas,
 
 
 def sin_edictos_tras_buscar(conn, suscripcion_id):
-    """Si la ficha puede decir «No encontramos edictos publicados de este expediente».
-
-    Las tres cosas a la vez: la suscripción tiene los edictos prendidos, la búsqueda hacia atrás se hizo (el aviso
-    `rastreo` es la marca, como en `tanda_edictos._rastreo_iue_hecho`; el sin coincidencias queda cerrado sin
-    mandarse, y sigue siendo la marca), y **ningún aviso trae publicaciones**. Lo último no se toma de
-    `edictos_del_expediente`: ese deja afuera los avisos sin huellas, y con uno de esos la línea diría que no hay
-    un edicto que sí encontramos. Sin la búsqueda hecha no afirma nada.
+    """Si la ficha puede decir «No encontramos edictos publicados de este expediente»: edictos prendidos, búsqueda hacia atrás
+    hecha (el aviso `rastreo`) y ningún aviso con publicaciones, aunque no tenga huellas.
     """
     fila = conn.execute(
         """
@@ -1172,24 +942,10 @@ def sin_edictos_tras_buscar(conn, suscripcion_id):
 
 
 def edictos_del_expediente(conn, suscripcion_id):
-    """Los edictos de ese expediente, uno por huella, con sus fechas.
-
-    DEVUELVE [{fecha, publicaciones, hasta, token, huella, aviso, hallado}], del más
-    nuevo al más viejo, fechado el primer día: es cuando el edicto salió, y las otras
-    apariciones son el mismo edicto repitiéndose.
-
-    **`hallado` es el día en que lo encontramos, y no es `fecha`**: el `creado_at` del aviso MÁS VIEJO
-    que trae esa huella, en la zona de Montevideo. Un edicto publicado hace tres
-    semanas y hallado hoy por la búsqueda hacia atrás tiene `fecha` de hace tres
-    semanas y `hallado` de hoy; una aparición nueva de un edicto que ya habíamos
-    avisado se suma a su aviso y NO cambia `hallado`. Es lo que enciende la banda
-    «Hoy encontramos», que tiene que medir eso.
-
-    Un aviso sin huellas **no se puede
-    agrupar**: sin ellas, diez apariciones de un edicto y diez edictos
-    distintos se escriben igual. Ese aviso no entra, que es el lado seguro
-    —decir «un edicto» sobre lo que no podemos contar sería afirmar de más
-    (y es el mismo criterio que para el número del aviso)—.
+    """Los edictos del expediente, uno por huella: [{fecha, publicaciones, hasta, token, huella, aviso, hallado}], del más nuevo al
+    más viejo.
+    `fecha` es el primer día publicado; `hallado` es el día en que lo encontramos (el aviso más viejo con esa huella), y
+    enciende la banda «Hoy encontramos». Los avisos sin huellas no entran porque no se pueden agrupar.
     """
     por_huella = {}
     for fila in conn.execute(EDICTOS_DEL_EXPEDIENTE,

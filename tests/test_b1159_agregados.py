@@ -1,4 +1,4 @@
-"""B1159 (B1154): el resumen mostraba quién tiene que ir, «pierde el juicio», «en su sede» y la parte cambiada sin que el
+"""El resumen mostraba quién tiene que ir, «pierde el juicio», «en su sede» y la parte cambiada sin que el
 texto lo dijera. Textos inventados enteros (R5)."""
 import pytest
 

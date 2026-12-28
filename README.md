@@ -17,24 +17,25 @@ desde el bot de Telegram, y los avisos llegan por correo o por Telegram. Es grat
 - **Avisa de los movimientos.** Revisa varias veces por día los expedientes que alguien sigue, por su número (la IUE), y
   avisa por Telegram o por correo cuando aparece algo nuevo en la consulta pública del Poder Judicial.
 - **Explica.** Cada movimiento va con una explicación de lo que significa y un glosario de las palabras de los juzgados.
-  Cuando no sabemos qué significa algo, lo decimos.
+  Cuando no sabemos qué significa algo, lo decimos. Quien quiere puede pedir además que una IA (de Anthropic) le explique
+  una resolución o un edicto.
 - **Busca en los edictos.** Lee la publicación diaria de edictos del Poder Judicial y avisa si aparece el nombre que la
   persona declaró para sí misma, o un edicto de un expediente que sigue.
-- **Se puede leer con lector de pantalla.** Las páginas se construyen siguiendo las pautas WCAG 2.2 nivel AA. La consulta
-  pública del Poder Judicial hoy no se puede usar con un lector de pantalla, y eso es parte de por qué existe expe.
+- **Cuida la accesibilidad.** Las páginas se construyen siguiendo las pautas WCAG 2.2 nivel AA; todavía falta verificarlas con
+  varios lectores de pantalla. La consulta pública del Poder Judicial hoy no se puede usar con un lector de pantalla, y eso es
+  parte de por qué existe expe.
 
 ## Privacidad desde el diseño
 
 Las reglas están escritas en el código, con su motivo, y varias las sostiene un test:
 
-- **La carátula no sale del servidor.** Tiene los nombres de las partes y la materia del juicio: no va en un mensaje ni en
-  el asunto de un correo, solo en una página detrás de un enlace con una ficha secreta. Hay una sola excepción, decidida a
-  propósito: la pantalla «¿Es tu expediente?» muestra la carátula, solo después de probar el canal y sin guardarla, para
-  que nadie siga por error el expediente de otra persona.
+- **La carátula no se guarda ni se manda.** Tiene los nombres de las partes y la materia del juicio: se trae en vivo del Poder
+  Judicial y se ve solo en una página detrás de un enlace con una ficha secreta, nunca en un mensaje ni en el asunto de un
+  correo. Quien comparte su enlace de solo lectura deja que la otra persona la vea.
 - **De las audiencias entra lo mínimo.** Solo el número del expediente, la fecha y la hora, y solo de expedientes que alguien
   sigue; nunca los autos ni el defensor.
 - **El texto de las resoluciones no se guarda.** Se trae de la fuente oficial cada vez que alguien lo abre. No hay tabla de
-  decretos en el esquema, a propósito.
+  decretos en el esquema.
 - **Los edictos no se indexan por nombre.** Se guardan las publicaciones tal como las publica el Poder Judicial, para poder
   buscar en ellas, pero no se arma ningún índice ni perfil de las personas que aparecen. Dos registros acotados, a la vista: de toda búsqueda
   por nombre se guarda la dirección IP 48 horas (sin el nombre), y ante un ataque se guardan los nombres buscados, cifrados,
@@ -43,7 +44,7 @@ Las reglas están escritas en el código, con su motivo, y varias las sostiene u
 
 ## Cómo está hecho
 
-Para un mapa del código —qué hace cada carpeta, cómo viaja un movimiento y dónde están las reglas de privacidad— leé [ARQUITECTURA.md](ARQUITECTURA.md).
+Para un mapa del código (qué hace cada carpeta, cómo viaja un movimiento y dónde están las reglas de privacidad), leé [ARQUITECTURA.md](ARQUITECTURA.md).
 
 - **Python 3.13**, con **Flask** para las páginas, **PostgreSQL 17** para lo poco que se guarda y **gunicorn** en el servidor.
 - **Un núcleo y adaptadores**: la conversación del bot (`bot/`) no sabe de Telegram (`telegram/`); el que manda los avisos
@@ -145,7 +146,7 @@ ejemplo se inventan enteros, nunca se derivan de uno real cambiándole una parte
   los textos. `tests/test_garantias.py` frena cualquier otra.
 - **La suite entera pasa antes de un pull request**, y un cambio de comportamiento va con su test. Se corre con
   `.venv/bin/python -m pytest -q` (ver «Correrlo en local»). El CI (`.github/workflows/ci.yml`) hace lo mismo en cada push
-  y en cada pull request, contra un PostgreSQL 17 real con los mismos roles y bases, y antes corre
+  a `main` y en cada pull request, contra un PostgreSQL 17 real con los mismos roles y bases, y antes corre
   `python scripts/verificar.py --r5`, que frena si lo versionado trae un número de expediente que no sea de ejemplo.
 - **Los textos de cara a la persona** van en `textos.py`, en castellano rioplatense, en voseo y sin jerga.
 - **La accesibilidad no es opcional**: un cambio en una página no puede empeorar cómo se lee con lector de pantalla, a 320 px
@@ -155,8 +156,8 @@ ejemplo se inventan enteros, nunca se derivan de uno real cambiándole una parte
 
 - **El código**: [Licencia Pública de la Unión Europea, versión 1.2](LICENSE) (EUPL-1.2). El texto oficial está en `LICENSE`;
   la Comisión Europea lo publica en todas las lenguas de la Unión, castellano incluido, y todas las versiones valen igual.
-- **Los textos para la persona y el glosario** —las explicaciones, las preguntas frecuentes y el glosario que contienen
-  `textos.py`, `web/glosario.py` y `scripts/movimientos.py`— se pueden usar además bajo [Creative Commons Atribución 4.0](LICENSE-CC-BY-4.0.txt)
+- **Los textos para la persona y el glosario** (las explicaciones, las preguntas frecuentes y el glosario que contienen
+  `textos.py`, `web/glosario.py` y `scripts/movimientos.py`) se pueden usar además bajo [Creative Commons Atribución 4.0](LICENSE-CC-BY-4.0.txt)
   (CC BY 4.0). Ver `NOTICE`.
 
 ## Contacto

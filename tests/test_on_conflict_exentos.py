@@ -1,10 +1,5 @@
-"""Todo `on conflict` contra el índice del tope diario arma su `where` desde la constante.
-
-Postgres usa el índice parcial `envios_uno_por_dia_idx` como árbitro solo si el
-`where` del `on conflict` implica el del índice. Una lista copiada a mano con
-un motivo de menos no lo implica, y el insert falla contra la base aunque los
-tests con dobles pasen. Por eso ningún `where motivo not in` del código lleva
-la lista escrita: la toma de `politicas.MOTIVOS_EXENTOS_SQL`.
+"""Todo `on conflict` contra el índice del tope diario toma su `where` de `politicas.MOTIVOS_EXENTOS_SQL`: una copia incompleta
+falla contra la base.
 """
 import pathlib
 import re
@@ -13,7 +8,7 @@ import politicas
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 # Las migraciones están aplicadas y no se reescriben; los tests y el catálogo
-# de mutaciones escriben la lista a propósito.
+# de mutaciones escriben la lista.
 AFUERA = ("tests", "db", "scripts", ".venv", "local", "informes")
 _WHERE = re.compile(r"where\s+motivo\s+not\s+in\s*(.{0,40})", re.I | re.S)
 

@@ -1,4 +1,4 @@
-"""`scripts/avisar_cierre.py` (B398, 21/10/2026), contra Postgres real.
+"""`scripts/avisar_cierre.py`, contra Postgres real.
 
 Lo que importa: que cuente bien, que en seco no mande nada, que una cuenta dada de
 baja no reciba nada, que respete el tope por segundo y que el registro sea solo
@@ -10,7 +10,7 @@ import pathlib
 import pytest
 
 from sender import transporte
-from tests.test_integracion import base  # noqa: F401  (la fixture)
+from tests.test_integracion import base  # noqa: F401 (la fixture)
 
 _RUTA = pathlib.Path(__file__).resolve().parent.parent / "scripts" / "avisar_cierre.py"
 _spec = importlib.util.spec_from_file_location("avisar_cierre", _RUTA)
@@ -43,11 +43,11 @@ def _usuario(conn, chat, *, verificado=True, bloqueado=False, suscripcion=None,
 
 def _mundo(conn):
     _usuario(conn, "111", suscripcion=True)                       # activa
-    _usuario(conn, "222", seguimiento=False)                      # busca un nombre
-    _usuario(conn, "333", suscripcion=False)                      # dada de baja
-    _usuario(conn, "444", seguimiento=True)                       # solo una búsqueda
-    _usuario(conn, "555", suscripcion=True, bloqueado=True)       # bloqueó el bot
-    _usuario(conn, "666", suscripcion=True, verificado=False)     # sin verificar
+    _usuario(conn, "222", seguimiento=False)                      # Busca un nombre
+    _usuario(conn, "333", suscripcion=False)                      # Dada de baja
+    _usuario(conn, "444", seguimiento=True)                       # Solo una búsqueda
+    _usuario(conn, "555", suscripcion=True, bloqueado=True)       # Bloqueó el bot
+    _usuario(conn, "666", suscripcion=True, verificado=False)     # Sin verificar
 
 
 def test_los_destinatarios_son_solo_las_cuentas_activas(base):

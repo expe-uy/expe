@@ -1,16 +1,4 @@
-"""El tope de tiempo de `verificar.correr`, y que un cuelgue NO sea un rojo.
-
-EL CASO (15/10/2026, B360 parte 2, error propio): la mutación «el guion sigue
-desde la copia» dejó al guion de juguete haciendo `exec sh "$0"`, que vuelve a
-entrar en el mismo `case` y se re-ejecuta para siempre. **El test no falló: se
-colgó**, y `cerrar.py` quedó SEIS HORAS con 0,26 s de CPU. Lo que se veía desde
-afuera era «la corrida tarda».
-
-Y LA MITAD QUE IMPORTA: al matar el pytest a mano, el harness leyó el código de
-salida distinto de cero como ROJO y contó la mutación como **SOSTENIDA**. O sea
-que el catálogo iba a afirmar que esa regla está verificada **porque su test no
-terminó**. De ahí que un cuelgue sea una excepción y no un `verde=False`.
-"""
+"""El tope de `verificar.correr`: un cuelgue no es un rojo, que se contaría como mutación sostenida."""
 import pathlib
 import sys
 

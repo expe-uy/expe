@@ -1,11 +1,6 @@
-"""B751 (B902, situación 9): el aviso de inactividad habla del juicio, no solo de la suscripción.
-
-La lista sin mirar (`informes/b902/01-lista.md`) pide: el último movimiento con su fecha, que a veces es normal y por qué,
-preguntarle al abogado, a dónde ir sin abogado, una frase para preguntar y que quieto no es ganado, perdido ni terminado.
-El riesgo de que se extinga (perención) es un efecto procesal y espera al responsable (B755): este aviso no lo nombra.
-
-Con los dobles de `test_envio` y datos inventados (R5). Lo esperado va letra por letra, no armado con la constante (14.3).
-El lote es del 08/09/2026 y el último movimiento del 08/01/2026."""
+"""El aviso de inactividad habla del juicio: último movimiento, que a veces es normal, a quién preguntar y que quieto no es
+terminado. No nombra la perención. Datos inventados (R5).
+"""
 from datetime import date
 
 import pytest
@@ -35,8 +30,8 @@ def _telegram(mp, tipos=()):
     return str(tr.enviados[0][1])
 
 
-# B767 (el responsable, bandeja 25/11/2026 13:17): la fecha de la baja pasa al primer párrafo y, con el segundo aviso antes de la
-# baja, es el lote más 60 días (07/11/2026), no más 30. Cambian solo esas dos cosas de estos cuatro tests.
+# La fecha de la baja pasa al primer párrafo y, con el segundo aviso antes de la
+# baja, es el lote más 60 días, no más 30. Cambian solo esas dos cosas de estos cuatro tests.
 def test_el_correo_dice_la_fecha_del_ultimo_movimiento_en_la_primera_linea(monkeypatch):
     assert _correo(monkeypatch).startswith('Hace 8 meses que no hay movimientos en el expediente «divorcio». '
                                 'El último que registramos es del 08/01/2026. '
@@ -62,7 +57,7 @@ def test_la_primera_linea_de_telegram_es_el_asunto_del_correo(monkeypatch):
 
 def test_con_archivo_lleva_la_fecha_y_que_hacer_pero_no_el_parrafo_de_lo_normal(monkeypatch):
     cuerpo = _correo(monkeypatch, ARCHIVO)
-    # B1237: «Decir solo qie pasó por la oficina de Archivo , ninguna otra explicacion».
+    # «Decir solo qie pasó por la oficina de Archivo , ninguna otra explicacion».
     archivo = f"\n\nEl 08/01/2026, el último día que registramos, pasó por la oficina de Archivo.\n\n{QUE_HACER}\n\n"
     assert archivo in cuerpo
     assert "A veces es normal" not in cuerpo

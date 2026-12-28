@@ -1,4 +1,4 @@
-"""B523 (bandeja 26/10/2026 11:25, mejoras 2, 3 y 8): el diccionario de movimientos en las palabras de la
+"""El diccionario de movimientos en las palabras de la
 persona. Cada entrada cambiada, con su literal; las palabras del juzgado que se sacaron, sin volver."""
 import pytest
 
@@ -51,7 +51,7 @@ APROBADAS = {
 
 @pytest.mark.parametrize("clave", sorted(APROBADAS))
 def test_lo_aprobado_queda_sin_cambio(clave):
-    """Las que el informe marca «Aprobado» (textos del responsable) no se tocan: se fijan tal cual estaban."""
+    """Las que el informe marca «Aprobado» no se tocan: se fijan tal cual estaban."""
     assert MOVIMIENTOS[clave]["detalle"] == APROBADAS[clave]
 
 

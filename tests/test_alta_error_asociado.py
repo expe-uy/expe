@@ -1,4 +1,4 @@
-"""B507 (26/10/2026, hallado en B503): el error que devuelve el servidor en el alta, asociado al campo que falló.
+"""El error que devuelve el servidor en el alta, asociado al campo que falló.
 
 El bloque de error salía como un `div` sin rol y el campo no sabía que tenía un error: un lector de pantalla no lo anunciaba y quien
 lo usa no sabía a qué campo corregir. Ahora el bloque es `role="alert"` con un `id`, y el campo que falló lleva `aria-invalid` y
@@ -10,7 +10,7 @@ import re
 import pytest
 
 import politicas
-from tests.test_alta import montar, IUE  # noqa: F401  (fixture)
+from tests.test_alta import montar, IUE  # noqa: F401 (fixture)
 
 IUE_MAL = "esto no es un número"
 

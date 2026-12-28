@@ -1,4 +1,4 @@
-"""B627 (el responsable, 01/11/2026): el formulario de contacto (`web/contacto.py`, `suma_firmada.py`). Datos inventados (R5)."""
+"""El formulario de contacto (`web/contacto.py`, `suma_firmada.py`). Datos inventados (R5)."""
 import logging
 import re
 from datetime import datetime, timedelta
@@ -60,7 +60,7 @@ def _mandar(cliente, **cambios):
     return cliente.post("/contacto", data=_datos(_pagina(cliente), **cambios))
 
 
-# ------------------------------------------------------------------ la página
+# ------------------------------------------------------------------ La página
 
 def test_la_pagina_tiene_los_cuatro_campos_con_etiqueta_y_la_suma(montar):
     cliente, _, _ = montar()
@@ -70,8 +70,8 @@ def test_la_pagina_tiene_los_cuatro_campos_con_etiqueta_y_la_suma(montar):
     for etiqueta in (textos.CONTACTO_NOMBRE, textos.CONTACTO_CORREO, textos.CONTACTO_CELULAR, textos.CONTACTO_COMENTARIO):
         assert f">{etiqueta}</label>" in html
     assert "Para saber que sos una persona: ¿cuánto es" in html
-    # B638: en este orden (invita con la clase `entrada`, y lo que no podemos hacer) y ninguna línea sobre qué se guarda.
-    # B1215 suma en el medio la de pedir cosas sobre los datos propios (`test_b1215_contacto_pide_lo_de_tus_datos.py`).
+    # En este orden (invita con la clase `entrada`, y lo que no podemos hacer) y ninguna línea sobre qué se guarda.
+    # suma en el medio la de pedir cosas sobre los datos propios (`test_b1215_contacto_pide_lo_de_tus_datos.py`).
     i = html.index(f'<p class="entrada">{textos.CONTACTO_LINEA_INVITA}</p>')
     j = html.index(f"<p>{textos.CONTACTO_LINEA_SIN_ASESORAMIENTO}</p>")
     assert i < j and "no quedan guardados" not in html and "Tus datos" not in html
@@ -92,7 +92,7 @@ def test_la_barra_lleva_a_contacto_y_no_a_la_pregunta(montar):
     assert 'href="/contacto">Contacto</a>' in html
 
 
-# ------------------------------------------------------------------ el envío
+# ------------------------------------------------------------------ El envío
 
 def test_un_mensaje_valido_manda_un_correo_a_la_direccion_fija_con_reply_to(montar):
     cliente, transp, _ = montar()
@@ -132,7 +132,7 @@ def test_los_obligatorios_vacios_dan_error_en_su_campo_y_no_mandan_nada(montar, 
     r = _mandar(cliente, **{campo: ""})
     html = r.get_data(as_text=True)
     assert r.status_code == 400 and error in html and transp.enviados == []
-    # el error está asociado a su campo para el lector de pantalla
+    # El error está asociado a su campo para el lector de pantalla
     assert f'id="{codigo}"' in html and 'aria-invalid="true" aria-describedby="error-contacto"' in html
     assert 'role="alert"' in html
 
@@ -173,7 +173,7 @@ def test_un_comentario_demasiado_largo_se_rechaza(montar):
     assert r.status_code == 400 and textos.CONTACTO_E_COMENTARIO_LARGO in r.get_data(as_text=True) and transp.enviados == []
 
 
-# ------------------------------------------------------------------ contra programas
+# ------------------------------------------------------------------ Contra programas
 
 def test_el_campo_trampa_lleno_frena(montar):
     cliente, transp, _ = montar()
@@ -196,8 +196,8 @@ def test_la_suma_mal_da_error_en_el_campo_y_otra_suma(montar):
     nuevo = r.get_data(as_text=True)
     assert r.status_code == 400 and textos.CONTACTO_E_SUMA_MAL in nuevo and transp.enviados == []
     assert 'id="suma"' in nuevo and 'aria-describedby="error-contacto"' in nuevo
-    assert _leer(nuevo)[1] != _leer(html)[1]            # una ficha nueva
-    assert MARCA in nuevo                                # y lo escrito se conserva
+    assert _leer(nuevo)[1] != _leer(html)[1]            # Una ficha nueva
+    assert MARCA in nuevo                                # Y lo escrito se conserva
 
 
 def test_la_suma_vacia_da_su_error(montar):
@@ -211,7 +211,8 @@ def test_una_suma_equivocada_gasta_la_ficha_y_no_se_puede_probar_otra_con_la_mis
     html = _pagina(cliente)
     suma, ficha, _ = _leer(html)
     cliente.post("/contacto", data=_datos(html, suma=str(suma + 1)))
-    # la correcta, con la ficha ya gastada PERO con una prueba de trabajo NUEVA (la de la página vieja ya se gastó y taparía el caso)
+    # La correcta, con la ficha ya gastada PERO con una prueba de trabajo NUEVA (la de la página vieja ya se gastó y
+# taparía el caso)
     r = cliente.post("/contacto", data=_datos(_pagina(cliente), suma=str(suma), ficha_suma=ficha))
     assert r.status_code == 400 and textos.CONTACTO_E_SUMA_INVALIDA in r.get_data(as_text=True) and transp.enviados == []
 
@@ -221,7 +222,8 @@ def test_la_misma_ficha_no_sirve_dos_veces(montar):
     html = _pagina(cliente)
     suma, ficha, _ = _leer(html)
     assert cliente.post("/contacto", data=_datos(html)).status_code == 200
-    # la MISMA ficha de la suma con una prueba de trabajo NUEVA: si no, el rechazo lo daría la prueba ya gastada y no la ficha
+    # La MISMA ficha de la suma con una prueba de trabajo NUEVA: si no, el rechazo lo daría la prueba ya gastada y no
+# la ficha
     r = cliente.post("/contacto", data=_datos(_pagina(cliente), suma=str(suma), ficha_suma=ficha))
     assert r.status_code == 400 and textos.CONTACTO_E_SUMA_INVALIDA in r.get_data(as_text=True)
     assert len(transp.enviados) == 1
@@ -279,7 +281,7 @@ def test_una_prueba_de_trabajo_mala_no_sale_nada(montar):
     assert r.status_code == 400 and transp.enviados == []
 
 
-# ------------------------------------------------------------------ los topes
+# ------------------------------------------------------------------ Los topes
 
 def test_el_tope_por_conexion_por_dia(montar):
     cliente, transp, _ = montar()
@@ -315,7 +317,7 @@ def test_un_envio_que_falla_no_se_anuncia_como_enviado(montar):
     assert textos.CONTACTO_NO_SALIO in r.get_data(as_text=True)
 
 
-# ------------------------------------------------------------------ los contadores (B1107)
+# ------------------------------------------------------------------ Los contadores
 
 def test_un_envio_bueno_suma_a_enviados_y_a_nada_mas(montar):
     cliente, _, conn = montar()
@@ -422,7 +424,7 @@ def test_nada_de_lo_escrito_va_a_un_log_ni_a_la_base(montar, caplog):
     for marca in (MARCA, "MARCA-COMENTARIO-7731", "persona@ej.uy", "099 123 456"):
         assert marca not in todo
     assert "contacto enviado" in todo
-    # lo único que se escribe en la base son contadores: ninguna sentencia nombra los campos ni lleva su valor
+    # Lo único que se escribe en la base son contadores: ninguna sentencia nombra los campos ni lleva su valor
     for sql, params in conn.ejecutado:
         assert "topes_por_hora" in sql or "metricas" in sql, sql
         assert MARCA not in repr(params) and "persona@ej.uy" not in repr(params)

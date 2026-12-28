@@ -1,4 +1,4 @@
-"""B1007: cuánto espera un aviso en la cola. La migración 043, la hora que pone el sender y el guion que la mide.
+"""Cuánto espera un aviso en la cola. La migración 043, la hora que pone el sender y el guion que la mide.
 
 Contra Postgres real: lo que se mira es qué queda en las columnas. Datos inventados (R5).
 """
@@ -12,7 +12,7 @@ import esquema
 from sender import envio as sender_envio
 from sender import repositorio as sender_repo
 from sender import transporte
-from tests.test_integracion import DSN, IUE, _alta, base  # noqa: F401  (la fixture)
+from tests.test_integracion import DSN, IUE, _alta, base  # noqa: F401 (la fixture)
 from tests.taller_marca import solo_en_el_taller
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
@@ -61,7 +61,7 @@ def test_el_que_sale_queda_con_su_hora_y_el_que_falla_o_reintenta_no(base):
 
 
 def test_marcar_enviado_un_aviso_de_edictos_no_pide_la_columna_que_no_tiene(base):
-    """`marcar_enviado` es de las dos colas y solo `envios` tiene `enviado_at`: contra la base de verdad, no contra un doble."""
+    """`marcar_enviado` es de las dos colas y solo `envios` tiene `enviado_at`: contra la base, no contra un doble."""
     sender_repo.marcar_enviado(base, 999999, "p-1", tabla="edictos_avisos")
 
 
@@ -74,7 +74,7 @@ def test_la_migracion_va_y_vuelve_y_no_rellena_lo_viejo(base):
     viejo = _encolar(conn, sus, "2026-09-01")
     conn.execute("update envios set estado = 'enviado' where id = %s", (viejo,))
 
-    for _ in range(2):          # la segunda corrida no puede reventar
+    for _ in range(2):          # La segunda corrida no puede reventar
         r = subprocess.run([sys.executable, str(RAIZ / "db" / "migraciones" / f"{MIGRACION}.py")],
                            capture_output=True, text=True, env={**os.environ, "DATABASE_URL": DSN}, timeout=60)
         assert r.returncode == 0, r.stderr

@@ -12,7 +12,7 @@
     {# El nombre lleva a los datos del juzgado de la ficha (teléfono, correo y horario están ahí); acá, solo la dirección. #}
     {% if juzgado %}
       {% set nombre = juzgado.nombre_completo or (juzgado.nombre | sede_legible) %}
-      <p class="juzgado-a-la-vista"><span class="juzgado-linea"><strong>{{ textos.AUDIENCIA_LUGAR_ROTULO }}</strong> {% if juzgado.tiene_datos %}<a href="/v/{{ token_vista }}#juzgado-datos">{{ nombre }}</a>{% else %}{{ nombre }}{% endif %}</span>
+      <p class="juzgado-a-la-vista"><span class="juzgado-linea"><strong>{{ textos.AUDIENCIA_LUGAR_ROTULO }}</strong> {% if juzgado.tiene_datos %}<a href="{% if not lectura %}/v/{{ token_vista }}{% endif %}#juzgado-datos">{{ nombre }}</a>{% else %}{{ nombre }}{% endif %}</span>
         {% if juzgado.suprimida %}<span class="juzgado-linea aviso">{{ textos.JUZGADO_SUPRIMIDA }}</span>{% endif %}
         {% if juzgado.atendido_en %}<span class="tenue juzgado-linea">{{ textos.JUZGADO_SE_ATIENDE_EN }}</span><span class="tenue juzgado-linea">{{ juzgado.atendido_en }}</span>{% endif %}
         {% if juzgado.direccion %}<span class="tenue juzgado-linea">{% set partes = juzgado.direccion.rsplit(" ", 1) %}{% if partes|length > 1 %}{{ partes[0] }} {% endif %}<span class="con-mapa">{{ partes[-1] }} <a class="mapa-chico" href="{{ juzgado.direccion | enlace_mapa }}" rel="noreferrer" target="_blank" aria-label="{{ textos.JUZGADO_MAPA }}">{{ textos.JUZGADO_MAPA_PAGINA }}</a></span></span>{% endif %}</p>
@@ -23,10 +23,18 @@
     {% set copiado = textos.COPIAR_TITULO_AUDIENCIA.format(cuando=a.cuando) %}
     {% if juzgado %}{% set copiado = copiado ~ "\n" ~ textos.AUDIENCIA_LUGAR_ROTULO ~ " " ~ (juzgado.nombre_completo or (juzgado.nombre | sede_legible)) %}{% endif %}
     {{ copia.boton("audiencia-" ~ a.uid ~ "-cuando", copiado, textos.COPIAR_NOMBRE_AUDIENCIA, solo_titulo=true) }}
-    {% if a.con_hora %}
+    {% if a.con_hora and not lectura %}
+      {# Con avisos pedidos se dice cuáles en una línea y las casillas quedan plegadas en «Cambiar los avisos»: antes y después de
+         pedirlos la caja no puede verse igual. #}
       {% set pedidos = a.avisos_pedidos or [] %}
+      {% if a.avisos_enviados %}<p class="audiencia__hecho">{{ textos.audiencia_ya_avisamos(a.avisos_enviados) }}</p>{% endif %}
+      {% if pedidos %}
+        <p class="audiencia__hecho" data-resumen>{{ textos.audiencia_avisos_puestos(pedidos) }}</p>
+        <details class="audiencia__cambiar">
+          <summary>{{ textos.AUDIENCIA_AVISOS_CAMBIAR }}</summary>
+      {% endif %}
       <form class="audiencia__avisos"{% if not pedidos %} data-sin-guardar{% endif %} method="post" action="/v/{{ token_vista }}/audiencia/{{ a.uid }}/recordar" data-fallo="{{ textos.AUDIENCIA_AVISO_NO_SE_GUARDO }}">
-        <fieldset><legend>{{ textos.AUDIENCIA_AVISOS_TITULO }}</legend>
+        <fieldset><legend>{{ textos.AUDIENCIA_AVISOS_ELEGIR if pedidos else textos.AUDIENCIA_AVISOS_TITULO }}</legend>
           {% for k, rotulo in textos.AUDIENCIA_ANTES.items() %}
             <label><input type="checkbox" name="antes" value="{{ k }}" autocomplete="off"{% if k in pedidos or not pedidos %} checked{% endif %}> {{ rotulo }}</label>
           {% endfor %}
@@ -35,8 +43,9 @@
         <p role="status"></p>
         {% if pedidos %}<noscript><button type="submit" class="boton-accion secundario">{{ textos.AUDIENCIA_AVISOS_GUARDAR }}</button></noscript>
         {# Tildadas pero sin guardar: el botón se ve, o la persona creería que ya le vamos a avisar. #}
-        {% else %}<button type="submit" class="boton-accion">{{ textos.AUDIENCIA_AVISOS_GUARDAR }}</button>{% endif %}
+        {% else %}<button type="submit" class="boton-accion">{{ textos.AUDIENCIA_AVISOS_PEDIR }}</button>{% endif %}
       </form>
+      {% if pedidos %}</details>{% endif %}
       {# El `.ics` solo se descarga y Google Calendar web no lo toma. Google y Outlook por su enlace de «crear evento»,
          con el número y el enlace a esta resolución, sin alias ni carátula (`audiencias_db.enlaces_externos`);
          `noreferrer` para que la dirección de esta página no viaje como Referer. El `.ics` sigue para Apple y los demás. #}
@@ -44,6 +53,8 @@
       {# Tres botones iguales en una fila que se parte sola; a la vista solo el servicio, y el
          «Agregar a…» y la pestaña nueva solo para el lector de pantalla. Sin `div` adentro: la caja termina en su `</div>`. #}
       <h4 class="audiencia__calendario">{{ textos.AUDIENCIA_CALENDARIO }}</h4>
+      {# Lo llena `audiencia.js`: que ya se tocó un calendario se recuerda solo en este dispositivo. #}
+      <p class="audiencia__hecho" data-agendada="{{ a.uid }}" data-texto="{{ textos.AUDIENCIA_CALENDARIO_USADO }}" hidden></p>
       <ul class="audiencia__calendarios">
         {% if ext %}
           <li><a class="boton secundario boton-accion" href="{{ ext.google }}" target="_blank" rel="noreferrer noopener"><span class="solo-lector">{{ textos.AUDIENCIA_CALENDARIO_AGREGAR_A }}</span>{{ textos.AUDIENCIA_CALENDARIO_GOOGLE }} <span class="solo-lector">{{ textos.AUDIENCIA_PESTANA_NUEVA }}</span></a></li>

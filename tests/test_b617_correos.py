@@ -1,4 +1,4 @@
-"""B617 (1), (2): el aviso de edictos de un EXPEDIENTE seguido cuelga de una suscripción: su salida es la baja de esa suscripción. Su asunto sin «edicto» lo revirtió B938."""
+"""El aviso de edictos de un EXPEDIENTE seguido cuelga de una suscripción: su salida es la baja de esa suscripción. Su asunto sin «edicto» lo revirtió B938."""
 from tests.taller_marca import solo_en_el_taller
 import textos
 from sender import edictos
@@ -16,8 +16,12 @@ class RepoConBaja(RepoCorreo):
         return "mi juicio"
 
     @staticmethod
-    def expediente_de(conn, suscripcion_id):  # B901 (23:00), con la firma del real
+    def expediente_de(conn, suscripcion_id):  # Con la firma del real
         return textos.expediente_del_aviso("1-12345/2025", "Juzgado Letrado de Rocha de 2.º Turno")
+
+    @staticmethod
+    def audiencia_del_edicto(conn, suscripcion_id, desde, hasta, hoy):
+        return ""
 
     @staticmethod
     def alias_del_nombre(conn, seguimiento_id):
@@ -51,19 +55,20 @@ def test_el_aviso_por_nombre_sigue_saliendo_por_apagar():
 
 
 def test_B938_el_asunto_de_un_expediente_seguido_dice_que_salio_un_edicto_y_no_lo_identifica():
-    """B938 revierte a sabiendas B617 (2): el asunto dice «edicto». Sigue sin número (R1).
-    Sin ("rastreo", []): el fin sin coincidencias de un expediente seguido ya no se manda (B909)."""
+    """Revierte a sabiendas B617 (2): el asunto dice «edicto». Sigue sin número (R1). Sin ("rastreo", []): el fin sin
+    coincidencias de un expediente seguido ya no se manda."""
     for motivo, publicaciones in (("nuevo", [1]), ("rastreo", [1133])):
         asunto = _mandar(suscripcion_id=5, motivo=motivo, publicaciones=publicaciones)["Subject"]
-        assert asunto == con_marca(textos.EDICTOS_ASUNTO_EXPEDIENTE) == "expe: Salió un edicto en un expediente que seguís", asunto
+        # La búsqueda hacia atrás no dice que «salió»: ya estaba publicado.
+        esperado = textos.EDICTOS_ASUNTO_EXPEDIENTE if motivo == "nuevo" else textos.EDICTOS_ASUNTO_EXPEDIENTE_ANTERIOR
+        assert asunto == con_marca(esperado), asunto
         assert not any(c.isdigit() for c in asunto)
 
 
 def test_B901_el_correo_de_un_expediente_seguido_lleva_el_numero_en_el_cuerpo_y_el_de_un_nombre_no():
-    """B901 (bandeja 23:00, A): por IUE, el número y el juzgado en el cuerpo, debajo del primer párrafo; el asunto, el
+    """Por IUE, el número y el juzgado en el cuerpo, debajo del primer párrafo; el asunto, el
     de siempre. Por nombre, nada del expediente (R8)."""
-    # Sin ("rastreo", []): el fin sin coincidencias de un expediente seguido ya no se manda (bandeja 25/11/2026
-    # 08:40, 1A; test_sender_edictos.py::test_B909_el_fin_sin_coincidencias_por_IUE_no_se_manda_y_la_fila_queda_cerrada_con_su_motivo).
+    # Sin ("rastreo", []): el fin sin coincidencias de un expediente seguido ya no se manda.
     for motivo, publicaciones in (("nuevo", [1]), ("rastreo", [1133])):
         m = _mandar(suscripcion_id=5, motivo=motivo, publicaciones=publicaciones)
         cuerpo = m.get_content()
@@ -75,17 +80,16 @@ def test_B901_el_correo_de_un_expediente_seguido_lleva_el_numero_en_el_cuerpo_y_
 
 
 def test_el_asunto_por_nombre_dice_si_salio_un_edicto():
-    # B938 (opción B de informes/PREGUNTA-B938.md).
+    # .
     assert _mandar(seguimiento_id=9)["Subject"] == con_marca(textos.EDICTOS_ASUNTO_NOMBRE)
     assert _mandar(seguimiento_id=9, motivo="rastreo", publicaciones=[])["Subject"] == con_marca(textos.EDICTOS_ASUNTO_NOMBRE_SIN)
 
 
 def test_en_el_correo_no_hay_boton_y_el_alias_va_entre_comillas_angulares():
-    """B617 (4): la frase de Telegram «Lo ves con el botón de abajo.» no está en el correo (que dice «Para verlo, entrá acá:»); en Telegram sigue."""
+    """La frase de Telegram «Lo ves con el botón de abajo.» no está en el correo (que dice «Para verlo, entrá acá:»); en Telegram sigue."""
     for kw in (dict(suscripcion_id=5), dict(seguimiento_id=9)):
         cuerpo = _mandar(**kw).get_content()
         assert "botón" not in cuerpo and "Ver el edicto:" in cuerpo, cuerpo
-    assert "con el botón de abajo" in textos.EDICTOS_AVISO_NUEVO_NOMBRE, "en Telegram la frase sigue: hay un botón"
     assert textos.EDICTOS_AVISO_NUEVO_IUE.startswith("Es el que llamaste «{alias}».")
 
 
@@ -112,7 +116,7 @@ def test_el_correo_de_borrar_todo_sale_sin_cabeceras_de_baja_y_sin_la_baja_de_es
 def test_el_correo_de_edictos_ya_estabas_lleva_la_linea_de_la_cuenta_y_no_la_baja_de_este_expediente(monkeypatch):
     msg = _correo(monkeypatch, textos.EDICTOS_YA_ESTABAS)
     cuerpo = _texto_del(msg)
-    assert "Para dejar de seguir este expediente" not in cuerpo and "Tus expedientes" in cuerpo   # B702: todo correo lleva la entrada a la cuenta
+    assert "Para dejar de seguir este expediente" not in cuerpo and "Ingresar a expe" in cuerpo   # Todo correo lleva la entrada a la cuenta
     assert msg["List-Unsubscribe"], "la cabecera de baja sí queda"
 
 
@@ -122,10 +126,10 @@ def test_la_bienvenida_sigue_llevando_la_baja_visible_y_la_cabecera(monkeypatch)
 
 
 def test_el_correo_de_edictos_conserva_la_lupa():
-    """B651 (chat de decisiones, 11/11/2026 21:10): NINGÚN CORREO LLEVA EMOJI; la lupa se queda en Telegram (el responsable, 01/11/2026: «deja la lupa»)."""
-    # B689: también los que salen con el texto del bot (sin forma propia de correo), que es donde está la lupa.
+    """NINGÚN CORREO LLEVA EMOJI; la lupa se queda en Telegram (el responsable, 01/11/2026: «deja la lupa»)."""
+    # También los que salen con el texto del bot (sin forma propia de correo), que es donde está la lupa.
     for kw in (dict(seguimiento_id=9, motivo="rastreo", publicaciones=[1133]), dict(seguimiento_id=9, motivo="rastreo", publicaciones=[]),
-               # El de un expediente seguido sin coincidencias ya no sale (1A, bandeja 25/11/2026 08:40).
+               # El de un expediente seguido sin coincidencias ya no sale.
                dict(seguimiento_id=9, motivo="rastreo", publicaciones=[1133], dias_sin_leer=["2099-09-02"])):
         cuerpo = _mandar(**kw).get_content()
         assert "🔎" not in cuerpo, cuerpo[:60]

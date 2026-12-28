@@ -1,36 +1,10 @@
-"""
-La consulta pública de edictos por IUE (`veredictos2`), para la página del
-resultado (R8, extensión).
-
-CÓMO SE HABLA CON ELLA: la página, un POST de formulario
-común con el evento `W0006E'CONSULTAR'.`, y el PDF en un tercer pedido. Sin
-`X-GXAUTH-TOKEN` ni ajax.
-
-De la respuesta se lee por nombre, y nada más (R8, extensión, "Qué entra"):
-- La tabla por medio: para cada medio, su nombre y la fecha y el número de la
-  primera y la última publicación;
-- Del edicto: el rubro (qué clase de edicto es), la sede y su departamento;
-- La dirección del PDF, que solo se acepta en el servidor donde se capturó.
-Ni el RUT, el documento ni la razón social del diario, ni las claves del
-documento firmado y de la constancia, ni el historial de auditoría, ni la IUE de
-la respuesta.
-
-La dirección del PDF es una credencial: con ella se baja el documento. No va al
-log, ni a la base, ni a la persona: la página baja el PDF y lo entrega.
-
-La IUE no va al log: es la de un edicto encontrado por nombre (R8, extensión).
-Nunca lanza.
-
-El edicto se elige por el número de la entrada que coincidió, y eso funciona
-contra datos reales, aunque **no lo garantiza el Poder Judicial**: si la numeración cambiara, esas consultas
-caerían en `SIN_RESULTADO`, que es el lado seguro.
-
-SIN RESULTADOS, con una IUE que no existe: la lista de
-edictos vuelve vacía, el error vacío y la dirección del PDF vacía. Eso es
-`SIN_RESULTADO`. **Lo que no cubre:** un estado roto de GeneXus también contesta
-cero filas, y con lo que contesta no se distinguen. Una IUE con más de
-un edicto (la tabla por medio es un solo objeto y no se sabe de cuál es) y un
-expediente en reserva no se vieron: son `NO_DISPONIBLE`.
+"""La consulta pública de edictos por IUE (`veredictos2`), para la página del resultado (R8, extensión). Nunca lanza.
+Se habla con la página, un POST con el evento `W0006E'CONSULTAR'.`, y el PDF en un tercer pedido, sin ajax.
+Se lee solo: la tabla por medio (nombre, fecha y número de la primera y última publicación), el rubro y la sede del edicto, y la
+dirección del PDF, que solo se acepta en el servidor conocido. Nada del diario, claves ni historial. La dirección del PDF es una
+credencial y la IUE es la de un edicto hallado por nombre: ninguna va al log ni a la base.
+El edicto se elige por el número de la entrada, algo que el PJ no garantiza. Sin filas es `SIN_RESULTADO` (no se distingue de un
+estado roto de GeneXus); más de un edicto o un expediente en reserva son `NO_DISPONIBLE`.
 """
 
 import json

@@ -1,13 +1,5 @@
-"""B529 (26/10/2026): `despliegue/diagnostico_servidor.sh` SOLO LEE. Corre como root en producción, así que lo que lo sostiene es este test.
-
-Qué se exige (sobre el script sin sus comentarios):
-  - ninguna redirección a un archivo (`>` o `>>`; `2>&1` está permitida), ni `tee`, `rm`, `mv`, `cp`, `chmod`, `chown`, `ln`, `kill`, `dd`, `mkfs`;
-  - `systemctl` solo con subcomandos de lectura; `apt` solo `list`; `find` sin `-delete` ni `-exec`; `sed` sin `-i`; nada de `curl`/`wget`/`pip install`;
-  - toda consulta `psql` es un `SHOW` o un `SELECT`;
-  - NUNCA se hace `cat`, `head`, `tail`, `grep` ni `sed` que imprima el contenido de un archivo de secretos (`/etc/expe/env`, `shadow`, `*.pem`, `.env`,
-    `authorized_keys`): del env salen solo los NOMBRES (el `sed -n` con la sustitución que se queda con el nombre), y de las claves, su huella.
-  - el script tiene sintaxis válida (`sh -n`) y cubre los ocho puntos de `99-cierre.md`.
-LO QUE NO CUBRE: que un comando de lectura tenga un efecto lateral propio (un `nginx -T` valida la configuración, un `ss` abre un socket de netlink): se leyó uno por uno.
+"""`despliegue/diagnostico_servidor.sh` solo lee (corre como root): sin escrituras, `systemctl` y `apt` de lectura, `psql` solo
+`SHOW`/`SELECT`, nunca imprime secretos y sintaxis válida. No cubre efectos laterales de un comando de lectura.
 """
 import pathlib
 import re
@@ -57,12 +49,12 @@ def test_nunca_imprime_el_contenido_de_un_secreto():
             for s in secretos:
                 if s in linea and not re.search(r"grep\s+-c", linea):
                     raise AssertionError(f"lee un secreto ({s}): {linea}")
-    # del env, SOLO los nombres: el `sed -n` tiene que quedarse con el nombre y no con el valor
+    # Del env, SOLO los nombres: el `sed -n` tiene que quedarse con el nombre y no con el valor
     for linea in _lineas_activas():
         if "/etc/expe/env" in linea and not linea.lstrip().startswith("stat -c"):
             assert "sed -n" in linea and r"\1/p" in linea, linea
             assert "=.*/\\1/p" in linea or "DATABASE_URL" in linea, linea
-    # de las claves, la huella (`ssh-keygen -lf`)
+    # De las claves, la huella (`ssh-keygen -lf`)
     assert "ssh-keygen -lf" in SCRIPT.read_text(encoding="utf-8")
 
 

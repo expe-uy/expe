@@ -1,44 +1,8 @@
-"""Qué migraciones tiene la base, y qué hace el arranque cuando falta alguna.
-
-Por qué existe. Aplicar una
-migración es un paso a mano, y **a las bases que no son producción no se las
-aplica nadie**: `desplegar.sh` frena cuando el commit trae una, así que
-producción las recibe al desplegar, y la de prueba y la de desarrollo quedan
-atrás sin que nada lo diga. **El síntoma aparece lejos de la causa** (un bot que deja de
-contestar con `UndefinedColumn`, una página que da 500): un esquema viejo se ve como un bug del código.
-
-**El esquema también es configuración**, y toda falla de
-configuración muere al arrancar.
-
-Qué decide, y de dónde saca la respuesta. Cada migración declara al lado de su
-DDL la consulta que prueba que está aplicada —la columna, la tabla o el `check`
-que deja—, en `APLICADA`. El criterio no se escribe acá: si viviera en este
-módulo sería el mismo hecho en dos lugares, y el que quedaría viejo es
-este, porque quien agrega una migración toca su archivo y no este.
-
-Qué hace al arrancar, y son dos cosas distintas según la base:
-
-- **Contra una base de prueba** (`bases.es_base_de_prueba`), una que falte
-  **no deja arrancar**, con su nombre. Ahí el costo de parar es nada y el de
-  seguir es un diagnóstico que apunta al lugar equivocado;
-- **En producción avisa y arranca.** Ahí las migraciones las aplica el
-  despliegue, y negarse a arrancar por una que falta apagaría el sistema
-  entero por algo que el resumen puede decir. **Lo que no puede es pasar en
-  silencio.**
-
-Lo que no cubre, y se escribe porque es una afirmación que nadie verifica:
-
-- **La 001 no deja nada en el esquema.** Recalcula hashes, que son función pura
-  de la fila, así que no hay columna, tabla ni `check` que la delate. Lo declara
-  ella misma en `SIN_VERIFICACION`, con su motivo, y acá se cuenta aparte: un
-  archivo sin `APLICADA` **y sin ese motivo escrito** pone rojo un test.
-- **Una consulta que mira la cosa equivocada dice que está aplicada y no lo
-  está.** Es una afirmación sobre el esquema como cualquier otra, y lo que la
-  sostiene es la mutación del test, no este comentario.
-- **No dice si la migración corrió entera.** Dice que lo que declara dejar está.
-  Con migraciones idempotentes y en una sola transacción es lo mismo; el día que
-  haya una que no lo sea, hace falta el registro que `db/migraciones/__init__.py`
-  todavía dice que no hace falta.
+"""Qué migraciones tiene la base, y qué hace el arranque cuando falta alguna. Un esquema viejo se ve como un bug del código.
+Cada migración declara en `APLICADA` la consulta que prueba que está aplicada. Contra una base de prueba, si falta una no
+arranca; en producción avisa y arranca, porque las aplica el despliegue.
+No cubre: la 001 solo recalcula hashes (lo declara en `SIN_VERIFICACION`, y un archivo sin ninguna de las dos pone rojo un
+test), una consulta que mire la cosa equivocada ni una migración que corrió a medias.
 """
 
 import logging
@@ -135,7 +99,7 @@ def revisar(conn, dsn):
 
 # Las tablas y secuencias que el rol actual no puede usar. Una
 # migración corre como `postgres` y la tabla que crea es de `postgres`: si no
-# trae su `grant`, el servicio la ve existir —`APLICADA` dice que está— y cada
+# trae su `grant`, el servicio la ve existir (`APLICADA` dice que está) y cada
 # consulta falla con «permission denied». El banco, donde todo es del mismo
 # usuario, no lo puede mostrar: por eso se mira acá.
 SIN_PERMISO = """
@@ -155,22 +119,8 @@ def sin_permiso(conn):
 
 
 def faltan_en(directorio, dsn=None):
-    """Las migraciones de OTRO directorio que la base no tiene.
-
-    PARA QUÉ: el despliegue verifica contra la base que las migraciones del
-    commit que VIENE estén aplicadas, y esas todavía no están en el árbol
-    desplegado. `nombres` mira el directorio de este repo; acá se le dice
-    cuál mirar, que es el que se extrajo de `origin/main`.
-
-    Por qué no alcanza con una bandera del despliegue: sería una afirmación de
-    quien corre el script, y el script le creería: una opción que
-    saltee el chequeo sin nombrar nada sería un `--no-verify` del despliegue. Una migración que se creyó aplicada y no lo está deja el código
-    nuevo pidiéndole a la base algo que no está, y el síntoma aparece lejos.
-
-    LANZA si la base no contesta, a diferencia de `revisar_al_arrancar`: acá
-    no poder preguntar **no puede leerse como que está todo bien**. Un
-    despliegue que sigue porque la verificación no pudo correr es la
-    verificación que dice OK sin verificar nada.
+    """Las migraciones de otro directorio (las del commit que viene, extraído de `origin/main`) que la base no tiene. Si la base no
+    contesta, lanza: no poder preguntar no puede leerse como que está todo bien.
     """
     import os
     import pathlib as _p
@@ -191,15 +141,8 @@ def faltan_en(directorio, dsn=None):
 
 
 def revisar_al_arrancar(dsn=None):
-    """El control que corre al arrancar la web y el bot. None si se sigue.
-
-    Abre su propia conexión y la cierra: es un control de arranque, no algo que
-    quiera colgarse del pool del proceso.
-
-    Si la base no contesta, no decide nada. Un problema de conexión no es una
-    migración que falta, y contestarlo acá sería el mismo texto para dos
-    estados distintos: lo que sigue —el propio proceso al conectarse—
-    tiene el error de verdad.
+    """El control de arranque de la web y el bot. None si se sigue. Usa su propia conexión, y si la base no contesta no decide
+    nada: el proceso mostrará el error real al conectarse.
     """
     import os
 

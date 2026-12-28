@@ -1,55 +1,7 @@
-"""Toda migración que crea una tabla o una secuencia le da permiso al rol de la
-aplicación (B357, pedido del responsable el 13/10/2026).
-
-**EL CASO QUE LO MOTIVA ES UNA FALLA DE PRODUCCIÓN, no una prolijidad.** El
-13/10/2026 a las 15:14 el bot dejó de contestar: la migración 021 creó
-`edictos_busquedas` corriendo como `postgres`, la tabla quedó siendo de
-`postgres`, y el rol con que corre el servicio no tenía permiso. El `insert`
-levantaba `InsufficientPrivilege`, la excepción subía hasta el bucle, y el bucle
-**loggeaba y seguía**: la persona escribía y no recibía nada (CLAUDE.md 14.1).
-
-**Y NO ES EL ÚNICO QUE MIRA ESTO: `esquema.revisar_al_arrancar` YA EXISTÍA**
-desde el mismo 13/10/2026 (`3ec79b2`), y mira la base de verdad en vez del
-archivo, que es mejor. **Son dos MOMENTOS distintos y por eso conviven:**
-
-| | cuándo detecta | qué pasa cuando encuentra |
-|---|---|---|
-| `esquema.sin_permiso`, al arrancar | **después** de aplicar la migración | en una base de prueba **no arranca**; en producción **avisa fuerte y arranca** |
-| este archivo, en la suite | **antes** del commit | la migración sin grant no se puede commitear |
-
-**El agujero que cierra este es el de la segunda celda:** en producción el
-guardia avisa y deja arrancar —negarse sería peor—, así que la migración sin
-permiso **igual llega**. Acá no llega. Por eso la fila B357 decía que faltaba
-«la mitad que detecta» y eso era inexacto: la que faltaba es la que detecta **al
-escribir la migración**, no la que detecta al arrancar.
-
-**SON DOS MITADES Y ESTE ARCHIVO ES LA SEGUNDA.** Los *default privileges* de
-producción —aplicados el 14/10/2026, `pg_default_acl` de 0 a 2— hacen que toda
-tabla nueva de `postgres` le dé permiso sola, o sea que **lo vuelven
-imposible**; este test **lo detecta**, que es lo que queda cuando una base nueva
-se carga con otro rol o una migración corre como `admin` (medido el 14/10/2026:
-hay tres propietarios de tablas en producción, `admin` 13, `expe` 10,
-`postgres` 1, y los default privileges cubren solo lo que cree `postgres`).
-
-**POR QUÉ LEE LOS LITERALES DEL ARCHIVO Y NO UNA CONSTANTE CON NOMBRE FIJO:**
-medido el 14/10/2026, las migraciones no comparten una. Las nuevas usan
-`SENTENCIAS`, la 004 y la 005 usan `DDL`, la 006 usa `TABLAS`, y la 002 y la 003
-llevan su SQL adentro de la función. Pedirle un nombre sería mirar la forma de
-una y no el hecho de todas (14.6).
-
-**Y LOS DOCSTRINGS SE EXCLUYEN, porque son literales y no son SQL.** La primera
-versión de este parser contó el `create table if not exists` del docstring de la
-002 como una sentencia y reportó una tabla llamada `if`: el filtro describía el
-ORIGEN —«todos los literales del archivo»— en vez de la forma de lo que busca
-(14.6). Se excluyen por estructura, con `ast`, y no por heurística.
-
-**LO QUE ESTE TEST NO PUEDE VER, Y POR ESO FALLA EN VEZ DE SALTEARLO:** una
-migración que arma el nombre en tiempo de ejecución. La 006 lee `db/schema.sql`,
-le saca el cuerpo a cada tabla con una expresión regular y arma
-`f"create table if not exists {tabla} …"`, así que **ningún parser estático
-sabe qué crea**. Ante un nombre que no puede resolver, el test se pone rojo y
-pide declararla: un instrumento que ignora lo que no entiende da verde justo el
-día que alguien escribe algo nuevo.
+"""Toda migración que crea una tabla o secuencia le da permiso al rol de la app (sin eso el bot dejó de contestar).
+`esquema.sin_permiso` avisa al arrancar, pero recién después de aplicar; esto lo frena antes del commit.
+Lee los literales con `ast`, sin docstrings, porque las migraciones usan nombres de constante distintos. Ante un nombre armado
+al correr, falla y pide declararlo.
 """
 import ast
 import pathlib
@@ -60,12 +12,10 @@ import pytest
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 MIGRACIONES = RAIZ / "db" / "migraciones"
 
-# LAS EXCEPCIONES, CON SU MOTIVO Y CON LO QUE SE MIDIÓ PARA DARLO POR BUENO.
-# Son migraciones ya aplicadas cuyas tablas tienen hoy el permiso, así que
-# agregarles el grant no arregla nada y tocar una migración aplicada sí tiene
-# costo. Medido el 14/10/2026 en producción con el rol `expe_lectura`
-# (CLAUDE.md 14.6): **24 tablas y 13 secuencias, NINGUNA sin permiso para
-# `expe`**, incluida `edictos_seguimientos_id_seq`, que es la que crea la 020.
+# LAS EXCEPCIONES, CON SU MOTIVO Y CON LO QUE SE MIDIÓ PARA DARLO POR BUENO. Son migraciones ya aplicadas cuyas
+# tablas tienen hoy el permiso, así que agregarles el grant no arregla nada y tocar una migración aplicada sí
+# tiene costo. Medido en producción con el rol `expe_lectura` (CLAUDE.md 14.6): **24 tablas y 13 secuencias,
+# NINGUNA sin permiso para `expe`**, incluida `edictos_seguimientos_id_seq`, que es la que crea la 020.
 EXIMIDAS = {
     "002_topes_por_hora.py":
         "crea `topes_por_hora`; aplicada, y la tabla tiene permiso (medido "
@@ -143,13 +93,10 @@ def cuerpo_entre_parentesis(sql, desde):
     """Lo que hay entre el `(` que abre la definición de la tabla y el `)` que
     lo cierra, contando paréntesis.
 
-    **LA PRIMERA VERSIÓN CORTABA EN `\\n    "`**, que es cómo quedan escritas
-    las migraciones del repo, así que **un `create table` en UNA línea le
-    escondía la secuencia del `bigserial`**: el test exigía el grant de la tabla
-    y no el de su secuencia, y un `insert` habría fallado igual. Y el test que
-    lo cubría usaba la forma multilínea, así que no distinguía el caso roto del
-    sano (CLAUDE.md 14.3). Contar paréntesis no depende de cómo esté escrito.
-    """
+    **LA PRIMERA VERSIÓN CORTABA EN `\\n "`**, que es cómo quedan escritas las migraciones del repo, así que **un
+    `create table` en UNA línea le escondía la secuencia del `bigserial`**: el test exigía el grant de la tabla y no
+    el de su secuencia, y un `insert` habría fallado igual. Y el test que lo cubría usaba la forma multilínea, así
+    que no distinguía el caso roto del sano (CLAUDE.md 14.3). Contar paréntesis no depende de cómo esté escrito."""
     inicio = sql.find("(", desde)
     if inicio < 0:
         return ""
@@ -161,7 +108,7 @@ def cuerpo_entre_parentesis(sql, desde):
             nivel -= 1
             if nivel == 0:
                 return sql[inicio + 1:i]
-    return sql[inicio + 1:]          # sin cerrar: se devuelve lo que hay
+    return sql[inicio + 1:]          # Sin cerrar: se devuelve lo que hay
 
 
 def objetos_que_crea(sql, archivo):
@@ -197,7 +144,7 @@ def sin_grant(sql, objetos):
 
 @pytest.mark.parametrize("f", migraciones(), ids=nombre)
 def test_toda_migracion_que_crea_le_da_permiso_al_rol_de_la_aplicacion(f):
-    """La mitad que detecta la falla del 13/10/2026 a las 15:14."""
+    """La mitad que detecta la falla."""
     if nombre(f) in EXIMIDAS:
         pytest.skip(f"eximida: {EXIMIDAS[nombre(f)]}")
     sql = sql_de(f)

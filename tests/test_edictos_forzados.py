@@ -1,24 +1,5 @@
-"""Los caminos de edictos que nadie recorrió, forzados (BACKLOG, B85).
-
-QUÉ AGREGAN ESTOS TESTS SOBRE LOS QUE YA HAY. Los de `test_web.py` sustituyen
-`resultado_edictos.publicacion` y `resultado_edictos.fichas`, así que **nunca
-leen el archivo ni buscan el nombre**: prueban la pantalla dando por hecho lo de
-abajo. Eso está bien para lo que prueban, y deja sin recorrer justo lo que B85
-nombra: el camino entero, **con el archivo en disco y la búsqueda del nombre en
-el medio**.
-
-Acá el único borde que se sustituye es **el Poder Judicial**, que es donde viven
-los tres estados de error y adonde no se le pide nada en una prueba.
-
-LA PUBLICACIÓN ES INVENTADA ENTERA (`edictos_inventados`, R5): nada del Poder
-Judicial toca el disco, y el nombre que dice el edicto no es de nadie.
-
-LOS CUATRO CAMINOS:
-
-1. **estado 2**, la consulta no muestra ese edicto por su número;
-2. **estado 3**, no pudimos consultar;
-3. **estado 4**, el límite por token;
-4. **la publicación que ya rotó**: el archivo no está y se pide en vivo.
+"""Los caminos de edictos con el archivo en disco y la búsqueda del nombre, sustituyendo solo al Poder Judicial: estados 2, 3 y 4 y
+la publicación rotada. Publicación inventada (R5).
 """
 
 import datetime
@@ -46,7 +27,7 @@ def _leer(carpeta, cliente=None, permitir=None):
         carpeta, inventada.PUBLICACION, inventada.FECHA, cliente, permitir)
 
 
-# --- el archivo, que es lo que los otros tests dan por hecho -----------------
+# --- El archivo, que es lo que los otros tests dan por hecho -----------------
 
 def test_la_publicacion_se_lee_del_archivo_y_el_nombre_aparece(archivo):
     """EL CAMINO ENTERO: del PDF en disco a la ficha, sin sustituir nada del
@@ -81,7 +62,7 @@ def test_otro_nombre_no_encuentra_nada_en_la_misma_publicacion(archivo):
     assert fichas == []
 
 
-# --- camino 4: la publicación que ya rotó -----------------------------------
+# --- Camino 4: la publicación que ya rotó -----------------------------------
 
 def test_si_la_publicacion_roto_se_pide_en_vivo(tmp_path):
     """El enlace vale 30 días y la ventana es más larga, así que una
@@ -136,7 +117,7 @@ def test_el_pedido_en_vivo_pasa_por_el_tope_y_el_archivo_no(archivo, tmp_path):
     assert turnos == [1] and datos is None, "sin turno no se pide en vivo"
 
 
-# --- caminos 1 a 3: los tres estados de error, sobre la ficha del archivo ----
+# --- Caminos 1 a 3: los tres estados de error, sobre la ficha del archivo ----
 #
 # Van sobre el grupo que salió del PDF inventado, no sobre uno escrito a mano:
 # es lo que los hace el camino entero y no otra prueba de la pantalla.
@@ -162,9 +143,8 @@ def topes_en_verde(monkeypatch):
     import topes
     monkeypatch.setattr(topes, "permitir_pregunta_edicto",
                         lambda conn, aviso_id, ahora=None: conn.apertura)
-    # B137: gastar la apertura es otra función desde el 25/09/2026, y este
-    # arnés usa una conexión que no es una base. El doble no decide nada: solo
-    # evita que gastar toque la tabla.
+    # Gastar la apertura es otra función, y este arnés usa una conexión que no es una base. El doble no decide nada:
+    # solo evita que gastar toque la tabla.
     monkeypatch.setattr(topes, "gastar_pregunta_edicto",
                         lambda conn, aviso_id, ahora=None: True)
     monkeypatch.setattr(topes, "permitir_consulta",

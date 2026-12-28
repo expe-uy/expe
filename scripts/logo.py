@@ -1,25 +1,7 @@
 #!/usr/bin/env python3
-"""
-El isotipo de expe, como png.
-
-Por qué un script y no un archivo suelto. En la página el isotipo es CSS: un
-cuadrado con la inicial, sin imagen (una imagen más es un request más y una
-cosa más que puede faltar). Pero un avatar de Telegram, un favicon o un
-adjunto necesitan un archivo, y un PNG suelto en el repo se separa del CSS
-en cuanto alguien toca uno de los dos.
-
-Acá los colores y la forma salen de las MISMAS constantes que la hoja de
-estilos, así que el archivo se regenera y no se mantiene.
-
-Telegram recorta en círculo. Por eso el avatar va a sangre, sin esquinas
-redondeadas ni margen: el recorte circular sobre un cuadrado con margen deja
-la letra chica y flotando. La versión con esquinas redondeadas es la de la
-página, y está acá como `--forma cuadrado` para cuando haga falta.
-
-Uso:
-    python3 scripts/logo.py # avatar, 512px, a local/
-    python3 scripts/logo.py --invertido
-    python3 scripts/logo.py --forma cuadrado --lado 256
+"""El isotipo de expe como PNG, generado con las constantes de la hoja de estilos para que no se separen. Para Telegram va a
+sangre, porque recorta en círculo.
+  python3 scripts/logo.py [--invertido] [--forma cuadrado] [--lado 256]
 """
 
 import argparse
@@ -43,16 +25,8 @@ CHROME = [
     "google-chrome", "chromium", "chromium-browser",
 ]
 
-# Svg y no una caja CSS. Con `place-items: center` lo que se centra es la
-# CAJA del glifo, que incluye el espacio del ascendente y del descendente: la
-# E quedaba alta y corrida a la derecha. `text-anchor` y `dominant-baseline`
-# anclan la letra, no su caja.
-# La marca apilada, para un perfil.
-# Telegram muestra la foto de perfil **en círculo**, así que la marca
-# horizontal no sirve: el recorte se come la palabra. Acá el isotipo va arriba
-# y la palabra abajo, todo adentro del círculo inscripto en el cuadrado.
-# La zona segura es ese círculo, no el cuadrado: lo que toque las esquinas
-# desaparece. Por eso el contenido queda entre el 16% y el 84% del lado.
+# SVG y no una caja CSS, porque centrar la caja del glifo deja la letra corrida. La versión apilada (isotipo arriba, palabra
+# abajo) entra en el círculo del perfil de Telegram: el contenido va entre el 16% y el 84% del lado.
 PERFIL = """<!doctype html><meta charset="utf-8"><style>
   html, body {{ margin: 0; padding: 0; background: {ambiente}; }}
 </style>
@@ -123,14 +97,8 @@ def html_perfil(lado, invertido):
 
 
 def html_marca(ancho, invertido):
-    """La marca completa: isotipo más la palabra, como en la barra de la
-    página.
-
-    No sirve de avatar de telegram: es horizontal y el recorte circular se
-    come la palabra. Es para un encabezado, una firma o una presentación.
-
-    `.UY` va en el color de acento y `expe` en el del texto, igual que en el
-    HTML: el punto separa y el color lo confirma.
+    """La marca horizontal (isotipo y palabra) para encabezados o firmas. No sirve de avatar, porque el recorte circular se come la
+    palabra.
     """
     if invertido:
         ambiente, palabra = HUESO, TINTA

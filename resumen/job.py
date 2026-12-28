@@ -1,25 +1,7 @@
 #!/usr/bin/env python3
-"""
-Resumen diario por mail a una dirección de administración.
-
-Proceso propio con cadencia diaria. No es un paso del worker ni del sender:
-cadencia distinta, y un bug del resumen no puede frenar los avisos.
-
-Resuelve además la alerta de tipos de movimiento desconocidos: un WARNING en el
-log sirve si alguien lo mira, y no sirve si nadie lo mira.
-
-Sale todos los días, aunque no haya nada que reportar. Un mail que no llega
-tiene que significar que algo se rompió, no que no pasó nada.
-
-Este mail NO pasa por la cola de `envios`: no cuelga de ninguna suscripción.
-Es una de las dos excepciones acotadas a la separación entre el envío y la consulta; la
-otra es el mail de verificación del alta.
-
-Los textos viven acá y no en `textos.py` porque no le llegan a ningún usuario:
-`textos.py` es el conjunto que se revisa con un abogado.
-
-Uso:
-    DATABASE_URL=... REMITENTE=... ADMIN_EMAIL=... python3 -m resumen.job
+"""Resumen diario por correo a administración, en proceso propio para que un bug no frene avisos. Sale aunque no haya nada: que no
+llegue significa que algo se rompió. No pasa por `envios`, y sus textos no están en `textos.py` porque no llegan a usuarios.
+  DATABASE_URL=... REMITENTE=... ADMIN_EMAIL=... python3 -m resumen.job
 """
 
 import argparse
@@ -125,15 +107,7 @@ def juntar(conn, dia, ahora=None):
 
 
 def revisar_circulares(conn, dia, session=None):
-    """Un pedido por semana al listado de circulares, y la marca al día.
-
-    Va colgado del resumen y no de un timer propio: el resumen es el único
-    canal de alertas que hay, y un timer más es una cosa más que
-    puede morirse en silencio.
-
-    NUNCA LANZA ni mueve la marca si no pudo leer: el resumen sale todos los
-    días aunque el Poder Judicial no conteste.
-    """
+    """Un pedido semanal al listado de circulares, colgado del resumen. Nunca lanza, y si no pudo leer no mueve la marca."""
     if not circulares.toca_mirar(dia):
         return None
     previa = metricas.ultimo(conn, metricas.CIRCULARES_MARCA)
@@ -152,15 +126,8 @@ def revisar_circulares(conn, dia, session=None):
 
 
 def seccion_circulares(datos):
-    """Qué se imprime, y qué no.
-
-    Solo los títulos de los temas declarados. Del resto va el número y nada
-    más: los títulos nombran personas —ascensos, ceses, designaciones— y esta
-    es la lista de lo que PASA, nunca la de lo que se tapa.
-
-    El total va siempre, aunque no haya ninguna nuestra, y es lo que delata
-    que el patrón dejó de reconocer: si el total sube semana tras semana y las
-    nuestras son siempre cero, el que cambió es el listado.
+    """Solo los títulos de los temas declarados (los demás nombran personas), más el total, que delata un patrón que dejó de
+    reconocer.
     """
     c = datos.get("circulares")
     if c is None:
@@ -185,19 +152,8 @@ def seccion_circulares(datos):
 
 
 def alerta_sin_datos(c):
-    """La alerta que hace que el modo degradado deje de parecerse al normal.
-
-    Dispara por dos caminos distintos, y los dos importan:
-
-    - **Un estado que no conocemos.** Es la señal directa de que el PJ cambió
-      algo. Alcanza con UNO: no hay volumen mínimo que justifique ignorarlo.
-    - **Demasiadas consultas sin datos.** Cubre lo que la normalización no
-      previó: si el WS empieza a contestar algo que sí reconocemos pero que no
-      corresponde, o si se cae de una forma que devuelve vacío, el conteo
-      salta aunque cada respuesta individual parezca válida.
-
-    Sin esto, que el PJ cambie una cadena apaga los avisos de todo el mundo y
-    lo único que pasa es que el resumen dice números más chicos.
+    """Alerta cuando el PJ cambia algo: un estado desconocido (alcanza uno) o demasiadas consultas sin datos. Sin esto, los avisos
+    se apagarían sin que nada lo diga.
     """
     desconocidos = c.get(metricas.ESTADOS_DESCONOCIDOS, 0)
     sin_datos = c.get(metricas.SIN_DATOS, 0)
@@ -272,18 +228,8 @@ def alerta_alta_novedades(c):
 
 
 def sin_corrida(c, dia):
-    """Qué decir cuando el worker no corrió ese día.
-
-    El worker corre de lunes a viernes y una vez el sábado
-    (`politicas.DIAS_CON_CORRIDA_WORKER`), así que el resumen del lunes, que
-    reporta el domingo, no tiene nada del chequeo. Mostrar ceros ahí sería
-    afirmar que se consultó y no había nada: un cero es un resultado y esto es
-    una ausencia de medición.
-
-    Y el mismo dato al revés es una alerta. Si no hubo corrida un día en que
-    tenía que haberla, el timer no disparó: la máquina apagada, el timer de
-    systemd sin habilitar, el proceso muerto al arrancar. Sin esta línea, eso se
-    ve igual que un día sin novedades.
+    """Qué decir cuando el worker no corrió ese día (`politicas.DIAS_CON_CORRIDA_WORKER`): no mostrar ceros, que afirmarían que se
+    consultó. Si tenía que correr y no corrió, es una alerta.
     """
     if c.get(metricas.CORRIDAS_WORKER, 0):
         return []
@@ -297,19 +243,8 @@ def sin_corrida(c, dia):
 
 
 def alerta_calendario(datos):
-    """Las dos formas en que el calendario judicial deja de servir.
-
-    Ninguna de las dos se ve del lado del usuario: el número de días hábiles
-    simplemente deja de aparecer, y una página con un dato menos se ve igual
-    de bien que una completa. Si esto no llega por mail, nadie se entera.
-
-    La primera es la caducidad, que avisa ANTES de llegar: el día que llega,
-    el dato desaparece sin que nadie haya decidido nada.
-
-    La segunda es la anomalía: días hábiles en los que no se movió ningún
-    expediente del padrón. Es la única señal que tenemos de una feria
-    EXTRAORDINARIA, esas que la Corte declara de un día para el otro y que
-    ningún calendario cargado en enero puede tener.
+    """Las dos formas en que el calendario judicial deja de servir sin que se note: está por vencer, o hubo días hábiles sin ningún
+    movimiento (señal de feria extraordinaria).
     """
     partes = []
     faltan = calendario.por_caducar(datos["dia"])
@@ -399,17 +334,8 @@ def alerta_direcciones(dia):
 
 
 def alerta_recursos(dia):
-    """El directorio de asesoramiento jurídico gratuito, por bloque.
-
-    Cuelga del resumen y no de un timer nuevo, que es el precedente: un
-    timer más es una cosa más que puede morirse en silencio, y este es el único
-    canal de alertas que hay.
-
-    Dos cosas distintas, y se dicen distinto. Lo que vence es una alerta, porque
-    al vencer **se cae un bloque que la persona estaba usando**. Lo que no tiene
-    fecha nuestra es un número: se muestra igual, y lo que este conteo evita es
-    que el directorio entero quede así para siempre sin que nadie lo note (medir
-    el efecto y no la actividad).
+    """El directorio de asesoramiento por bloque: lo que vence es alerta, porque se cae algo que la persona usaba; lo que nunca se
+    verificó se cuenta.
     """
     directorio = recursos.cargar()
     if directorio is None:
@@ -439,14 +365,8 @@ def alerta_recursos(dia):
 
 
 def retardo_del_pj(datos):
-    """Cuánto tarda el PJ en publicar.
-
-    Cada movimiento guarda la fecha que le pone el PJ y cuándo lo encontramos
-    nosotros: la resta es el retardo.
-
-    Es el número que dice si la ventana del worker está bien puesta: con un
-    retardo típico de un día, la primera corrida de la mañana es la que
-    importa y por eso la ventana arranca a las 8.
+    """Cuánto tarda el PJ en publicar (cuándo lo vimos menos la fecha del movimiento): dice si la ventana del worker está bien
+    puesta.
     """
     r = datos.get("retardo")
     if not r:
@@ -465,17 +385,7 @@ def retardo_del_pj(datos):
 
 
 def sedes_sin_datos(conn, dia):
-    """Las sedes de expedientes seguidos que no tienen datos de contacto.
-
-    «sin datos» es lo que decide `juzgados.ficha`, la misma función con la que
-    la página decide si muestra la ficha del juzgado. Una cuenta aparte sería
-    una segunda idea de «sin datos», y la persona vería una mientras el resumen
-    cuenta la otra.
-
-    Y los nombres van al log, no al mail, por lo mismo que las IUEs de los
-    expedientes sin consultar: el pie de este mail promete agregados. El log es
-    donde los busca quien va a correr el cruce.
-    """
+    """Las sedes de expedientes seguidos sin datos de contacto, según `juzgados.ficha`. Los nombres van al log y no al correo."""
     faltan = [s for s in repo.sedes_seguidas(conn)
               if not juzgados.ficha(conn, dia, sede=s)["tiene_datos"]]
     for sede in faltan:
@@ -514,8 +424,8 @@ def alerta_sin_consultar(datos):
         return []
     # SIN IUEs. El pie de este mail promete que no lleva expedientes
     # concretos, y una lista de IUEs acá lo desmentiría: es agregado del día
-    # y va a una casilla de administración. El detalle —cuál es
-    # cada uno— va al log del worker, que es donde la IUE sí puede estar y
+    # y va a una casilla de administración. El detalle (cuál es
+    # cada uno) va al log del worker, que es donde la IUE sí puede estar y
     # donde lo va a buscar quien esté diagnosticando.
     peor = max((f["horas"] or 0) for f in filas) if filas else 0
     nunca = sum(1 for f in filas if f["ultimo_chequeo_at"] is None)
@@ -588,13 +498,8 @@ def leer_ses(region="sa-east-1"):
 
 
 def leer_sns(tema):
-    """Si la suscripción de SNS que trae los rebotes y las quejas de SES está
-    confirmada. Sin tema, o si no se puede leer, devuelve el motivo.
-
-    Por qué existe. Que el código de `/ses/eventos` exista no
-    dice que la suscripción esté confirmada, y una suscripción pendiente no
-    falla: solo no llega ningún rebote. Una pendiente trae "PendingConfirmation"
-    en vez del ARN. Sin permiso para leerla, se dice que no se pudo verificar.
+    """Si la suscripción de SNS de rebotes y quejas de SES está confirmada; una pendiente no falla, solo no llega nada. Sin tema o
+    sin permiso, devuelve el motivo.
     """
     if not tema:
         return {"error": "SES_SNS_TOPIC_ARN vacía"}
@@ -612,13 +517,8 @@ def leer_sns(tema):
 
 
 def leer_respaldo(region="sa-east-1", ahora=None):
-    """Hace cuántas horas fue la última instantánea de la instancia, y si las
-    automáticas están activadas. Si no se puede leer, devuelve el motivo.
-
-    Por qué existe: un respaldo que deja de hacerse no falla: el día que
-    hace falta, no está. Cuenta las automáticas terminadas y las manuales
-    disponibles. Sin permiso para leer Lightsail dice que no pudo, nunca omite
-    la línea.
+    """Hace cuántas horas fue la última instantánea y si las automáticas están activadas, o el motivo por el que no se pudo leer.
+    Un respaldo que deja de hacerse no falla solo.
     """
     from datetime import datetime, timezone
     try:
@@ -653,14 +553,8 @@ def leer_respaldo(region="sa-east-1", ahora=None):
 
 
 def capacidad(datos):
-    """La sección CAPACIDAD del resumen: qué se rompe primero al crecer, y la señal que lo anticipa.
-
-    No es solo el worker: en este orden mira el worker y el sender, el correo
-    (SES), las audiencias, el registro de ataques, el bot y Telegram, la
-    máquina (RAM, disco, base), SES y SNS en AWS y los respaldos.
-
-    Cada techo avisa desde `politicas.FRACCION_AVISO_CAPACIDAD`, ANTES de
-    tocarse, y cada aviso dice si se mueve con plata, sin costo, o no se mueve.
+    """La sección CAPACIDAD: qué se rompe primero al crecer (worker, sender, SES, audiencias, ataques, bot, máquina, AWS,
+    respaldos). Avisa desde `politicas.FRACCION_AVISO_CAPACIDAD` y dice si se resuelve con plata.
     """
     c, t = datos["conteos"], datos["totales"]
     umbral = politicas.FRACCION_AVISO_CAPACIDAD
@@ -672,7 +566,7 @@ def capacidad(datos):
         alertas.append(
             f"ALERTA: {seguidos} expedientes seguidos, y el worker chequea hasta "
             f"{limite} por corrida, y pasado ese número algunos se chequean menos "
-            f"seguido que cada {politicas.HORAS_ENTRE_CHEQUEOS} horas. Se sube sin costo en "
+            f"seguido que las tres veces por día. Se sube sin costo en "
             f"politicas.MAX_EXPEDIENTES_POR_CORRIDA, hasta el techo por tiempo.")
 
     cortadas = c.get(metricas.WORKER_CORRIDAS_INCOMPLETAS, 0)
@@ -687,19 +581,14 @@ def capacidad(datos):
 
     chequeados = c.get(metricas.EXPEDIENTES_CHEQUEADOS, 0)
     ms = c.get(metricas.WORKER_MS, 0)
-    # Una corrida dura como mucho la separación entre disparos del timer, no la
-    # cadencia de cada expediente. Con la cadencia en dos horas y
-    # el timer cada hora, cada corrida chequea más o menos la mitad de los
-    # seguidos: el techo de expedientes distintos es lo que cabe en una corrida
-    # por las corridas de cada ciclo.
+    # Una corrida dura como mucho la separación más corta entre disparos del timer, y cada corrida revisa todos los
+    # seguidos: el techo de expedientes distintos es lo que cabe en una.
     ventana = (60 * politicas.HORAS_ENTRE_DISPAROS_WORKER
                - politicas.MINUTOS_MARGEN_CHEQUEO) * 60
-    corridas_por_ciclo = (politicas.HORAS_ENTRE_CHEQUEOS
-                          / politicas.HORAS_ENTRE_DISPAROS_WORKER)
     if chequeados and ms:
         seg = ms / 1000 / chequeados
         caben = int(ventana / seg)
-        techo = int(caben * corridas_por_ciclo)
+        techo = caben
         partes += [_linea("seg. por expediente", _coma(seg)),
                    _linea("caben en una corrida", caben),
                    _linea("expedientes distintos que caben", techo)]
@@ -774,8 +663,8 @@ def capacidad(datos):
         alertas.append(f"ALERTA: {sin_clave} pedidos de una conexión marcada NO se registraron porque falta la clave pública del registro de ataques "
                       f"({politicas.ATAQUES_CLAVE_PUBLICA}). Ver el documento del despliegue de la clave.")
 
-    # Los envíos que pide la persona: en el acto / a la cola. Sin alerta,
-    # a propósito: «a la cola» es legítimo (un destino de Telegram, un corte
+    # Los envíos que pide la persona: en el acto / a la cola. Sin alerta:
+    # «a la cola» es legítimo (un destino de Telegram, un corte
     # blando) y un umbral sería inventado. Lo que muestra es que el despacho en
     # el acto no dejó de funcionar sin que nadie se enterara: si una persona pidió
     # y todo cae a la cola, el cociente lo dice.
@@ -810,7 +699,7 @@ def capacidad(datos):
             f"sender.")
 
     # La red intermitente se arregla sola y por eso hay que verla. El
-    # mensaje salió —eso es lo que hace el reintento—, así que no hay ningún
+    # mensaje salió (eso es lo que hace el reintento), así que no hay ningún
     # error que mirar: si esto sube, el próximo corte puede durar más que los
     # tres intentos y ahí sí alguien se queda sin su aviso.
     reintentos = c.get(metricas.TELEGRAM_REINTENTOS_RED, 0)
@@ -948,7 +837,7 @@ def capacidad(datos):
                              "ninguno" if horas is None else int(horas)))
         # Las dos líneas salen siempre, no solo cuando algo falla: una pieza que
         # habla únicamente al romperse se lee igual que una que nadie miró. Sin la
-        # palabra «instantánea» a propósito: es la que usan las alertas de abajo, y
+        # palabra «instantánea»: es la que usan las alertas de abajo, y
         # un test las distingue por su ausencia.
         ultima = resp.get("ultima_automatica")
         partes.append(_linea(
@@ -1058,7 +947,7 @@ def seccion_edictos(datos):
             "  ALERTA: cambió la forma de las firmas. Esas entradas no muestran "
             "su texto en la página, y al buscarlas se mira también la firma, "
             "así que el nombre de quien despacha los edictos coincide.")
-    # Los dos que no se cierran solos, y van aparte de la línea de arriba a
+    # Los dos que no se cierran solos, y van aparte de la línea de arriba
     # propósito. "Sin leer" es casi siempre algo que todavía
     # no pasó: la corrida siguiente lo reintenta. Estos dos no.
     agotados = datos.get("edictos_sin_reintentos", 0)
@@ -1084,7 +973,7 @@ def seccion_edictos(datos):
                if atraso < politicas.DIAS_PONERSE_AL_DIA_EDICTOS
                else "Ya pasó ese plazo: lo que falte se llena a mano con `llenar`."))
     # La fila dice "leida" y el PDF no está en disco. Las dos
-    # mitades del archivo —la contabilidad y los archivos— se leen por separado
+    # mitades del archivo (la contabilidad y los archivos) se leen por separado
     # y no se comparan solas: "cuántas publicaciones hay" sale del disco y las
     # tres cuentas del día salen de las filas, cada una coherente consigo misma.
     # Degrada bien, porque la tanda manda el día a `dias_por_releer`,
@@ -1360,7 +1249,7 @@ def cuerpo(datos):
                ""]
 
     # La cobertura del glosario: de los decretos que se abrieron con su texto,
-    # en cuántos el glosario resaltó algo. SIN ALERTA, a propósito: no hay un umbral
+    # en cuántos el glosario resaltó algo. SIN ALERTA: no hay un umbral
     # decidido, y uno inventado sería una regla sacada de un caso. Cuenta
     # aperturas y no decretos distintos (R2), y un día sin ninguna se lee «-», no un
     # porcentaje de cero sobre cero.
@@ -1380,7 +1269,7 @@ def cuerpo(datos):
     partes += [
                _linea("corridas del worker",
                       c.get(metricas.CORRIDAS_WORKER, 0)),
-               # Los pedidos de verdad, contados donde se hacen, y no los
+               # Los pedidos reales, contados donde se hacen, y no los
                # expedientes chequeados, que dejan afuera las
                # variantes del número, el número escrito en el bot, la
                # búsqueda del alta y el texto de cada decreto: una métrica que
@@ -1410,7 +1299,7 @@ def cuerpo(datos):
                # del lado de ellos, y acá se ve.
                _linea("dejaron de aparecer",
                       c.get(metricas.DESAPARICIONES, 0)),
-               # Separado de la desaparición a propósito: mientras no sepamos
+               # Separado de la desaparición: mientras no sepamos
                # si el WS distingue una de otra, este número es la
                # única forma de contestarlo. Si en meses nunca sube, el WS
                # devuelve no se encuentra también para las reservas.

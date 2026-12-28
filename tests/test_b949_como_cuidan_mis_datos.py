@@ -1,12 +1,12 @@
-"""B949 (reabre B221): la pregunta «¿cómo cuidan mis datos?» está en las preguntas frecuentes, en «Tus datos», con
-lo que se guarda en pocas oraciones y el enlace a /privacidad. Desde B397 se titula «¿Hay personas leyendo mi
-expediente o guardando mis datos?» (la vieja lleva ahí por `ANCLAS_ANTERIORES`). Se mira sobre el HTML que llega al
-navegador en `/faqs` y en la de vuelta con token, y sobre la constante que lee el bot."""
+"""La pregunta «¿cómo cuidan mis datos?» está en las preguntas frecuentes, en «Tus datos», con lo que se guarda en
+pocas oraciones y el enlace a /privacidad. se titula «¿Hay personas leyendo mi expediente o guardando mis
+datos?» (la vieja lleva ahí por `ANCLAS_ANTERIORES`). Se mira sobre el HTML que llega al navegador en `/faqs` y
+en la de vuelta con token, y sobre la constante que lee el bot."""
 import re
 from html.parser import HTMLParser
 
 import textos
-from tests.test_web import fila, montar  # noqa: F401  (fixture)
+from tests.test_web import fila, montar  # noqa: F401 (fixture)
 
 PREGUNTA = "¿Hay personas leyendo mi expediente o guardando mis datos?"
 

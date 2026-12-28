@@ -1,14 +1,16 @@
-"""B587 (chat de decisiones, 30/10/2026 21:05): el código de PRODUCCIÓN no lee `X-Forwarded-For` para decidir una IP.
+"""El código de PRODUCCIÓN no lee `X-Forwarded-For` para decidir una IP.
 
-nginx arma esa cabecera con `$proxy_add_x_forwarded_for`: su parte izquierda la escribe el cliente. Los topes, las marcas y el registro usan `request.remote_addr`, que `IPReal` (web/app.py) fija desde `X-Real-IP`
-SOLO cuando el pedido llega desde la propia máquina y nginx lo pisó con `$remote_addr`. Leer `X-Forwarded-For` dejaría que cualquiera eligiera la IP a la que se le cuentan los topes."""
+Nginx arma esa cabecera con `$proxy_add_x_forwarded_for`: su parte izquierda la escribe el cliente. Los topes,
+las marcas y el registro usan `request.remote_addr`, que `IPReal` (web/app.py) fija desde `X-Real-IP` SOLO
+cuando el pedido llega desde la propia máquina y nginx lo pisó con `$remote_addr`. Leer `X-Forwarded-For`
+dejaría que cualquiera eligiera la IP a la que se le cuentan los topes."""
 import pathlib
 import re
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 PATRON = re.compile(r"x[-_]forwarded[-_]for", re.I)
 EXCLUIDOS = ("tests", ".venv", "venv", "node_modules", "informes", "docs", "local", "scripts")
-# Cuatro módulos de `scripts/` SON producción (los importan el worker, el bot y la web): se miran también (B594, H20).
+# Cuatro módulos de `scripts/` SON producción (los importan el worker, el bot y la web): se miran también.
 SCRIPTS_DE_PRODUCCION = ("audiencias.py", "consulta_expedientes.py", "movimientos.py", "sedes_pj.py")
 
 

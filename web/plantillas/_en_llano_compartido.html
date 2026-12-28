@@ -1,0 +1,19 @@
+{# El botón de explicar con IA en lo compartido, y su respuesta: la misma caja que la de un edicto (`_en_llano_edicto.html`, `llano.js`).
+   Sirve para un edicto y para una resolución. No pregunta nada ni cambia nada. #}
+{% macro caja(id, accion, en_llano, boton, sin_resumen, titulo_copia, nombre_copia) %}
+<section class="llano llano--ia{% if not en_llano %} llano--pedir{% endif %}" id="{{ id }}"{% if en_llano %} aria-labelledby="{{ id }}-titulo" tabindex="-1" data-foco{% endif %}>
+  {% if en_llano %}
+  <h3 class="llano__titulo" id="{{ id }}-titulo">{{ textos.LLANO_IA_TITULO }}</h3>
+    {% if en_llano.estado == llano_ia.OK %}
+      <div id="{{ id }}-texto">{% for renglon in en_llano.texto.splitlines() if renglon.strip() %}<p>{{ renglon }}</p>{% endfor %}</div>
+      {% import "_copiar.html" as copia with context %}
+      {{ copia.boton(id ~ "-texto", titulo_copia, nombre_copia, lineas="p") }}
+    {% else %}<div><p>{{ sin_resumen }}</p></div>{% endif %}
+  {% else %}
+    <form method="post" action="{{ accion }}#{{ id }}" class="consulta--boton" data-llano="{{ textos.LLANO_IA_ESPERANDO }}">
+      <button type="submit" class="secundario boton-accion"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>{{ boton }}</button>
+    </form>
+    <p class="solo-lector" role="status"></p>
+  {% endif %}
+</section>
+{% endmacro %}

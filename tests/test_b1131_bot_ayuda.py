@@ -1,7 +1,8 @@
-"""B1131: el bot, entero y contra Postgres, contesta la ayuda y los comandos de siempre.
+"""El bot, entero y contra Postgres, contesta la ayuda y los comandos de siempre.
 
-El responsable escribió «/ayuda» y «?» después del despliegue 32 y no vio respuesta. Acá corre el bucle de long polling de verdad (`adaptador.correr`, el núcleo y los dos
-repositorios); lo único de mentira es la API de Telegram. La ayuda lista además cada comando (decisión del chat del 04/12/2026)."""
+El responsable escribió «/ayuda» y «?» después del despliegue 32 y no vio respuesta. Acá corre el bucle de long
+polling (`adaptador.correr`, el núcleo y los dos repositorios); lo único de mentira es la API de Telegram. La
+ayuda lista además cada comando (decisión del chat)."""
 import marcado
 import politicas
 import textos
@@ -12,7 +13,7 @@ from sender.transporte import Resultado
 from telegram import adaptador
 from telegram.api import reflow
 
-from test_integracion import HISTORIAL, IUE, NUEVO, _alta, _corrida, base  # noqa: F401  (la base de prueba y su guarda)
+from test_integracion import HISTORIAL, IUE, NUEVO, _alta, _corrida, base  # noqa: F401 (la base de prueba y su guarda)
 
 CHAT = 5001
 
@@ -88,10 +89,9 @@ def test_la_ayuda_lista_cada_comando_tambien_despues_de_un_aviso(base, monkeypat
     [(texto, botones)] = _conversar(base, "/ayuda")
 
     renglones = marcado.sin_marcas(reflow(texto)).splitlines()
-    # La ayuda muestra unos pocos; el resto queda en el menú de Telegram.
-    for nombre in ("preguntas", "privacidad", "borrar_todo"):
+    nombres = [c["command"] for c in adaptador.comandos_del_menu()]
+    assert "cuenta" in nombres and "alias" not in nombres
+    for nombre in nombres:
         assert sum(r.startswith(f"/{nombre} ") for r in renglones) == 1, nombre
-    assert not any(r.startswith("/alias ") for r in renglones)
-    assert {"alias", "preguntas", "privacidad", "borrar_todo"} <= {c["command"] for c in adaptador.comandos_del_menu()}
     esperados = [textos.BOTON_AYUDA_SEGUIR, textos.BOTON_AYUDA_EXPEDIENTES] + ([textos.BOTON_AYUDA_EDICTOS] if politicas.EDICTOS_ACTIVO else [])
     assert [fila[0]["text"] for fila in botones] == esperados

@@ -1,35 +1,10 @@
-"""La secuencia del relleno a doce meses y el despliegue, corrida sin nadie mirando.
-
-Se lanza como una unidad transitoria del servidor, así que **no depende de que la
-máquina de trabajo siga prendida**:
-
-    sudo systemd-run --unit=expe-secuencia --collect \\
-      --property=EnvironmentFile=/etc/expe/env \\
-      /opt/expe/.venv/bin/python /opt/expe/scripts/secuencia_relleno.py \\
-      --log /var/lib/expe/secuencia-$(date -u +%Y%m%dT%H%M).log
-
-Dónde está el punto sin retorno, y por qué no es donde decía el readme.
-El criterio de aborto escrito decía «`volver.sh` en cualquier paso», y eso es falso
-a partir de las migraciones: **`volver.sh` frena a propósito cuando entre los dos
-commits hay migraciones**, y este despliegue trae tres. Así que la secuencia se
-parte en dos mitades con garantías distintas, y el script las trata distinto:
-
-- **Antes del código: todo se deshace, y el estado final es idéntico a no haber
-  corrido.** Lo rellenado se borra —los cuatro archivos de cada fecha que el
-  relleno agregó y sus filas—, comparando contra la foto que se saca antes de
-  empezar. Eso es lo que impide que la bajada de la noche encuentre un archivo a
-  medias: con el código viejo, su poda borra todo lo que pase los seis meses.
-- **Desde el código: no se revierte solo.** Las migraciones ya están aplicadas, y
-  volver el código con la base adelante es una decisión de una persona y no de un
-  script corriendo sin nadie (lo dice `volver.sh` en su propio comentario). El
-  script **para, deja escrito qué falló y en qué paso**, y no intenta arreglar
-  nada sobre producción.
-
-Y el reloj es parte del diseño. La bajada de las 23:00 UTC con el código viejo
-poda a seis meses: si el relleno está hecho y el código no subió, **esa bajada
-mutila el archivo**. Por eso el script lleva su propia hora límite
-(`--limite-utc`): pasada esa hora sin haber llegado al código, aborta y limpia,
-que deja el archivo como estaba en vez de a mitad de camino.
+"""La secuencia del relleno de doce meses y el despliegue, como unidad transitoria del servidor:
+  sudo systemd-run --unit=expe-secuencia --collect --property=EnvironmentFile=/etc/expe/env /opt/expe/.venv/bin/python
+  /opt/expe/scripts/secuencia_relleno.py --log /var/lib/expe/secuencia-AAAAMMDDTHHMM.log
+Antes del código todo se deshace (lo rellenado se borra contra una foto inicial). Desde las migraciones no se revierte solo:
+para y deja escrito qué falló.
+La bajada de las 23:00 UTC con el código viejo poda a seis meses, así que hay una hora límite (`--limite-utc`) para abortar y
+limpiar.
 """
 import argparse
 import os
@@ -66,7 +41,7 @@ class Corrida:
     """El log y los comandos, en un solo lugar para que el test los pueda mirar.
 
     NO usa `env $(cat /etc/expe/env)` para nada: el archivo de entorno tiene
-    valores con espacios —el User-Agent hacia el Poder Judicial es uno— así que
+    valores con espacios (el User-Agent hacia el Poder Judicial es uno) así que
     lo que corre como `expe` va por `systemd-run` con su `EnvironmentFile`, que
     es la forma que documenta `despliegue/README.md`.
     """
@@ -128,7 +103,7 @@ def limpiar(c, antes):
     c.decir(f"limpieza: {len(nuevas)} fechas que agregó esta corrida")
     # `rm -f` SIEMPRE, sin preguntar si el archivo está: ya tolera la ausencia, y
     # un guard que mire el disco vuelve el borrado dependiente de lo que haya en
-    # la máquina —o sea, imposible de verificar con un doble—.
+    # la máquina (o sea, imposible de verificar con un doble).
     for fecha in nuevas:
         for ext in DERIVADOS:
             c.correr("rm", "-f", f"{ARCHIVO}/{fecha}.{ext}")
@@ -264,14 +239,8 @@ def verificar_despliegue(c):
     c.correr("systemctl", "is-active", *UNIDADES)
 
 
-# La medición lee lo que lee una búsqueda, y no una cuenta de fechas.
-# La primera versión de este paso cronometraba `inicio_ventana`, o sea una resta
-# de días: decía «medir la búsqueda real» y medía una cuenta (el paso que
-# reporta un número que no mide lo que dice). Lo que cuesta es recorrer el
-# precomputado de cada publicación de la ventana, que es exactamente lo que hace
-# `tanda_edictos` al buscar un nombre.
-# E imprime sólo cantidades y segundos: ni un nombre, ni una IUE, ni una línea
-# del texto (R8, y la lista de lo que pasa de 14.6).
+# La medición recorre el precomputado de cada publicación de la ventana, que es lo que hace una búsqueda, e imprime solo
+# cantidades y segundos (R8).
 MEDIR = """
 import datetime, pathlib, time
 import archivo_edictos as a, edictos

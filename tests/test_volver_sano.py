@@ -36,7 +36,7 @@ def _correr(tmp_path, activo, caida=""):
     for f in bin_.iterdir():
         f.chmod(0o755)
     repo = tmp_path / "repo"
-    repo.mkdir()                                   # sin puerta_salud.py ni desplegar.sh
+    repo.mkdir()                                   # Sin puerta_salud.py ni desplegar.sh
     guion = ("set -eu\n"
              f'REPO="{repo}"\nactual=anterior\n'
              'g() { echo abc1234; }\n' + _tramo_final())
@@ -53,7 +53,7 @@ def test_con_un_servicio_caido_dice_sano_no_y_a_que_journal_mirar(tmp_path):
 
 @pytest.mark.parametrize("unit", ["expe-web", "expe-telegram"])
 def test_con_uno_solo_caido_tambien_dice_sano_no(tmp_path, unit):
-    """B1131: se mira cada servicio por separado; con la web arriba un bot caído pasaba por sano."""
+    """Se mira cada servicio por separado; con la web arriba un bot caído pasaba por sano."""
     r = _correr(tmp_path, activo=True, caida=unit)
     assert r.returncode == 1, (r.stdout, r.stderr)
     assert "sano: NO" in r.stdout

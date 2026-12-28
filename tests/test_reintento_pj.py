@@ -1,4 +1,4 @@
-"""B464 (23/10/2026): el reintento cada 20 minutos mientras el Poder Judicial está caído.
+"""El reintento cada 20 minutos mientras el Poder Judicial está caído.
 
 Contra Postgres real y con el reloj en la mano (`ahora` se pasa, no se espera)."""
 
@@ -17,7 +17,7 @@ import vigia
 from bot import repositorio as bot_repo
 from tests.test_archivo_edictos import PAGINA, Resp, Sesion
 from tests.test_fuentes_pj import ApiFalsa, MANT, canal, mins, T0  # noqa: F401
-from tests.test_integracion import base  # noqa: F401  (fixture)
+from tests.test_integracion import base  # noqa: F401 (fixture)
 from worker import chequeo
 
 
@@ -55,7 +55,7 @@ class PJ:
         return {"estado": reglas.ESTADO_OK, "iue_consultada": iue, "movimientos": []}
 
 
-# --- una sola prueba cada 20 minutos por fuente ---------------------------------------
+# --- Una sola prueba cada 20 minutos por fuente ---------------------------------------
 
 def test_sin_fuente_caida_no_hay_prueba(base):
     assert fp.reclamar_prueba(base, fp.EXPEDIENTES, mins(30)) is False
@@ -75,7 +75,7 @@ def test_cada_fuente_tiene_su_propia_cola(base):
     assert fp.reclamar_prueba(base, fp.EDICTOS, mins(20)) is True
 
 
-# --- expedientes -----------------------------------------------------------------------
+# --- Expedientes -----------------------------------------------------------------------
 
 def test_mientras_sigue_caida_se_pide_uno_solo_cada_20_minutos(base, monkeypatch):
     for n in (1, 2, 3):
@@ -90,8 +90,8 @@ def test_mientras_sigue_caida_se_pide_uno_solo_cada_20_minutos(base, monkeypatch
 
 
 def test_al_volver_los_que_fallaron_en_la_caida_quedan_al_dia_y_los_demas_no(base, monkeypatch):
-    durante = _expediente(base, 1, 3, mins(5))                 # falló DURANTE la caída
-    antes = _expediente(base, 2, 4, T0 - timedelta(days=2))    # falla por otro motivo, de antes
+    durante = _expediente(base, 1, 3, mins(5))                 # Falló DURANTE la caída
+    antes = _expediente(base, 2, 4, T0 - timedelta(days=2))    # Falla por otro motivo, de antes
     _caida(base)
     PJ(monkeypatch, cae=False)
     assert reintento_pj.probar_expedientes(base, None, T0 + timedelta(minutes=20)) == "volvió"
@@ -115,7 +115,7 @@ def test_si_no_hay_nada_pendiente_no_se_le_pide_nada_al_servicio(base, monkeypat
     assert pj.pedidos == 0
 
 
-# --- edictos ----------------------------------------------------------------------------
+# --- Edictos ----------------------------------------------------------------------------
 
 def _cliente(s):
     return ae.Cliente(s, dormir=lambda x: None)
@@ -160,7 +160,7 @@ def test_con_un_error_comun_si_se_gasta_el_intento(base, tmp_path):
     assert base.execute("select intentos from edictos_dias").fetchone()[0] == 1
 
 
-# --- el aviso lleva lo pendiente y la caída larga se recuerda ----------------------------
+# --- El aviso lleva lo pendiente y la caída larga se recuerda ----------------------------
 
 def test_el_aviso_dice_que_quedo_pendiente(base, canal):
     _expediente(base, 1, 2, mins(1))
@@ -178,11 +178,11 @@ def test_una_caida_de_mas_de_24_horas_se_recuerda_una_vez_por_dia(base, canal):
     vigia.pasada_pj(base, api, mins(13))
     assert len(api.enviados) == 1
     vigia.pasada_pj(base, api, mins(13 + 60 * 23))
-    assert len(api.enviados) == 1                       # todavía no pasó un día
+    assert len(api.enviados) == 1                       # Todavía no pasó un día
     vigia.pasada_pj(base, api, mins(13 + 60 * 25))
     assert len(api.enviados) == 2 and "más de un día" in api.enviados[1]
     vigia.pasada_pj(base, api, mins(13 + 60 * 26))
-    assert len(api.enviados) == 2                       # y no se repite el mismo día
+    assert len(api.enviados) == 2                       # Y no se repite el mismo día
     vigia.pasada_pj(base, api, mins(13 + 60 * 50))
     assert len(api.enviados) == 3
 

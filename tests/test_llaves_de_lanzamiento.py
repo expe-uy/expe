@@ -1,6 +1,6 @@
-"""Las llaves de lanzamiento: el bot público y el alta por web prendidos (B698), y las otras tres quedan como antes.
+"""Las llaves de lanzamiento: el bot público y el alta por web prendidos, y las otras tres quedan como antes.
 
-B707 (bandeja 17/11/2026 13:35, corrección del responsable 13:31): se cierra solo el correo hasta que tenga lo que tiene
+Se cierra solo el correo hasta que tenga lo que tiene
 Telegram; Telegram se sigue anunciando. Es el estado que la portada ya tiene armado (`PORTADA_POR_AHORA`). Se prenden en su función (el valor sin la variable de prueba), no fijando la constante: así la puerta de prueba
 sigue exigiendo una base de prueba. Las otras tres llaves no se tocan con el lanzamiento: `ALTA_RESULTADO_PRIMERO` sigue
 prendido por su constante, y `EDICTOS_ACTIVO` y `LENGUAJE_ACTIVO` siguen dependiendo del entorno de producción.

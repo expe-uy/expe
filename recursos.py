@@ -1,46 +1,10 @@
-"""
-El directorio de asesoramiento jurídico gratuito, con su vigencia por bloque.
-
-Para qué. El pie de cada aviso dice que la Defensoría Pública y los consultorios jurídicos atienden sin costo; esto es el
-directorio que dice cuáles son y dónde quedan: las defensorías, los consultorios de Facultad y del CED, la UCU, el CLAEH y los servicios
-estatales por materia.
-
-Las personas que atienden cada oficina viven en un archivo aparte (`datos/defensorias-personas.json`), que se suma al directorio si
-existe. Sin él, que es lo que pasa en un clon del repo público, cada oficina sale con su dirección y su teléfono y sin nombres. Son
-funcionarios en ejercicio, publicados por la fuente oficial para ser contactados: el reparo es de vigencia y no de privacidad, y la
-vigencia se resuelve con este módulo.
-
-Dos fechas por recurso, y es el centro del módulo. `verificado_en` no es una
-fecha sino dos, `contacto` y `personas`: **con una sola, o expira todo o no
-expira nada**, y lo que el diseño pide es lo contrario. Los períodos son
-distintos porque las cosas envejecen distinto (`politicas`).
-
-Qué pasa al vencer, y es lo que distingue esto de ocultar el dato: **vence el
-bloque, no el recurso.** Sin `personas` vigentes queda la oficina con su
-dirección y su teléfono, que es lo estable; sin `contacto` vigente se cae la
-dirección. Nunca la página entera, y nunca un nombre viejo servido como fresco.
-
-`null` no es lo mismo que vencido, y se muestra. Un recurso que llega de una
-extracción automática entra sin fecha nuestra —la fecha existe solo
-cuando alguien nuestro comprobó— y ocultarlo dejaría el
-directorio vacío el día que se publica. Se muestra con su fuente al lado, y el
-resumen cuenta cuántos siguen así: si ese número no baja nunca, la
-re-verificación no está corriendo (medir el efecto y no la actividad).
-
-Una fecha que no se puede leer sí cuenta como vencida. `null` es un estado
-válido y una fecha rota es un error, así que el lado seguro es no mostrar el
-bloque. Son dos cosas distintas y por eso no comparten camino.
-
-Es la misma familia que `calendario.py` y que el horario de los juzgados: un dato
-cargado a mano lleva fecha de hasta cuándo alguien lo verificó, deja de mostrarse
-al vencer, y el resumen avisa antes. Lo
-que agrega este módulo es que **la unidad de vencimiento es más chica que el
-registro**.
-
-Por qué un JSON y no un módulo de python como el glosario o el diccionario de
-movimientos: este archivo lo produce `scripts/extraer_defensorias.py` y se
-refresca comparando contra la fuente. Un diff legible es el punto de la pieza, y
-un dict de Python con comentarios no se compara.
+"""El directorio de asesoramiento jurídico gratuito, con vigencia por bloque.
+Las personas de cada oficina van en `datos/defensorias-personas.json`, opcional (en el repo público salen las oficinas sin
+nombres).
+Cada recurso tiene dos fechas en `verificado_en`, `contacto` y `personas`, porque envejecen distinto. Vence el bloque y no el
+recurso, y nunca se sirve un dato viejo como fresco. `null` (nadie lo verificó) se muestra con su fuente y el resumen lo cuenta;
+una fecha ilegible cuenta como vencida.
+Es un JSON porque lo produce `scripts/extraer_defensorias.py` y un diff legible es el punto.
 """
 
 import json
@@ -67,8 +31,8 @@ VIGENCIA = {CONTACTO: politicas.DIAS_VIGENCIA_CONTACTO_RECURSO,
             PERSONAS: politicas.DIAS_VIGENCIA_PERSONAS_RECURSO}
 
 # Los campos que se caen con cada bloque. Declarados, no deducidos: un campo
-# nuevo del directorio no se esconde solo, y al revés —un campo de contacto que
-# no esté acá seguiría mostrándose vencido— así que el test los cruza contra el
+# nuevo del directorio no se esconde solo, y al revés (un campo de contacto que
+# no esté acá seguiría mostrándose vencido) así que el test los cruza contra el
 # archivo publicado.
 CAMPOS = {
     CONTACTO: ("direccion", "telefono", "correos", "horario", "agenda",
@@ -116,20 +80,8 @@ def cargar(ruta=None, ruta_personas=None):
 
 
 def _fecha(recurso, bloque):
-    """La fecha de verificación de un bloque: `None` si nadie nuestro miró, y
-    `date.min` si está escrita y no se puede leer.
-
-    Tolera que `verificado_en` no sea un diccionario, y eso no es prolijidad
-el directorio semilla lo trae como **una cadena** —la
-    fecha en que se armó—, y un `.get(bloque)` sobre eso es `AttributeError`:
-    `vigente` y `por_vencer` reventarían con el semilla tal cual, y
-    `por_vencer` lo llama el resumen diario.
-
-    El contrato de este módulo es el del calendario vencido —no mostrar, nunca
-    reventar, porque un error acá tiraría la página del expediente— y `cargar`
-    ya lo cumple devolviendo `None`. Esto lo cumple del otro lado: una forma que
-    no entendemos es **como si nadie hubiera verificado**, que es el lado
-    seguro, y no una fecha inventada.
+    """La fecha de verificación de un bloque: None si nadie miró, `date.min` si está escrita y no se puede leer. Tolera que
+    `verificado_en` sea una cadena (así viene el semilla): nunca lanza, porque tiraría la página.
     """
     por_bloque = recurso.get("verificado_en")
     if not isinstance(por_bloque, dict):
@@ -209,15 +161,9 @@ def para_mostrar(recurso, hoy=None):
     return visible
 
 
-# --- La página /ayuda-gratuita -------------------------------------------------------------------------------------------
-#
-# La página se arma desde este directorio con la fuente al lado de cada recurso, y como nadie nuestro verificó ninguno (`verificado_en` en null), no presenta ninguno como verificado:
-# dice de dónde sale cada dato y cuándo lo copiamos. La vigencia por bloque de arriba (`para_mostrar`) se aplica antes que
-# todo lo de acá.
-#
-# Qué campo va y con qué rótulo, en este orden. Lo que no está en esta lista ni en `CAMPOS_QUE_NO_VAN` no se muestra, y el
-# test cruza las dos contra el archivo publicado: un campo nuevo del directorio pone el test en rojo en vez de quedar
-# afuera sin que nadie lo decida (14.3, un índice incompleto no falla: omite).
+# --- La página /ayuda-gratuita ---
+# Sale de este directorio, con la fuente y la fecha de copia al lado, sin presentar nada como verificado; antes se aplica la
+# vigencia (`para_mostrar`). Todo campo tiene que estar en esta lista o en `CAMPOS_QUE_NO_VAN` (hay test).
 CAMPOS_PAGINA = (
     ("servicio", "Qué hace"),
     ("cobertura", "Dónde atiende"),

@@ -15,7 +15,7 @@ agrega un server de puerto 80 para el redirect, y un enmascarado escrito adentro
 de `expe.conf` no lo alcanzaría.
 
 Lo que un bloque hereda del nivel http (`expe-log.conf`) es el `access_log off;`:
-un pedido al puerto 80 —el del redirect y el del `return 404`— no queda
+un pedido al puerto 80 (el del redirect y el del `return 404`) no queda
 registrado en ningún archivo de `/var/log`, así que un token en una dirección
 `http://` no llega al log. El bloque del 443 registra **porque declara el suyo
 propio**, con el formato enmascarado. De ahí salen dos cosas:

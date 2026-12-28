@@ -12,21 +12,9 @@
 # solo, porque el commit de adelante sigue en origin/main.
 set -eu
 REPO=/opt/expe
-# SE COPIA Y SIGUE DESDE LA COPIA: este archivo vive en el mismo repo que
-# cambia, y `sh` lo lee de a partes. Sin la copia, el merge o el reset le
-# cambian el script por debajo y se ejecuta media versión de cada uno.
-#
-# LA COPIA NO VA A /tmp: sería una falla de seguridad. Esto corre como ROOT: con la copia en `/tmp` —que
-# cualquiera puede escribir— entre el `cp` y el `exec` hay una ventana para
-# cambiarle el contenido, y un nombre fijo se puede dejar preparado de
-# antemano. O sea escalada a root para cualquier usuario local, incluido
-# `expe`, que es la cuenta que tendría quien entre por la web.
-#
-# `/run` es de root y nada más (755 root:root) y es un tmpfs, así que la copia
-# no se acumula entre arranques. `mktemp` da un nombre que no se puede
-# adivinar y falla si no puede crearlo, que con `set -e` corta acá.
-#
-# `EXPE_COPIA_DIR` existe SOLO para los tests: en macOS no hay `/run`.
+# Se copia y sigue desde la copia, porque el merge cambia este archivo mientras `sh` lo lee.
+# La copia no va a /tmp: esto corre como root y cualquiera podría cambiarla antes del `exec`. Va a `/run` (solo root, tmpfs) con
+# `mktemp`. `EXPE_COPIA_DIR` existe solo para los tests.
 case "$0" in
     "$REPO"/*)
         COPIA=$(mktemp "${EXPE_COPIA_DIR:-/run}/expe-volver.XXXXXX")
@@ -128,7 +116,7 @@ sleep 4
 # Con `set -e`, un `is-active` suelto cortaría el guion sin decir nada: el
 # servicio caído tiene que llegar a la línea «sano: NO» y a cómo seguir.
 activos=sí
-# De a uno (B1131): `is-active` con dos units sale con 0 si CUALQUIERA está activa.
+# De a uno: `is-active` con dos units sale con 0 si CUALQUIERA está activa.
 systemctl is-active --quiet expe-web || activos=NO
 systemctl is-active --quiet expe-telegram || activos=NO
 # La misma puerta que `desplegar.sh`: más de un worker con el commit al que se

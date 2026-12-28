@@ -2,7 +2,7 @@
 La consulta de ubicación de la Ventanilla: cuatro campos, y nada más de la fila.
 
 Todos los datos son inventados (R5). La fila de ejemplo trae los autos y otros
-campos sensibles justamente para verificar que no salen.
+campos sensibles para verificar que no salen.
 """
 
 import html

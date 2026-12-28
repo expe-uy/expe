@@ -1,6 +1,6 @@
-"""B597 (ensayo del 30/10/2026, B4): `volver.sh --migraciones-aditivas 032 033` acepta SOLO migraciones agregadas y nombradas.
+"""`volver.sh --migraciones-aditivas 032 033` acepta SOLO migraciones agregadas y nombradas.
 
-Se corre de verdad la función del guion (entre sus marcas) contra un repo git real. LO QUE NO CUBRE: el flujo entero (sudo, systemd, el
+Se corre la función del guion (entre sus marcas) contra un repo git real. LO QUE NO CUBRE: el flujo entero (sudo, systemd, el
 sitio); eso se ensaya en el primer despliegue con migraciones."""
 import pathlib
 import subprocess

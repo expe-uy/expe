@@ -1,16 +1,6 @@
-"""El recorrido de EDICTOS de una cuenta SOLO-CORREO, de punta a punta (B438, 23/10/2026).
-
-Es la segunda mitad del guion que pidió el chat de decisiones antes de prender el correo (la primera es
-`test_recorrido_correo.py`: alta, verificación, aviso de movimiento, baja). Una sola cuenta, sin Telegram, que
-busca un nombre: la tanda lo encuentra en una publicación INVENTADA (`edictos_inventados`, R5) escrita en disco, el
-aviso sale por el transporte de CORREO, la persona abre la página `/e/<token>` con el enlace del correo, sigue el
-expediente desde el edicto, apaga y borra todo.
-
-Corre contra Postgres real, con el cliente HTTP de la app y el transporte de correo FALSO. Se salta sin Postgres.
-
-LO QUE NO VERIFICA, dicho: que SES entregue el correo (infraestructura, se prueba con el primer envío real), la lectura
-en vivo de una publicación que ya rotó (`test_edictos_forzados.py`) ni la consulta `/pj` del juzgado (el Poder Judicial
-es el único borde que se sustituye en las pruebas, y acá no se le pide nada)."""
+"""El recorrido de edictos de una cuenta solo de correo, con una publicación inventada (R5). No verifica SES, la lectura en vivo ni
+`/pj`.
+"""
 
 import re
 from datetime import date
@@ -25,7 +15,7 @@ import textos
 from bot import repositorio as bot_repo
 from sender import edictos as sender_edictos
 from sender import transporte
-from tests.test_integracion import DSN, base  # noqa: F401  (la fixture)
+from tests.test_integracion import DSN, base  # noqa: F401 (la fixture)
 from tests.test_integracion import _completar_ventana
 from web import alta as mod_alta
 from web import app as mod_app
@@ -57,7 +47,7 @@ def recorrido(base, tmp_path, monkeypatch):
     usuario_id = conn.execute("insert into usuarios default values returning id").fetchone()[0]
     conn.execute("insert into destinos (usuario_id, tipo, valor, verificado_at)"
                  " values (%s, 'email', 'persona@ejemplo.uy', now())", (usuario_id,))
-    # la publicación inventada, leída, dentro de la ventana
+    # La publicación inventada, leída, dentro de la ventana
     conn.execute("insert into edictos_dias (fecha, estado, numero, bytes) values (%s, 'leida', %s, 1)",
                  (inventada.FECHA, inventada.PUBLICACION))
     _completar_ventana(conn, HOY, 10)
@@ -98,8 +88,7 @@ def test_recorrido_de_edictos_por_correo_de_una_sola_cuenta(recorrido, monkeypat
     assert not any(c.isdigit() for c in asunto), asunto
     for secreto in (inventada.IUE, "RODRIGUEZ", "Rodríguez", "SILVA", "MARIA"):
         assert secreto not in cuerpo, f"el correo trae {secreto!r}: {cuerpo[:300]}"
-    # B27: y el pie lleva el enlace a la página de la cuenta, con un token que dura por lo menos una semana
-    assert "/m/" not in cuerpo and "Ver todos tus expedientes" not in cuerpo   # B651: sale de todos los avisos
+    assert "Ingresar a expe" in cuerpo and cliente.get(_enlace(correo, "/m/")).status_code == 200
     pagina = _enlace(correo, "/e/")
 
     # 3. la persona abre la página con el enlace del correo: primero «buscando», después el resultado
@@ -147,7 +136,7 @@ def test_recorrido_de_edictos_por_correo_de_una_sola_cuenta(recorrido, monkeypat
 
 
 def test_una_cuenta_solo_correo_que_sigue_un_expediente_recibe_el_aviso_de_edictos_por_correo(base, tmp_path):
-    """B438: el OTRO camino a un edicto —por el expediente que la persona sigue (B269)— también llegaba solo a Telegram. Una
+    """El OTRO camino a un edicto (por el expediente que la persona sigue) también llegaba solo a Telegram. Una
     cuenta solo-correo con un expediente seguido no recibía ningún aviso de la búsqueda hacia atrás."""
     from tests.test_integracion import _alta, _archivo_de_un_anio
     conn = base

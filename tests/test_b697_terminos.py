@@ -11,7 +11,7 @@ import politicas
 import textos
 from bot import comandos, sesion
 from telegram import adaptador
-from tests.test_web import montar  # noqa: F401  (fixture)
+from tests.test_web import montar  # noqa: F401 (fixture)
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 URL = "https://example.org/expe"
@@ -25,7 +25,7 @@ SECCIONES = [
     ("Qué es expe",
      ["expe es un servicio gratuito que te avisa cuando se mueve un expediente judicial que seguís en Uruguay, y te "
       "explica en palabras simples qué pasó. También puede avisarte si aparece un edicto con tu nombre. Es un proyecto "
-      "independiente y sin fines de lucro. No tiene relación con el Poder Judicial."]),
+      "independiente y sin fines de lucro."]),
     ("Qué hace expe y qué no",
      ["expe lee lo mismo que publica el Poder Judicial en su consulta pública, y te avisa cuando aparece algo nuevo. "
       "Si el Poder Judicial tarda en cargar un movimiento, nosotros también nos enteramos tarde.",
@@ -87,7 +87,7 @@ def _con_codigo():
 
 def _secciones_de(html):
     """(título, texto plano) de cada `<h2>` de la página, en orden."""
-    cuerpo = html[html.index("<h1"):html.index("</main>")]
+    cuerpo = html[html.index("<h1"):html.index("</main>")].split('<p class="volver">')[0]
     partes = re.split(r"<h2[^>]*>(.*?)</h2>", cuerpo, flags=re.S)
     return [(_plano(partes[i]), _plano(partes[i + 1])) for i in range(1, len(partes), 2)]
 
@@ -120,7 +120,7 @@ def test_privacidad_enlaza_a_la_pagina_de_privacidad(montar):
 
 
 def test_el_enlace_esta_solo_en_el_pie_de_la_portada(montar):
-    # el pie con enlaces va solo en la portada.
+    # El pie con enlaces va solo en la portada.
     plantillas = RAIZ / "web" / "plantillas"
     assert 'href="/terminos"' in (plantillas / "_pie_enlaces.html").read_text(encoding="utf-8")
     assert sorted(p.name for p in plantillas.glob("*.html") if '"_pie_enlaces.html"' in p.read_text(encoding="utf-8")) == ["portada.html"]
@@ -144,5 +144,5 @@ def test_el_bot_manda_el_enlace_con_terminos():
     assert f'href="{enlace}"' in con and textos.BOT_TERMINOS_ROTULO in con
     assert sesion._atender_terminos(types.SimpleNamespace(enlace_terminos=None)) == textos.BOT_TERMINOS_SIN_ENLACE
     assert adaptador.enlace_terminos(None) is None
-    assert "/terminos - " in textos.BOT_COMANDOS
-    assert "terminos" in [c["command"] for c in adaptador.comandos_del_menu()]
+    # No va en el menú: la ayuda lleva el enlace.
+    assert textos.BOT_AYUDA_TERMINOS_ROTULO in str(adaptador._con_los_enlaces("x")) or adaptador.ENLACE_TERMINOS is None

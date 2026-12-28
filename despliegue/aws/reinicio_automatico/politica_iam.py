@@ -1,11 +1,8 @@
-"""La política IAM del rol de la función, como código (y no como `.json`: la garantía de `tests/test_garantias.py` no deja archivos de datos crudos en el repo).
-
-Solo permite: reiniciar ESA instancia, leer y escribir UN parámetro de SSM, publicar en UN tema de SNS y escribir su propio log. **Todo lo de la cuenta es una `${VARIABLE}`** (ningún identificador real
-en el repo). Para obtener el JSON que se pega en la consola de IAM, con tus valores:
-
-    REGION=sa-east-1 CUENTA=... ID_INSTANCIA=... PARAMETRO_ESTADO=/expe/reinicio-automatico/estado NOMBRE_DEL_TEMA=... python3 politica_iam.py
-
-Falla si falta una variable (no imprime una política a medias).
+"""La política IAM del rol de la función, como código porque `tests/test_garantias.py` no deja archivos de datos crudos. Permite
+reiniciar esa instancia, leer y escribir un parámetro, publicar en un tema y escribir su log. Lo de la cuenta son variables:
+  REGION=sa-east-1 CUENTA=... ID_INSTANCIA=... PARAMETRO_ESTADO=/expe/reinicio-automatico/estado NOMBRE_DEL_TEMA=... python3
+  politica_iam.py
+Falla si falta alguna.
 """
 import json
 import os

@@ -42,7 +42,7 @@ def test_el_estado_sale_de_la_fecha_de_verificacion():
 
 
 def test_B1205_una_fecha_nueva_publica_hola_hasta_noventa_dias_despues_y_no_mas():
-    """Las fechas de la tabla que lee quien prueba la dirección (B1205): hasta ese día sí, al siguiente no."""
+    """Las fechas de la tabla que lee quien prueba la dirección: hasta ese día sí, al siguiente no."""
     for probada, ultimo_dia in ((date(2026, 12, 8), date(2027, 3, 8)), (date(2026, 12, 9), date(2027, 3, 9)),
                                 (date(2026, 12, 10), date(2027, 3, 10))):
         nueva = _con_fecha(direcciones.HOLA, probada)
@@ -51,7 +51,7 @@ def test_B1205_una_fecha_nueva_publica_hola_hasta_noventa_dias_despues_y_no_mas(
 
 
 def test_B1205_hola_y_contacto_quedan_verificadas_el_8_de_diciembre():
-    """El responsable confirmó que llegaron los dos correos de prueba (bandeja, 08/12/2026 18:37)."""
+    """El responsable confirmó que llegaron los dos correos de prueba."""
     for d in (direcciones.HOLA, direcciones.CONTACTO):
         assert d.verificada_el == date(2026, 12, 8), d.direccion
         assert direcciones.publicable(d, date(2027, 3, 8)), d.direccion
@@ -67,9 +67,8 @@ def test_la_casilla_personal_no_esta_en_el_repo():
 
 def test_hola_se_publica_en_que_es_solo_con_la_verificacion_al_dia():
     """NO SE PUBLICA HASTA QUE EL RESPONSABLE CONFIRME QUE EL ALIAS ANDA."""
-    # DESDE B397 NO HAY UNA PREGUNTA DE CONTACTO APARTE: la dirección va dentro
-    # de «¿Quiénes están detrás de expe y cómo me puedo comunicar?» y de «¿Puede
-    # fallar el sistema…?», y solo mientras esté verificada.
+    # NO HAY UNA PREGUNTA DE CONTACTO APARTE: la dirección va dentro de «¿Quiénes están detrás de expe y cómo me puedo
+    # comunicar?» y de «¿Puede fallar el sistema…?», y solo mientras esté verificada.
     publicada = direcciones.HOLA.direccion in str(textos.FAQ_SIN_EDICTOS)
     assert publicada == direcciones.publicable(direcciones.HOLA)
     if direcciones.HOLA.verificada_el is None:

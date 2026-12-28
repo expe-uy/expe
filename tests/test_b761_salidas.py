@@ -1,13 +1,6 @@
-"""B761 (tablero de B903, n.º 4): las pantallas sin salida.
-
-- La cuenta sin expedientes dice qué dato hace falta y ofrece «Seguir un expediente», con el mismo interruptor que la puerta de
-  la portada: con la puerta cerrada, no ofrece una ruta que redirige.
-- «Revisá tu correo» (expediente y edictos, con «resultado primero») suma una línea chica, sin horas (B700): spam, y empezar de
-  nuevo con otra dirección. No ofrece reenviar a la misma: el pendiente la bloquea hasta que vence el enlace.
-- El enlace de cuenta vencido (bandeja, 25/11/2026 02:20, A) ofrece «Mandame un enlace nuevo» por el camino de `renovar`, con
-  sus topes, solo a la dirección verificada de la cuenta del token; un token que no existe, uno vigente, uno de otra cuenta o
-  uno repetido no mandan nada de más. Sin expedientes activos la pantalla queda como antes. Con la línea de Telegram.
-Los textos se escriben acá y no se leen de `textos` (14.3). Datos inventados (R5)."""
+"""Pantallas sin salida: la cuenta vacía ofrece seguir un expediente (con la puerta abierta); «Revisá tu correo» habla de spam y de
+otra dirección; el enlace vencido ofrece uno nuevo, solo a la dirección verificada y con sus topes. Textos escritos acá (R5).
+"""
 import re
 
 import pytest
@@ -16,10 +9,10 @@ import politicas
 import textos
 from bot import repositorio as bot_repo
 from sender import transporte
-from tests.test_alta import IUE, montar  # noqa: F401  (fixture)
-from tests.test_alta_edictos_resultado_primero import _buscar, puerta  # noqa: F401  (fixture)
-from tests.test_cuenta import _cuenta, _vence, cliente  # noqa: F401  (fixture)
-from tests.test_integracion import DSN, base  # noqa: F401  (fixture)
+from tests.test_alta import IUE, montar  # noqa: F401 (fixture)
+from tests.test_alta_edictos_resultado_primero import _buscar, puerta  # noqa: F401 (fixture)
+from tests.test_cuenta import _cuenta, _vence, cliente  # noqa: F401 (fixture)
+from tests.test_integracion import DSN, base  # noqa: F401 (fixture)
 from web import app as mod_app
 
 
@@ -36,8 +29,8 @@ def llave(monkeypatch):
 
 def _es_la_pantalla_de_enviado(html):
     assert _plano(textos.ALTA_PEDIDA_TITULO) in html and all(_plano(p) in html for p in textos.ALTA_PEDIDA.split("\n\n"))
-    assert 'action="/alta/reenviar"' in html and textos.ALTA_REENVIAR_BOTON in html
-    assert "Volver al inicio" not in html and "horas" not in html.lower()
+    assert 'action="/alta/reenviar"' not in html and "Volver a enviar" not in html
+    assert "Volver al inicio" in html and "horas" not in html.lower()
 
 
 def test_revisa_tu_correo_del_expediente_dice_que_hacer_si_no_llega(montar, llave):
@@ -62,10 +55,11 @@ def _cuenta_vacia(conn):
 def test_la_cuenta_vacia_ofrece_seguir_un_expediente(cliente, monkeypatch):  # noqa: F811
     monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
     http, conn = cliente
-    html = _plano(http.get(f"/m/{_cuenta_vacia(conn)}").get_data(as_text=True))
+    cuenta = _cuenta_vacia(conn)
+    html = _plano(http.get(f"/m/{cuenta}").get_data(as_text=True))
     assert "Todavía no seguís ningún expediente con esta cuenta." in html
     assert "Para seguir uno necesitás su número, por ejemplo 1-12345/2025." in html
-    assert '<a class="boton boton-accion" href="/alta">Seguir un expediente</a>' in html
+    assert f'<a class="boton boton-accion" href="/m/{cuenta}/agregar">Seguir un expediente</a>' in html
 
 
 def test_con_la_puerta_cerrada_la_cuenta_vacia_no_ofrece_una_ruta_que_redirige(cliente, monkeypatch):  # noqa: F811
@@ -77,7 +71,7 @@ def test_con_la_puerta_cerrada_la_cuenta_vacia_no_ofrece_una_ruta_que_redirige(c
     assert 'href="/alta"' not in html
 
 
-# --- El enlace de cuenta vencido (decidido en la bandeja el 25/11/2026, A) ---------------------------------------------
+# --- El enlace de cuenta vencido ---------------------------------------------
 
 BOTON = "Enviame un enlace nuevo"
 TELEGRAM = "Si usás Telegram, escribile /expedientes al bot."
@@ -165,7 +159,7 @@ def test_sin_expedientes_activos_la_pantalla_queda_como_antes(web):
     conn.execute("update suscripciones set activa = false where id = %s", (sid,))
     token = _vencida(conn, uid)
     html = _plano(http.get(f"/m/{token}").get_data(as_text=True))
-    assert "Este enlace venció." in html and TELEGRAM in html
+    assert "Usá el enlace del último correo" in html and TELEGRAM in html
     assert BOTON not in html and "/nuevo" not in html
     assert http.post(f"/m/{token}/nuevo").status_code == 410
     assert transp.enviados == [] and _renovaciones(conn) == 0

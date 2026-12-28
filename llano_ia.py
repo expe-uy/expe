@@ -1,29 +1,10 @@
-"""La resolución entera en llano, escrita por un modelo, bajo demanda y detrás de una llave apagada por defecto.
-
-Las condiciones para mandar el texto de una resolución a un modelo (R3), y el pedazo de cada una que está acá:
-
-1. Un proveedor con condiciones comerciales que no entrena con los datos (las condiciones comerciales estándar de
-   Anthropic; la retención cero se pide y no frena). `habilitado()` es la llave de `politicas` (`EXPE_LLANO_IA=1`,
-   apagada por defecto); apagada, el botón solo cuenta el pedido. Prendida, la web no arranca sin la clave
-   (`exigir_clave`).
-2 y 3. Se manda solo la parte resolutiva, separada con REGLAS (`parte_resolutiva`): corta, va entera; larga, se corta
-   en la marca; larga y sin marca, no hay resumen.
-4. Ni el texto ni el resumen se guardan ni se loguean (R2): viven lo que dura la respuesta. Del pedido se loguea la
-   clase de la falla o el motivo del descarte, nunca una letra.
-5. La página lo pone debajo de la cita, con el título «En lenguaje llano» (`textos.LLANO_IA_*`).
-6. Bajo demanda: se genera cuando alguien aprieta el botón, nunca al abrir la página.
-8 y 9. `verificar` descarta lo que trae un número, una fecha, un plazo o un nombre que el texto no dice, lo que agrega
-   quién tiene que ir, que se pierde algo, la sede o la parte contraria, lo que habla del pedido en vez del contenido,
-   lo que le habla a quien lee en vez de contar en tercera persona, lo desproporcionado y lo que desarrolla una sigla
-   que no está en la lista (`expande_sigla`). Descartar es no mostrarlo: el texto del juzgado sigue ahí. Con puntos
-   numerados se verifica punto por punto (`armar`): el que no pasa, o falta, se dice en su lugar y no tira abajo los
-   demás.
-   Antes, `claridad` mira el largo de las oraciones; si falla, se pide una sola vez más diciendo qué falló, y la
-   veracidad corre al final sobre lo que se va a mostrar. Un punto que la veracidad descarta se vuelve a pedir
-   solo (`_reintentar_puntos`).
-10. El prompt es una constante versionada (`PROMPT`, `VERSION_PROMPT`): cada versión se revisa con muestras antes de
-   usarse; la revisión legal puede venir después y no frena.
-
+"""La resolución entera en llano, escrita por un modelo, bajo demanda y apagada por defecto. Condiciones (R3):
+1. Proveedor que no entrena con los datos (Anthropic). Llave `EXPE_LLANO_IA=1`; prendida, la web no arranca sin clave.
+2. Se manda solo la parte resolutiva (`parte_resolutiva`); larga y sin marca, no hay resumen.
+3. Ni el texto ni el resumen se guardan ni se loguean (R2). Se genera solo cuando alguien aprieta el botón.
+4. `verificar` descarta lo que agrega o pierde datos frente al texto (números, fechas, nombres, quién tiene que ir, segunda
+persona, siglas no listadas); con puntos numerados verifica punto por punto. `claridad` pide un reintento por oraciones largas.
+5. El prompt está versionado (`PROMPT`, `VERSION_PROMPT`) y cada versión se revisa con muestras.
 Nunca lanza hacia la página: `explicar` devuelve un `Resultado` con su estado.
 """
 import logging
@@ -65,24 +46,26 @@ REINTENTOS_POR_RESOLUCION = 6
 MINIMO_PALABRAS = 6
 # La gran mayoría de las resoluciones tiene menos palabras que esto, y esas van enteras.
 LARGO_ENTERO = 150
+# Un edicto no abre con esas marcas y va entero, aunque sea largo. El tope deja afuera solo lo que no es un edicto suelto.
+LARGO_MAXIMO_EDICTO = 4000
+DEMASIADO_LARGO = "edicto demasiado largo"   # motivo propio: a la persona se le dice por qué
 # Las marcas con que el juzgado abre lo que dispone, en mayúsculas como las escribe (las cuatro medidas más las del
 # manual). Desde la primera, todo lo que sigue es la parte resolutiva.
 _MARCAS = re.compile(r"\b(RESUELVO|RESUELVE|SE RESUELVE|FALLO|FALLA|DISPONGO|SE DISPONE|T[EÉ]NGASE)\b")
 
 NO_SE_ENTIENDE = "NO_SE_ENTIENDE"
+# El modelo a veces la escribe con una letra cambiada («NO_SE_ENDIENDE»): se reconoce por parecido.
+PARECIDO_DE_LA_SENAL = 0.85
+# Palabras en mayúsculas unidas con guion bajo: una señal del pedido, que nunca es una explicación.
+_SENAL_INTERNA = re.compile(r"[A-ZÁÉÍÓÚÑ]{2,}_[A-ZÁÉÍÓÚÑ]{2,}")
 # Cada regla del prompt responde a una forma de fallar del modelo:
 # - no agrega de quién es algo: una condición de salud que el texto nombra sin decir de quién no se le atribuye a una parte;
 # - dice «lo que se acaba de resolver», explica «apelar» y ETEC y sigue los puntos numerados;
 # - cada frase fija va con su versión validada entera, la misma de la caja y del glosario.
 VERSION_PROMPT = "b959-16 (13/12/2026)"
-# La b959-16 es la b959-15 y las fechas y las horas copiadas como están escritas.
-# La b959-15 es la b959-14 y, si la resolución nombra un artículo del glosario junto al CGP, su versión en llano
-# aprobada (`prompt_de`).
-# Además:
-# - tercera persona siempre (quien lee puede ser cualquiera de las partes) y nada de cómo se hace un trámite, que es
-#   donde inventa; lo que no se entiende se dice con `NO_QUEDA_CLARA` en vez de adivinarlo, y solo para una parte
-#   entera, nunca por una palabra suelta;
-# - explica las siglas conocidas (`SIGLAS`) y «personal».
+# Tercera persona siempre y sin explicar trámites, que es donde inventa; lo que no se entiende se dice con `NO_QUEDA_CLARA`, por
+# parte entera. Explica las siglas conocidas y «personal», copia fechas y horas como están escritas y usa la versión en llano de
+# los artículos del glosario (`prompt_de`).
 NO_QUEDA_CLARA = "esta parte no queda clara"
 # El prompt dice la consecuencia de un apercibimiento cuando el texto la nombra («designarse defensor de oficio» es que
 # le nombran uno), en vez de «puede haber una consecuencia», y nombra las frases de sentido fijo de `FRASES_FIJAS` con su
@@ -237,6 +220,10 @@ También anota el nuevo domicilio electrónico para las notificaciones, que reem
 """
 _COLA_DEL_PROMPT = "La resolución:\n"
 PROMPT = PROMPT + _COLA_DEL_PROMPT
+_AVISO_EDICTO = ("Esta vez no es una resolución: es un edicto, un aviso que un juzgado publica para llamar a alguien o para "
+                 "que se entere cualquier interesado. Decí en pocas oraciones qué comunica, a quién llama y qué plazo da, "
+                 "si lo dice.\n\n")
+_COLA_EDICTO = "El edicto:\n"
 
 # Los artículos del CGP que una resolución nombra como fórmula («la representación del 44 del CGP») y no
 # explica. El prompt prohíbe agregar efectos que el texto no nombre, así que sin esto el modelo no tiene qué decir; con
@@ -291,10 +278,13 @@ def articulos_citados(texto, glosario=None):
     return citados
 
 
-def prompt_de(parte, glosario=None):
+def prompt_de(parte, glosario=None, edicto=False):
     """El prompt entero para esta parte resolutiva: el de siempre y, si nombra artículos del glosario, su versión en
     llano antes de la resolución."""
     citados = articulos_citados(parte, glosario)
+    if edicto:
+        # Lo mismo que para una resolución, avisando qué es y sin la versión en llano de los artículos.
+        return PROMPT[:-len(_COLA_DEL_PROMPT)] + _AVISO_EDICTO + _COLA_EDICTO + parte
     if not citados:
         return PROMPT + parte
     lista = " ".join(f"Artículo {n} del CGP: {llano}" for n, llano in citados)
@@ -322,7 +312,7 @@ class Resultado:
     cuenta: str = ""         # en FALLO, si la API rechazó por la cuenta (`CREDITO`, `CLAVE`, `LIMITE`); lo mira el vigía
 
 
-# Las fallas de la API que no son de un pedido sino de la cuenta: se repiten en todos hasta que alguien la arregla, y
+# Las fallas de la API que son de la cuenta y no de un pedido: se repiten en todos hasta que alguien la arregla, y
 # por eso el vigía le avisa al operador. Cualquier otra falla (red, 5xx, un 400 por otra cosa) queda en "".
 CREDITO, CLAVE, LIMITE = "credito", "clave", "limite"
 
@@ -360,13 +350,13 @@ def _palabras(texto):
     return re.findall(r"\w+", texto)
 
 
-def parte_resolutiva(texto):
+def parte_resolutiva(texto, edicto=False):
     """Lo que se le manda al modelo, separado con reglas (condiciones 2 y 3), o None si no se pide nada."""
     texto = (texto or "").strip()
     n = len(_palabras(texto))
     if n < MINIMO_PALABRAS:
         return None
-    if n < LARGO_ENTERO:
+    if n < LARGO_ENTERO or (edicto and n <= LARGO_MAXIMO_EDICTO):
         return texto
     m = _MARCAS.search(texto)
     return texto[m.start():].strip() if m else None
@@ -577,6 +567,11 @@ def _tramos(texto):
 _MISMA_COSA = {"letrado": "abogado", "letrada": "abogada"}
 
 
+# Un heredero lo es siempre de alguien: «Fulano y/o herederos» en el texto y «sus herederos» en el resumen dicen lo mismo.
+# Vale solo para «su»: nombrar de quién («los herederos del demandado») sigue pidiendo que el texto lo diga.
+_SIEMPRE_DE_ALGUIEN = re.compile(r"^(hereder[oa]|sucesor[ea]?)s?$")
+
+
 def _raiz(palabra):
     m = _SENSIBLE.match(palabra)
     if m:
@@ -669,6 +664,8 @@ def atribuye_de_mas(salida, original):
             # «Su» no dice quién: alcanza con que el texto lo atribuya. Nombrar a la persona pide que el texto la nombre.
             if not tiene or (dueno != "su" and dueno not in tiene):
                 return True
+        elif dueno == "su" and _SIEMPRE_DE_ALGUIEN.match(cosa):
+            continue
         elif nucleo and cosa in nombradas and not tiene:
             return True
     return bool(_por_verbo(salida) - _por_verbo(original) - set(duenos))
@@ -754,11 +751,20 @@ def _como_en_el_texto(resumen_normal, original_normal):
     return _HORA_CON_HORAS.sub(hora, _FECHA_CON_MES.sub(fecha, resumen_normal))
 
 
+def no_se_entiende(salida):
+    """True si la salida entera es la señal de «no se entiende», bien o mal escrita."""
+    import difflib
+    dicho, senal = (" ".join(re.findall(r"[a-z]+", _normal(t))) for t in (salida or "", NO_SE_ENTIENDE))
+    return difflib.SequenceMatcher(None, dicho, senal).ratio() >= PARECIDO_DE_LA_SENAL
+
+
 def verificar(salida, original):
     """El motivo para descartar la salida, o "" si se puede mostrar (condiciones 8 y 9). Lee los dos textos en memoria."""
     s = (salida or "").strip()
     if not s:
         return "vacia"
+    if no_se_entiende(s) or _SENAL_INTERNA.search(s):
+        return "señal interna"
     ns, no = _normal(s), _normal(original)
     if _DEL_PEDIDO.search(ns):
         return "habla del pedido"
@@ -932,6 +938,43 @@ def _reintentar_puntos(salida, parte, pedido, cliente, aprobadas, empezo):
     return "\n".join(renglones + [f"{k}. {dichos[k]}" for k in sorted(dichos)]), ent, sal
 
 
+# Un edicto no se descarta entero por una oración: se pide de nuevo una vez y, si tampoco pasa, se muestran las que sí.
+OTRA_VEZ_EL_EDICTO = ("Una versión anterior no sirvió, por esto: «{motivo}». Escribilo de nuevo con las mismas reglas y sin eso: "
+                      "solo nombres, números y fechas que el texto dice.")
+_FIN_DE_ORACION = re.compile(r"(?<=[.!?])(?<!\bSr\.)(?<!\bSra\.)(?<!\bDr\.)(?<!\bDra\.)(?<!\bart\.)(?<!\bArt\.)\s+(?=[A-ZÁÉÍÓÚÑ¿¡])|\n+")
+
+
+def oraciones_que_pasan(salida, original):
+    """(las oraciones que pasan `verificar` cada una, juntas; cuántas quedaron afuera). "" si no queda ninguna o juntas no pasan."""
+    todas = [o.strip() for o in _FIN_DE_ORACION.split(salida) if o and o.strip()]
+    buenas = [o for o in todas if not verificar(o, original)]
+    texto = " ".join(buenas)
+    if not texto or verificar(texto, original):
+        return "", len(todas)
+    return texto, len(todas) - len(buenas)
+
+
+def _edicto_por_partes(salida, parte, pedido, cliente, motivo, empezo):
+    """(texto, cuántas oraciones quedaron afuera, motivo, entrada, salida) de un edicto cuya explicación no pasó `verificar`."""
+    ent = sal = 0
+    versiones = [salida]
+    if time.monotonic() - empezo < TOPE_SEGUNDOS:
+        log.info("llano: reintento del edicto (%s)", motivo)
+        otra = _pedir(cliente, pedido + "\n\n" + OTRA_VEZ_EL_EDICTO.format(motivo=motivo))
+        if not isinstance(otra, Resultado):
+            s2, ent, sal, parada = otra
+            s2 = (s2 or "").strip()
+            if parada != "max_tokens" and not no_se_entiende(s2):
+                if not verificar(s2, parte):
+                    return s2, 0, "", ent, sal
+                versiones.append(s2)
+    texto, afuera = max((oraciones_que_pasan(v, parte) for v in versiones), key=lambda r: len(r[0]))
+    if not texto:
+        return "", 0, motivo, ent, sal
+    import textos
+    return texto + ("\n" + textos.EDICTO_LLANO_PARTE_SIN_EXPLICAR if afuera else ""), afuera, "", ent, sal
+
+
 def aviso_de_reintento(motivo):
     """Lo que se le agrega al pedido del reintento, según el motivo de `claridad`."""
     import claridad as cl
@@ -1012,18 +1055,21 @@ def siglas_explicadas(resumen):
     return resumen
 
 
-def explicar(texto, cliente):
+def explicar(texto, cliente, edicto=False):
     """El resumen de la resolución, verificado. Nunca lanza y nunca loguea el texto ni el resumen (R2)."""
     fija = frase_fija(texto)
     if fija:
         # Sin pedido al modelo y sin costo; la línea deja rastro de que se decidió no pedir.
         log.info("llano: frase de sentido fijo, sin pedido al modelo")
         return Resultado(OK, fija)
-    parte = parte_resolutiva(texto)
+    if edicto and len(_palabras(texto or "")) > LARGO_MAXIMO_EDICTO:
+        log.info("llano: sin pedido (%s)", DEMASIADO_LARGO)
+        return Resultado(SIN_PEDIDO, motivo=DEMASIADO_LARGO)
+    parte = parte_resolutiva(texto, edicto)
     if parte is None:
         log.info("llano: sin pedido (texto corto o largo sin marca)")
         return Resultado(SIN_PEDIDO, motivo="sin parte resolutiva separable")
-    pedido = prompt_de(parte)
+    pedido = prompt_de(parte, edicto=edicto)
     empezo = time.monotonic()
     primera = _pedir(cliente, pedido)
     if isinstance(primera, Resultado):
@@ -1033,7 +1079,7 @@ def explicar(texto, cliente):
         log.info("llano: descartado (%s)", CORTADA)
         return Resultado(DESCARTADO, motivo=CORTADA, entrada=ent, salida=sal)
     salida = (salida or "").strip()
-    if salida == NO_SE_ENTIENDE:
+    if no_se_entiende(salida):
         log.info("llano: el modelo dijo que no se entiende")
         return Resultado(NO_ENTENDIBLE, entrada=ent, salida=sal)
     # Primero la claridad. Si falla, un solo reintento con lo que falló dicho al modelo. La veracidad va al
@@ -1051,7 +1097,7 @@ def explicar(texto, cliente):
             s2 = (s2 or "").strip()
             # El reintento que perdió una versión aprobada que la primera traía entera la reescribió: no sirve.
             enteras = all(f in s2 for f in aprobadas if f in salida)
-            if p2 != "max_tokens" and s2 != NO_SE_ENTIENDE and enteras and not claridad(s2, aprobadas):
+            if p2 != "max_tokens" and not no_se_entiende(s2) and enteras and not claridad(s2, aprobadas):
                 _, sin1, motivo1 = armar(salida, parte)
                 _, sin2, motivo2 = armar(s2, parte)
                 if not motivo2 and (motivo1 or sin2 <= sin1):
@@ -1065,6 +1111,9 @@ def explicar(texto, cliente):
     ent, sal = ent + e3, sal + o3
     # La veracidad corre al final, sobre lo que se va a mostrar.
     texto, sin_explicar, motivo = armar(elegida, parte)
+    if motivo and edicto:
+        texto, sin_explicar, motivo, e4, o4 = _edicto_por_partes(elegida, parte, pedido, cliente, motivo, empezo)
+        ent, sal = ent + e4, sal + o4
     if motivo:
         log.info("llano: descartado (%s)", motivo)
         return Resultado(DESCARTADO, motivo=motivo, entrada=ent, salida=sal)

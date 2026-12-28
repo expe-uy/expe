@@ -1,42 +1,10 @@
 #!/usr/bin/env python3
-"""
-Carga la tabla `sedes` desde el listado de autoridades del PJ.
-
-Por defecto no carga nada: arma el reporte de anomalías y la muestra para
-verificar a mano, y los deja en `local/sedes/`. Cargar es `--aplicar`, y
-recién después de revisar el reporte.
-
-**Al aplicar se borra la tabla y se reinserta, así que se lleva puesto lo que
-completó `scripts/completar_sedes.py` desde la guía de oficinas**. No falla nada: los campos vuelven a quedar vacíos y nadie lo ve,
-que es la 14.1. **Después de cada `--aplicar` se vuelve a correr
-`python3 -m scripts.completar_sedes --aplicar`**, que es idempotente y solo
-escribe donde no hay nada.
-
-Las guardas de la carga:
-
-1. **Reproducible y registrada.** Cada carga guarda cuándo se hizo, la huella
-   del PDF (sha256) y la fecha que el PDF imprime en su encabezado. El PDF lo
-   genera el sistema del PJ el día que se consulta y no trae versión: la
-   huella es la versión.
-2. **Si trae menos sedes que la anterior, no sobrescribe.** Avisa y termina
-   sin tocar nada. Una recarga con menos puede ser un cambio real o un PDF que
-   se extrajo mal, y desde acá no se distingue: lo decide una persona, con
-   `--aceptar-menos`, que queda anotado en la carga.
-3. **El mismo PDF dos veces no hace nada.**
-4. **Una carga vacía no se aplica nunca**, con o sin `--aceptar-menos`.
-5. **Todo o nada**: la carga es una transacción.
-
-Lo que entra lo decide `sedes_pj.tabla`, que ya falla ante un registro de
-prueba. Acá se agrega: solo las sedes con dirección usable, sin el correo
-cuando dos sedes lo comparten, y con la estructura solo si es de una sede.
-
-El reporte no lleva las notas del PDF. Una nota "Asumió" puede traer el nombre
-de una persona, y el reporte se lee fuera del código.
-
-Uso (desde la raíz del repo):
-    python3 -m scripts.cargar_sedes listaautoridades.pdf
-    python3 -m scripts.cargar_sedes listaautoridades.pdf --con-sedes-de-la-base
-    DATABASE_URL=... python3 -m scripts.cargar_sedes listaautoridades.pdf --aplicar
+"""Carga la tabla `sedes` desde el listado de autoridades del PJ. Por defecto solo arma el reporte de anomalías en `local/sedes/`;
+con `--aplicar` carga.
+Aplicar borra y reinserta, así que después hay que correr `python3 -m scripts.completar_sedes --aplicar`.
+Guardas: registra fecha y sha256; no sobrescribe con menos sedes salvo `--aceptar-menos`; no repite el mismo PDF ni carga vacío;
+todo en una transacción. El reporte no lleva las notas del PDF, que nombran personas.
+  python3 -m scripts.cargar_sedes listaautoridades.pdf [--con-sedes-de-la-base] [--aplicar]
 """
 
 import argparse
@@ -73,14 +41,7 @@ def huella(ruta):
 
 
 def fecha_del_pdf(lineas):
-    """La fecha que imprime el PDF arriba de las páginas, o None.
-
-    Está en la página 2: la 1 no la trae, y buscarla solo ahí daba "no se
-    encontró" con la fecha a la vista. Ojo con lo que dice: es el día en que
-    el sistema del PJ GENERÓ el PDF, o sea el día en que lo bajamos. No dice
-    cuándo se actualizaron los datos, así que no dice cuán viejo es lo que
-    cargamos. Lo único que versiona la carga es la huella.
-    """
+    """La fecha impresa en el PDF (está en la página 2), o None. Es cuándo se generó el PDF, no cuándo se actualizaron los datos."""
     for n, linea in lineas:
         if n > 2:
             break

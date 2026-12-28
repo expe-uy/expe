@@ -1,4 +1,4 @@
-"""B594 (31/10/2026): las fallas silenciosas que importan para el lanzamiento (un informe interno, no publicado: H2, H4, H5, H8, H14, H17). Datos inventados (R5)."""
+"""Las fallas silenciosas que importan para el lanzamiento (un informe interno, no publicado: H2, H4, H5, H8, H14, H17). Datos inventados (R5)."""
 import re
 from datetime import date, datetime, time, timedelta
 from types import SimpleNamespace
@@ -43,7 +43,7 @@ def test_si_el_camino_de_edictos_por_expediente_levanta_la_tanda_lo_cuenta(base,
     try:
         tanda_edictos.correr(base, AHORA.date(), leer, ahora=AHORA)
     except Exception:
-        pass                       # lo que haga el resto de la tanda con un lector falso no es lo que se prueba
+        pass                       # Lo que haga el resto de la tanda con un lector falso no es lo que se prueba
     assert _metrica(base, metricas.EDICTOS_IUES_FALLIDOS) == 1
 
 

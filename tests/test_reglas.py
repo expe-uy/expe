@@ -10,14 +10,14 @@ from worker.reglas import (CLAVE, MAS, MENOS, avisa, hash_movimiento,
                            parse_fecha, sede_actual, tiene_texto_detras)
 
 
-# --- niveles (CLAUDE.md sección 5) -----------------------------------------
+# --- Niveles (CLAUDE.md sección 5) -----------------------------------------
 
 @pytest.mark.parametrize("tipo, nivel, esperado", [
     # Resolución del juez: avisa en los tres niveles.
     ("Decreto", MAS, True),
     ("Decreto", CLAVE, True),
     ("Decreto", MENOS, True),
-    # B634 (el responsable, 02/11/2026): MENOS avisa SOLO el decreto y el pase a otro juzgado. El casillero de audiencias salió de MENOS
+    # MENOS avisa SOLO el decreto y el pase a otro juzgado. El casillero de audiencias salió de MENOS
     # (la audiencia que importa vive en el decreto, y el decreto sí avisa en MENOS); sigue avisando en CLAVE y MAS.
     ("Casillero De Audiencias", CLAVE, True),
     ("Casillero De Audiencias", MENOS, False),
@@ -25,17 +25,16 @@ from worker.reglas import (CLAVE, MAS, MENOS, avisa, hash_movimiento,
     ("Otro Juzgado (Remite)", MENOS, True),
     # Señal media: entra en CLAVE, no en MENOS.
     ("Notificaciones", CLAVE, True),
-    ("Notificaciones", MENOS, False),  # B634: bajó de MENOS (el responsable, 02/11/2026)
+    ("Notificaciones", MENOS, False),  # Bajó de MENOS (el responsable, 02/11/2026)
     ("Casillero Término", CLAVE, True),
     ("Casillero Término", MENOS, False),
-    # ETEC SUBIÓ A ALTA EL 16/09/2026 y el caso se conserva con la expectativa
-    # nueva, no se borra (14.3): lo que cambió es la regla, no el caso. Puede
-    # ser un turno al que hay que ir, con la citación por la policía, así que
-    # es la asimetría de la audiencia y no puede faltarle a quien pidió menos.
-    # B634 (02/11/2026) lo saca de MENOS: la regla cambió otra vez, el caso se conserva.
+    # ETEC SUBIÓ A ALTA y el caso se conserva con la expectativa nueva, no se borra (14.3): lo que cambió es la regla,
+    # no el caso. Puede ser un turno al que hay que ir, con la citación por la policía, así que es la asimetría de la
+    # audiencia y no puede faltarle a quien pidió menos. lo saca de MENOS: la regla cambió otra vez, el caso se
+    # conserva.
     ("ETEC", CLAVE, True),
     ("ETEC", MENOS, False),
-    # El casillero subió de NULA —donde no le llegaba a nadie— al mismo nivel,
+    # El casillero subió de NULA (donde no le llegaba a nadie) al mismo nivel,
     # sin estar confirmado que sea lo mismo: es la pregunta 11 del abogado, y
     # avisar de más cuesta menos que no avisar.
     ("Casillero Solicitudes ETEC", CLAVE, True),
@@ -71,7 +70,7 @@ def test_nivel_invalido_es_error():
         avisa("Decreto", "TODOS")
 
 
-# --- identidad del movimiento ----------------------------------------------
+# --- Identidad del movimiento ----------------------------------------------
 
 def test_hash_estable_e_independiente_del_orden_de_claves():
     a = {"fecha": "03/09/2026", "tipo": "Decreto", "decreto": "5/2026", "sede": "Ejemplo 2ºT"}
@@ -91,7 +90,7 @@ def test_hash_distingue_mismo_tipo_en_dias_distintos():
     assert hash_movimiento(a) != hash_movimiento(b)
 
 
-# --- decreto ---------------------------------------------------------------
+# --- Decreto ---------------------------------------------------------------
 
 def test_el_decreto_cuelga_del_campo_no_del_tipo():
     """Manual del PJ pág. 4: el decreto 5/2010 viene en un movimiento
@@ -102,7 +101,7 @@ def test_el_decreto_cuelga_del_campo_no_del_tipo():
     assert tiene_texto_detras({"tipo": "Mesa De Giro"}) is False
 
 
-# --- fechas y sede ---------------------------------------------------------
+# --- Fechas y sede ---------------------------------------------------------
 
 def test_parse_fecha():
     assert parse_fecha("01/02/2010") == date(2010, 2, 1)
@@ -150,7 +149,7 @@ def test_el_detalle_de_archivo_desarma_la_confusion():
     from scripts.movimientos import clasificar
 
     detalle = clasificar("Archivo")["detalle"].lower()
-    # B523: con las palabras de la persona («juicio», no «causa»; «no quiere decir», no «no significa»).
+    # Con las palabras de la persona («juicio», no «causa»; «no quiere decir», no «no significa»).
     assert "no quiere decir que el juicio terminó" in detalle
     assert "no el estado de tu juicio" in detalle
 
@@ -183,7 +182,7 @@ def test_el_archivado_de_verdad_sigue_cubierto():
 
 
 def test_notificaciones_avisa_en_mas_y_en_clave_pero_ya_no_en_menos():
-    """B634 (el responsable, 02/11/2026): estaba en los tres niveles por el plazo que puede empezar a correr. Quien pide MENOS recibe solo la
+    """Estaba en los tres niveles por el plazo que puede empezar a correr. Quien pide MENOS recibe solo la
     resolución del juez (y esa sí avisa) y el cambio de juzgado; las Notificaciones bajan a CLAVE y MAS."""
     from worker import reglas
 
@@ -192,7 +191,7 @@ def test_notificaciones_avisa_en_mas_y_en_clave_pero_ya_no_en_menos():
     assert not reglas.avisa("Notificaciones", "MENOS")
 
 
-# --- tolerar cómo escribe el PJ --------------------------------------------
+# --- Tolerar cómo escribe el PJ --------------------------------------------
 #
 # El PJ escribe sin tildes: en el primer decreto real dice "Tengase presente".
 # Toda comparación contra texto suyo pasa por la misma normalización, y hasta
@@ -235,7 +234,7 @@ def test_el_hash_sale_igual_desde_el_ws_y_desde_la_fila_guardada():
 
 
 def test_el_hash_sigue_distinguiendo_lo_que_es_distinto():
-    """Normalizar no puede volverlo ciego: dos movimientos que difieren de
+    """Normalizar no puede volverlo ciego: dos movimientos que difieren
     verdad tienen que seguir siendo dos."""
     base = {"fecha": "09/09/2026", "tipo": "Decreto", "decreto": "1/2026",
             "sede": "X"}
@@ -256,14 +255,8 @@ def test_el_decreto_reservado_se_reconoce_escrito_de_cualquier_forma(marca):
     assert decreto.MARCA_RESERVADO in reglas.normalizar(marca)
 
 
-# --- la carátula NO sale del backend ---------------------------------------
-#
-# Hubo un fragmento tapado en la confirmación del alta y se revirtió: con
-# apellidos cortos no hay recorte posible —"PEREZ, JUAN" tapado deja el
-# apellido entero— y con largos el fragmento igual identifica para quien ya
-# sospecha, que es el atacante que R1 tiene en mente.
-#
-# Los tests del recorte se fueron con él. Queda este, que es la garantía:
+# --- La carátula no sale del backend --------------------------------
+# No hay recorte seguro de una carátula, así que no se muestra ningún fragmento (R1).
 
 def test_el_backend_no_arma_ningun_fragmento_de_caratula():
     """Si vuelve a aparecer un recortador, que sea una decisión y no un
@@ -271,19 +264,8 @@ def test_el_backend_no_arma_ningun_fragmento_de_caratula():
     import scripts.movimientos as m
     assert not hasattr(m, "resumen_caratula")
 
-# --- el PJ escribe el mismo tipo de dos formas -----------------------------
-#
-# Dejó de ser hipótesis. En una muestra de 297 movimientos de seis
-# expedientes conviven `Mesa de Giro` (46) con `Mesa De Giro` (14),
-# `Despacho del Juez` (25) con `Despacho Del Juez` (14) y
-# `Casillero de Audiencias` (3) con `Casillero De Audiencias` (1).
-#
-# Sin normalizar, la mitad de los `Mesa de Giro` del padrón serían tipos
-# desconocidos: avisarían en los tres niveles, entrarían en la cola del
-# diccionario y degradarían MENOS hacia MAS. Y nada fallaría.
-#
-# Estaba implementado y NINGÚN TEST LO EJERCÍA: todos los tests usaban una
-# sola de las dos formas (sección 14).
+# --- El PJ escribe el mismo tipo de dos formas ---------------------
+# `Mesa de Giro` y `Mesa De Giro` conviven; sin normalizar serían tipos desconocidos.
 
 VARIANTES_MEDIDAS = [
     ("Mesa de Giro", "Mesa De Giro"),
@@ -303,7 +285,7 @@ def test_las_dos_cajas_son_el_mismo_tipo(una, otra):
 
 @pytest.mark.parametrize("una,otra", VARIANTES_MEDIDAS)
 def test_las_dos_cajas_avisan_igual_en_los_tres_niveles(una, otra):
-    """Lo que importa de verdad: que la caja no cambie a quién le llega."""
+    """Lo que importa: que la caja no cambie a quién le llega."""
     for nivel in reglas.NIVELES:
         assert reglas.avisa(una, nivel) == reglas.avisa(otra, nivel)
 
@@ -321,22 +303,8 @@ def test_las_dos_cajas_dan_el_mismo_hash(una, otra):
 
 
 def test_el_hash_de_la_fila_sigue_a_la_derivacion_de_la_fila():
-    """EL MISMO HECHO CALCULADO DOS VECES (14.4, revisión de B107). La fila
-    derivaba tipo, decreto y sede del movimiento crudo, y `hash_movimiento` los
-    volvía a derivar por su cuenta desde el mismo crudo, sin que ninguna mandara
-    sobre la otra. El día que una cambie, el movimiento entra como nuevo y se
-    avisa de vuelta, **sin que nada falle**.
-
-    LO QUE ESTE TEST PUEDE ENCONTRAR, Y POR QUÉ ESTÁ ESCRITO ASÍ. Comparar
-    `fila[4]` contra `hash_de(fila[0..3])` no serviría: con la derivación
-    compartida eso es cierto por construcción y el test no podría fallar nunca,
-    que es la clase que la sección 14.3 existe para no escribir. Lo que sí
-    puede fallar es cruzar los DOS caminos que el sistema usa de verdad: el de
-    la fila y el de `hash_movimiento`, que lee la respuesta del WS. Si se
-    separan, la segunda corrida encola el historial entero.
-
-    El caso raro importa: espacios de más, vacíos y `None` son justo donde dos
-    derivaciones se van.
+    """El hash de la fila y el de `hash_movimiento` (desde el WS) coinciden, también con espacios, vacíos y None; si no, la segunda
+    corrida reenvía todo.
     """
     import itertools
     tipos = ["Mesa De Giro", " Mesa  de   Giro ", "Decreto", "", None]
@@ -363,14 +331,7 @@ DIA_DEL_TRASPASO = [
 
 @pytest.mark.parametrize("orden", [DIA_DEL_TRASPASO, DIA_DEL_TRASPASO[::-1]])
 def test_el_dia_del_traspaso_no_se_nombra_la_sede_que_envia(orden):
-    """B90. La sede del movimiento de remisión es LA QUE ENVÍA, el mismo día hay
-    filas en las dos sedes, y el web service no da hora: si ese día la remisión
-    cae primera, el sistema nombra el juzgado que acaba de dejar de tener el
-    expediente, con su dirección y su teléfono, justo el día que cambió.
-
-    LAS DOS ÓRDENES: la remisión se mira última venga primera o última en la
-    lista, así que el resultado no puede depender de cuál venga primera.
-    """
+    """El día del traspaso no se nombra la sede que envía, venga la remisión primera o última."""
     assert reglas.sede_actual(orden) == "Jdo.Ldo. Nueva 2ºT"
 
 
@@ -399,8 +360,8 @@ def test_la_remision_se_reconoce_escrita_de_cualquier_forma():
 
 
 def test_el_casillero_de_edictos_se_destaca_pero_ya_no_avisa_en_menos():
-    """B226 (21/09/2026): es el paso previo a una publicación que puede valer como notificación, y por eso lleva su línea propia en el
-    correo. B634 (02/11/2026, el responsable) lo saca de MENOS: el nivel decide quién recibe el aviso, `destacar` decide la línea propia."""
+    """Es el paso previo a una publicación que puede valer como notificación, y por eso lleva su línea propia en el
+    correo. lo saca de MENOS: el nivel decide quién recibe el aviso, `destacar` decide la línea propia."""
     import dias
     from scripts import movimientos
     ficha = movimientos.clasificar("Casillero De Edictos")
@@ -412,19 +373,20 @@ def test_el_casillero_de_edictos_se_destaca_pero_ya_no_avisa_en_menos():
 
 
 def test_B634_el_nivel_menos_deja_pasar_solo_el_decreto_y_el_cambio_de_juzgado():
-    """B634 (el responsable, 02/11/2026): «Solo Decretos del juez a quien pidio menos avisos o cambios de juzgado». Se mira TODA la tabla, y no una
-    lista a mano de los casos conocidos: una entrada nueva que avise en MENOS tiene que ser una decisión que ponga este test en rojo."""
+    """«Solo Decretos del juez a quien pidio menos avisos o cambios de juzgado». Se mira TODA la tabla, y no una lista
+    a mano de los casos conocidos: una entrada nueva que avise en MENOS tiene que ser una decisión que ponga este
+    test en rojo."""
     from scripts import movimientos
 
     avisan = sorted(clave for clave, ficha in movimientos.MOVIMIENTOS.items() if ficha["nivel"] in reglas.PASA[reglas.MENOS])
     assert avisan == ["decreto", "otro juzgado (remite)"], avisan
     assert reglas.avisa("Decreto", "MENOS") and reglas.avisa("Otro Juzgado (Remite)", "MENOS")
-    # el que no está en la tabla sigue avisando en los tres niveles (sección 5): no es una entrada
+    # El que no está en la tabla sigue avisando en los tres niveles (sección 5): no es una entrada
     assert reglas.avisa("TIPO QUE NO EXISTE", "MENOS")
 
 
 def test_B634_el_texto_de_archivo_dice_que_la_orden_esta_en_el_decreto():
-    """B634 (el responsable, 02/11/2026): el archivo de una causa lo ordena antes un decreto del juez y el pase a Archivo lo ejecuta; pasar por
+    """El archivo de una causa lo ordena antes un decreto del juez y el pase a Archivo lo ejecuta; pasar por
     Archivo sin ese decreto no quiere decir que la causa terminó."""
     from scripts import movimientos
 

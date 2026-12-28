@@ -1,11 +1,6 @@
-"""B924 (el responsable, 26/11/2026 11:28, 11:32 y 11:33): la caja de la audiencia, más clara.
-
-- El calendario: «Agregá la audiencia a tu calendario» y tres botones IGUALES en una fila, «Google Calendar», «Outlook» y
-  «Otros»; el nombre accesible dice «Agregar a…» (y «se abre en otra pestaña» en los dos que la abren), oculto a la vista.
-- Los avisos, cambiados por B1329 (13/12/2026): una opción con tres casillas que se ven siempre, con lo guardado.
-- La confirmación: «Listo», los avisos que quedaron, cuál ya no llega a tiempo, y «Volver al expediente». Nada más.
-
-El envío no cambia: `recordar` recibe lo mismo que antes (el control de la fila). Datos inventados enteros (R5)."""
+"""La caja de la audiencia: tres botones de calendario iguales con nombre accesible, avisos con tres casillas visibles y
+confirmación corta. El envío no cambia (R5).
+"""
 import pathlib
 import _base_css
 import re
@@ -15,8 +10,8 @@ import pytest
 
 import _base_css
 import textos
-from tests.test_audiencias_web import CON_HORA, UID, falsas  # noqa: F401  (fixture)
-from tests.test_web import DECRETOS, fila, mod_app, montar, mov  # noqa: F401  (fixtures)
+from tests.test_audiencias_web import CON_HORA, UID, falsas  # noqa: F401 (fixture)
+from tests.test_web import DECRETOS, fila, mod_app, montar, mov  # noqa: F401 (fixtures)
 
 RUTAS = ["/v/tok/decreto/3031/2026", "/v/tok"]
 
@@ -72,7 +67,7 @@ def test_la_confirmacion_es_listo_los_avisos_y_volver_nada_mas(montar, falsas):
     html = r.get_data(as_text=True)
     cuerpo = _plano(html[html.index('<div class="pantalla-paso">'):html.index("</div>", html.index('<div class="pantalla-paso">'))])
     assert r.status_code == 200
-    assert cuerpo == "Listo Te vamos a avisar una hora antes de la audiencia. Volver"  # B928: «Volver», no «Volver al expediente»
+    assert cuerpo == "Listo Te vamos a avisar una hora antes de la audiencia. ‹ Volver Inicio Salir"  # La barra de abajo
     # El control de la fila: el envío recibe lo mismo que antes.
     assert falsas.pedidos == [(5, 1, ("hora",))]
 

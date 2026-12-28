@@ -1,30 +1,12 @@
 #!/usr/bin/env python3
-"""
-¿El web service del Poder Judicial responde desde fuera de Uruguay?
-
-Es la pregunta que puede tirar abajo la decisión de hosting entera, y no
-depende del dominio ni de nada nuestro: si el PJ bloquea IPs extranjeras, un
-VPS en Virginia deja el producto muerto, y el síntoma sería "no hay
-movimientos" —o sea la falla silenciosa de siempre— en vez de un error.
-
-Cómo se usa. Se alquila una máquina por horas en dos regiones, se copia este
-único archivo, y se corre. No importa nada del proyecto y solo necesita
-`requests`, así que anda en una máquina limpia:
-
-    pip install requests
-    export IUE_PRUEBA='999-99999/2099' # inventada: reemplazala por una IUE que exista
-    python3 prueba_pj_remota.py
-
-Dos regiones, mínimo: São Paulo y algo lejos (Europa o Estados Unidos). Con
-una sola no se puede distinguir geografía de cualquier otra cosa. Si São Paulo
-anda y Virginia no, es geografía; si no anda ninguna, es otra cosa y este
-script dice cuál.
-
-Qué no imprime, y es importante porque corre en una máquina alquilada que
-después queda en manos del proveedor: **ni la carátula, ni los nombres de las
-partes, ni el texto de ningún decreto**. Solo si hubo respuesta, el estado, y
-cuántos movimientos vinieron. La IUE entra por variable de entorno y no se
-escribe en ningún archivo.
+"""¿El web service del Poder Judicial responde desde fuera de Uruguay? Es lo que decide dónde se puede alojar: si bloquea IPs
+extranjeras, el síntoma sería «no hay movimientos».
+Se copia este archivo a una máquina de al menos dos regiones (una cercana y una lejana) y se corre; solo necesita `requests`:
+  pip install requests
+  export IUE_PRUEBA='999-99999/2099'   # inventada: reemplazala por una IUE que exista
+  python3 prueba_pj_remota.py
+No imprime carátula, nombres ni texto de decretos, solo si respondió, el estado y cuántos movimientos. La IUE no se escribe en
+ningún archivo.
 """
 
 import os
@@ -62,14 +44,8 @@ SOBRE = """<?xml version="1.0" encoding="UTF-8"?>
  </soapenv:Body>
 </soapenv:Envelope>"""
 
-# Controles, para separar "me bloquean a mí" de "todo está caído".
-#
-#   - La WEB del PJ, mismo host que el WS: si la web abre y el WS no, el
-#     bloqueo no es de IP, es del servicio o de esa ruta.
-#   - Otro sitio del Estado uruguayo: si tampoco abre, el problema es con
-#     Uruguay o con la salida de la máquina, no con el PJ.
-#   - Un sitio cualquiera: si ESTE falla, la máquina no tiene internet y el
-#     resto de la prueba no significa nada.
+# Controles para separar «me bloquean a mí» de «está caído»: la web del PJ (mismo host que el WS), otro sitio del Estado y un
+# sitio cualquiera (si falla, la máquina no tiene internet).
 CONTROLES = [
     ("web del PJ", "https://expedientes.poderjudicial.gub.uy/"),
     ("otro sitio .gub.uy", "https://www.gub.uy/"),
@@ -85,7 +61,7 @@ def clasificar(e):
     """Qué significa esta excepción. Es el corazón de la prueba.
 
     Cada forma de fallar quiere decir una cosa distinta, y confundirlas es
-    justamente lo que hace que alguien contrate el VPS equivocado.
+    lo que hace que alguien contrate el VPS equivocado.
     """
     if isinstance(e, requests.exceptions.SSLError):
         return "TLS RECHAZADO", ("algo se mete en el medio: proxy del "
@@ -204,7 +180,7 @@ def main():
     print("EL WEB SERVICE")
     # Ojo con esta línea: medido desde Uruguay, el WSDL devuelve lo mismo que
     # la portada del sitio, así que un 200 acá NO prueba que el web service
-    # esté vivo. La prueba de verdad es el POST de abajo.
+    # esté vivo. La prueba real es el POST de abajo.
     probar("WSDL (no concluyente)", WSDL)
     if not iue:
         print()

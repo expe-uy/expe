@@ -39,14 +39,13 @@ La primera consulta de un expediente nuevo no avisa: solo guarda lo que ya habí
 
 Son las que más importan y están escritas en el código, con su motivo.
 
-- **R1, la carátula no sale del servidor.** Tiene los nombres de las partes. No va en un mensaje ni en el asunto de un correo; solo
-  detrás de un enlace con ficha. Se cuida en `textos.py` (qué se arma para cada canal) y en `web/app.py` (quién puede ver la ficha). La
-  única excepción, y por qué, está en el README.
+- **R1, la carátula no se guarda ni se manda.** Tiene los nombres de las partes. Se trae en vivo del Poder Judicial y se ve solo en
+  una página detrás de un enlace con ficha; no va en un mensaje ni en el asunto de un correo. Se cuida en `textos.py` (qué se arma
+  para cada canal) y en `web/app.py` (quién puede ver la ficha).
 - **R2, el texto de las resoluciones no se guarda.** `web/decreto.py` lo trae de la fuente en cada carga y no lo escribe en ningún
   lado (ni base, ni caché, ni log). Por eso `db/schema.sql` no tiene una tabla de resoluciones.
-- **R3, el resumen con IA tiene condiciones.** Está decidido y sin construir: el resumen no se guarda, como el texto (R2), y el
-  original no se toca. Hoy solo existe el contador de pedidos (`/v/<token>/explicacion`).
-- **R4, la consulta a un abogado de datos.** Sobre el criterio para fuentes públicas; no frena nada del código.
+- **R3, la explicación con IA tiene condiciones.** `llano_ia.py` manda el texto a Anthropic solo cuando alguien aprieta el botón, con
+  la llave `EXPE_LLANO_IA` prendida. Ni el texto ni la explicación se guardan (R2), y lo que no pasa la verificación no se muestra.
 - **R5, los datos de ejemplo se inventan enteros.** Nunca se deriva un ejemplo de un dato real cambiándole una parte;
   `scripts/verificar.py --r5` lo escanea en el CI.
 - **R6, la base de desarrollo puede tener datos reales.** Lo que habilita algo de prueba exige una base de prueba

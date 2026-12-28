@@ -1,12 +1,6 @@
-"""B958 (chat de decisiones, 28/11/2026 17:30, por capturas del responsable en producción): la caja de frases y el glosario.
-
-1. Una frase de la caja (B927) aparece solo si la fórmula está en la resolución: «téngase presente lo informado» no
-   muestra la de «lo manifestado», y el título de la caja es lo que dice la resolución.
-2. «vista» sin «Por lo general el plazo es de tres días», que no tenía fuente.
-3. Una sola definición de «téngase presente» en la página.
-4. Un término del glosario dentro de la resolución se ve como palabra o enlace, nunca como «[vista](https://…)».
-
-Con la resolución del banco 9009/2099 (escenario `lo_informado_b958`), la de la captura con las fojas inventadas."""
+"""La caja de frases muestra solo fórmulas presentes en la resolución; «vista» sin plazo sin fuente; una sola definición de
+«téngase presente»; el glosario nunca muestra la sintaxis de enlace.
+"""
 import datetime
 import re
 
@@ -17,7 +11,7 @@ import formulas_llano
 import pj_inventado
 import textos
 from tests.test_b947_glosario_en_el_decreto import MARCADO, _resoluciones
-from tests.test_web import DECRETOS, fila, montar, mov  # noqa: F401  (fixtures)
+from tests.test_web import DECRETOS, fila, montar, mov  # noqa: F401 (fixtures)
 from web import glosario
 
 DECRETO_BANCO = pj_inventado.llenar(escenarios_pj.ESCENARIOS["lo_informado_b958"]["decretos"]["9009/2099"],
@@ -121,7 +115,7 @@ def test_los_terminos_del_decreto_del_banco_se_ven_como_enlace_y_nunca_como_marc
     for marca in MARCADO:
         assert marca not in texto, f"se ve marcado en el decreto: {marca!r} en {texto!r}"
     hrefs = [a["href"] for a in bloques[0]["enlaces"]]
-    # «Téngase presente», «vista personal» (B990, el responsable 16:33; antes «vista») y «fs. 103»: tres enlaces, cada uno a una
+    # «Téngase presente», «vista personal» y «fs. 103»: tres enlaces, cada uno a una
     # definición de la misma página.
     assert hrefs == ["#def-t-ngase-presente", "#def-vista-personal", "#def-fs"], hrefs
     for h in hrefs:

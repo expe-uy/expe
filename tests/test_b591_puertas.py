@@ -1,4 +1,4 @@
-"""B591 (31/10/2026): las puertas del alta le pasan a `alta` las filas que consultaron, enteras.
+"""Las puertas del alta le pasan a `alta` las filas que consultaron, enteras.
 
 Sin eso, el alta de un expediente que otra persona ya seguía no puede ver lo nuevo. Dobles; la parte contra Postgres está en `test_b591_alta_compartida.py`.
 Todo número de expediente es inventado (R5)."""

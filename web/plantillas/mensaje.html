@@ -1,17 +1,9 @@
 {% extends "base.html" %}
 {% block titulo %}{{ titulo }}{% endblock %}
 {% block contenido %}
-<div class="pantalla-paso{% if reenviar %} pantalla-enviado{% endif %}{% if primera_vez %} pantalla-aviso{% endif %}">
+<div class="pantalla-paso{% if enviado %} pantalla-enviado{% endif %}{% if primera_vez %} pantalla-aviso{% endif %}">
   <h1>{{ titulo }}</h1>
-    {# `parrafos` y NO `pre-wrap`.
-
-     Los textos de `textos.py` traen el corte duro a los ~70 caracteres porque
-     el mail es de ancho fijo, y el bot los necesita así. En HTML ese corte no
-     significa nada: la frase se parte donde terminaba la línea del mail y no
-     donde termina la columna, y queda "Lo anotamos porque / queremos
-     armarlo". El ancho es del MEDIO, no del texto.
-
-     Es el mismo problema que resuelve `reflow` para Telegram. #}
+    {# `parrafos` y no `pre-wrap`, igual que en `confirmar.html`. #}
   {# El documento de un edicto que no se pudo traer lleva un enlace adentro del texto, que `parrafos` no arma. #}
   {% if sin_documento %}
     {% import "_edicto_pj.html" as pj with context %}
@@ -20,8 +12,8 @@
     {{ cuerpo|parrafos }}
   {% endif %}
 
-  {# Con el máximo de expedientes: entrar a ver los que ya se siguen. #}
-  {% if cuenta %}<p><a class="boton boton-accion" href="{{ cuenta }}">{{ textos.ALTA_TOPE_VER }}</a></p>{% endif %}
+  {# Con el máximo de expedientes o de nombres: entrar a la cuenta, que es donde se deja uno. #}
+  {% if cuenta %}<p><a class="boton boton-accion" href="{{ cuenta }}">{{ textos.ENTRAR_A_MI_CUENTA }}</a></p>{% endif %}
 
   {# Para quien nunca siguió nada y espera un correo que no va a llegar: la misma línea de la pantalla de «Entrar». #}
   {% if primera_vez and (alta_abierta() or puerta_edictos_abierta()) %}
@@ -39,23 +31,9 @@
     {% for href, rotulo in salidas %}<a href="{{ href }}">{{ rotulo }}</a>{% if not loop.last %} <span aria-hidden="true">|</span> {% endif %}{% endfor %}</p>
   {% endif %}
 
-  {# La confirmación de un alta por correo lleva, al final, la línea de instalar: es donde sirve, y solo a quien ya
-     se dio de alta. Los dos enlaces van a la pregunta frecuente de cómo instalarlo; la barra es decorativa. #}
-  {% if instalar %}
-  <p class="instalar-alta">{{ textos.ALTA_INSTALAR_LINEA }}
-    <a href="/faqs?abrir={{ textos.ANCLA_FAQ_INSTALAR }}#{{ textos.ANCLA_FAQ_ANDROID }}">{{ textos.ALTA_INSTALAR_ANDROID }}</a>
-    <span aria-hidden="true">|</span>
-    <a href="/faqs?abrir={{ textos.ANCLA_FAQ_INSTALAR }}#{{ textos.ANCLA_FAQ_IPHONE }}">{{ textos.ALTA_INSTALAR_IPHONE }}</a></p>
-  {% endif %}
 
-  {# El correo de confirmación: el mismo enlace, otra vez. Sin «Volver al inicio». #}
-  {% if reenviar %}
-  {% if aviso %}<p class="aviso-reenvio" role="status" tabindex="-1" autofocus>{{ aviso }}</p>{% endif %}
-  <form method="post" action="{{ reenviar_a or '/alta/reenviar' }}" class="reintentar">
-    {% for nombre, valor in reenviar %}<input type="hidden" name="{{ nombre }}" value="{{ valor }}">{% endfor %}
-    <button type="submit" class="boton-accion">{{ textos.ALTA_REENVIAR_BOTON }}</button>
-  </form>
-  {% endif %}
+  {# «Correo enviado»: sin botón para mandarlo otra vez. Quien repite el pedido desde el formulario lee acá qué pasó. #}
+  {% if enviado and aviso %}<p class="aviso-reenvio" role="status" tabindex="-1" autofocus>{{ aviso }}</p>{% endif %}
 
   {# El correo que no salió: «Probar de nuevo» manda el mismo pedido otra vez, con lo que ya se escribió. Por POST, y el
      número no va en la dirección. #}
@@ -73,7 +51,11 @@
   <form method="post" action="{{ accion_extra[0] }}"><button type="submit" class="secundario boton-accion">{{ accion_extra[1] }}</button></form>
   {% endif %}
 
-  {# Con token queda «Volver al expediente»; lo que no va es «Volver al inicio». #}
-  {% if not reenviar or token %}{% include "_volver.html" %}{% endif %}
+  {% if inicio_cuenta or token or volver_a %}
+    {% import "_barra_abajo.html" as abajo with context %}
+    {{ abajo.barra(atras=volver_a[0] if volver_a else ("/v/" ~ token if token else inicio_cuenta ~ "/configuracion"),
+                   atras_texto=volver_a[1] if volver_a else (volver_texto or (textos.VOLVER_AL_EXPEDIENTE if token else none)),
+                   inicio=inicio_cuenta or enlace_de_la_cuenta()) }}
+  {% else %}{% include "_volver.html" %}{% endif %}
 </div>
 {% endblock %}

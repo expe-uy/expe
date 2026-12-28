@@ -1,4 +1,4 @@
-"""B1164: en `/e/`, cuando el Poder Judicial no responde, el botón para volver a probar reaparece (después del mensaje, con el foco
+"""En `/e/`, cuando el Poder Judicial no responde, el botón para volver a probar reaparece (después del mensaje, con el foco
 en el mensaje) y el segundo intento muestra la respuesta sin recargar. Corre `edicto.js` con node sobre un DOM mínimo; sin node se
 SALTA. Datos inventados (R5)."""
 import json
@@ -64,7 +64,7 @@ const quieto = () => new Promise(r => setTimeout(r, 50));
 
 
 PEDIDO_FALLIDO = '{ ok: false, status: 502 }'
-# B1174: el servidor contesta 200 y lo que dibujó es que no pudo consultar.
+# El servidor contesta 200 y lo que dibujó es que no pudo consultar.
 ERROR_CONTESTADO = ('{ ok: true, json: async () => ({ grupos: [{ edicto: "7", fallo: ["juzgado"], '
                     'juzgado: "<p>no pudimos consultar</p>" }] }) }')
 
@@ -87,7 +87,7 @@ def test_con_error_vuelve_el_boton_y_el_segundo_intento_muestra_la_respuesta(tmp
 
 
 def test_al_reintentar_no_se_borra_ni_se_vuelve_a_pedir_lo_que_otro_edicto_ya_contesto(tmp_path):
-    """B1174: dos edictos, el segundo con error contestado. El botón que vuelve pide solo ese."""
+    """Dos edictos, el segundo con error contestado. El botón que vuelve pide solo ese."""
     def respuesta(edicto, texto, fallo=""):
         return ('{ ok: true, json: async () => ({ grupos: [{ edicto: "%s", fallo: [%s], juzgado: "%s" }] }) }'
                 % (edicto, fallo, texto))

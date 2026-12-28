@@ -21,16 +21,25 @@ class RepoFalso:
         self._alias = alias
         self._alias_nombre = alias_nombre
 
+    def token_de_cuenta_nuevo(self, conn, usuario_id):
+        return "tok-cuenta"
+
+    def anular_otros_enlaces(self, conn, token):
+        pass
+
+    def token_de_cuenta(self, conn, usuario_id):
+        return "tok-cuenta"
+
     def alias_de(self, conn, suscripcion_id):
         self.hecho.append(("alias", suscripcion_id))
         return self._alias
 
-    # B901 (23:00): el renglón del número y el juzgado, con la firma del real. Solo lo pide el camino por IUE.
+    # El renglón del número y el juzgado, con la firma del real. Solo lo pide el camino por IUE.
     def expediente_de(self, conn, suscripcion_id):
         self.hecho.append(("expediente", suscripcion_id))
         return textos.expediente_del_aviso("1-12345/2025", "Juzgado Letrado de Rocha de 2.º Turno")
 
-    # EL DEL NOMBRE BUSCADO (etapa 5 de B269), con la firma del real.
+    # EL DEL NOMBRE BUSCADO, con la firma del real.
     def alias_del_nombre(self, conn, seguimiento_id):
         self.hecho.append(("alias_nombre", seguimiento_id))
         return self._alias_nombre
@@ -58,6 +67,9 @@ class RepoFalso:
     def bloquear_destino(self, conn, destino_id):
         self.hecho.append(("bloqueado", destino_id))
 
+    def audiencia_del_edicto(self, conn, suscripcion_id, desde, hasta, hoy):
+        return ""
+
 
 def aviso(**cambios):
     base = dict(id=9, usuario_id=5, destino_id=10, motivo="rastreo", intentos=0,
@@ -68,7 +80,7 @@ def aviso(**cambios):
                 # SIEMPRE la trae: el doble la completa en vez de dejar que cada
                 # caso elija si viene (14.3, un doble que no imita al real).
                 reenvios=0,
-                # DE QUÉ EXPEDIENTE ES (etapa 3 de B269). El select real la
+                # DE QUÉ EXPEDIENTE ES. El select real la
                 # trae siempre; nula es el camino por nombre.
                 suscripcion_id=None,
                 # Y DE QUÉ NOMBRE BUSCADO (etapa 5): nula es el camino por IUE,
@@ -109,33 +121,27 @@ def test_el_aviso_nuevo_es_neutro_y_lleva_el_boton_a_la_pagina():
     assert edictos.procesar(None, t, aviso(motivo="nuevo"), "https://ej.uy/", repo) == "enviado"
     chat, cuerpo, botones = t.enviados[0]
     assert chat == "123" and _asunto(cuerpo) == textos.EDICTOS_ASUNTO_NOMBRE
-    assert _abre(cuerpo) == textos.EDICTOS_CORREO_ENCONTRADO
+    assert _abre(cuerpo) == textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO
     assert botones == [[{"text": textos.EDICTOS_BOTON_VER, "url": "https://ej.uy/e/tok-edicto"}],
+                       [{"text": textos.ENTRAR_A_MI_CUENTA, "url": "https://ej.uy/m/tok-cuenta"}],
                        [{"text": textos.CORREO_ENLACE_APAGAR, "url": "https://ej.uy/e/tok-edicto/apagar"}]]
     assert repo.hecho == [("token", 5, 9), ("token", 5, 9), ("enviado", 9)]  # El de ver y el de salir
 
 
-# B238 (22/09/2026): con una publicación o con varias, el aviso no cuenta.
+# Con una publicación o con varias, el aviso no cuenta.
 @pytest.mark.parametrize("publicaciones", [[1133], [1131, 1133]])
 def test_el_fin_con_coincidencias_dice_que_termino_y_no_cuenta(publicaciones):
-    """B254: LA PRIMERA LÍNEA ES LA RESPUESTA, en negrita (el asunto del
-    correo); la salvedad va abajo, y el botón lleva al
-    resultado.
-
-    LA PALABRA «EDICTO» AHORA VA (decisión del responsable, 22/09/2026, que
-    cambia B218 con su motivo): sin ella el mensaje sin coincidencias llega
-    solo, sin enlace y sin nada que lo ubique. LO QUE SIGUE AFUERA es lo que
-    identifica: el nombre, el juzgado y el número de expediente, que viven
-    detrás del token. Y el botón sigue sin salir en la notificación."""
+    """El fin con coincidencias dice «edicto», sin nombre, juzgado ni número, y con botón al resultado."""
     repo, t = RepoFalso([]), Anota()
     edictos.procesar(None, t, aviso(publicaciones=publicaciones), "https://ej.uy/", repo)
     _, cuerpo, botones = t.enviados[0]
     assert str(cuerpo).startswith(f"<b>{textos.EDICTOS_ASUNTO_NOMBRE}</b>\n\n")
     plano = " ".join(_plano(cuerpo).split())
     assert "algunas" not in plano and "edictos con" not in plano
-    assert "otra persona con el mismo nombre" in plano
+    assert "otra persona con un nombre similar" in plano
     assert not re.search(r"\d", plano), "ni el nombre ni números: pantalla bloqueada"
     assert botones == [[{"text": textos.EDICTOS_BOTON_VER, "url": "https://ej.uy/e/tok-edicto"}],
+                       [{"text": textos.ENTRAR_A_MI_CUENTA, "url": "https://ej.uy/m/tok-cuenta"}],
                        [{"text": textos.CORREO_ENLACE_APAGAR, "url": "https://ej.uy/e/tok-edicto/apagar"}]]
 
 
@@ -179,16 +185,15 @@ def test_un_aviso_que_revienta_no_frena_a_los_demas():
 
 
 def test_el_fin_de_un_rastreo_sin_coincidencias_sale_sin_enlace():
-    """Sin este mensaje el silencio se lee como "no hay nada" (R8, decisión 2).
-    B218: «no lo encontramos», con nuestro sujeto, nunca «no aparece» ni «no
-    hay» (sección 5); sin «edicto» ni dígitos por la pantalla bloqueada."""
+    """Sin este mensaje el silencio se lee como "no hay nada" (R8, decisión 2). «no lo encontramos», con nuestro
+    sujeto, nunca «no aparece» ni «no hay» (sección 5); sin «edicto» ni dígitos por la pantalla bloqueada."""
     from datetime import date
     repo, t = RepoFalso([]), Anota()
     a = aviso(publicaciones=[], fecha_desde=date(2099, 1, 5), fecha_hasta=date(2099, 2, 4))
     assert edictos.procesar(None, t, a, "https://ej.uy/", repo) == "enviado"
     _, cuerpo, botones = t.enviados[0]
-    assert botones is None and ("token", 5, 9) not in repo.hecho
-    # B909 n.º 16 (bandeja 25/11/2026 14:35, A): cambia solo el literal de la primera línea.
+    assert [[b["text"] for b in f] for f in botones] == [[textos.ENTRAR_A_MI_CUENTA]] and ("token", 5, 9) not in repo.hecho
+    # Cambia solo el literal de la primera línea.
     assert str(cuerpo).startswith(f"<b>{textos.EDICTOS_ASUNTO_NOMBRE_SIN}</b>")
     plano = " ".join(_plano(cuerpo).split()).lower()
     assert "no apareció" in plano and "escrito de otra forma" in plano
@@ -199,7 +204,7 @@ def test_el_fin_de_un_rastreo_sin_coincidencias_sale_sin_enlace():
 
 @pytest.mark.parametrize("publicaciones", [[], [1133]])
 def test_con_dias_sin_leer_lo_dice_y_sin_ellos_no(publicaciones):
-    """B218: la línea de los días sin leer, SOLO cuando corresponde, con y sin
+    """La línea de los días sin leer, SOLO cuando corresponde, con y sin
     coincidencias."""
     from datetime import date
     linea = " ".join(textos.EDICTOS_AVISO_DIAS_SIN_LEER.split())
@@ -251,6 +256,15 @@ class RepoCorreo:
         return "tok%d" % cls.tokens
 
     @staticmethod
+    def token_de_cuenta_nuevo(conn, usuario_id): return f"cuenta{usuario_id}"
+
+    @staticmethod
+    def anular_otros_enlaces(conn, token): pass
+
+    @staticmethod
+    def token_de_cuenta(conn, usuario_id): return f"cuenta{usuario_id}"
+
+    @staticmethod
     def marcar_enviado(conn, aviso_id, proveedor_id): pass
     @staticmethod
     def marcar_fallido(conn, aviso_id, error): RepoCorreo.fallos.append(error)
@@ -272,14 +286,15 @@ def test_el_aviso_por_correo_sale_con_su_MIME():
     assert msg["To"] == "alguien@ejemplo.uy"
 
 
-def test_B676_el_correo_de_edictos_no_crea_un_token_de_cuenta():
-    """Un token de cuenta es una credencial viva en la base: el correo de edictos no lo usa, así que no lo crea."""
+def test_el_correo_de_edictos_lleva_el_boton_para_entrar_a_la_cuenta_de_esa_persona():
     RepoCorreo.tokens, RepoCorreo.fallos = 0, []
     tr = TransporteCorreo()
-    r = edictos.procesar(None, None, _aviso_correo(), "https://expe.com.uy",
+    aviso = _aviso_correo()
+    r = edictos.procesar(None, None, aviso, "https://expe.com.uy",
                          repo=RepoCorreo, transporte_correo=tr, remitente="avisos@expe.com.uy")
-    assert r == "enviado", "el doble no tiene `token_de_cuenta`: si se llamara, el envío fallaría"
-    assert "/m/" not in tr.mandados[0].get_body(("plain",)).get_content()
+    enlace = f"https://expe.com.uy/m/cuenta{aviso['usuario_id']}"
+    assert r == "enviado" and enlace in tr.mandados[0].get_body(("plain",)).get_content()
+    assert f'href="{enlace}"' in tr.mandados[0].get_body(("html",)).get_content()
 
 
 def test_el_asunto_no_dice_de_que_se_trata():
@@ -300,9 +315,8 @@ def test_el_asunto_no_dice_de_que_se_trata():
 
 
 def test_por_correo_el_fin_de_busqueda_dice_si_salio_un_edicto_y_sin_etiquetas():
-    """B218, también en el correo, y B938: el fin de búsqueda dice en el asunto
-    si salió un edicto o no, y el cuerpo no trae la negrita de Telegram escrita
-    como etiquetas."""
+    """También en el correo, y B938: el fin de búsqueda dice en el asunto si salió un edicto o no, y el cuerpo no trae
+    la negrita de Telegram escrita como etiquetas."""
     for publicaciones in ([1133], []):
         RepoCorreo.tokens, RepoCorreo.fallos = 0, []
         tr = TransporteCorreo()
@@ -312,10 +326,10 @@ def test_por_correo_el_fin_de_busqueda_dice_si_salio_un_edicto_y_sin_etiquetas()
         msg = tr.mandados[0]
         assert msg["Subject"] == con_marca(textos.EDICTOS_ASUNTO_NOMBRE if publicaciones else textos.EDICTOS_ASUNTO_NOMBRE_SIN)
         cuerpo = msg.get_content()
-        # B254: el cuerpo abre con la respuesta, y el ASUNTO sigue siendo
-        # neutro —es lo que se ve en la pantalla bloqueada de un correo—.
-        assert "🔎" not in cuerpo and "<b>" not in cuerpo   # B651: ningún correo lleva emoji (la lupa se queda en Telegram)
-        assert ("Encontramos" if publicaciones else "no apareció") in cuerpo
+        # El cuerpo abre con la respuesta, y el ASUNTO sigue siendo
+        # neutro (es lo que se ve en la pantalla bloqueada de un correo).
+        assert "🔎" not in cuerpo and "<b>" not in cuerpo   # Ningún correo lleva emoji (la lupa se queda en Telegram)
+        assert (textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO if publicaciones else "no apareció") in cuerpo
 
 
 def test_TODO_correo_lleva_la_salida_incluido_el_fin_sin_coincidencias():
@@ -350,7 +364,7 @@ def test_un_destino_de_otro_tipo_sigue_fallando():
 
 
 def test_un_error_permanente_nuestro_no_bloquea_el_destino():
-    """B126: lo que pasó en la prueba de B56. Un botón mal armado dio 400 y el
+    """Lo que pasó en la prueba de B56. Un botón mal armado dio 400 y el
     despacho bloqueó el chat de la persona para siempre."""
     t = Anota(transporte.Resultado(ok=False, error="400 Bad Request", permanente=True))
     repo = RepoFalso([])
@@ -359,7 +373,7 @@ def test_un_error_permanente_nuestro_no_bloquea_el_destino():
 
 
 def test_el_aviso_de_demora_sale_sin_enlace_y_sin_token():
-    """B180 (b), 20/09/2026. No hay ninguna página que mostrar: la búsqueda
+    """No hay ninguna página que mostrar: la búsqueda
     todavía no se hizo. Un token creado para nada es una credencial viva de más
     en un chat, y el botón llevaría a una página vacía (sección 6).
     """
@@ -368,12 +382,12 @@ def test_el_aviso_de_demora_sale_sin_enlace_y_sin_token():
     assert edictos.correr(None, t, "https://expe.com.uy", repo=repo) == {"enviado": 1}
     chat, texto, botones = t.enviados[0]
     assert _plano(texto) == f"{textos.EDICTOS_ASUNTO_NOMBRE_SIN_EDICTO}\n\n{textos.EDICTOS_AVISO_DEMORA.strip()}"
-    assert botones is None
+    assert [[b["text"] for b in f] for f in botones] == [[textos.ENTRAR_A_MI_CUENTA]]
     assert not any(h[0] == "token" for h in repo.hecho), "no se crea ninguna credencial"
     assert "/e/" not in texto
 
 
-# LOS INTENTOS SE FUERON (B284, 27/09/2026), Y CON ELLOS LA PREGUNTA Y LOS DOS
+# LOS INTENTOS SE FUERON, Y CON ELLOS LA PREGUNTA Y LOS DOS
 # BOTONES DEL AVISO. El cupo de la tabla B reemplazó al contador, así que
 # «¿Alguno de estos es el que buscabas?» no tiene a qué contestar. ESTE TEST
 # MIRA LA DIRECCIÓN QUE IMPORTA: que el aviso del fin de una búsqueda no sume
@@ -386,14 +400,14 @@ def test_el_aviso_del_rastreo_no_pregunta_nada_ni_suma_botones():
         _, texto, botones = t.enviados[0]
         assert "¿" not in texto, "ninguna pregunta"
         filas = botones or []
-        assert len(filas) <= 2, "solo la del enlace y la de dejar de buscar, si hay edicto"
+        assert len(filas) <= 3, "solo la del enlace, la de la cuenta y la de dejar de buscar, si hay edicto"
         assert not [b for fila in filas for b in fila if "callback_data" in b]
 
 
 def test_un_reenvio_pedido_no_anuncia_una_busqueda_que_termino(monkeypatch):
-    """B266 (24/09/2026): el mismo aviso, mandado de nuevo porque la persona lo
-    pidió, no puede decir que la búsqueda terminó —eso pasó hace una semana
-    (14.5)—. Dice que va de nuevo el enlace, y el enlace es NUEVO: el despacho
+    """El mismo aviso, mandado de nuevo porque la persona lo
+    pidió, no puede decir que la búsqueda terminó (eso pasó hace una semana
+    (14.5)). Dice que va de nuevo el enlace, y el enlace es NUEVO: el despacho
     crea otro token, que es el mecanismo que se reusa."""
     repo, t = RepoFalso([]), Anota()
     assert edictos.procesar(None, t, aviso(reenvios=1), "https://ej.uy/", repo) == "enviado"
@@ -401,12 +415,13 @@ def test_un_reenvio_pedido_no_anuncia_una_busqueda_que_termino(monkeypatch):
     assert _abre(cuerpo) == textos.EDICTOS_AVISO_REENVIO
     assert textos.EDICTOS_FIN_ENCONTRADO not in _plano(cuerpo)
     assert botones == [[{"text": textos.EDICTOS_BOTON_VER,
-                         "url": "https://ej.uy/e/tok-edicto"}], [{"text": textos.CORREO_ENLACE_APAGAR, "url": "https://ej.uy/e/tok-edicto/apagar"}]]
+                         "url": "https://ej.uy/e/tok-edicto"}],
+                       [{"text": textos.ENTRAR_A_MI_CUENTA, "url": "https://ej.uy/m/tok-cuenta"}], [{"text": textos.CORREO_ENLACE_APAGAR, "url": "https://ej.uy/e/tok-edicto/apagar"}]]
     assert ("token", 5, 9) in repo.hecho, "el enlace es nuevo, no el viejo"
 
 
 def test_b733_el_reenvio_del_edicto_de_un_expediente_no_se_lee_como_uno_nuevo():
-    """B733 (respuesta B, 24/11/2026): el reenvío pedido desde
+    """El reenvío pedido desde
     /e/<token>/nuevo o /v/<token>/edicto/<n>/nuevo salía con el mismo texto del
     aviso, «🔎 Encontramos un edicto…», y en el chat se leía como otro edicto.
     El mismo aviso, con y sin reenvío, da dos textos distintos debajo del
@@ -417,16 +432,17 @@ def test_b733_el_reenvio_del_edicto_de_un_expediente_no_se_lee_como_uno_nuevo():
     edictos.procesar(None, t, dict(original, reenvios=1), "https://ej.uy/", repo)
     (_, primero, _), (_, reenvio, botones) = t.enviados
     assert _abre(primero).startswith(textos.EDICTOS_CORREO_NUEVO_IUE.format(alias="el juicio de mamá"))
-    # B901 (23:00): el número y el juzgado, en el cuerpo y debajo; la primera línea es la de siempre.
-    assert _abre(reenvio).startswith("Acá tenés el enlace nuevo del edicto que te avisamos de «el juicio de mamá».")
+    # El número y el juzgado, en el cuerpo y debajo; la primera línea es la de siempre.
+    assert _abre(reenvio).startswith("Acá tenés el enlace nuevo del edicto de «el juicio de mamá».")
     assert "🔎" not in reenvio and "Apareció" not in _plano(reenvio)
     assert botones == [[{"text": textos.EDICTOS_BOTON_VER,
-                         "url": "https://ej.uy/e/tok-edicto"}], [{"text": textos.BOTON_BAJA, "callback_data": "BAJA:7"}]]
+                         "url": "https://ej.uy/e/tok-edicto"}],
+                       [{"text": textos.ENTRAR_A_MI_CUENTA, "url": "https://ej.uy/m/tok-cuenta"}], [{"text": textos.BOTON_BAJA, "callback_data": "BAJA:7"}]]
 
 
 def test_el_aviso_de_tope_dice_que_manana_y_no_culpa_al_poder_judicial():
-    """B274 (25/09/2026): el tope es NUESTRO —cuántas búsquedas resolvemos por
-    día— y se hacen sobre el archivo que ya está en disco, sin pedirle nada a
+    """El tope es NUESTRO (cuántas búsquedas resolvemos por
+    día) y se hacen sobre el archivo que ya está en disco, sin pedirle nada a
     nadie. Decir «se llegó al tope de consultas al Poder Judicial» le
     atribuiría a la fuente un límite que no puso (14.5).
 
@@ -437,13 +453,13 @@ def test_el_aviso_de_tope_dice_que_manana_y_no_culpa_al_poder_judicial():
                             "https://ej.uy/", repo) == "enviado"
     _, cuerpo, botones = t.enviados[0]
     plano = _plano(cuerpo)
-    # B605 (2): ya no promete «mañana» (con más pedidos que el tope diario puede ser el tercer día): dice «en los próximos días»
+    # Ya no promete «mañana» (con más pedidos que el tope diario puede ser el tercer día): dice «en los próximos días»
     assert "mañana" not in plano and "en los próximos días" in plano
     assert "Poder Judicial" not in plano, "el tope no es de ellos"
-    assert botones is None and not any(h[0] == "token" for h in repo.hecho), \
+    assert [[b["text"] for b in f] for f in botones] == [[textos.ENTRAR_A_MI_CUENTA]] and not any(h[0] == "token" for h in repo.hecho), \
         "sin página que mostrar, no se crea un token"
 
-# --- EL AVISO DEL EDICTO ENCONTRADO POR IUE (ETAPA 3 DE B269) -----------------
+# --- EL AVISO DEL EDICTO ENCONTRADO POR IUE -----------------
 
 def test_el_aviso_por_IUE_abre_con_la_respuesta_y_dice_edicto():
     """La forma de B254, y la primera línea es DISTINTA de la del nombre: quien
@@ -455,11 +471,12 @@ def test_el_aviso_por_IUE_abre_con_la_respuesta_y_dice_edicto():
     _chat, cuerpo, botones = t.enviados[0]
     assert _asunto(cuerpo) == textos.EDICTOS_ASUNTO_EXPEDIENTE != textos.EDICTOS_ASUNTO_NOMBRE
     assert botones == [[{"text": textos.EDICTOS_BOTON_VER,
-                         "url": "https://ej.uy/e/tok-edicto"}], [{"text": textos.BOTON_BAJA, "callback_data": "BAJA:7"}]]
+                         "url": "https://ej.uy/e/tok-edicto"}],
+                       [{"text": textos.ENTRAR_A_MI_CUENTA, "url": "https://ej.uy/m/tok-cuenta"}], [{"text": textos.BOTON_BAJA, "callback_data": "BAJA:7"}]]
 
 
 def test_B901_el_aviso_por_IUE_lleva_el_alias_y_el_numero_en_el_cuerpo_nunca_en_la_primera_linea():
-    """B901 (bandeja 23:00, A): R8 se acota para el camino por IUE. El número y el juzgado van en el cuerpo, una vez,
+    """R8 se acota para el camino por IUE. El número y el juzgado van en el cuerpo, una vez,
     debajo del alias; la primera línea, que se ve en la pantalla bloqueada, no los lleva."""
     repo, t = RepoFalso([]), Anota()
     edictos.procesar(None, t, aviso(motivo="nuevo", suscripcion_id=7),
@@ -484,8 +501,7 @@ def test_B901_el_reenvio_y_el_fin_sin_coincidencias_por_IUE_llevan_el_numero_fue
 
 
 def test_B909_el_fin_sin_coincidencias_por_IUE_no_se_manda_y_la_fila_queda_cerrada_con_su_motivo():
-    """El caso `dict(motivo="rastreo", publicaciones=[])` del test de arriba, cambiado como se decidió (bandeja
-    25/11/2026 08:40, 1A): el «no encontramos ningún edicto» de un expediente seguido no se manda después del alta.
+    """El caso `dict(motivo="rastreo", publicaciones=[])` del test de arriba, cambiado como se decidió: el «no encontramos ningún edicto» de un expediente seguido no se manda después del alta.
     No sale nada por ningún canal, no se crea token, y la fila queda cerrada (es la marca de que la búsqueda se hizo)
     con el motivo escrito. Con coincidencias, el mismo aviso por IUE sigue saliendo."""
     for tipo in ("telegram", "email"):
@@ -552,16 +568,8 @@ def test_un_aviso_por_nombre_sigue_sin_preguntarle_el_alias_a_la_base():
 
 
 def test_sin_coincidencias_por_IUE_no_habla_de_ningun_nombre_ni_de_seis_meses():
-    """B269 etapa 4: el mensaje que más veces va a salir.
-
-    La mayoría de los expedientes no tiene ningún edicto, así que este es el
-    primero que recibe quien acaba de dar de alta. EL DEL NOMBRE NO SIRVE: dice
-    «el nombre que buscabas» —falso por este camino— e invita a probar otra
-    variante, que no se le puede pedir a un número; y su ventana es la de seis
-    meses, cuando por IUE se miran los doce del archivo.
-
-    Y DICE QUÉ NO MIRAMOS, que es lo que el responsable contestó en (g): un
-    edicto también sale en el Diario Oficial y en un diario de la zona.
+    """Sin coincidencias por IUE no habla de nombres ni de seis meses, y dice que un edicto también sale en el Diario Oficial y en
+    un diario.
     """
     texto, botones = edictos.armar_fin_sin_coincidencias(
         aviso(motivo="rastreo", publicaciones=[], suscripcion_id=4), "divorcio")
@@ -583,22 +591,20 @@ def test_sin_coincidencias_por_nombre_sigue_igual():
         aviso(motivo="rastreo", publicaciones=[]))
     import marcado
     plano = marcado.sin_marcas(texto)
-    # B909 n.º 16: la ventana va en la primera línea, «en el último año».
+    # La ventana va en la primera línea, «en el último año».
     ventana = textos.en_la_ventana(politicas.MESES_NOMBRE_EDICTOS)
     assert plano.startswith(textos.EDICTOS_FIN_SIN_COINCIDENCIAS.format(ventana=ventana))
     assert ventana in plano
 
 
 def test_con_varios_edictos_el_aviso_DICE_CUANTOS(monkeypatch):
-    """B308: «un edicto» cuando son tres dice algo falso en la línea que B254
-    dejó como la respuesta, y es la primera —y a veces la única— que se lee en
-    una pantalla bloqueada.
+    """«un edicto» cuando son tres dice algo falso en la línea que B254 dejó como la respuesta, y es la primera (y a
+    veces la única) que se lee en una pantalla bloqueada.
 
     CUENTA EDICTOS Y NO APARICIONES, que es la distinción entera: un edicto se
     publica diez días hábiles (artículo 89), así que las cinco posiciones de
     acá son DOS edictos, no cinco. Los distinguen las huellas de B307, que es la
-    misma unidad con la que la página los agrupa.
-    """
+    misma unidad con la que la página los agrupa."""
     repo, t = RepoFalso([]), Anota()
     a = aviso(motivo="nuevo", suscripcion_id=7,
               publicaciones=[500, 501, 502, 503, 504],
@@ -633,7 +639,7 @@ def test_un_edicto_en_diez_publicaciones_sigue_siendo_UNO():
     assert _abre(t.enviados[0][1]).startswith(textos.EDICTOS_CORREO_NUEVO_IUE.format(alias="divorcio inventado"))
 
 
-# --- EL ALIAS DEL NOMBRE EN EL AVISO (B269 etapa 5, decisión 5) ---------------
+# --- EL ALIAS DEL NOMBRE EN EL AVISO ---------------
 
 def test_el_aviso_nuevo_por_nombre_dice_el_alias_y_nunca_el_nombre():
     repo, t = RepoFalso([], alias_nombre="mamá"), Anota()
@@ -660,17 +666,16 @@ def test_el_fin_de_la_busqueda_por_nombre_suma_la_linea_del_alias():
 
 
 def test_el_aviso_de_una_busqueda_suelta_no_dice_que_vigilas_ese_nombre():
-    """B624 A2: una búsqueda de una sola vez es una fila de
-    `edictos_seguimientos` con alias automático. Decirle «Es el nombre que
-    buscás como «…»» afirma una búsqueda que no pidió y refuerza la
-    creencia falsa de A1. Con coincidencias y sin ellas."""
+    """Una búsqueda de una sola vez es una fila de `edictos_seguimientos` con alias automático. Decirle «Es el nombre
+    que buscás como «…»» afirma una búsqueda que no pidió y refuerza la creencia falsa de A1. Con coincidencias y
+    sin ellas."""
     repo = RepoFalso([], alias_nombre="nombre 1", solo_busqueda=True)
     for kw in ({}, {"publicaciones": []}):
         t = Anota()
         edictos.procesar(None, t, aviso(motivo="rastreo", seguimiento_id=12, **kw),
                          "https://ej.uy/", repo)
         cuerpo = _plano(t.enviados[0][1])
-        # B909 punto 6 (bandeja 25/11/2026 08:40, 2A): la línea salió.
+        # La línea salió.
         assert "Es la búsqueda que pediste." not in cuerpo
         assert "buscás" not in cuerpo and "«nombre 1»" not in cuerpo
 
@@ -681,7 +686,7 @@ def test_un_aviso_por_nombre_sin_fila_dice_lo_de_antes_y_no_comillas_vacias():
     repo, t = RepoFalso([]), Anota()
     edictos.procesar(None, t, aviso(motivo="nuevo", seguimiento_id=None),
                      "https://ej.uy/", repo)
-    assert _abre(t.enviados[0][1]) == textos.EDICTOS_CORREO_ENCONTRADO
+    assert _abre(t.enviados[0][1]) == textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO
     assert not any(h[0] == "alias_nombre" for h in repo.hecho)
 
 
@@ -701,7 +706,7 @@ def test_B624_M14_el_fin_sin_coincidencias_dice_como_probar_otro_nombre_y_si_seg
         edictos.procesar(None, t, aviso(motivo="rastreo", publicaciones=[], seguimiento_id=12),
                          "https://ej.uy/", repo)
         cuerpo = " ".join(_plano(t.enviados[0][1]).split())
-        probar = textos.EDICTOS_PROBAR_OTRO_NOMBRE if solo else f"{textos.EDICTOS_CORREO_PROBAR_OTRO_NOMBRE} /buscar_edictos"
+        probar = textos.EDICTOS_PROBAR_OTRO_NOMBRE if solo else f"{textos.EDICTOS_CORREO_PROBAR_OTRO_NOMBRE} /edictos"
         assert probar in cuerpo, cuerpo
         assert (textos.EDICTOS_SIGUE_MIRANDO in cuerpo) is sigue, cuerpo
 

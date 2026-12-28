@@ -1,4 +1,4 @@
-"""B457 (22/10/2026): lo técnico de las páginas públicas, recorrido desde
+"""Lo técnico de las páginas públicas, recorrido desde
 `INDEXABLES`. Una página que entra a la lista blanca tiene que traer todo esto
 o el test falla: la lista es la fuente, este archivo no copia ninguna otra."""
 
@@ -8,7 +8,7 @@ import urllib.robotparser
 
 import pytest
 
-from tests.test_web import fila, montar  # noqa: F401  (fixture)
+from tests.test_web import fila, montar  # noqa: F401 (fixture)
 from web import app as mod_app
 
 BASE = "https://ej.uy"
@@ -39,7 +39,7 @@ def test_robots_no_bloquea_lo_indexable_a_ningun_buscador(montar):
     for robot in ROBOTS:
         for ruta in rutas.values():
             assert rp.can_fetch(robot, ruta), (robot, ruta)
-    # sin reglas nuevas por robot
+    # Sin reglas nuevas por robot
     assert cuerpo.count("User-agent:") == 1
 
 
@@ -72,7 +72,7 @@ def test_cada_indexable_trae_lo_que_un_buscador_necesita(montar):
 
 
 def test_las_indexables_llevan_la_imagen_para_compartir_con_url_absoluta(montar):
-    """25/10/2026: sin `og:image` el enlace por WhatsApp o Telegram sale sin vista previa. Las cinco etiquetas, en todas."""
+    """Sin `og:image` el enlace por WhatsApp o Telegram sale sin vista previa. Las cinco etiquetas, en todas."""
     cliente, rutas = _paginas(montar)
     imagen = f"{BASE}/static/compartir-1200x630.png"
     for ruta in rutas.values():
@@ -91,8 +91,8 @@ def test_las_indexables_llevan_la_imagen_para_compartir_con_url_absoluta(montar)
 
 
 def test_la_imagen_para_compartir_sale_de_la_portada_real_y_lleva_solo_el_isologo():
-    """B487 (25/10/2026): la primera versión dibujaba «expe» aparte y salió fina (el peso se lo da el `h1`); el responsable pidió además
-    SOLO el isologo, sin la frase larga. El generador abre la portada y deja el enlace de inicio de la barra (`.px-inicio`, B603): ningún estilo propio."""
+    """La primera versión dibujaba «expe» aparte y salió fina (el peso se lo da el `h1`); el responsable pidió además
+    SOLO el isologo, sin la frase larga. El generador abre la portada y deja el enlace de inicio de la barra: ningún estilo propio."""
     import pathlib
     fuente = (pathlib.Path(__file__).resolve().parent.parent / "scripts" / "generar_imagen_compartir.py").read_text(encoding="utf8")
     recorte = fuente.split('RECORTE = """')[1].split('"""')[0]
@@ -141,7 +141,7 @@ def test_json_ld_de_la_portada_coincide_con_el_texto_visible(montar):
 
 
 def test_el_icono_del_sitio_esta_en_todas_las_paginas_y_en_favicon_ico(montar):
-    """B489 (el responsable, 25/10/2026): en Google el sitio salía con un globo genérico: no había `<link rel="icon">` ni `/favicon.ico`."""
+    """En Google el sitio salía con un globo genérico: no había `<link rel="icon">` ni `/favicon.ico`."""
     cliente, rutas = _paginas(montar)
     paginas = [*rutas.values(), "/v/tokenfalso/faqs"]
     for ruta in paginas:
@@ -157,11 +157,11 @@ def test_el_icono_del_sitio_esta_en_todas_las_paginas_y_en_favicon_ico(montar):
 
 
 def test_la_portada_no_deja_que_google_use_el_isologo_ni_la_version_en_el_resultado(montar):
-    """B489: el texto del resultado se armaba con «expe.» (el nombre del dibujo), «Versión beta.» y el primer punto de la
+    """El texto del resultado se armaba con «expe.» (el nombre del dibujo), «Versión beta.» y el primer punto de la
     lista. `data-nosnippet` en los dos primeros; el nombre accesible del `h1` queda como está (lectores de pantalla)."""
     cliente, _ = montar(fila())
     html = cliente.get("/").get_data(as_text=True)
-    # B603: el nombre escrito de la barra, la etiqueta «Gratis y sin fines de lucro» y «Versión beta» no entran al resultado.
+    # El nombre escrito de la barra, la etiqueta «Gratis y sin fines de lucro» y «Versión beta» no entran al resultado.
     assert '<span class="px-inicio__nombre" aria-hidden="true" data-nosnippet>' in html
     assert '<p class="px-sobre" data-nosnippet>' in html
     assert 'aria-label="expe, inicio"' in html, "el nombre accesible del isologo no se toca"

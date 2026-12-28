@@ -1,4 +1,4 @@
-"""B639 y B640 (el responsable, 02/11/2026): la línea de las fuentes del edicto, alineada a la izquierda y como texto de apoyo, y el cierre de las páginas con enlace:
+"""La línea de las fuentes del edicto, alineada a la izquierda y como texto de apoyo, y el cierre de las páginas con enlace:
 la línea del abogado como NOTA con fondo y UN SOLO pie con una sola raya.
 
 HERRAMIENTA DE TALLER (Playwright y Chromium, solo en la Mac): sin ellos se SALTA con su motivo."""
@@ -49,16 +49,16 @@ def _abrir(nombre_escenario, ancho=390, tema="light"):
     return pag, lambda: (nav.close(), pw.stop(), srv.shutdown(), mp.undo())
 
 
-# B1333: «el expediente» ya no lleva la nota ni la hora de apertura.
-# las de resoluciones terminan como el expediente, con las dos preguntas.
+# «el expediente» ya no lleva la nota ni la hora de apertura. las de resoluciones terminan como el expediente, con
+# las dos preguntas.
 PAGINAS = ["edicto que nombra un expediente que la persona no sigue"]
 
 
 @pytest.mark.parametrize("escenario", PAGINAS)
 def test_B640_la_linea_del_abogado_es_una_nota_sin_caja_con_su_raya_y_hay_un_solo_pie(escenario):
-    """B640 (02/11/2026) la hizo una nota con fondo y sin raya. LA REGLA CAMBIÓ el 29/11/2026 (B975: B973, E5, con el
-    «todo con tus sugerencias»): abajo había cinco bloques del mismo peso, y la nota pasa a ser texto sin caja
-    —sin fondo ni radio— con una raya arriba que la separa de lo de arriba. Sigue habiendo un solo pie, con su raya."""
+    """La hizo una nota con fondo y sin raya. LA REGLA CAMBIÓ: abajo había cinco bloques del mismo peso, y la nota pasa
+    a ser texto sin caja (sin fondo ni radio) con una raya arriba que la separa de lo de arriba. Sigue habiendo un
+    solo pie, con su raya."""
     pag, cerrar = _abrir(escenario)
     try:
         nota = pag.locator(".nota-abogado")
@@ -91,7 +91,7 @@ def test_B639_la_linea_de_las_fuentes_va_a_la_izquierda_con_el_tamano_y_el_color
     try:
         fuentes = pag.locator("p.fuentes").first
         assert fuentes.evaluate("e => getComputedStyle(e).textAlign") in ("left", "start")
-        apoyo = pag.locator(".tenue").first.evaluate("e => [getComputedStyle(e).fontSize, getComputedStyle(e).color]")
+        apoyo = pag.locator(".seguir-edicto form .tenue").first.evaluate("e => [getComputedStyle(e).fontSize, getComputedStyle(e).color]")
         propio = fuentes.evaluate("e => [getComputedStyle(e).fontSize, getComputedStyle(e).color]")
         assert propio == apoyo, "mismo tamaño y color que los textos de apoyo"
         assert " ".join(fuentes.inner_text().split()).startswith("También podés verlo en el Poder Judicial: en Edictos, buscando el número ")

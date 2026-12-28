@@ -1,10 +1,10 @@
-"""B1157: las hojas y los scripts van con la huella en la URL, se pueden guardar y salen comprimidos; las páginas no."""
+"""Las hojas y los scripts van con la huella en la URL, se pueden guardar y salen comprimidos; las páginas no."""
 import gzip
 import hashlib
 import pathlib
 import re
 
-from tests.test_alta import montar  # noqa: F401  (fixture)
+from tests.test_alta import montar  # noqa: F401 (fixture)
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 GUARDAR = "public, max-age=31536000, immutable"

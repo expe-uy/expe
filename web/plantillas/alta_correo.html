@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{# El correo que dejó en el resultado no se pudo usar: se pide de nuevo solo eso. Lo buscado viaja oculto y por POST, nunca
+   en la dirección (R1, R8). #}
+{% block titulo %}{{ textos.TITULO_CORREGIR }}: {{ textos.ALTA_CAMPO_EMAIL }}{% endblock %}
+{% block contenido %}
+<div class="pantalla-paso">
+  <h1>{{ encabezado }}</h1>
+  <p class="entrada">{{ textos.rp_paso(caso, medios.modo) }}</p>
+  {% set formulario %}
+  <form method="post" action="{{ accion }}" class="ficha alta__form" novalidate data-prueba-de-trabajo>
+    {% for k, v in campos.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <div class="destacado error-campo" id="error-alta" role="alert"{% if not es_del_correo %} tabindex="-1" data-foco{% endif %}>{{ error|parrafos }}</div>
+    <div class="campo">
+      <label for="email">{{ textos.ALTA_CAMPO_EMAIL }}</label>
+      <input type="email" id="email" name="email" value="{{ email }}" aria-required="true" autocomplete="email" inputmode="email"{% if es_del_correo %} aria-invalid="true" aria-describedby="error-alta" autofocus data-foco{% endif %}>
+    </div>
+    <input type="hidden" name="desde" value="{{ desde_formulario }}">
+    <div class="trampa" aria-hidden="true">
+      <label for="sitio">{{ textos.ALTA_TRAMPA_ETIQUETA }}</label>
+      <input type="text" id="sitio" name="sitio" value="" tabindex="-1" autocomplete="off">
+    </div>
+    {% include "_prueba_envio.html" %}
+    <button type="submit" class="boton-accion">{{ textos.ALTA_RP_AVISAME_BOTON }}</button>
+  </form>
+  <script src="{{ estatico('prueba_de_trabajo.js') }}" defer></script>
+  {% endset %}
+  {% with formulario=formulario, elegir_primero=true, ayuda_telegram=textos.ALTA_AYUDA_TELEGRAM, guarda_telegram=textos.ALTA_RP_TELEGRAM_GUARDA %}{% include "_medios.html" %}{% endwith %}
+  <script src="{{ estatico('foco.js') }}" defer></script>
+</div>
+{% endblock %}

@@ -1,4 +1,4 @@
-"""B618 (5): el titular y los títulos de la portada no desbordan al 200 % de texto a 320 px: parten palabras largas y el titular baja hasta 2rem."""
+"""El titular y los títulos de la portada no desbordan al 200 % de texto a 320 px: parten palabras largas y el titular baja hasta 2rem."""
 import pathlib
 import re
 

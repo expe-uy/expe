@@ -1,4 +1,4 @@
-"""B590 (31/10/2026): lo que encontraron VoiceOver y axe, atado al HTML. LAS PÁGINAS SE ESCRIBEN ACÁ y no se leen de `textos` (14.3).
+"""Lo que encontraron VoiceOver y axe, atado al HTML. LAS PÁGINAS SE ESCRIBEN ACÁ y no se leen de `textos` (14.3).
 
 Cada punto del backlog con su test: el error del alta se anuncia (foco) y se asocia al campo; los campos obligatorios no se anuncian «datos no válidos» antes de mandar; la espera del alta
 por expediente se anuncia; la dirección del Poder Judicial en el error es un enlace; el resultado de edictos se anuncia y su título cambia; el botón no se deshabilita con el foco puesto; los
@@ -8,7 +8,7 @@ import re
 
 import politicas
 import textos
-from tests.test_alta import montar, IUE  # noqa: F401  (fixture)
+from tests.test_alta import montar, IUE  # noqa: F401 (fixture)
 from tests.test_alta_edictos_resultado_primero import _buscar, archivo_con, puerta, ENTRADA  # noqa: E402,F401
 from tests.test_alta_resultado_primero import _con_base_compartida  # noqa: E402
 
@@ -84,12 +84,12 @@ def test_el_resultado_de_edictos_tiene_un_titulo_distinto_y_lleva_el_foco_a_la_r
     cliente, repo, *_ = montar()
     _con_base_compartida(repo, monkeypatch)
     hay = cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True)
-    assert "<title>Encontramos al menos un edicto con este nombre · expe</title>" in hay
-    assert re.search(r"<h2 tabindex=\"-1\" data-foco>Encontramos al menos un edicto", hay) and "/static/foco.js" in hay
+    assert "<title>Encontramos ese nombre en un edicto · expe</title>" in hay
+    assert re.search(r"<h1 tabindex=\"-1\" data-foco>Encontramos ese nombre en un edicto", hay) and "/static/foco.js" in hay
     archivo_con("EDICTO\nOTRO DISTINTO, BETO\nExpediente 02-88888/2088\nEdicto Nro. 12 - Aviso Nro. 22\n")
     nada = cliente.post("/edictos/alta/buscar", data=_buscar()).get_data(as_text=True)
     assert "<title>No encontramos ese nombre en los edictos · expe</title>" in nada
-    # B653: el resultado sin coincidencia es texto de cuerpo (sin título ni caja) y sigue recibiendo el foco, sin contorno visible
+    # El resultado sin coincidencia es texto de cuerpo (sin título ni caja) y sigue recibiendo el foco, sin contorno visible
     assert re.search(r"<p class=\"resultado-texto\" tabindex=\"-1\" data-foco>Buscamos «[^»]+» en los edictos del último año", nada)
 
 
@@ -104,7 +104,7 @@ def test_el_titulo_de_la_pestana_dice_que_hay_que_corregir_cuando_hay_un_error(m
 def test_la_audiencia_de_la_pagina_de_la_resolucion_tiene_su_encabezado():
     h = (PLANTILLAS / "_audiencia.html").read_text(encoding="utf-8")
     assert '<h3 class="audiencia__titulo">{{ textos.AUDIENCIA_ENCABEZADO }}</h3>' in h
-    assert textos.AUDIENCIA_ENCABEZADO == "Importante"  # B1329
+    assert textos.AUDIENCIA_ENCABEZADO == "Importante"  # 9
 
 
 def test_en_la_pagina_del_edicto_el_foco_va_a_la_primera_respuesta():
@@ -114,7 +114,7 @@ def test_en_la_pagina_del_edicto_el_foco_va_a_la_primera_respuesta():
 
 
 def test_la_portada_no_se_desborda_a_320_px_con_el_texto_al_200_por_ciento():
-    """B603: los botones de la portada nueva pasan en renglón (`flex-wrap`) y, en angosto, parten su texto en vez de desbordar."""
+    """Los botones de la portada nueva pasan en renglón (`flex-wrap`) y, en angosto, parten su texto en vez de desbordar."""
     html = (ESTATICOS / "portada.css").read_text(encoding="utf-8")
     botones = html[html.index(".px-botones {"):].split("}")[0]
     angosto = html[html.index("@media (max-width: 52rem)"):]
@@ -123,9 +123,16 @@ def test_la_portada_no_se_desborda_a_320_px_con_el_texto_al_200_por_ciento():
 
 
 def test_la_busqueda_de_expedientes_que_no_encuentra_nada_ofrece_la_direccion_del_poder_judicial_como_enlace(montar, monkeypatch):
-    """B590 (VoiceOver): en el error del alta la dirección era texto suelto. Este es el camino de `/alta/buscar` con el expediente que el Poder Judicial no tiene."""
+    """En el error del alta la dirección era texto suelto. Este es el camino de `/alta/buscar` con el expediente que el Poder Judicial no tiene."""
     _abrir(monkeypatch)
     cliente, *_ = montar(estado="NO SE ENCUENTRA EL EXPEDIENTE EN EL SISTEMA")
     r = cliente.post("/alta/buscar", data={"iue": IUE, "desde": "0"})
     assert r.status_code == 404
     assert '<a href="https://expedientes.poderjudicial.gub.uy" rel="noreferrer">sistema del Poder Judicial</a>' in r.get_data(as_text=True)
+
+
+def test_el_boton_enviar_del_alta_apunta_al_parrafo_que_dice_lo_que_pasa_despues():
+    h = (ESTATICOS.parent / "plantillas" / "alta.html").read_text(encoding="utf-8")
+    assert 'aria-describedby="despues-del-boton">{{ textos.ALTA_BOTON_PEDIR }}' in h
+    assert '<p class="tenue" id="despues-del-boton">{{ textos.ALTA_DESPUES_DEL_BOTON }}</p>' in h
+    assert h.index('id="despues-del-boton"') < h.index('aria-describedby="despues-del-boton"'), "la explicación va arriba del botón"

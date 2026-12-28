@@ -1,4 +1,4 @@
-"""B943 (el responsable, chat de decisiones, 26/11/2026 17:46, sobre B929): sale «esto no reemplaza la citación del juzgado».
+"""Sale «esto no reemplaza la citación del juzgado».
 
 El responsable, textual: «No decir nada en particular… o bien decir que para mayor información contacte al abogado o al Juzgado».
 Los tres textos que la decían (la caja de la audiencia con hora, la de la audiencia que se pasó y el pie de /audiencias)
@@ -8,8 +8,8 @@ Las esperas van letra por letra y no armadas con la constante (14.3)."""
 from datetime import date, time
 
 import textos
-from tests.test_audiencias_web import CON_HORA, _pagina, _plano, falsas  # noqa: F401  (fixture)
-from tests.test_web import DECRETOS, fila, mod_app, montar, mov  # noqa: F401  (fixtures)
+from tests.test_audiencias_web import CON_HORA, _pagina, _plano, falsas  # noqa: F401 (fixture)
+from tests.test_web import DECRETOS, fila, mod_app, montar, mov  # noqa: F401 (fixtures)
 
 CIERRE = "Para más información, consultá con tu abogado o en el juzgado."
 IUE = "1-12345/2025"
@@ -20,7 +20,7 @@ def _sin_citacion(texto):
 
 
 def test_la_frase_de_la_caja_no_nombra_la_citacion():
-    """B1329: la caja ya no cierra con «Verificá…»; la frase es una sola y la fecha y la hora van en sus renglones."""
+    """La caja ya no cierra con «Verificá…»; la frase es una sola y la fecha y la hora van en sus renglones."""
     frase = textos.audiencia_frase({"fecha": date(2099, 11, 3), "hora": time(10, 30), "anio_inferido": False,
                                     "fecha_anterior": None, "decreto_fecha": date(2099, 10, 1)})
     assert frase == "Esta resolución convoca a una audiencia:"

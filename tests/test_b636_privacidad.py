@@ -1,10 +1,10 @@
-"""B636: la página /privacidad. Cada plazo que afirma sale de su constante y se compara con SU ORIGEN (14.4, 14.5); y no lleva el nombre ni el domicilio del responsable."""
+"""La página /privacidad. Cada plazo que afirma sale de su constante y se compara con SU ORIGEN (14.4, 14.5); y no lleva el nombre ni el domicilio del responsable."""
 import pathlib
 import re
 
 import politicas
 import textos
-from tests.test_web import fila, montar  # noqa: F401  (fixture)
+from tests.test_web import fila, montar  # noqa: F401 (fixture)
 
 
 def _nombres_del_responsable():
@@ -36,7 +36,7 @@ def test_responde_200_es_indexable_y_esta_enlazada_desde_la_portada_y_los_formul
     r = cliente.get("/privacidad")
     assert r.status_code == 200 and r.headers["X-Robots-Tag"] == "index, follow"
     assert textos.PAGINA_PRIVACIDAD_TITULO in r.get_data(as_text=True)
-    # sin el enlace bajo los formularios del alta. Queda en el pie de la portada y en Contacto.
+    # Sin el enlace bajo los formularios del alta. Queda en el pie de la portada y en Contacto.
     for ruta in ("/", "/contacto"):
         assert 'href="/privacidad"' in cliente.get(ruta).get_data(as_text=True), ruta
     assert "/privacidad" in cliente.get("/sitemap.xml").get_data(as_text=True)
@@ -63,7 +63,7 @@ def test_los_registros_del_servidor_dicen_lo_que_retiene_journald():
 
 
 def test_el_plazo_de_respuesta_es_el_de_la_ley_y_lleva_las_fuentes(montar):
-    """Ley 18.331, arts. 14 y 15: «cinco días hábiles», leído en IMPO el 03/11/2026. El texto lo dice con las dos fuentes."""
+    """Ley 18.331, arts. 14 y 15: «cinco días hábiles», leído en IMPO. El texto lo dice con las dos fuentes."""
     assert politicas.DIAS_HABILES_RESPUESTA_DATOS == 5
     r, h = _pagina(montar)
     assert "cinco días hábiles" in h
@@ -109,10 +109,10 @@ def test_el_comando_privacidad_del_bot_lleva_a_la_pagina_con_texto_y_sin_enlace_
 
 
 def test_privacidad_esta_en_la_ayuda_y_en_el_menu_de_telegram():
-    """El menú nativo de Telegram sale de la ayuda: un comando que no está en ella no se ve."""
+    """No va en el menú: la ayuda lleva el enlace."""
     from telegram import adaptador
-    assert "/privacidad - " in textos.BOT_COMANDOS
-    assert "privacidad" in [c["command"] for c in adaptador.comandos_del_menu()]
+    adaptador_enlaces = adaptador.ENLACE_PRIVACIDAD
+    assert adaptador_enlaces is None or textos.BOT_AYUDA_PRIVACIDAD_ROTULO in str(adaptador._con_los_enlaces("x"))
 
 
 def test_el_pedido_recibe_el_enlace_de_privacidad_en_su_lugar_y_no_cruzado_con_explicito():
@@ -122,7 +122,7 @@ def test_el_pedido_recibe_el_enlace_de_privacidad_en_su_lugar_y_no_cruzado_con_e
     nombres = [f.name for f in dataclasses.fields(sesion.Pedido)]
     assert nombres.index("enlace_preguntas") + 1 == nombres.index("enlace_privacidad") < nombres.index("explicito")
     fuente = (RAIZ / "bot" / "sesion.py").read_text(encoding="utf-8")
-    # B697: `enlace_terminos` va después de `explicito` y se pasa por nombre, así no cruza a ninguno.
+    # `enlace_terminos` va después de `explicito` y se pasa por nombre, así no cruza a ninguno.
     assert nombres.index("explicito") < nombres.index("enlace_terminos")
     assert ("enlace_pj, refrescar_pj, enlace_preguntas, enlace_privacidad, explicito,\n"
             "               enlace_terminos=enlace_terminos)") in fuente

@@ -1,14 +1,6 @@
-"""B752 (B902, situaciones 7 y 8): los avisos de desaparición y de reserva dicen qué es, que el juicio sigue, cuándo
-preguntar y las audiencias que conocíamos.
-
-La lista sin mirar (`informes/b902/01-lista.md`) pide, para la desaparición: la fecha, las causas posibles, que no
-quiere decir que el juicio terminó, cuándo conviene preguntar y las audiencias que tenía; para la reserva: qué es y que no
-quiere decir que hizo algo malo, que ahora depende del abogado o de la oficina, y las audiencias. Lo que es un derecho
-(que como parte puede ver el expediente reservado) o un efecto procesal (los plazos) espera al responsable (B755): estos
-avisos no lo dicen.
-
-Con los dobles de `test_envio` y datos inventados (R5). Lo esperado va letra por letra, no armado con la constante (14.3).
-El lote es del 08/09/2026."""
+"""Los avisos de desaparición y reserva dicen qué es, que el juicio sigue, cuándo preguntar y las audiencias conocidas, sin afirmar
+derechos ni plazos. Datos inventados (R5).
+"""
 from datetime import date, time
 
 import pytest
@@ -19,9 +11,9 @@ from bot import repositorio as bot_repo
 from sender import envio as sender_envio
 from sender import repositorio as sender_repo
 from sender import transporte
-from tests.test_b747_juzgado_en_los_avisos import BASE_URL, sin_sede  # noqa: F401  (fixture)
+from tests.test_b747_juzgado_en_los_avisos import BASE_URL, sin_sede  # noqa: F401 (fixture)
 from tests.test_envio import correr
-from tests.test_integracion import IUE, base  # noqa: F401  (fixture)
+from tests.test_integracion import IUE, base  # noqa: F401 (fixture)
 
 PREGUNTAR = "Mientras no lo podamos ver, no podemos avisarte de una audiencia ni de una resolución."
 QUE_HACER = ("Para saber cómo sigue, consultá en el juzgado con el número del expediente y tu cédula. Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n"
@@ -59,7 +51,7 @@ def test_el_correo_de_desaparicion_dice_la_fecha_las_causas_y_que_el_juicio_sigu
         "Puede haber cambiado de sistema, haber pasado a ser reservado o ser una falla. No lo damos de baja: si "
         "vuelve a aparecer y se mueve, te avisamos.\n\n"
         "Para saber qué pasó, consultá en el juzgado.\n\n"
-        # B940: la Defensoría con el enlace a /ayuda-gratuita (sin datos de la sede, sin la ficha: test_b940_como_llegar).
+        # La Defensoría con el enlace a /ayuda-gratuita (sin datos de la sede, sin la ficha: test_b940_como_llegar).
         "Si no tenés abogado, la Defensoría Pública y los consultorios jurídicos gratuitos atienden sin costo.\n"
         "Dónde atienden y cómo contactarlos: https://expe.com.uy/ayuda-gratuita\n\n"
         f"{PREGUNTAR}\n\nVer expediente:\n")
@@ -120,7 +112,7 @@ def test_la_pagina_y_el_bot_dicen_lo_mismo_de_las_causas():
         "aparecer y se mueve, te avisamos. Para saber qué pasó, consultá en el juzgado.")
 
 
-# ------------------------------------------------- contra Postgres real: la consulta de verdad, no el doble
+# ------------------------------------------------- Contra Postgres real: la consulta, no el doble
 
 @pytest.mark.parametrize("motivo", ["desaparicion", "reserva"])
 def test_con_la_base_real_trae_la_audiencia_del_expediente_que_sigue(base, sin_sede, motivo):
@@ -137,7 +129,7 @@ def test_con_la_base_real_trae_la_audiencia_del_expediente_que_sigue(base, sin_s
     assert ("Teníamos registrada una audiencia el martes 1 de diciembre de 2099 a las 10:30. Que no podamos ver el "
             "expediente no quiere decir que se haya suspendido, pero si la cambian no nos enteramos: confirmala en el "
             f"juzgado.\n\n") in cuerpo
-    # B901: el número en su párrafo, después del primero; sin sede en la base, sin renglón del juzgado.
+    # El número en su párrafo, después del primero; sin sede en la base, sin renglón del juzgado.
     assert cuerpo.split("\n\n")[1] == f"Número de expediente: {IUE}" and IUE not in cuerpo.split("\n", 1)[0]
     if motivo == "desaparicion":
         assert "Poder Judicial el 02/11/2099.\n\n" in cuerpo

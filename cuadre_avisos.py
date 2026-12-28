@@ -1,22 +1,9 @@
 #!/usr/bin/env python3
-"""
-El cuadre de avisos: lo que el worker detectó contra lo que salió.
-
-Es la primera de las cosas graves: que un aviso no llegue. Se calcula de nuevo desde la base, sin usar el camino que
-encola, así una falla del worker o del sender no puede esconderse detrás de su propio conteo.
-
-**Detectado** es un movimiento nuevo (no histórico) de un expediente, para cada suscripción activa anterior al
-movimiento cuyo nivel lo avisa, y cada destino suyo verificado antes del movimiento y no bloqueado. Para cada uno tiene que
-haber un envío de ese día (la agrupación diaria hace que muchos movimientos den un solo envío).
-
-Dos problemas, y el vigía avisa los dos al Telegram de alertas:
-- Sin encolar: un detectado sin envío de ese día.
-- Sin salir: un envío `fallido`, o `pendiente`/`reintentar`/`enviando` de un día anterior al de hoy. Y lo mismo para los
-  avisos de edictos (`edictos_avisos`, por el día de `creado_at`), menos el fin sin coincidencias de un expediente
-  seguido, que se cierra como `fallido` a propósito y no se manda.
-
-Nada de nadie en lo que se avisa: solo cuántos y de qué día. Para mirar cuáles: `python -m cuadre_avisos`, que lista los
-números internos de suscripción y de envío.
+"""El cuadre de avisos: lo que el worker detectó contra lo que salió, calculado desde la base sin el camino que encola.
+Detectado es un movimiento no histórico, para cada suscripción activa anterior cuyo nivel lo avisa y cada destino verificado y
+no bloqueado; tiene que haber un envío de ese día o del siguiente.
+El vigía avisa los detectados sin envío y los envíos (y avisos de edictos) fallidos o atrasados, solo con cantidades y días.
+`python -m cuadre_avisos` lista los números internos.
 """
 
 import argparse
@@ -55,9 +42,11 @@ def _detectados(conn, desde, hasta):
     esperados = {(sus, dest, dia) for sus, dest, dia, tipo, nivel in filas if reglas.avisa(tipo, nivel)}
     salida = []
     for sus, dest, dia in sorted(esperados):
+        # Del día, o del siguiente si el mensaje del día ya lo había usado otro aviso. Solo cuenta uno de movimiento:
+        # «dejó de aparecer» no lleva la novedad.
         envio = conn.execute(
-            "select estado from envios where suscripcion_id = %s and destino_id = %s and fecha_lote = %s"
-            " and motivo not in " + politicas.MOTIVOS_EXENTOS_SQL + " order by id limit 1", (sus, dest, dia)).fetchone()
+            "select estado from envios where suscripcion_id = %s and destino_id = %s and fecha_lote in (%s, %s)"
+            " and motivo = 'movimiento' order by fecha_lote limit 1", (sus, dest, dia, dia + timedelta(days=1))).fetchone()
         salida.append((sus, dest, dia, envio is not None, envio[0] if envio else None))
     return salida
 

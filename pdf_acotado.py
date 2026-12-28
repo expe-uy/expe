@@ -1,12 +1,6 @@
-"""Un PDF que baja del Poder Judicial no se lee entero sin mirar cuánto pesa.
-
-`respuesta.content` cargaría el cuerpo entero en memoria antes de mirar si empieza con `%PDF`, y con el cuerpo patológico de una
-fuente degradada o hostil —no hay SSRF, el host está fijo, pero el Poder Judicial puede fallar— no habría ningún techo. **Este
-módulo lo pone**: `contenido_acotado` corta al pasar `politicas.MAX_BYTES_PDF_EDICTO`, mirando primero el
-encabezado `Content-Length` y después, si la respuesta se pidió con `stream=True`, por pedazos.
-
-Lo que excede el tope se trata como una publicación no leída, igual que un PDF que no abre: quien llama ya atrapa la excepción y
-loguea solo la clase (R8: nunca contenido ni nombres), y la publicación vuelve a intentarse. No es un error nuestro ni un «no hay».
+"""Un PDF del Poder Judicial no se lee sin mirar cuánto pesa: `contenido_acotado` corta al pasar `politicas.MAX_BYTES_PDF_EDICTO`,
+por `Content-Length` y por pedazos. Lo que excede se trata como publicación no leída y se reintenta; se loguea solo la clase
+(R8).
 """
 import politicas
 

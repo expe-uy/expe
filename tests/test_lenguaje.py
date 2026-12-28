@@ -1,4 +1,4 @@
-"""B402: contar las fórmulas y las palabras del lenguaje judicial, SIN nombres y sin guardar el caso (spec `docs/specs/B402-lenguaje-judicial-spec.md`, punto 3).
+"""Contar las fórmulas y las palabras del lenguaje judicial, SIN nombres y sin guardar el caso.
 
 Datos sintéticos (R5): `ZARBULO QUENFI` es un apellido inventado; las IUE y cédulas son inventadas.
 """

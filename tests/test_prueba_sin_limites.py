@@ -1,6 +1,6 @@
 """
 El banco de pruebas sin los límites de R8, y la lista de lo que tiene distinto
-de producción (B234, 21/09/2026, pedido del responsable).
+de producción.
 
 Nombres inventados (R5).
 """
@@ -23,7 +23,7 @@ PRUEBA = {"DATABASE_URL": "postgresql:///expe_prueba"}
 PRODUCCION = {"DATABASE_URL": "postgresql:///expe"}
 
 
-# --- la variable ---------------------------------------------------------------
+# --- La variable ---------------------------------------------------------------
 
 def test_sin_la_variable_los_limites_corren():
     assert politicas._limites_edictos({}) is True
@@ -37,7 +37,7 @@ def test_la_variable_apaga_los_limites_solo_en_una_base_de_prueba():
         politicas._limites_edictos({**PRUEBA, "EDICTOS_SIN_LIMITES_PRUEBA": "si"})
 
 
-# --- la lista única de diferencias -------------------------------------------------
+# --- La lista única de diferencias -------------------------------------------------
 
 # LO QUE SE LEE DEL ENTORNO, no cualquier nombre que termine en _PRUEBA: una
 # constante como `bases.SUFIJOS_DE_PRUEBA` no cambia nada entre las dos máquinas.
@@ -71,22 +71,7 @@ def test_la_busqueda_de_variables_encuentra_las_que_hay():
 
 
 def test_la_puerta_de_prueba_del_alta_web_exige_una_base_de_prueba():
-    """B186, 03/10/2026, y sale de la regla del responsable: lo que no se ve en
-    el banco no se aprueba.
-
-    Las dos puertas de la portada y el alta de edictos por web cuelgan de
-    `ALTA_WEB_ACTIVA`, que era un `False` literal: **no había forma de mirarlas
-    en ningún lado**, ni en el banco. La variable de prueba es la única puerta, y
-    exige una base de prueba por el mismo motivo que la de edictos: el alta
-    escribe en `altas_pendientes` y la de desarrollo tiene expedientes reales
-    (R6).
-
-    LO QUE NO CUBRE: que la portada efectivamente muestre las dos puertas con
-    esto prendido. Eso lo cubre `tests/test_portada.py`, que las mira.
-
-    Desde B698 (03/12/2026) la llave está prendida sin la variable
-    (`tests/test_llaves_de_lanzamiento.py`); la puerta de prueba sigue igual.
-    """
+    """La puerta de prueba del alta web exige una base de prueba, como la de edictos (R6)."""
     assert politicas._alta_web_prendida({}) is True
     assert politicas._alta_web_prendida(
         {"ALTA_WEB_ACTIVA_PRUEBA": "1",
@@ -99,9 +84,9 @@ def test_la_puerta_de_prueba_del_alta_web_exige_una_base_de_prueba():
 
 
 def test_bot_publico_tiene_su_puerta_de_prueba_y_exige_base_de_prueba():
-    """25/10/2026: `BOT_PUBLICO` era un `False` literal y el banco no podía mostrar las puertas de B481. Misma forma que
-    la de la alta web: solo con `BOT_PUBLICO_PRUEBA=1` y solo con una base de prueba. Desde B707 (17/11/2026), sin la variable da
-    `True` (`tests/test_llaves_de_lanzamiento.py`)."""
+    """25/10/2026: `BOT_PUBLICO` era un `False` literal y el banco no podía mostrar las puertas de B481. Misma forma
+    que la de la alta web: solo con `BOT_PUBLICO_PRUEBA=1` y solo con una base de prueba. sin la variable da `True`
+    (`tests/test_llaves_de_lanzamiento.py`)."""
     assert politicas._bot_publico({}) is True
     assert politicas._bot_publico(
         {"BOT_PUBLICO_PRUEBA": "1", "DATABASE_URL": "postgresql:///expe_prueba"}) is True
@@ -112,7 +97,7 @@ def test_bot_publico_tiene_su_puerta_de_prueba_y_exige_base_de_prueba():
 
 
 def test_toda_variable_de_prueba_esta_en_la_lista_de_diferencias():
-    """UN SOLO LUGAR (B234): si aparece una variable de prueba que no está en
+    """UN SOLO LUGAR: si aparece una variable de prueba que no está en
     `politicas.DIFERENCIAS_PRUEBA`, el banco se comporta distinto de producción
     sin que el bot lo diga."""
     faltan = sorted(_variables_de_prueba() - set(politicas.DIFERENCIAS_PRUEBA))
@@ -143,7 +128,7 @@ def test_ayuda_y_start_dicen_que_es_el_bot_de_prueba(monkeypatch):
     assert "bot de prueba" not in marcado.sin_marcas(sesion.ayuda())
 
 
-# --- los tres límites apagados ---------------------------------------------------
+# --- Los tres límites apagados ---------------------------------------------------
 
 @pytest.fixture
 def sin_limites(monkeypatch):
@@ -187,7 +172,7 @@ def test_con_limites_el_tope_de_cambios_sigue(monkeypatch):
 
 def test_sin_limites_los_textos_que_anuncian_un_limite_lo_aclaran(activo, sin_limites):
     """Si el texto dice «una sola búsqueda» y te deja buscar tres veces, se lee
-    como un error (B234, punto 3)."""
+    como un error."""
     cual = hablar(RepoEdictos(), "edictos", explicito=True)
     assert textos.PRUEBA_SIN_LIMITES in cual
     borrar = " ".join(hablar(RepoEdictos(seguimiento=BUSQUEDA_HECHA, busquedas=SIN_CUPO),
@@ -204,7 +189,7 @@ def test_con_limites_ningun_texto_lleva_la_salvedad_del_banco(activo):
 
 
 def test_el_usuario_del_bot_es_el_de_produccion_salvo_en_el_banco_y_con_base_de_prueba():
-    """B485 (25/10/2026): el banco enlazaba al bot de producción. Producción no cambia: sin la variable, `ExpeUYbot`."""
+    """El banco enlazaba al bot de producción. Producción no cambia: sin la variable, `ExpeUYbot`."""
     assert politicas._bot_usuario({}) == "ExpeUYbot" == politicas.BOT_USUARIO_PRODUCCION
     assert politicas._bot_usuario({"BOT_USUARIO_PRUEBA": "ExpeUYpruebabot",
                                    "DATABASE_URL": "postgresql:///expe_prueba"}) == "ExpeUYpruebabot"

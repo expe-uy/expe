@@ -1,16 +1,4 @@
-"""El workflow de CI hace lo que dice (B379 = B120, 17/10/2026).
-
-SE LEE COMO TEXTO, NO CON PyYAML, y no es una comodidad: PyYAML está instalado en
-el venv por arrastre y NO figura en `requirements*.txt`, así que un test que lo
-importara pasaría en esta máquina y rompería en el runner, que instala solo lo que
-está fijado. Es exactamente la clase de falla que el CI existe para encontrar.
-
-QUÉ VERIFICA: la FORMA del workflow —que corra donde tiene que correr, con las
-precondiciones que el ensayo contra un Postgres vacío mostró que hacen falta, y
-sin ningún token de modelo—. **QUÉ NO VERIFICA:** que GitHub lo ejecute en verde.
-Eso solo se sabe con el primer push, y no hay `gh` en esta máquina para leerlo
-(B379 lo anota). La protección de `main` tampoco es verificable desde acá.
-"""
+"""El workflow de CI, leído como texto porque PyYAML no está en `requirements`. Verifica la forma, no que GitHub lo corra en verde."""
 import pathlib
 import re
 from tests.taller_marca import solo_en_el_taller
@@ -21,20 +9,20 @@ CI = RAIZ / ".github" / "workflows" / "ci.yml"
 
 def _texto():
     assert CI.exists(), "no hay .github/workflows/ci.yml"
-    # sin los comentarios: lo que se afirma tiene que estar en lo que corre
+    # Sin los comentarios: lo que se afirma tiene que estar en lo que corre
     return "\n".join(l for l in CI.read_text(encoding="utf-8").splitlines()
                      if not l.lstrip().startswith("#"))
 
 
 def test_corre_en_cada_push_y_en_los_pull_request_a_main():
     t = _texto()
-    assert re.search(r'(?m)^on:\n  push:\n(    #.*\n)*    branches: \[main, "siguiente-\*"\]\n', t), \
-        "no corre en cada push a main y a siguiente-* (B904: el cierre ya no corre la suite; las ramas catalogo-* no gastan minutos)"
+    assert re.search(r"(?m)^on:\n  push:\n(    #.*\n)*    branches: \[main\]\n", t), \
+        "tiene que correr en cada push a main y en ninguna otra rama: el mismo commit en dos ramas cobra los minutos dos veces"
     assert re.search(r"pull_request:\n    branches: \[main\]", t)
 
 
 def test_ningun_camino_se_saltea_porque_todo_lo_versionado_tiene_un_test_que_lo_lee():
-    """B992 (29/11/2026). ebbb893a (21/10) ignoraba `informes/**` por los minutos de
+    """Ebbb893a (21/10) ignoraba `informes/**` por los minutos de
     Actions, con el supuesto de que los informes no tienen tests. Era falso:
     c9227756 arregló un rojo tocando solo `informes/b927/formulas.md` y el CI no
     corrió. Ignorar solo los que ningún test lee da el conjunto vacío:
@@ -56,8 +44,9 @@ def test_el_test_que_lee_todo_lo_versionado_sigue_leyendo_los_informes():
 
 
 def test_la_suite_corre_en_paralelo_con_una_base_por_worker():
-    """B1037: `-n auto` reparte la suite sin saltear ningún test; `pytest-xdist` va fijo en requirements-dev.txt y el conftest
-    le da a cada worker su propia base (`expe_gwN_integracion`), porque las fixtures hacen `drop schema public cascade`."""
+    """`-n auto` reparte la suite sin saltear ningún test; `pytest-xdist` va fijo en requirements-dev.txt y el conftest
+    le da a cada worker su propia base (`expe_gwN_integracion`), porque las fixtures hacen `drop schema public
+    cascade`."""
     assert "tests/ -n auto" in _texto()
     assert re.search(r"(?m)^pytest-xdist==\d", (RAIZ / "requirements-dev.txt").read_text(encoding="utf-8"))
     conftest = (RAIZ / "tests" / "conftest.py").read_text(encoding="utf-8")
@@ -100,7 +89,7 @@ def test_crea_los_roles_y_las_bases_que_el_ensayo_mostro_que_hacen_falta():
 
 
 def test_no_usa_ningun_token_de_modelo_ni_secretos():
-    """«Sin tokens de modelo» es una decisión del responsable (17/10/2026), y un
+    """«Sin tokens de modelo» es una decisión del responsable, y un
     workflow con un secreto es otra superficie."""
     t = _texto()
     assert "ANTHROPIC" not in t and "secrets." not in t and "claude" not in t.lower()

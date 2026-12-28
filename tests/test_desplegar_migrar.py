@@ -1,11 +1,9 @@
-"""B400: `desplegar.sh --migrar` aplica las migraciones que faltan, con respaldo, y nada más.
+"""`desplegar.sh --migrar` aplica las migraciones que faltan, con respaldo, y nada más.
 
-Se corre DE VERDAD la función del guion (extraída del archivo) contra una base de prueba, con
-`sudo` y `git archive` reemplazados por stubs: el 20/09/2026 el error no estaba en el texto sino
-en lo que el guion hacía, y un test que busca cadenas habría pasado igual (14.3).
-LO QUE NO CUBRE: el cambio de usuario real (`sudo -u postgres` / `-u expe`) ni los permisos de
-`/var/lib/postgresql`; eso pide el servidor y se mira en el primer despliegue.
-"""
+Se corre DE VERDAD la función del guion (extraída del archivo) contra una base de prueba, con `sudo` y `git
+archive` reemplazados por stubs: el error no estaba en el texto sino en lo que el guion hacía, y un test que
+busca cadenas habría pasado igual (14.3). LO QUE NO CUBRE: el cambio de usuario real (`sudo -u postgres` / `-u
+expe`) ni los permisos de `/var/lib/postgresql`; eso pide el servidor y se mira en el primer despliegue."""
 
 from tests.taller_marca import solo_en_el_taller
 import os
@@ -78,7 +76,7 @@ def _correr(tmp_path, migracion=None, pg_dump_falso=None):
     entorno = tmp_path / "env"
     entorno.write_text(f"DATABASE_URL={DSN}\n")
     respaldos = tmp_path / "respaldos"
-    # B404 (18/10/2026): EL INTÉRPRETE NO SE ASUME EN EL REPO. El guion corre
+    # EL INTÉRPRETE NO SE ASUME EN EL REPO. El guion corre
     # "$REPO/.venv/bin/python"; en el CI de GitHub no hay `.venv` y los seis tests
     # fallaban ahí mientras en la Mac daban verde (14.1). Un repo de mentira con su
     # propio `.venv/bin/python` apuntando al intérprete que corre los tests.
@@ -172,7 +170,7 @@ def test_sin_la_bandera_el_freno_de_siempre_sigue_y_va_despues_del_migrar():
     assert cond != -1 and cond > J - 1
     freno = GUION.index("NO: trae migraciones.")
     assert llamada < freno
-    # y está ADENTRO del freno de migraciones, que es el único lugar donde se decide con el pathspec
+    # Y está ADENTRO del freno de migraciones, que es el único lugar donde se decide con el pathspec
     assert GUION.rfind("if ! g diff --quiet HEAD origin/main -- db/migraciones", 0, llamada) >= J
     assert "exit 3" in GUION[freno:freno + 700]
 
@@ -185,7 +183,7 @@ def test_la_forma_del_respaldo_es_la_que_admite_la_barrera():
     cmd = ("umask 077 && mkdir -p /var/lib/postgresql/respaldos && "
            "pg_dump expe > /var/lib/postgresql/respaldos/expe-20261018-150000.sql")
     assert barreras.RESPALDO.match(cmd)
-    # B676: el `sh -c` de `desplegar.sh` recibe ruta, base y sello como `$1 $2 $3`; con esos valores es el mismo comando.
+    # El `sh -c` de `desplegar.sh` recibe ruta, base y sello como `$1 $2 $3`; con esos valores es el mismo comando.
     guion = re.search(r"sudo -u postgres sh -c '([^']+)' sh \"\$RESPALDOS\" \"\$BASE_MIGRAR\" \"\$sello\"", FUNCION)
     assert guion, "el respaldo ya no pasa ruta, base y sello como argumentos"
     expandido = (guion.group(1).replace('"$1', '"/var/lib/postgresql/respaldos').replace('"$2"', '"expe"')

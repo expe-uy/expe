@@ -1,16 +1,7 @@
-"""Contar las fórmulas y las palabras del lenguaje judicial, sin nombres y sin guardar el caso.
-
-**Toca privacidad (R2, R8).** Este módulo es PURO en el sentido que importa: `contar` no tiene estado y no escribe nada; lo único que escribe, `registrar`, suma en dos tablas que NO tienen ninguna
-columna de persona, suscripción, token, IUE, número de edicto ni hash de unidad.
-
-Dos barreras, en este orden, para que un nombre no llegue a una tabla:
-(a) las PALABRAS se cuentan solo si están en el vocabulario cerrado (`datos/lenguaje/vocabulario.txt`): una lista blanca no deja pasar un apellido que nadie previó;
-(b) las FÓRMULAS se arman solo con oraciones cuyos tokens son TODOS palabras del vocabulario o marcadores: una oración con un solo token desconocido se descarta entera (no se marca);
-
-Una palabra que además es nombre propio (Rosa, Paz) se cuenta igual, sin contexto: está en la lista porque es palabra; y si una oración con ella pasa la barrera (b), de la oración se guarda solo la huella y el conteo: el texto no se escribe nunca.
-
-**El texto de una fórmula no se guarda en ninguna fuente:** solo huella, conteo y fuentes distintas. Así un nombre que sea palabra del vocabulario
-y no esté en `datos/lenguaje/excluidas.txt` no deja ningún rastro legible. La columna `texto` quedó nula y la migración 040 borró lo que había.
+"""Cuenta fórmulas y palabras del lenguaje judicial, sin nombres y sin guardar el caso (R2, R8). `contar` no escribe; `registrar`
+suma en dos tablas sin columnas de persona, expediente ni edicto.
+Las palabras se cuentan solo si están en el vocabulario cerrado, y una oración con un token desconocido se descarta. De una
+fórmula se guarda huella, conteo y fuentes, nunca el texto (la migración 040 borró lo que había).
 """
 import hashlib
 import logging

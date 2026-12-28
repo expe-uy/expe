@@ -1,29 +1,8 @@
-"""La alerta de circulares nuevas de la Suprema Corte.
-
-POR QUÉ. El calendario judicial se carga a mano y su límite conocido está
-escrito: las inhabilidades **de una sede** no entran, y son
-la mayoría. Nadie se entera de una circular
-nueva salvo que la busque, y buscarla es lo que no pasa. Un pedido por semana
-lo vuelve algo que llega solo.
-
-Qué se lee, y qué no se imprime. La primera página del listado trae las veinte
-más recientes, con su año, su número y su título. **Se imprimen solo los
-títulos que coinciden con uno de los temas declarados acá abajo**, y del resto
-va el número y nada más: los títulos nombran personas —ascensos, ceses,
-designaciones— y esta es la lista de lo que PASA, nunca la de lo que se tapa.
-
-Lo que no cubre, y va escrito porque se reporta cada vez:
-
-- **No dice qué dice la circular.** Solo que existe y de qué tema parece ser,
-  por su título. Leer la bajada o el PDF es trabajo de quien la abra.
-- **No carga nada en el calendario.** Cargar un día inhábil sigue siendo a
-  mano, con su circular como fuente.
-- **Un tema escrito con otras palabras no se reconoce**, y entonces la
-  circular cuenta como "de otro tema". Por eso el resumen dice también cuántas
-  hubo en total: si el número total sube y el de temas nuestros es siempre
-  cero, el patrón dejó de reconocer.
-- **No mira las páginas siguientes.** Con tres circulares por semana, veinte
-  alcanzan salvo que el chequeo no corra por más de un mes.
+"""Alerta de circulares nuevas de la Suprema Corte, para enterarse de inhabilidades que hay que cargar a mano en el calendario. Un
+pedido por semana a las veinte más recientes.
+Solo se imprimen los títulos que coinciden con los temas de abajo (los demás nombran personas); del resto va el número. No lee
+el contenido ni carga nada en el calendario, y un tema escrito con otras palabras no se reconoce (por eso se informa también el
+total).
 """
 
 import re
@@ -83,7 +62,7 @@ def nuevas(texto, desde):
     """Lo que hay que reportar: (las nuestras, cuántas nuevas en total).
 
     `desde` es la clave de la última circular ya reportada. Con `desde` en
-    cero —la primera corrida— **no se reporta ninguna como nueva**: sería
+    cero (la primera corrida) **no se reporta ninguna como nueva**: sería
     volcar las veinte de la página como si acabaran de salir. Lo que devuelve es
     la marca para la próxima.
     """

@@ -1,11 +1,11 @@
-"""B929, después de B1329: la caja ya no habla de la modalidad. Queda la línea de ir en persona, solo
-cuando la resolución lo pide, y nada que la contradiga."""
+"""Después de B1329: la caja ya no habla de la modalidad. Queda la línea de ir en persona, solo cuando la
+resolución lo pide, y nada que la contradiga."""
 import pytest
 
-from tests.test_audiencias_web import CON_HORA, SIN_HORA, falsas  # noqa: F401  (fixture)
-from tests.test_b747_juzgado_a_la_vista import _caja, _plano, _resolucion, con_sede  # noqa: F401  (fixtures)
+from tests.test_audiencias_web import CON_HORA, SIN_HORA, falsas  # noqa: F401 (fixture)
+from tests.test_b747_juzgado_a_la_vista import _caja, _plano, _resolucion, con_sede  # noqa: F401 (fixtures)
 from tests.test_b910_audiencia_en_persona import ENCABEZADO, FIRMA, NO_PIDEN, PIDEN
-from tests.test_web import DECRETOS, fila, mod_app, montar, mov  # noqa: F401  (fixtures)
+from tests.test_web import DECRETOS, fila, mod_app, montar, mov  # noqa: F401 (fixtures)
 
 EN_PERSONA = "La resolución dice que tenés que ir en persona."
 

@@ -1,16 +1,6 @@
-"""Lo que está INSTALADO y lo arrastra `requirements.txt`, listo para `pip-audit`.
-
-`pip-audit -r requirements.txt` resuelve un árbol
-nuevo cada vez: arma las transitivas con las versiones más nuevas que permiten
-los pisos de las bibliotecas, que NO son las que hay en el servidor. Con versiones
-viejas instaladas y avisos de seguridad sobre ellas, la auditoría de `requirements.txt`
-puede dar verde: mide un árbol que no está desplegado, y ese verde se parece
-al de un árbol sano.
-
-Por eso se audita además lo instalado, con `--no-deps` sobre un freeze. Y se
-recorta al CIERRE de `requirements.txt`: el `.venv` de desarrollo trae
-herramientas (pytest, pip-audit y lo que arrastran) que producción no instala,
-y un aviso sobre ellas no es un aviso sobre lo que corre.
+"""Lo instalado que arrastra `requirements.txt`, listo para `pip-audit`. Auditar `requirements.txt` resuelve las versiones más
+nuevas y puede dar verde sobre un árbol que no es el del servidor. Se recorta al cierre de `requirements.txt` para dejar afuera
+las herramientas de desarrollo.
 """
 
 import re

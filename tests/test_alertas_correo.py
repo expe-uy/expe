@@ -1,4 +1,4 @@
-"""B560: los avisos críticos salen por Telegram Y por correo, y cada camino sobrevive al otro. Ningún test manda nada real (B549)."""
+"""Los avisos críticos salen por Telegram Y por correo, y cada camino sobrevive al otro. Ningún test manda nada real."""
 import logging
 
 import alertas

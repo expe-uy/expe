@@ -1,10 +1,10 @@
-"""B644 (chat de decisiones, 03/11/2026): lo que encontró el chat en las pantallas de la galería. Los puntos 1, 2 y 3 se fijan acá; el 4 (las dos horas) y el 5 (las dos «última»)
+"""Lo que encontró el chat en las pantallas de la galería. Los puntos 1, 2 y 3 se fijan acá; el 4 (las dos horas) y el 5 (las dos «última»)
 se verificaron y se anotan en la fila y en `informes/PREGUNTA-B644-*`."""
 import pathlib
 import re
 
 import textos
-from tests.test_web import IUE_EDICTO, IUE_OTRA, _con_iues, estados_url_edictos, montar  # noqa: F401  (fixture)
+from tests.test_web import IUE_EDICTO, IUE_OTRA, _con_iues, estados_url_edictos, montar  # noqa: F401 (fixture)
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 
@@ -29,7 +29,7 @@ def test_con_varios_expedientes_cada_uno_lleva_la_linea_de_fuentes_de_uno_solo(m
 
 def test_la_frase_de_seguir_dice_primero_cuando_avisamos_y_despues_por_donde():
     """Punto 2: «Si lo seguís, te avisaremos cada vez que haya un movimiento, por este mismo medio.» (y es la misma constante que guarda el opt-in, 14.4)."""
-    assert textos.EDICTO_SEGUIR_EXPLICA == "Si lo seguís, te avisaremos cada vez que haya un movimiento, por este mismo medio."
+    assert textos.EDICTO_SEGUIR_EXPLICA == "Te avisamos cada vez que se mueva."
     assert textos.EDICTO_SEGUIR_EXPLICA in textos.EDICTO_SEGUIR_CONSTANCIA
 
 
@@ -50,13 +50,13 @@ def test_las_dos_horas_de_la_pagina_del_expediente_salen_del_reloj_de_uruguay():
 
 
 def test_punto_5_la_fecha_de_nuestro_archivo_y_la_de_los_diarios_dicen_de_que_fuente_son(montar, monkeypatch):
-    """Camino 2 (chat de decisiones, 03/11/2026 20:50): «Lo encontramos en una publicación DEL SITIO DE EDICTOS DEL PODER JUDICIAL, la del 05/01/2099» y, por diario, «Primera salida … · última salida …»: las dos
+    """Camino 2: «Lo encontramos en una publicación DEL SITIO DE EDICTOS DEL PODER JUDICIAL, la del 05/01/2099» y, por diario, «Primera salida … · última salida …»: las dos
     fechas ya no compiten como «última». Las frases del plazo NO cambian (desde cuál corre el plazo es una pregunta para el abogado)."""
-    assert textos.EDICTOS_PAGINA_ENCONTRADO_UNA == "Lo encontramos en una publicación del sitio de edictos del Poder Judicial, la del {desde}."
-    assert textos.EDICTOS_PAGINA_ENCONTRADO == "Lo encontramos en {veces} del sitio de edictos del Poder Judicial, del {desde} al {hasta}."
+    assert textos.EDICTOS_PAGINA_ENCONTRADO_UNA == "Lo encontramos en el sitio de edictos del Poder Judicial el {desde}."
+    assert textos.EDICTOS_PAGINA_ENCONTRADO == "Lo encontramos en el sitio de edictos del Poder Judicial en {n} fechas: {dias}."
     assert (textos.EDICTOS_PAGINA_PRIMERA, textos.EDICTOS_PAGINA_HASTA_DIARIO) == ("Primera salida", "En el diario, hasta el")
     assert textos.EDICTOS_PAGINA_HASTA_SITIO == "Estuvo publicado en el sitio del Poder Judicial hasta el {hasta}."
     assert "última" not in textos.EDICTOS_PAGINA_HASTA_SITIO + textos.EDICTOS_PAGINA_HASTA_DIARIO
     cliente, _, _ = _con_iues(montar, monkeypatch, [IUE_EDICTO])
     plano = _plano(cliente.get("/e/tok?completo=1").get_data(as_text=True))
-    assert "Lo encontramos en una publicación del sitio de edictos del Poder Judicial, la del" in plano
+    assert "Publicado el 05/01/2099" in plano

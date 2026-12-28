@@ -1,16 +1,8 @@
-"""El formulario de contacto.
-
-Lo que hace. `GET /contacto` muestra el formulario; `POST /contacto` lo valida y manda UN CORREO a la dirección fija de `direcciones.DESTINO_FORMULARIO_CONTACTO` (una constante, nunca una que venga del formulario), con `Reply-To` en el correo de la
-persona, asunto fijo y los campos y la fecha en el cuerpo. El celular es opcional; los demás campos son obligatorios.
-
-Privacidad. El mensaje no se guarda en la base y ningún log lleva su contenido: el log dice «contacto enviado» o la clase del error, nunca un campo. El comentario puede traer un número de expediente, un nombre o el relato de un caso: se
-trata como R2 (el texto de lo que escribe una persona no se persiste) y como R8 (nada de nombres en un log). Lo único que toca la base son contadores (cuántos mensajes y cuántos rechazos de cada filtro), nunca qué decían.
-
-Contra el abuso, en este orden y lo barato primero: el límite por conexión por hora (propio, `CONTACTOS_POR_IP_HORA`: no comparte cupo con el alta), los campos (sin gastar nada), el campo trampa y el tiempo mínimo (`web.alta._parece_programa`), la SUMA firmada (`suma_firmada.py`), la prueba
-de trabajo (`prueba_de_trabajo.py`) y, recién antes de mandar, el tope por conexión por día y el global por día (`topes.py`). Sin CAPTCHA de terceros. Los dos filtros que gastan una ficha (la suma y la prueba) corren antes de los topes:
-un programa que no las resuelve no gasta cupo de nadie.
-
-CABECERAS. Lo único de la persona que va a una cabecera es el correo (`Reply-To`), y pasa por la misma validación del alta, que no admite espacios ni saltos de línea. El nombre, el celular y el comentario van SOLO al cuerpo.
+"""El formulario de contacto: `POST /contacto` valida y manda un correo a `direcciones.DESTINO_FORMULARIO_CONTACTO`, constante, con
+`Reply-To` de la persona.
+El mensaje no se guarda ni se loggea (R2, R8); a la base van solo contadores. Antiabuso, de lo barato a lo caro: tope por IP,
+campos, campo trampa y tiempo, suma firmada, prueba de trabajo y topes diarios; sin CAPTCHA de terceros. A las cabeceras va solo
+el correo, validado.
 """
 
 import logging

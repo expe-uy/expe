@@ -1,15 +1,5 @@
-"""B928 (auditoría con una usuaria externa, bandeja 26/11/2026 12:00): textos sueltos que trababan a una usuaria nueva.
-
-- Arriba «La última revisión en el Poder Judicial fue hoy a las …» y al pie «Página actualizada el …»: dos horas que se
-  leían como contradictorias. El pie dice ahora lo que pasó del lado de la persona: «Abriste esta página el …».
-- «C/» en la carátula: debajo, «“C/” quiere decir “contra”», solo si la carátula lo trae. Desde B1319
-  la línea sale y «C/» va subrayado en la carátula: `test_b1319_contra_en_la_caratula.py`.
-- El pie no decía si somos el Poder Judicial: dice «no es una página del Poder Judicial».
-- La portada dice que no guardamos nombres ni resoluciones, y después la página los muestra: dice de dónde salen.
-- El primer punto de la portada, en llano.
-- El alta: el rótulo sin la sigla, el botón «Seguir este expediente», y la línea de Telegram escondida con el correo elegido.
-- La confirmación del recordatorio vuelve con «Volver»: el enlace puede ser una resolución.
-Los valores se escriben acá y no se leen de `textos` (14.3).
+"""Textos que trababan a alguien nuevo: el pie dice «Abriste esta página el…», «C/» se explica, se aclara que no es el Poder
+Judicial, la portada dice de dónde salen los datos y el alta va sin la sigla. Valores escritos acá.
 """
 import pathlib
 import re
@@ -36,7 +26,7 @@ def test_la_portada_dice_de_donde_salen_los_nombres_y_las_resoluciones():
 def test_el_primer_punto_de_la_portada_esta_en_llano():
     for puntos in (textos.PORTADA_PUNTOS, textos.PORTADA_PUNTOS_CON_CORREO):
         titulo, frase = puntos[0]
-        assert titulo == "Te avisamos sin que tengas que entrar a mirar"     # B1356
+        assert titulo == "Te avisamos sin que tengas que entrar a mirar"     # 6
         assert frase == "Te avisamos cuando se mueve tu expediente y cuando sale un edicto nuevo con el nombre que nos pidas."
         assert "onitoreo" not in frase and "Alertas" not in titulo
 
@@ -44,7 +34,7 @@ def test_el_primer_punto_de_la_portada_esta_en_llano():
 def test_el_alta_dice_seguir_y_no_buscar_y_el_rotulo_va_sin_sigla():
     assert textos.ALTA_CAMPO_IUE == "Número de expediente"
     assert "«IUE»" in textos.ALTA_AYUDA_IUE
-    assert textos.ALTA_RP_BOTON_SEGUIR == "Buscar expediente"  # primero se busca, después se sigue
+    assert textos.ALTA_RP_BOTON_SEGUIR == "Buscar"  # Primero se busca, después se sigue
     alta = (RAIZ / "web/plantillas/alta.html").read_text(encoding="utf-8")
     assert "ALTA_RP_BOTON_SEGUIR" in alta and "ALTA_RP_BOTON_BUSCAR" not in alta
     # Edictos busca un nombre: ahí sigue «Buscar».

@@ -283,6 +283,9 @@ create table edictos_seguimientos (
   dias_por_releer           date[] not null default '{}',
   -- CUÁNDO SE BUSCÓ POR ÚLTIMA VEZ (migración 046): lo pone cada tanda, haya o no publicación nueva. Solo la hora, sin el resultado.
   revisado_at               timestamptz,
+  -- EL NOMBRE PRECISADO (migración 048): los confirma la persona desde un edicto suyo; los que dicen otro no se avisan.
+  segundo_nombre            text,
+  segundo_apellido          text,
   -- UNA BÚSQUEDA PEDIDA SIN DEJAR SEGUIMIENTO ACTIVO (B179, 20/09/2026). El
   -- comando de buscar y el de seguir se reparten el único rastreo hacia atrás
   -- que tiene cada persona (R8, medida 1), así que los dos entran por acá y lo
@@ -419,10 +422,18 @@ create table tokens_cuenta (
   usuario_id bigint not null references usuarios(id) on delete cascade,
   vence_at   timestamptz not null,
   usado_at   timestamptz,
-  creado_at  timestamptz not null default now()
+  creado_at  timestamptz not null default now(),
+  usado_antes_at timestamptz  -- LA VISITA ANTERIOR (migración 047): la cuenta la muestra al pie. Solo la hora, ni quién ni desde dónde.
 );
 
 create index tokens_cuenta_usuario on tokens_cuenta (usuario_id);
+
+-- EL ENLACE PARA COMPARTIR (migración 050): solo mirar. Aparte de `tokens_cuenta` para que ninguna ruta que cambia algo lo reconozca.
+create table tokens_compartir (
+  token      text primary key,
+  usuario_id bigint not null unique references usuarios(id) on delete cascade,
+  creado_at  timestamptz not null default now()
+);
 
 -- ACÁ VIVÍA `edictos_rastreos_usados`, LA CASA VIEJA DEL CUPO, y se descartó
 -- con la migración 026 (16/10/2026, decisión del responsable del 07/10). El
@@ -909,6 +920,8 @@ create table audiencias (
   decreto       text,
   decreto_fecha date not null,
   uid           text not null unique,
+  -- Salió de un edicto y no de una resolución: entonces `decreto_fecha` es el día en que se publicó (migración 049).
+  de_edicto     boolean not null default false,
   creado_at     timestamptz not null default now()
 );
 

@@ -1,17 +1,12 @@
-"""B750 (B902, situación 2): el recordatorio dice si después de la resolución que citó hubo otra en el expediente.
-
-La lista sin mirar (`informes/b902/01-lista.md`) pide que, si la audiencia se suspendió o cambió después de la citación,
-el recordatorio lo diga primero. No leemos qué dice la resolución nueva (R2), así que dice que la hubo y que puede haber
-cambiado la fecha. Contra Postgres real, con transportes falsos y datos inventados (R5). Lo esperado va letra por letra,
-no armado con la constante (14.3).
-
-La audiencia es el 03/11/2099 a las 10:00, citada por la resolución del 01/10/2099; «un día antes» sale el 02/11."""
+"""El recordatorio dice que hubo otra resolución después de la citación, sin leerla (R2). Audiencia el 03/11/2099, citada el
+01/10/2099; el de un día antes sale el 02/11.
+"""
 from datetime import date, datetime
 
 import textos
 from sender import transporte
 from tests.test_integracion import IUE, base  # noqa: F401
-from tests.test_recordatorios_audiencia import TZ, _correr, _mundo, _sin_esperas  # noqa: F401  (fixtures)
+from tests.test_recordatorios_audiencia import TZ, _correr, _mundo, _sin_esperas  # noqa: F401 (fixtures)
 
 AHORA = datetime(2099, 11, 2, 10, 5, tzinfo=TZ)
 UNA = ("Atención: después de la resolución que citó a esta audiencia hubo otra, del 20/10/2099. "
@@ -46,7 +41,7 @@ def test_con_otra_resolucion_lo_dice_despues_de_la_primera_linea_y_abre_la_lista
     _mov(base, m["sus"], date(2099, 10, 1), "12", 1)
     _mov(base, m["sus"], date(2099, 10, 20), "15", 2)
     _, texto, botones = _uno(base)
-    # B1068: el aviso de otra resolución va justo después del bloque de la audiencia.
+    # El aviso de otra resolución va justo después del bloque de la audiencia.
     assert texto == f"<b>Audiencia mañana a las 10:00</b>\n\nMañana tenés una audiencia por «mi juicio»\nNúmero de expediente: {IUE}\nMartes 3 de noviembre, 10:00 hs\n\n{UNA}"
     assert botones[-1][0]["url"].endswith("/decretos"), "la lista tiene la que citó y la nueva"
 
@@ -80,7 +75,7 @@ def test_por_correo_tambien_y_antes_del_enlace(base):
 
 
 def test_el_texto_no_lleva_el_numero_de_la_resolucion_y_la_iue_solo_en_su_renglon(base):
-    """B901: el número de expediente va en el cuerpo, en su renglón; el de la resolución no va."""
+    """El número de expediente va en el cuerpo, en su renglón; el de la resolución no va."""
     m = _mundo(base, pedidos=("dia",))
     _mov(base, m["sus"], date(2099, 10, 20), "15", 2)
     _, texto, _b = _uno(base)

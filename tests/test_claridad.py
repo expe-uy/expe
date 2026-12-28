@@ -1,31 +1,6 @@
-"""
-Auditoría de lenguaje claro sobre los textos de cara al usuario.
-
-DE DÓNDE SALE. Miller Genta, María Emilia, "El derecho a comprender: lenguaje
-jurídico claro en sentencias uruguayas del siglo XXI" (maestría en Ciencias
-Humanas, FHCE-Udelar, marzo de 2025, dir. Gianella Bardazano). La tesis lista
-marcadores de claridad; este archivo audita **los que se pueden verificar
-sobre una cadena de texto**, y el resto queda como checklist para revisión
-humana en la sección 6.
-
-POR QUÉ AUTOMATIZAR SOLO UNA PARTE. "Definir los tecnicismos" o "énfasis en el
-destinatario" no se miden con una regex, y fingir que sí sería peor que no
-medirlos: un test verde diría que los textos son claros cuando lo único
-comprobado es que las oraciones son cortas. Lo que este archivo garantiza está
-enumerado y es acotado, y lo que no cubre está escrito acá y en la sección 6
-(sección 14: cuando una verificación no alcanza, hay que decir qué no cubre
-cada vez).
-
-Y esto NO reemplaza la revisión con un abogado. Un texto puede pasar todos los
-chequeos y decir algo falso, que es la falla que más nos importa.
-
-EL REGISTRO (sección 15, 14/09/2026) SE CONTROLA ACÁ DESDE EL 15/09/2026. Hasta
-ese día CLAUDE.md afirmaba que este archivo controlaba "el mismo", las
-fórmulas de trámite, el condicional, los diminutivos y las exclamaciones, y no
-controlaba nada de eso (sección 14.3). LOS DIMINUTIVOS NO ENTRAN: la regla
-"-ito, -ita" dio 33 marcas sobre los textos de ese día y las 33 eran falsas
-(escrito, gratuito, requisito, necesita). Un test con ese ruido se deja de
-escuchar, y una lista de excepciones crece con el vocabulario.
+"""Auditoría de lenguaje claro sobre los textos (marcadores de Miller Genta, «El derecho a comprender», FHCE-Udelar, 2025) que se
+pueden medir sobre una cadena. No reemplaza la revisión de un abogado. Los diminutivos no se controlan (daban solo falsos
+positivos).
 """
 
 import re
@@ -35,9 +10,9 @@ import pytest
 import textos
 from bot import comandos
 
-# --- qué se audita ---------------------------------------------------------
+# --- Qué se audita ---------------------------------------------------------
 
-# Oración larga: el tope, `bloques` y `oraciones` viven en `claridad.py`, que `llano_ia.verificar` también usa (B982).
+# Oración larga: el tope, `bloques` y `oraciones` viven en `claridad.py`, que `llano_ia.verificar` también usa.
 from claridad import MAX_PALABRAS, bloques, oraciones  # noqa: E402,F401
 
 # Párrafo: la fuente dice «al menos tres oraciones», sin pasar de ocho o diez líneas; el tope de 3 es nuestro.
@@ -50,40 +25,27 @@ MAX_LINEAS = 10
 PASIVA = re.compile(r"\b(es|son|fue|fueron|será|serán|sea|sean|fuera|siendo)"
                     r"\s+\w+(ad[oa]s?|id[oa]s?)\b", re.I)
 
-# FALSOS POSITIVOS DE LA REGEX, DECLARADOS UNO POR UNO (B397): «son demasiados»
+# FALSOS POSITIVOS DE LA REGEX, DECLARADOS UNO POR UNO: «son demasiados»
 # y «es reservado» son adjetivo + ser, no la pasiva de «fue notificado». Una
 # frase que sí sea pasiva sigue fallando.
-# «quien fue demandado» (B927, `FORMULAS_LLANO`, texto literal aprobado) nombra a una de las partes, la
+# «quien fue demandado» nombra a una de las partes, la
 # demandada, y no esconde quién hace algo: quien emplaza está dicho, «el juzgado ordena llamar».
-# «no es abogado» (B1344) es sustantivo + ser.
+# «no es abogado» es sustantivo + ser.
 PASIVA_FALSOS = {"son demasiados", "es reservado", "fue demandado", "es abogado"}
 
 ABREVIATURAS = re.compile(
     r"\b(fs\.|art\.|arts\.|etc\.|cfr\.|inc\.|núm\.|nro\.|pág\.|ss\.)", re.I)
 
 # La primera palabra pide 3 letras o más; las que siguen, 2. Un comando de dos
-# palabras puede tener una corta —`QUE ES`— y con el mínimo de 3 en todas la
+# palabras puede tener una corta (`QUE ES`) y con el mínimo de 3 en todas la
 # expresión partía el comando en dos y después no reconocía ninguna mitad.
 MAYUSCULAS = re.compile(
     r"\b[A-ZÁÉÍÓÚÑ]{3,}(?:\s+[A-ZÁÉÍÓÚÑ]{2,})*\b")
 
-# Únicas mayúsculas que no son un comando. `IUE` es la sigla que la persona
-# tiene en su papel, y tiene su propio test más abajo: no puede aparecer sin
-# la palabra "número" al lado.
-# LAS SIGLAS QUE PUEDEN APARECER, CADA UNA CON LO QUE TIENE QUE DEFINIRLA.
-#
-# Era un conjunto, y ampliarlo habría sido aflojar el test (14.3): una sigla
-# más, permitida y sin obligación de explicarse. Con el diccionario, sumar una
-# sigla OBLIGA a escribir con qué se define, así que la lista de permitidos
-# crece con una aserción que acota lo nuevo, que es la única forma en que se
-# amplía una.
-#
-# `IUE` no se puede evitar: es lo que dice el papel que la persona tiene en la
-# mano. `API` entró el 19/09/2026 por decisión del responsable: el título de
-# «¿Se puede conectar expe con otro sistema?» dejó de nombrarla, y quien la
-# busca tiene que encontrarla igual.
+# Las siglas permitidas, cada una con lo que la define. `IUE` es la del papel de la persona y `API` la del título de la pregunta
+# sobre otros sistemas.
 SIGLAS = {"IUE": "úmero", "API": "se conectan", "BPS": "Banco de Previsión Social",
-          # T3 (portada, texto literal del responsable): se explican en la misma frase
+          # T3: se explican en la misma frase
           "WCAG": "pautas de accesibilidad", "AGESIC": "pide al Estado", "EUPL": "licencia",
           # El texto aprobado de los derechos en /privacidad y en borrar todo: la nombra con su nombre entero al lado.
           "URCDP": "Unidad Reguladora y de Control de Datos Personales",
@@ -96,27 +58,14 @@ NO_ES_PROSA = {
     "SANGRIA_DIA", "ALIAS_AUTOMATICO",
 }
 
-# El pie de los mails tiene CUATRO oraciones y no tres, y queda así.
-#
-# Es la única excepción, y se escribe acá en vez de bajar el umbral. Cada una
-# de las cuatro carga algo que no se puede perder: que el aviso es automático,
-# quién lo manda, que no es una notificación judicial, y por dónde llegan las
-# de verdad. Juntar dos para cumplir el número haría la oración más larga y la
-# lectura más difícil, que es lo contrario de lo que el marcador busca.
-# `PIE_POR_CANAL["email"]` es la MISMA cadena, alcanzada por el otro camino:
-# el diccionario por canal se recorre igual que las constantes sueltas. Se
-# nombra explícito en vez de deducirlo, para que el día que alguien escriba un
-# pie distinto para un canal nuevo tenga que agregarlo acá y decidir si
-# también es excepción.
-# B424: la frase la dictó el responsable con «(IUE <número>)» y esa pieza lleva
-# el número pegado a la sigla, que es lo que la explica: no hay palabra que
-# agregar sin cambiar el texto aprobado. Solo exime de la definición de la sigla.
+# Única excepción al tope de oraciones: el pie de los mails tiene cuatro, y cada una dice algo que no se puede perder. «(IUE
+# <número>)» explica la sigla.
 SIN_DEFINICION_DE_SIGLA = {"EDICTOS_VER_FUENTES_IUE"}
 # `BOT_COMANDOS` no es un párrafo: nadie lo recibe como mensaje, es la lista de la que sale el menú de comandos de
-# Telegram, un renglón por comando (B909, n.º 17).
-# `TERMINOS_CORREO_LEGAL` son cuatro oraciones en un párrafo: el responsable lo aprobó así, sin cambiar una palabra (B1200).
-# El primer párrafo de «¿Qué es expe?» es la frase aprobada entera más «Es gratis.» (B1344): cuatro oraciones.
-EXCEPCIONES_PARRAFO = {"PIE", "PIE_POR_CANAL['email']", "BOT_COMANDOS", "TERMINOS_CORREO_LEGAL",
+# Telegram, un renglón por comando.
+# `TERMINOS_CORREO_LEGAL` son cuatro oraciones en un párrafo: el responsable lo aprobó así, sin cambiar una palabra.
+# El primer párrafo de «¿Qué es expe?» es la frase aprobada entera más «Es gratis.»: cuatro oraciones.
+EXCEPCIONES_PARRAFO = {"PIE", "PIE_POR_CANAL['email']", "BOT_COMANDOS", "BOT_AYUDA_COMANDOS", "TERMINOS_CORREO_LEGAL",
                        "FAQ[0][1]", "FAQ_CON_EDICTOS[0][1]", "FAQ_SIN_EDICTOS[0][1]"}
 # Las oraciones largas de un texto aprobado que afirma un derecho, escritas enteras: se exime LA ORACIÓN y no la
 # constante, así que cualquier otra oración larga del mismo texto sigue fallando. Partirla es cambiar un texto legal
@@ -127,14 +76,14 @@ ORACIONES_LARGAS_APROBADAS = {
     "Si no te contestamos o no estás de acuerdo con la respuesta, podés [reclamar ante la Unidad Reguladora y de Control "
     "de Datos Personales (URCDP)](https://www.gub.uy/tramites/denuncias-unidad-reguladora-control-datos-personales-urcdp), "
     "el organismo del Estado que controla esto.",
-    # B698: salen recién con el correo prendido. La primera es de la respuesta aprobada «tal cual» (chat, 17/11/2026
+    # Salen recién con el correo prendido. La primera es de la respuesta aprobada «tal cual» (chat, 17/11/2026
     # 20:45); la segunda suma la página de edictos. Partirlas cambia el texto: queda dicho en el informe de B698.
     "Desde ahí, los avisos te llegan por correo, y al pie de cada uno está «Tus expedientes», donde ves lo que seguís, "
     "le ponés nombre a cada uno y elegís si querés todos los avisos o solo los más importantes.",
     "Y si no tenés ni el número ni el juzgado, probá buscando el nombre en los edictos en la [página de edictos]"
     "(https://expe.com.uy/edictos/alta) o, en Telegram, escribiendo /buscar_edictos: si salió uno, ahí figura el número "
     "del expediente.",
-    # B1191: texto de privacidad y términos que eligió el responsable (07/12/2026), literal.
+    # Texto de privacidad y términos que eligió el responsable, literal.
     "Si en algún momento cambiamos algo de esta información, lo actualizaremos en esta página y te avisaremos por el "
     "mismo canal donde recibís los avisos antes de que el cambio empiece a regir.",
 }
@@ -168,7 +117,7 @@ def prosa():
     return [(n, s) for n, s in cadenas() if " " in s]
 
 
-# --- los marcadores --------------------------------------------------------
+# --- Los marcadores --------------------------------------------------------
 
 @pytest.mark.parametrize("nombre,texto", prosa(), ids=[n for n, _ in prosa()])
 def test_oraciones_breves(nombre, texto):
@@ -221,12 +170,12 @@ def test_las_mayusculas_son_comandos_que_existen(nombre, texto):
     """Sin exceso de mayúsculas: las únicas permitidas son los comandos.
 
     Y de paso verifica algo más fuerte que el marcador de la tesis: que el
-    comando en mayúsculas **exista de verdad**. Un texto que enseña un comando
+    comando en mayúsculas **exista**. Un texto que enseña un comando
     que el parser no reconoce manda a la persona a un callejón (sección 8), y
     el chequeo que ya hacía eso miraba solo la ayuda.
     """
     if nombre == "PORTADA_DEMO_CARATULA":
-        return  # carátula de ejemplo: el Poder Judicial las escribe en mayúsculas
+        return  # Carátula de ejemplo: el Poder Judicial las escribe en mayúsculas
     for hallazgo in MAYUSCULAS.findall(texto):
         if hallazgo in SIGLAS:
             continue
@@ -251,7 +200,7 @@ def test_las_siglas_van_definidas(nombre, texto):
                 f"{nombre}: usa '{sigla}' sin «{definicion}», que es lo que la explica")
 
 
-# --- el registro (sección 15) ------------------------------------------------
+# --- El registro (sección 15) ------------------------------------------------
 
 # "El mismo" como PRONOMBRE: seguido de "que" o de un signo, sin sustantivo
 # detrás. "Con el mismo correo" es adjetivo y pasa.

@@ -1,14 +1,5 @@
-"""
-Contadores diarios agregados.
-
-Una fila por día y por clave, con un número. **No guardan de quién, ni de qué
-expediente, ni texto libre de nadie.** Sirven para revisar plazos y umbrales
-con datos en vez de con intuición, y para la conversación con los consultorios
-de Facultad.
-
-Están en la raíz y no adentro de un proceso porque los escriben varios
-procesos: el worker, el sender, la web y el barrido. Duplicar las claves sería
-tener un nombre distinto por proceso para lo mismo en cuanto alguien toque uno.
+"""Contadores diarios agregados: una fila por día y clave, sin persona, expediente ni texto libre. En la raíz porque los escriben
+varios procesos y las claves no se duplican.
 """
 from datetime import timedelta
 
@@ -44,15 +35,8 @@ BAJAS_INACTIVIDAD = "bajas_inactividad"
 # Interés en consultar con un abogado. Es medición, no servicio.
 CONSULTAS_PEDIDAS = "consultas_pedidas"
 
-# La cobertura del glosario: cuántos decretos se abrieron con su texto, en
-# cuántos el glosario resaltó al menos un término y cuántos términos resaltó en
-# total. Agregado por día: NINGUNA palabra y ningún dato de qué decreto fue (R2).
-# No se registran los términos que no conocemos.
-# CUENTA APERTURAS, no decretos distintos: abrir la misma página dos veces cuenta
-# dos, porque saber cuál se abrió es guardar qué decreto fue. Y solo cuentan los
-# decretos cuyo texto llegó: uno reservado o que el Poder Judicial no contestó no
-# tiene texto que cubrir, y contarlo bajaría la cobertura sin que el glosario
-# tenga nada que ver.
+# Cobertura del glosario por día: decretos abiertos con texto, cuántos con algún término resaltado y cuántos términos. Sin
+# palabras ni qué decreto fue (R2); cuenta aperturas.
 GLOSARIO_DECRETOS_ABIERTOS = "glosario_decretos_abiertos"
 GLOSARIO_DECRETOS_CON_TERMINOS = "glosario_decretos_con_terminos"
 GLOSARIO_TERMINOS = "glosario_terminos"
@@ -130,7 +114,7 @@ WORKER_CORRIDAS_INCOMPLETAS = "worker_corridas_incompletas"
 SENDER_CORRIDAS_CON_COLA = "sender_corridas_con_cola"
 # Los envíos por CORREO que SES no aceptó en el momento, de las tres colas del sender (avisos, edictos y recordatorios de
 # audiencia; un error de la API: credenciales, cuota, red,
-# rechazo). No son rebotes —esos llegan después por SNS— y el resumen cuenta el envío como fallido o a reintentar,
+# rechazo). No son rebotes (esos llegan después por SNS) y el resumen cuenta el envío como fallido o a reintentar,
 # pero sin separar el canal ni avisar. Una cuenta de SES que deja de mandar es mudez total, así que se cuenta aparte.
 SES_FALLAS_API = "ses_fallas_api"
 # Los rebotes permanentes y las quejas que SES avisó por SNS después de aceptar el correo (`web/ses.py`), una por
@@ -185,21 +169,13 @@ TELEGRAM_REINTENTOS_RED = "telegram_reintentos_red"
 # Los reintentos esconden las fallas: un bucle que aguanta no deja rastro. Así que se cuentan,
 # y el resumen los dice aunque estén en cero.
 # Por código y no en un solo número: «hubo 30 reintentos» no distingue una tarde
-# mala de Telegram —sus 5xx— de algo nuestro que empezó a pedir de más —un 429
-# sostenido—, y son dos cosas que se arreglan en lados distintos.
+# mala de Telegram (sus 5xx) de algo nuestro que empezó a pedir de más (un 429
+# sostenido), y son dos cosas que se arreglan en lados distintos.
 PREFIJO_TELEGRAM_TRANSITORIOS = "telegram_reintentos_transitorios:"
 
 
-# Cuánta gente pide que le expliquemos un movimiento. R3
-# decide el resumen con IA cuando sepamos el volumen real de pedidos, y este es
-# ese número: se mide desde el primer día sin generar ninguna explicación.
-# Por pantalla y no en un solo número, aunque hoy haya una sola: si mañana el
-# botón va también al bot o a la ficha, el número de hoy sigue significando lo
-# mismo. Lo que NUNCA lleva es el expediente (R2).
-# Lo que este número no es: gente. Cuenta pedidos, así que una persona que
-# aprieta cinco veces son cinco. Lo acota el límite general de la web por token,
-# y no se guarda quién apretó a propósito, así que no hay forma de deduplicar
-# sin construir justo el dato que no se guarda: quién pidió qué.
+# Cuántas veces se pide la explicación de un movimiento, por pantalla y sin el expediente (R2). Cuenta pedidos y no personas,
+# porque deduplicar exigiría guardar quién pidió qué.
 PREFIJO_EXPLICACION_PEDIDA = "explicacion_pedida:"
 
 
@@ -244,7 +220,7 @@ def llano_entendio(respuesta):
 
 
 # Por qué puerta entró alguien al bot. El `start` del enlace de Telegram
-# es el nombre de la puerta —la portada—, no un dato de nadie. Va como agregado
+# es el nombre de la puerta (la portada), no un dato de nadie. Va como agregado
 # del día por origen, sin ninguna fila por persona. Un origen que no es de la
 # lista cerrada (`politicas.ORIGENES_START`) se cuenta como `otro`: la clave
 # nunca sale de lo que escribió alguien, así que no hay claves arbitrarias.
@@ -261,15 +237,8 @@ def telegram_reintento_transitorio(codigo):
     saber de quién es el problema, que es todo el punto de contarlos."""
     return f"{PREFIJO_TELEGRAM_TRANSITORIOS}{codigo}"
 
-# Salud del worker contra el WS del PJ.
-#
-# CORRIDAS_WORKER es la que distingue "corrió y no encontró nada" de "no
-# corrió". Sin ella son la misma fila de ceros en el resumen, y las dos cosas
-# son opuestas: la primera es un día tranquilo y la segunda es que el timer no
-# disparó y nadie se enteró. Se cuenta al empezar la corrida, no
-# al terminarla: una corrida que arranca y se cae igual arrancó, y taparlo
-# haría que un worker que revienta se vea como un worker que no estaba
-# programado.
+# Salud del worker contra el WS del PJ. `CORRIDAS_WORKER` distingue «corrió y no encontró nada» de «no corrió»; se cuenta al
+# empezar, para que una corrida que se cae no parezca no programada.
 CORRIDAS_WORKER = "corridas_worker"
 # Solo el worker, sin las lecturas que pide una persona (bot y página): los
 # segundos por expediente del resumen se dividen por `WORKER_MS`, que es solo
@@ -277,7 +246,7 @@ CORRIDAS_WORKER = "corridas_worker"
 EXPEDIENTES_CHEQUEADOS = "expedientes_chequeados"
 # Las consultas al PJ que hace una lectura pedida por una persona.
 LECTURAS_PJ = "lecturas_pj"
-# Los pedidos al PJ de verdad, contados donde se hacen: el worker, las
+# Los pedidos reales al PJ, contados donde se hacen: el worker, las
 # lecturas, el número en el bot, la búsqueda del alta y el texto de cada
 # decreto, con las variantes del número incluidas. Es la línea "consultas al PJ"
 # del resumen: EXPEDIENTES_CHEQUEADOS deja afuera todo eso.
@@ -398,7 +367,7 @@ RESERVAS = "reservas"
 # público: no dice nada de nadie.
 CIRCULARES_MARCA = "circulares_marca"
 
-# Motivo de aviso -> clave del contador. Se cuentan separados a propósito: son
+# Motivo de aviso -> clave del contador. Se cuentan separados: son
 # causas distintas del mismo silencio, y mezclarlas taparía justo la pregunta
 # abierta de si el WS distingue una de otra.
 POR_ESTADO = {"desaparicion": DESAPARICIONES, "reserva": RESERVAS}

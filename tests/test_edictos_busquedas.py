@@ -1,15 +1,5 @@
-"""
-El cupo de búsquedas hacia atrás: la tabla B (B284, 27/09/2026).
-
-REEMPLAZA A «UNA SOLA POR CUENTA» (R8, medida 1) y a los tres intentos de B236.
-Lo que acota ahora son dos límites con una sola cuenta: el TRAMO fija el promedio
-—cuántas en una ventana, según la edad de la cuenta— y el DÍA fija la ráfaga.
-
-ESTOS TRES CÁLCULOS NO TENÍAN TEST PROPIO hasta este archivo, y son los que
-deciden si a una persona le dejamos buscar. El cableado del bot está en
-`tests/test_bot_edictos.py`; acá va la cuenta sola.
-
-Fechas inventadas (R5).
+"""El cupo de búsquedas hacia atrás: el tramo fija el promedio según la edad de la cuenta y el día, la ráfaga. Fechas inventadas
+(R5).
 """
 
 from datetime import datetime, timedelta
@@ -26,7 +16,7 @@ def _hace(dias=0, horas=0):
     return AHORA - timedelta(days=dias, hours=horas)
 
 
-# --- el tramo ------------------------------------------------------------------
+# --- El tramo ------------------------------------------------------------------
 
 def test_la_tabla_de_tramos_termina_en_none():
     """Sin el `None` final, una cuenta más vieja que el último tramo no tiene
@@ -51,7 +41,7 @@ def test_el_techo_baja_y_nunca_sube_con_la_edad():
     assert techos[-1] == ULTIMO_TECHO
 
 
-# --- cuántas quedan ------------------------------------------------------------
+# --- Cuántas quedan ------------------------------------------------------------
 
 def test_sin_ninguna_hecha_quedan_las_del_primer_tramo():
     """Y NO HAY FECHA DE LIBERACIÓN: `None` es «todavía quedan», que es lo que
@@ -92,9 +82,9 @@ def test_con_el_techo_lleno_dice_cuando_se_libera_la_proxima():
 
 
 def test_por_encima_del_techo_devuelve_cero_y_su_fecha():
-    """CON EL CONTEO POR ENCIMA DEL TECHO —que pasa al cambiar de tramo— devuelve
+    """CON EL CONTEO POR ENCIMA DEL TECHO (que pasa al cambiar de tramo) devuelve
     cero, NUNCA un número negativo: la persona lee «no te quedan» con el día en
-    que vuelve (decisión del responsable, 26/09/2026). Acá seis búsquedas hechas
+    que vuelve. Acá seis búsquedas hechas
     en el primer tramo con la cuenta ya en el último, que tiene techo dos."""
     hechas = sorted([_hace(dias=300)] + [_hace(dias=d) for d in range(5, 0, -1)])
     quedan, libre = edictos.busquedas_restantes(hechas, AHORA)
@@ -102,7 +92,7 @@ def test_por_encima_del_techo_devuelve_cero_y_su_fecha():
     assert libre is not None and libre > AHORA - timedelta(days=PRIMERA_VENTANA)
 
 
-# --- el tope del día -----------------------------------------------------------
+# --- El tope del día -----------------------------------------------------------
 
 def test_el_dia_se_cuenta_por_calendario_en_la_zona_del_proyecto():
     """POR DÍA DE CALENDARIO, así que «mañana» es cierto. Una de anoche no cuenta

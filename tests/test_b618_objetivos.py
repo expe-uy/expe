@@ -1,4 +1,4 @@
-"""B618 (5): los enlaces chicos y los renglones de checkbox miden al menos 44 px de alto (2.75rem), en el CSS que sirve la base."""
+"""Los enlaces chicos y los renglones de checkbox miden al menos 44 px de alto (2.75rem), en el CSS que sirve la base."""
 import _base_css
 import pathlib
 import re

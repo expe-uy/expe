@@ -38,7 +38,7 @@ def correr(monkeypatch, d, dia=None):
     return transp, total
 
 
-# --- sale siempre -----------------------------------------------------------
+# --- Sale siempre -----------------------------------------------------------
 
 def test_sale_aunque_no_haya_nada_que_reportar(monkeypatch):
     """Un mail que no llega tiene que significar que algo se rompió, no que
@@ -63,7 +63,7 @@ def test_no_lleva_cabeceras_de_baja(monkeypatch):
     assert transp.enviados[0]["List-Unsubscribe"] is None
 
 
-# --- el asunto --------------------------------------------------------------
+# --- El asunto --------------------------------------------------------------
 
 def test_el_asunto_trae_la_fecha_y_los_dos_numeros():
     d = datos(envios=[{"motivo": "movimiento", "estado": "enviado", "n": 41},
@@ -78,7 +78,7 @@ def test_los_reintentos_cuentan_como_fallidos_en_el_asunto():
     assert "3 fallidos" in job.asunto(d)
 
 
-# --- contenido --------------------------------------------------------------
+# --- Contenido --------------------------------------------------------------
 
 def test_los_tipos_sobre_el_umbral_van_destacados():
     """Resuelve la alerta que la sección 5 dejó pendiente."""
@@ -134,7 +134,7 @@ def test_un_envio_que_no_sale_se_reporta_como_no_enviado(monkeypatch):
     assert total["enviado"] is False
 
 
-# --- la alerta de que el WS del PJ cambió ----------------------------------
+# --- La alerta de que el WS del PJ cambió ----------------------------------
 #
 # Es lo que hace que el modo degradado deje de parecerse al normal: sin esto,
 # que el PJ cambie una cadena apaga los avisos de todo el mundo y lo único que
@@ -186,7 +186,7 @@ def test_la_alerta_viaja_en_el_resumen(monkeypatch):
     assert "consultas sin datos" in cuerpo
 
 
-# --- un cero no es lo mismo que una ausencia --------------------------------
+# --- Un cero no es lo mismo que una ausencia --------------------------------
 
 def test_el_dia_sin_corrida_lo_dice_en_vez_de_mostrar_ceros():
     """El worker corre de lunes a viernes, así que el resumen del domingo
@@ -211,7 +211,7 @@ def test_la_corrida_que_faltó_un_día_hábil_es_una_alerta():
 
 
 def test_B606_el_sabado_tiene_una_corrida_y_si_falta_es_una_alerta():
-    """El responsable (31/10/2026): una corrida el sábado a las 09:00. Si falta, el resumen del sábado grita; el del domingo sigue diciendo que no corre."""
+    """El responsable: una corrida el sábado a las 09:00. Si falta, el resumen del sábado grita; el del domingo sigue diciendo que no corre."""
     sabado = date(2026, 9, 12)
     assert sabado.weekday() == politicas.SABADO and sabado.weekday() not in politicas.DIAS_WORKER
     assert sabado.weekday() in politicas.DIAS_CON_CORRIDA_WORKER
@@ -242,7 +242,7 @@ def test_consultas_al_pj_son_los_pedidos_y_no_los_expedientes_chequeados():
     assert "32" in next(l for l in cuerpo.splitlines() if "expedientes chequeados" in l)
 
 
-# --- el mail del calendario, aparte del resumen ----------------------------
+# --- El mail del calendario, aparte del resumen ----------------------------
 
 def test_el_aviso_del_calendario_no_sale_cuando_falta_mucho():
     from resumen import calendario_vencido as cv
@@ -288,21 +288,7 @@ def test_el_cuerpo_lleva_el_procedimiento_entero():
 
 
 def test_el_procedimiento_es_el_que_de_verdad_hay_que_hacer():
-    """Un texto que solo se lee un año y medio después de escribirse
-    (sección 14).
-
-    Este cuerpo describió durante meses un trámite FALSO: buscar la circular
-    de la Suprema Corte y leer las fechas de las ferias de un PDF escaneado.
-    Las fechas las fija el artículo 86 de la Ley 15.750. Cuando eso se
-    descubrió se arregló `calendario.py` y este texto quedó intacto, porque
-    entre que se escribe y se dispara pasa un año y medio y no hay nadie
-    leyéndolo que pueda notar la contradicción.
-
-    El test pide las dos direcciones: que nombre la norma que de verdad manda,
-    y que no vuelva a mandar a nadie a buscar una circular para eso. La
-    mención de `poderjudicial.gub.uy` sigue siendo válida, pero solo para las
-    ferias EXTRAORDINARIAS, que es otra cosa.
-    """
+    """El cuerpo del recordatorio del calendario nombra la norma (art. 86 de la Ley 15.750) y no manda a buscar una circular."""
     from resumen import calendario_vencido as cv
     import calendario as cal
     cuerpo = cv.armar("a@ej.uy", "admin@ej.uy", cal.VIGENTE_HASTA).get_content()
@@ -312,9 +298,8 @@ def test_el_procedimiento_es_el_que_de_verdad_hay_que_hacer():
     assert "IMPO" in cuerpo, "y dónde se verifica"
 
     hacer = cuerpo.split("QUÉ HAY QUE HACER")[1].split("LO QUE NO HAY QUE HACER")[0]
-    # Buscar la circular DE LAS FERIAS era el trámite falso. Las circulares de
-    # días inhábiles sí están en los pasos desde el 14/09/2026: esos días no los
-    # fija ninguna ley.
+    # Buscar la circular DE LAS FERIAS era el trámite falso. Las circulares de días inhábiles sí están en los pasos:
+    # esos días no los fija ninguna ley.
     import re
     for oracion in re.split(r"(?<=[.:])\s", hacer.lower()):
         assert not ("circular" in oracion and "feria" in oracion), (
@@ -341,7 +326,7 @@ def test_el_aviso_sale_ademas_de_la_linea_del_resumen(monkeypatch):
     assert "CALENDARIO JUDICIAL" in cuerpo
 
 
-# --- retardo de publicación del PJ ------------------------------------------
+# --- Retardo de publicación del PJ ------------------------------------------
 
 def test_el_retardo_se_reporta_con_sus_tres_numeros():
     """Estaba en los datos y nadie lo miraba: `visto_at` menos `fecha`."""
@@ -361,7 +346,7 @@ def test_sin_movimientos_medidos_lo_dice_en_vez_de_mostrar_cero():
     assert "sin datos todavía" in texto
 
 
-# --- expedientes sin consultar ----------------------------------------------
+# --- Expedientes sin consultar ----------------------------------------------
 
 def test_sin_expedientes_atrasados_no_sale_la_alerta():
     """El resumen sale todos los días; las alertas solo cuando hay algo."""
@@ -405,7 +390,7 @@ def test_el_cuerpo_entero_sigue_sin_iues_con_las_secciones_nuevas():
     assert "EXPEDIENTES SIN CONSULTAR" in texto
 
 
-# --- sedes seguidas sin datos de contacto (B171) -----------------------------
+# --- Sedes seguidas sin datos de contacto -----------------------------
 
 def test_sin_sedes_sin_datos_no_sale_la_alerta():
     assert job.alerta_sedes_sin_datos({"sedes_sin_datos": []}) == []
@@ -440,7 +425,7 @@ def test_sin_datos_lo_decide_la_misma_funcion_que_la_pagina(monkeypatch):
         "cada sede seguida se le pregunta a juzgados.ficha"
 
 
-# --- las consultas de personas y sus topes (sección 8) ----------------------
+# --- Las consultas de personas y sus topes (sección 8) ----------------------
 
 def test_las_consultas_de_personas_salen_con_su_pico_y_alertan_al_tope():
     """Los topes son para enterarse: sale el pico aunque no se alcance, y la
@@ -472,7 +457,7 @@ def test_los_mails_de_la_web_salen_con_su_pico_y_alertan_al_tope():
     assert "ALERTA" in seccion
 
 
-# --- capacidad (sección 13) --------------------------------------------------
+# --- Capacidad (sección 13) --------------------------------------------------
 
 import pytest
 
@@ -497,31 +482,21 @@ def test_la_capacidad_sana_no_alerta_y_dice_los_segundos_por_expediente():
 
 
 def test_el_techo_sale_de_la_separacion_del_timer_y_no_de_la_cadencia():
-    """LA SEGUNDA VEZ QUE ESE NÚMERO SALÍA DE LA FUENTE EQUIVOCADA (14/09/2026).
-    La ventana de una corrida es la separación entre disparos del timer. Con
-    la cadencia de dos horas usada como ventana, a 1,4 s por expediente habría
-    dicho 4928 por corrida; son 2357, y 4714 distintos cada dos horas."""
+    """La ventana de una corrida es la separación más corta entre disparos del timer, y cada corrida revisa todo."""
     s = _capacidad()
-    seg = 14000 / 1000 / 10
-    caben = int((60 * politicas.HORAS_ENTRE_DISPAROS_WORKER
-                 - politicas.MINUTOS_MARGEN_CHEQUEO) * 60 / seg)
-    techo = int(caben * politicas.HORAS_ENTRE_CHEQUEOS
-                / politicas.HORAS_ENTRE_DISPAROS_WORKER)
-    assert (caben, techo) == (2357, 4714)
-    assert str(caben) in s and str(techo) in s
-    assert "4928" not in s
+    caben = int((60 * politicas.HORAS_ENTRE_DISPAROS_WORKER - politicas.MINUTOS_MARGEN_CHEQUEO) * 60 / (14000 / 1000 / 10))
+    assert caben == 10071
+    assert str(caben) in s
 
 
 @pytest.mark.parametrize("cambios, esperado", [
     (dict(totales={"suscripciones_activas": 1, "usuarios_activos": 1,
-                   "expedientes_seguidos": 300}), "por corrida, y pasado"),
-    # 100 s por expediente: 33 por corrida y 66 distintos cada dos horas
-    # (14/09/2026, el techo sale de la separación del timer). Con 30 ya no
-    # alertaba, porque el techo es el doble.
+                   "expedientes_seguidos": 600}), "por corrida, y pasado"),
+    # 100 s por expediente: 141 por corrida.
     (dict(conteos={metricas.EXPEDIENTES_CHEQUEADOS: 10,
                    metricas.WORKER_MS: 1_000_000},
           totales={"suscripciones_activas": 1, "usuarios_activos": 1,
-                   "expedientes_seguidos": 60}), "no se mueve con plata"),
+                   "expedientes_seguidos": 120}), "no se mueve con plata"),
     (dict(conteos={metricas.SENDER_CORRIDAS_CON_COLA: 2}), "envíos esperando"),
     (dict(conteos={metricas.WORKER_CORRIDAS_INCOMPLETAS: 3}), "no entraron en el tope"),
     (dict(conteos={metricas.BOT_MENSAJE_MS_MAXIMO: 9000}), "de a un mensaje"),
@@ -548,14 +523,7 @@ def _linea_de_los_envios_pedidos(**cambios):
 
 
 def test_el_resumen_dice_cuantos_envios_pedidos_salieron_en_el_acto_y_cuantos_a_la_cola():
-    """B257: sin esta línea, un despacho en el acto que dejó de funcionar y un día
-    tranquilo se leen igual (14.1). Sin alerta a propósito: «a la cola» es
-    legítimo para un destino de Telegram y un umbral sería inventado.
-
-    SE MIDE LA LÍNEA Y NO EL TEXTO COLAPSADO de `_capacidad`: la primera versión
-    de este test buscaba el fin de la línea en un texto de una sola línea, no
-    podía pasar nunca, y su mutación se ponía roja por ese motivo y no por el
-    que decía (14.3)."""
+    """El resumen dice cuántos envíos pedidos salieron en el acto y cuántos quedaron en cola, sin alerta."""
     linea = _linea_de_los_envios_pedidos(conteos={
         metricas.ENVIOS_EN_EL_ACTO: 3, metricas.ENVIOS_EN_EL_ACTO_A_LA_COLA: 1})
     assert "en el acto / a la cola" in linea and linea.rstrip().endswith("3/1")
@@ -595,7 +563,7 @@ def test_sin_decretos_abiertos_la_cobertura_no_es_un_porcentaje_de_cero_sobre_ce
     assert next(l for l in seccion.splitlines() if "cobertura" in l).rstrip().endswith(" -")
 
 
-# --- las circulares nuevas (B49) ---------------------------------------------
+# --- Las circulares nuevas (B49) ---------------------------------------------
 
 LISTADO_CIRCULARES = """\
 2026	102/2026 - Modificación del Reglamento de viáticos
@@ -667,19 +635,7 @@ def test_si_no_se_pudo_leer_el_listado_la_marca_no_se_mueve():
 
 
 def test_los_dos_huecos_que_no_se_cierran_solos_van_aparte(monkeypatch):
-    """B109 (17/09/2026), pedido del responsable sobre la verificación.
-
-    "Publicaciones sin leer" es casi siempre algo que TODAVÍA no pasó: la
-    corrida siguiente reintenta. Estos dos no se cierran solos y por eso van en
-    su propia línea: un día que agotó los reintentos es el único agujero
-    definitivo de la ventana, y un archivo atrasado más de la mitad del plazo
-    de puesta al día está a mitad de camino de serlo.
-
-    LAS DOS DIRECCIONES: sin agotados ni atraso, ninguna de las dos alertas
-    aparece. Si no, pasarían igual con el texto puesto siempre.
-
-    No cubre por qué fallaron esos días: eso está en el log de la bajada.
-    """
+    """Un día que agotó reintentos y un archivo atrasado van en su propia línea, porque no se cierran solos."""
     def cuerpo(**kw):
         return " ".join(job.cuerpo(datos(**kw)).split())
 
@@ -753,7 +709,7 @@ def test_el_salto_de_la_metrica_se_explica_solo_unos_dias():
     assert "no es una falla" not in job.cuerpo(datos(dia=desde - timedelta(days=1)))
 
 
-# --- métricas que sumaban hechos distintos (14/09/2026) ---------------------
+# --- Métricas que sumaban hechos distintos ---------------------
 
 def test_los_movimientos_con_fecha_ilegible_alertan():
     assert job.alerta_sin_fecha({}) == []
@@ -771,7 +727,7 @@ def test_el_resumen_dice_que_las_metricas_cambiaron_de_definicion():
 
 
 def test_el_horario_de_los_juzgados_avisa_antes_de_vencer_y_al_vencer():
-    """Mismo mecanismo que el calendario judicial (14/09/2026)."""
+    """Mismo mecanismo que el calendario judicial."""
     hasta = politicas.HORARIO_VIGENTE_HASTA
     assert job.alerta_horario(datos(dia=hasta - timedelta(days=politicas.DIAS_AVISO_HORARIO + 1))) == []
     cerca = " ".join(" ".join(job.alerta_horario(datos(dia=hasta - timedelta(days=3)))).split())
@@ -843,15 +799,7 @@ def test_el_resumen_avisa_si_no_hay_respaldo_reciente():
 
 
 def test_una_copia_sin_automaticas_no_dice_que_no_hay_respaldo():
-    """B104, 17/09/2026, y lo encontró cruzar la lectura contra la consola.
-
-    Era UNA bandera para dos hechos distintos: `all()` sobre todas las
-    instancias hacía que una copia temporal sin automáticas dijera que no hay
-    respaldo periódico de la base. Es falso —producción sí lo tiene— y es la
-    alerta que después se deja de leer (14.3 y 14.5).
-
-    LAS DOS DIRECCIONES: con ninguna prendida sigue siendo la alerta grave.
-    """
+    """Una copia temporal sin instantáneas automáticas no dice que no hay respaldo; con ninguna prendida sí."""
     def cuerpo(d):
         return " ".join(job.cuerpo(d).split())
     copia = cuerpo(datos(respaldo={"instancias": 2, "con_automaticas": ["Debian-1"],
@@ -921,10 +869,9 @@ def test_si_no_se_puede_leer_el_archivo_lo_dice():
 # --- edictos: prendido o apagado, dicho todos los días ------------------------
 
 def test_el_resumen_dice_si_edictos_esta_prendido_y_desde_cuando(monkeypatch):
-    """Pedido del responsable el 17/09/2026 al decidir el guardia condicional:
-    quien lee el resumen tiene que saber, sin abrir el servidor, si el
-    seguimiento corre y desde qué día. Apagado también se dice: una línea que
-    solo aparece prendido no distingue apagado de "la línea se rompió"."""
+    """Al decidir el guardia condicional: quien lee el resumen tiene que saber, sin abrir el servidor, si el
+    seguimiento corre y desde qué día. Apagado también se dice: una línea que solo aparece prendido no distingue
+    apagado de "la línea se rompió"."""
     monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
     monkeypatch.setattr(politicas, "EDICTOS_PRENDIDO_EL", date(2026, 9, 18))
     prendido = "\n".join(job.seccion_edictos(datos()))
@@ -936,19 +883,7 @@ def test_el_resumen_dice_si_edictos_esta_prendido_y_desde_cuando(monkeypatch):
 
 
 def test_el_resumen_alerta_si_una_fila_dice_leida_y_el_pdf_no_esta(monkeypatch):
-    """B181, 20/09/2026. La contabilidad del archivo y el archivo se leían por
-    separado: "cuántas publicaciones hay" sale del disco y las tres cuentas del
-    día salen de las filas, y nadie las cruzaba. En la base de prueba había 21
-    días «leída» con su número y su tamaño y `local/edictos/` no existía.
-
-    DEGRADA BIEN Y MIENTE IGUAL: la tanda pide la publicación, no está, y el día
-    va a `dias_por_releer`, así que no se pierde ningún edicto; lo que pasa es
-    que el rastreo tarda sin que nadie sepa por qué, y el resumen cuenta como
-    archivo lo que no está.
-
-    LAS DOS DIRECCIONES: con la lista vacía la línea va igual y la alerta no,
-    porque si el texto estuviera siempre no diría nada.
-    """
+    """El resumen alerta si una fila dice «leída» y falta el PDF."""
     def cuerpo(**kw):
         return " ".join(job.cuerpo(datos(**kw)).split())
 
@@ -964,19 +899,7 @@ def test_el_resumen_alerta_si_una_fila_dice_leida_y_el_pdf_no_esta(monkeypatch):
 
 
 def test_el_resumen_alerta_los_rastreos_trabados(monkeypatch):
-    """B180, 20/09/2026. Hasta hoy lo único que existía era la línea «rastreos
-    esperando el archivo», SIN ALERTA, y una línea no se lee: el tope de
-    rastreos sí alertaba y esto no.
-
-    QUÉ SE PIERDE MIENTRAS TANTO: la persona activó el seguimiento, el texto le
-    dijo que le íbamos a escribir, y no recibe nada. Es la 14.1 en la pantalla
-    donde más duele (sección 5: en edictos el silencio pesa más).
-
-    EL UMBRAL SALE DE LA CADENCIA Y NO DE UN NÚMERO REDONDO: la tanda corre una
-    vez por día, así que a las 48 horas ya hubo dos corridas.
-
-    LAS DOS DIRECCIONES: sin trabados la línea va igual y la alerta no.
-    """
+    """Rastreos pendientes hace más de 48 horas alertan (la tanda corre una vez por día)."""
     def cuerpo(**kw):
         return " ".join(job.cuerpo(datos(**kw)).split())
 
@@ -993,7 +916,7 @@ def test_el_resumen_alerta_los_rastreos_trabados(monkeypatch):
 
 
 def test_el_resumen_alerta_las_busquedas_al_pedirlas_que_fallaron():
-    """B208: corre cada minuto, y una falla que se repite no la ve nadie si no
+    """Corre cada minuto, y una falla que se repite no la ve nadie si no
     se cuenta. Las tres direcciones: sin fallas la línea va y la alerta no; con
     alguna, alerta y dice que se reintenta; con el tope, dice que dejó de
     intentar y que queda para la noche."""
@@ -1011,7 +934,7 @@ def test_el_resumen_alerta_las_busquedas_al_pedirlas_que_fallaron():
 
 
 def test_un_titulo_de_tipo_desconocido_alerta():
-    """B237 (4): esos edictos salen sin tipo hasta sumar la huella."""
+    """Esos edictos salen sin tipo hasta sumar la huella."""
     import metricas as _m
     assert "HAY UN TIPO DE EDICTO QUE NO CONOCEMOS" in job.cuerpo(
         dict(VACIO, conteos={_m.EDICTOS_TITULOS_DESCONOCIDOS: 1}))
@@ -1020,7 +943,7 @@ def test_un_titulo_de_tipo_desconocido_alerta():
 
 def test_el_resumen_alerta_si_cambia_la_forma_de_las_firmas():
     """B8: una entrada sin corte de firma no muestra su texto en la página, y al
-    buscarla se mira también la firma (B250). La línea sale siempre; la alerta,
+    buscarla se mira también la firma. La línea sale siempre; la alerta,
     pasado `politicas.POR_CIENTO_SIN_CORTE_FIRMA_ALERTA`."""
     import metricas as _m
 
@@ -1038,7 +961,7 @@ def test_el_resumen_alerta_si_cambia_la_forma_de_las_firmas():
     assert "entradas sin corte de firma" in sin_nada and "sin publicaciones" in sin_nada
 
 
-# --- B289: los reintentos de Telegram, que si no se cuentan no existen -------
+# --- Los reintentos de Telegram, que si no se cuentan no existen -------
 
 def test_la_linea_de_reintentos_transitorios_sale_aunque_este_en_cero():
     """UN BUCLE QUE AGUANTA NO DEJA RASTRO. Con los reintentos, las 17 muertes
@@ -1082,7 +1005,7 @@ def test_un_dia_degradado_de_telegram_alerta(monkeypatch):
 def test_la_linea_de_explicacion_pedida_sale_aunque_este_en_cero():
     """VA A DAR CERO POR SEMANAS, y está escrito para que no se lea como una
     falla: con el producto sin lanzar no hay quién lo apriete, y su valor
-    empieza el día del lanzamiento público (B288). La línea en cero es lo que
+    empieza el día del lanzamiento público. La línea en cero es lo que
     distingue «nadie lo pidió» de «esto no se está midiendo»."""
     assert "explicación pedida" in job.cuerpo(datos())
 
@@ -1094,14 +1017,9 @@ def test_la_explicacion_pedida_se_muestra_por_pantalla():
 
 
 def test_la_ultima_automatica_no_es_la_ultima_de_cualquier_clase(monkeypatch):
-    """B344 (13/10/2026). EL CASO ASIMÉTRICO: una manual MÁS NUEVA que la última
-    automática. Con la manual al medio, «la última instantánea» y «la última
-    automática» son dos fechas distintas, y un test donde coinciden no puede
-    distinguir la que se pidió de la que no.
-
-    Importa porque una manual reciente esconde que las automáticas dejaron de
-    correr: «hace 3 horas» se leería bien con el add-on apagado desde hace una
-    semana."""
+    """La última instantánea automática no es la última de cualquier clase: una manual nueva escondería que las automáticas dejaron
+    de correr.
+    """
     import sys
     import types
     from datetime import datetime, timedelta, timezone
@@ -1117,7 +1035,7 @@ def test_la_ultima_automatica_no_es_la_ultima_de_cualquier_clase(monkeypatch):
         def get_auto_snapshots(self, resourceName):
             return {"autoSnapshots": [
                 {"status": "Success", "createdAt": ahora - timedelta(days=2)},
-                # una FALLIDA más nueva: no cuenta como respaldo
+                # Una FALLIDA más nueva: no cuenta como respaldo
                 {"status": "Failed", "createdAt": ahora - timedelta(hours=1)}]}
 
         def get_instance_snapshots(self):
@@ -1133,7 +1051,7 @@ def test_la_ultima_automatica_no_es_la_ultima_de_cualquier_clase(monkeypatch):
 
 
 def test_el_resumen_dice_la_fecha_y_el_addon_tambien_cuando_esta_bien():
-    """B344. Una pieza que habla solo al romperse se lee igual que una que nadie
+    """Una pieza que habla solo al romperse se lee igual que una que nadie
     miró (14.1): con todo bien, estas dos líneas TIENEN QUE SALIR."""
     from datetime import datetime, timezone
 

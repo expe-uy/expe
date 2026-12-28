@@ -1,4 +1,4 @@
-"""B437 (04/11/2026): el reinicio automático de la instancia, SIN AWS: la lógica pura, la prueba de «contesta» con respuestas falsas, el manejador con clientes de mentira, y la política IAM como dato.
+"""El reinicio automático de la instancia, SIN AWS: la lógica pura, la prueba de «contesta» con respuestas falsas, el manejador con clientes de mentira, y la política IAM como dato.
 La función no la importa nada de `expe`: se carga por su ruta."""
 import importlib.util
 import io
@@ -47,9 +47,9 @@ def test_como_mucho_un_reinicio_por_hora():
     estado = _estado(2, ultimo=10_000)
     estado, accion = fn.decidir(estado, False, 10_000 + HORA - 1)
     assert accion == fn.SIN_REINICIAR and estado["ultimo_reinicio"] == 10_000
-    estado, accion = fn.decidir(estado, False, 10_000 + HORA - 2)      # la cuarta falla, todavía dentro de la hora: el aviso no se repite
+    estado, accion = fn.decidir(estado, False, 10_000 + HORA - 2)      # La cuarta falla, todavía dentro de la hora: el aviso no se repite
     assert accion is None
-    # y al cumplirse la hora el reinicio vuelve a poder hacerse
+    # Y al cumplirse la hora el reinicio vuelve a poder hacerse
     estado, accion = fn.decidir(_estado(2, ultimo=10_000), False, 10_000 + HORA)
     assert accion == fn.REINICIAR
 
@@ -104,7 +104,8 @@ def test_un_json_sin_al_dia_no_es_la_salud_de_expe():
     assert fn.web_responde("https://ejemplo.invalido/salud", abrir=_abrir_con(b'{"otra": 1}')) is False
 
 
-# --- el manejador, con clientes de mentira -----------------------------------------------------------------------------------------------
+# --- El manejador, con clientes de mentira
+# -----------------------------------------------------------------------------------------------
 
 class _Ssm:
     def __init__(self, valor=None):
@@ -184,7 +185,8 @@ def test_con_la_web_contestando_no_se_toca_nada_salvo_el_estado(entorno):
     assert json.loads(ssm.valor)["fallas"] == 0
 
 
-# --- la política IAM: dato, limitada y sin nada real ---------------------------------------------------------------------------------------
+# --- La política IAM: dato, limitada y sin nada real
+# ---------------------------------------------------------------------------------------
 
 _spec_pol = importlib.util.spec_from_file_location("politica_iam", CARPETA / "politica_iam.py")
 pol = importlib.util.module_from_spec(_spec_pol)

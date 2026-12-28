@@ -1,4 +1,4 @@
-"""B1198: lo de producto del correo del cambio de términos (puntos 1, 4, 9, 10 y 11 de `informes/b1193.md`)."""
+"""Lo de producto del correo del cambio de términos (puntos 1, 4, 9, 10 y 11 de `informes/b1193.md`)."""
 import datetime
 
 import direcciones
@@ -21,7 +21,7 @@ def _antes_de_la_firma(texto, frase):
 
 def test_lo_primero_es_que_no_es_por_su_expediente():
     plano, html = _correo()
-    # B1204: sin afirmar que no hubo movimiento ni edicto, que nadie lo comprueba.
+    # Sin afirmar que no hubo movimiento ni edicto, que nadie lo comprueba.
     primera = "Este correo es sobre los términos de uso de expe, no sobre tu expediente."
     assert plano.splitlines()[0] == primera
     assert html.index("</h1>") < html.index(primera) < html.index("Vamos a cambiar")
@@ -61,10 +61,10 @@ def test_el_asunto():
 
 
 def test_el_texto_legal_va_entero_despues_de_la_fecha():
-    # B1200: el texto que aprobó el responsable (07/12/2026 22:18), escrito acá aparte para que un cambio de una palabra dé rojo.
+    # El texto que aprobó el responsable, escrito acá aparte para que un cambio de una palabra dé rojo.
     legal = ("No tenés que hacer nada: si seguís usando expe, seguís recibiendo los avisos como hasta ahora. El cambio no "
              "cuesta plata ni cambia qué datos guardamos. Si no estás de acuerdo, podés dejar de usar expe y pedir que "
-             "borremos tus datos. expe no es el Poder Judicial: este cambio no toca tu expediente ni reemplaza las "
+             "borremos tus datos. Este cambio no toca tu expediente ni reemplaza las "
              "notificaciones del juzgado.")
     plano, html = _correo()
     assert f"Rige desde el 14 de diciembre de 2026.\n\n{legal}\n\nLo que cambia" in plano
@@ -72,7 +72,7 @@ def test_el_texto_legal_va_entero_despues_de_la_fecha():
 
 
 def test_dice_como_dejar_de_recibir_justo_antes_de_la_firma():
-    # B1202: el texto del chat, escrito acá aparte.
+    # El texto del chat, escrito acá aparte.
     renglon = ("Si no querés recibir más correos de expe, usá el enlace para dejar de recibirlos que viene al final de tus "
                "avisos, o escribinos desde expe.com.uy/contacto.")
     plano, html = _correo()

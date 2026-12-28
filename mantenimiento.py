@@ -1,20 +1,7 @@
 #!/usr/bin/env python3
-"""
-Barrido periódico.
-
-Borra lo que venció: las altas pendientes, las audiencias que ya pasaron, el registro de ataques y el
-registro corto, y los contadores por hora. Corre aparte de
-todo lo demás, con cadencia horaria, porque el plazo de confirmación es de
-horas y no de días.
-
-Por qué existe en vez de barrer solo de forma oportunista: si nadie usa el
-formulario durante una semana, las filas de esa semana se quedan igual. Y la
-tabla de altas pendientes guarda direcciones y expedientes de gente que no es usuaria de nada y
-que puede no haber pedido esto nunca. Sin barrido, la protección contra ocupar
-una casilla ajena se convierte con el tiempo en el rastro que queríamos evitar.
-
-Uso:
-    DATABASE_URL=postgresql://... python3 -m mantenimiento
+"""Barrido horario de lo vencido: altas pendientes, audiencias pasadas, registro de ataques y corto, contadores. No alcanza con
+barrer al usar el sitio, porque las altas pendientes guardan correos y expedientes de gente que puede no haber pedido nada.
+  DATABASE_URL=postgresql://... python3 -m mantenimiento
 """
 
 import argparse

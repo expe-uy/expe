@@ -36,16 +36,8 @@ CICLO = """
 
 
 def candidatos_aviso(conn, corte_movimiento, corte_aviso, corte_seguir, limite=500):
-    """Suscripciones activas cuyo expediente está quieto hace demasiado, y que todavía no recibieron los dos avisos.
-
-    Sirve para el primero y para el segundo: el segundo sale cuando el primero se mandó hace
-    `politicas.DIAS_HASTA_BAJA` y nadie contestó. Lo que evita el aviso repetido:
-
-    - El primer `not exists`: sin él, un expediente quieto genera un aviso por día. Mira cualquier estado, no solo
-      `enviado`, para que uno que todavía está en la cola no se duplique.
-    - El segundo: alguien que contestó que sí lo quiere seguir recibiría el mismo aviso al día siguiente, porque
-      contestar no mueve `ultimo_mov_at`.
-    - El conteo del ciclo: con los dos avisos mandados no sale un tercero; lo que sigue es la baja.
+    """Suscripciones activas quietas que todavía no recibieron los dos avisos; sirve para el primero y el segundo. No repite: un
+    aviso en cola cuenta, quien contestó que sí no vuelve a recibirlo y con los dos mandados no sale un tercero.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
@@ -102,15 +94,8 @@ def encolar_aviso(conn, suscripcion_id, destino_id, fecha_lote):
 
 
 def candidatos_baja(conn, corte_movimiento, corte_baja, limite=500):
-    """Las que recibieron los dos avisos de la vuelta, pasó el plazo de cada uno y nadie contestó que sí.
-
-    Nunca se deja de seguir sin `politicas.AVISOS_ANTES_DE_LA_BAJA` avisos mandados: el ciclo cuenta solo los
-    `enviado`. El plazo es `DIAS_HASTA_BAJA` después del último, la misma cuenta de `fecha_de_baja`. Alcanza con mirar
-    el último: el segundo sale como pronto `DIAS_HASTA_BAJA` después del primero, así que la fecha que dijo el primero
-    nunca llega antes.
-
-    Se vuelve a exigir que el expediente siga quieto: si se movió entre el aviso y hoy, la persona está recibiendo
-    novedades y darla de baja sería cortarle los avisos de un expediente vivo.
+    """Las que recibieron los dos avisos (solo cuentan los `enviado`), pasó `DIAS_HASTA_BAJA` desde el último y nadie contestó que
+    sí. Se vuelve a exigir que el expediente siga quieto.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(

@@ -1,6 +1,6 @@
-"""B726, lo grave número 1: que un aviso no llegue. El cuadre de avisos (`cuadre_avisos`) recalcula desde la base lo que
-el worker detectó y lo compara con lo que se encoló y salió; el vigía lo avisa al Telegram de alertas, una vez por
-problema, y el resumen de las 8 suma «detectados / enviados». Sobre Postgres, con datos inventados (R5)."""
+"""Lo grave número 1: que un aviso no llegue. El cuadre de avisos (`cuadre_avisos`) recalcula desde la base lo que
+el worker detectó y lo compara con lo que se encoló y salió; el vigía lo avisa al Telegram de alertas, una vez
+por problema, y el resumen de las 8 suma «detectados / enviados». Sobre Postgres, con datos inventados (R5)."""
 from datetime import datetime, timedelta
 
 import pytest
@@ -8,7 +8,7 @@ import pytest
 import cuadre_avisos
 import politicas
 import vigia
-from tests.test_integracion import _alta, base  # noqa: F401  (la fixture)
+from tests.test_integracion import _alta, base  # noqa: F401 (la fixture)
 
 AHORA = datetime.now(politicas.TZ)
 HOY = AHORA.date()
@@ -116,14 +116,14 @@ def _aviso_de_edicto(conn, estado, hace_dias=0, error=None):
 
 
 def test_un_aviso_de_edicto_trabado_es_rojo_y_la_alarma_no_nombra_a_nadie(base, canal, tmp_path):
-    """B1290 (b1279 P1): antes el cuadre miraba solo `envios`, y un aviso de edicto que no salía no alarmaba."""
+    """Antes el cuadre miraba solo `envios`, y un aviso de edicto que no salía no alarmaba."""
     from sender.edictos import NO_SE_MANDA_SIN_COINCIDENCIAS_IUE
     _seguido_desde_ayer(base)
     base.execute("delete from edictos_avisos")
-    _aviso_de_edicto(base, "enviando")                                   # de hoy: todavía puede salir
+    _aviso_de_edicto(base, "enviando")                                   # De hoy: todavía puede salir
     _aviso_de_edicto(base, "enviado", hace_dias=1)                       # salió
-    _aviso_de_edicto(base, "fallido", error=NO_SE_MANDA_SIN_COINCIDENCIAS_IUE)  # se cierra así a propósito
-    _aviso_de_edicto(base, "fallido", hace_dias=5)                       # fuera de la ventana
+    _aviso_de_edicto(base, "fallido", error=NO_SE_MANDA_SIN_COINCIDENCIAS_IUE)  # Se cierra así
+    _aviso_de_edicto(base, "fallido", hace_dias=5)                       # Fuera de la ventana
     assert cuadre_avisos.cuadre(base, AHORA)["edictos_trabados"] == []
     trabado = _aviso_de_edicto(base, "enviando", hace_dias=1)
     fallido = _aviso_de_edicto(base, "fallido", error="sin transporte de correo")

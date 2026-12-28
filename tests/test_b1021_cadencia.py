@@ -1,4 +1,4 @@
-"""B1021: los textos no prometen instantaneidad que la cadencia no cumple."""
+"""Los textos no prometen instantaneidad que la cadencia no cumple."""
 import inspect
 import re
 

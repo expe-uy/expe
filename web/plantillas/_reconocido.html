@@ -1,0 +1,5 @@
+{# Después de «Sí»: en el mismo lugar de la pregunta queda un tilde. `llegado` es la carga de página que viene de contestar (sin
+   JavaScript, o cuando se sacaron otros edictos): ahí el foco va acá. #}
+<div class="reconoce reconoce--listo" tabindex="-1"{% if llegado %} id="si" autofocus{% endif %}>
+  <p class="reconoce__pregunta" role="status"><span class="reconoce__tilde" aria-hidden="true">✓</span><span class="solo-lector">{{ textos.PRECISAR_ENTENDIDO }}</span>{% if sacados == 1 %} {{ textos.PRECISAR_SACADO_UNO }}{% elif sacados > 1 %} {{ textos.PRECISAR_SACADOS.format(n=sacados) }}{% endif %}</p>
+</div>

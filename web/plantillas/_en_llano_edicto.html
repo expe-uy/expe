@@ -6,14 +6,16 @@
   <h3 class="llano__titulo" id="{{ caja_id }}-titulo">{{ textos.LLANO_IA_TITULO }}</h3>
     {% if en_llano.estado == llano_ia.OK %}
       <div id="{{ caja_id }}-texto">{% for renglon in en_llano.texto.splitlines() if renglon.strip() %}<p>{{ renglon }}</p>{% endfor %}</div>
+      {% import "_copiar.html" as copia with context %}
+      {{ copia.boton(caja_id ~ "-texto", textos.COPIAR_TITULO_EXPLICACION_EDICTO, textos.COPIAR_NOMBRE_EXPLICACION_EDICTO, lineas="p") }}
     {% else %}
-      <div id="{{ caja_id }}-sin"><p>{{ textos.EDICTO_LLANO_FALLO if en_llano.estado == llano_ia.FALLO else textos.EDICTO_LLANO_SIN_RESUMEN }}</p></div>
+      <div id="{{ caja_id }}-sin"><p>{{ textos.EDICTO_LLANO_FALLO if en_llano.estado == llano_ia.FALLO else textos.EDICTO_LLANO_MUY_LARGO if en_llano.motivo == llano_ia.DEMASIADO_LARGO else textos.EDICTO_LLANO_SIN_RESUMEN }}</p></div>
     {% endif %}
   {% else %}
     <form method="post" action="/e/{{ token }}/explicacion#{{ caja_id }}" class="consulta--boton"
           data-llano="{{ textos.LLANO_IA_ESPERANDO }}">
       <input type="hidden" name="edicto" value="{{ edicto }}">
-      <button type="submit" class="secundario boton-accion">{{ textos.EDICTO_LLANO_BOTON }}</button>
+      <button type="submit" class="secundario boton-accion"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>{{ textos.EDICTO_LLANO_BOTON }}</button>
     </form>
     <p class="solo-lector" role="status"></p>
   {% endif %}

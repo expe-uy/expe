@@ -1,4 +1,4 @@
-"""B938 (el responsable, chat de decisiones, 26/11/2026 22:01, «va con las recomendadas» de informes/PREGUNTA-B938.md): el asunto del
+"""El asunto del
 correo dice qué pasó, sin decir qué expediente es (R1). La segunda parte (el responsable, 27/11/2026 07:46): los asuntos por nombre
 dicen «edicto» (opción B) y los de inactividad nombran la baja «dejar de seguir».
 """

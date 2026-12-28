@@ -1,16 +1,4 @@
-"""EL INSTRUMENTO DE LA CASCADA, PROBADO EN LAS DOS DIRECCIONES (B310-b, 08/10/2026).
-
-`tests/cascada.py` calcula qué `content` gana para un pseudoelemento, y con eso
-`test_web.py` decide si el «+ Info» del juzgado dibuja un signo. Un resolvedor
-que da siempre «ninguno» pasaría ese test aunque el «−» siguiera ahí, así que
-**el instrumento tiene sus propios casos con hojas de juguete**: cada uno tiene
-que dar el ganador correcto Y el incorrecto tiene que perder (14.3: un
-instrumento que se corrige sigue siendo un instrumento sin verificar).
-
-Lo que NO prueba, escrito: que coincida con un navegador en toda hoja posible.
-Se contrastó a mano con el `content` computado de Chrome en la hoja real
-(B310-b), en abierto y cerrado.
-"""
+"""`tests/cascada.py` probado en las dos direcciones con hojas de juguete. No prueba que coincida con un navegador en toda hoja."""
 import pytest
 
 import cascada as c
@@ -29,7 +17,7 @@ PAGINA = ('<div class="ficha"><details class="oficina juzgado" open>'
           '<summary>Info</summary></details></div>')
 
 
-# --- quién gana -------------------------------------------------------------
+# --- Quién gana -------------------------------------------------------------
 
 def test_con_igual_especificidad_gana_la_regla_que_va_despues():
     """El bug original: la regla general iba DESPUÉS de la del juzgado con la
@@ -52,7 +40,7 @@ def test_un_atributo_suma_especificidad_como_una_clase():
            'details.oficina.juzgado summary::before { content: "DOS CLASES"; }\n')
     # [open] + .oficina = 2 vs .oficina + .juzgado = 2: empatan y gana la última
     assert _gana(css, PAGINA).valor == '"DOS CLASES"'
-    # y con el orden dado vuelta gana la otra: el empate se resuelve por orden
+    # Y con el orden dado vuelta gana la otra: el empate se resuelve por orden
     css2 = ('details.oficina.juzgado summary::before { content: "DOS CLASES"; }\n'
             'details.oficina[open] summary::before { content: "ABIERTO"; }')
     assert _gana(css2, PAGINA).valor == '"ABIERTO"'
@@ -85,7 +73,7 @@ def test_sin_ninguna_regla_aplicable_no_hay_ganador():
     assert _gana('summary { color: red; }', PAGINA) is None
 
 
-# --- el arbol y los selectores ---------------------------------------------
+# --- El arbol y los selectores ---------------------------------------------
 
 def test_un_atributo_solo_cuenta_si_el_nodo_lo_tiene():
     css = ('summary::before { content: "BASE"; }\n'
@@ -117,7 +105,7 @@ def test_las_etiquetas_sin_cierre_no_rompen_el_arbol():
     raiz = c.arbol(html)
     tags = [n.tag for n in c.recorrer(raiz)]
     assert "summary" in tags and "span" in tags
-    # el <span> quedó fuera del <details>, no adentro del <p> sin cerrar
+    # El <span> quedó fuera del <details>, no adentro del <p> sin cerrar
     span = next(n for n in c.recorrer(raiz) if n.tag == "span")
     assert span.padre is raiz
 
@@ -141,7 +129,7 @@ def test_el_pseudoelemento_suma_a_la_especificidad():
     assert con == (sin[0], sin[1], sin[2] + 1)
 
 
-# --- las hojas --------------------------------------------------------------
+# --- Las hojas --------------------------------------------------------------
 
 def test_un_media_se_aplana_y_se_trata_como_si_siempre_aplicara():
     """Es el peor caso: una regla que reintroduce el signo solo en escritorio es
@@ -169,7 +157,7 @@ def test_una_lista_de_selectores_se_reparte_en_reglas():
     assert _gana(css, PAGINA).valor == '"LISTA"'
 
 
-# --- lo que no entiende, lo dice --------------------------------------------
+# --- Lo que no entiende, lo dice --------------------------------------------
 
 @pytest.mark.parametrize("selector", [
     "details:not([open]) summary",
@@ -195,7 +183,7 @@ def test_un_selector_que_no_entiende_pero_no_declara_content_no_estorba():
     assert _gana(css, PAGINA).valor == '"R"'
 
 
-# --- que dibuje o no --------------------------------------------------------
+# --- Que dibuje o no --------------------------------------------------------
 
 @pytest.mark.parametrize("valor,dibuja", [
     ('"+"', True), ('"\\2212"', True), ('"▸ "', True),
@@ -206,19 +194,10 @@ def test_que_valores_de_content_ponen_algo_en_pantalla(valor, dibuja):
     assert c.dibuja_texto(valor) is dibuja
 
 
-# --- las at-reglas que el módulo no conoce (B331) ---------------------------
+# --- Las at-reglas que el módulo no conoce ---------------------------
 
 def test_una_at_regla_desconocida_levanta_en_vez_de_ignorarse():
-    """LA CONDICIÓN QUE EL RESPONSABLE PUSO AL ACEPTAR ESTE MÓDULO: el día que
-    alguien le agregue a la hoja algo que no soporta, el test tiene que ponerse
-    ROJO y no verde (CLAUDE.md 14.3).
-
-    Se medía solo para los SELECTORES. Para los bloques de at-reglas, `hoja()`
-    se saltaba con `continue` todo lo que no fuera `@media`, `@container`,
-    `@supports` o `@layer`: las reglas de adentro no entraban, el resolvedor
-    contestaba «ninguna declara content» y el test pasaba **porque no había
-    mirado** (14.1, en el instrumento).
-    """
+    """Una at-regla desconocida levanta: antes se salteaba y el test pasaba sin haber mirado."""
     for at in ("@scope (.ficha)", "@starting-style", "@document url(x)"):
         with pytest.raises(c.NoSoportado):
             c.hoja(at + " { a::before { content: \"x\" } }")

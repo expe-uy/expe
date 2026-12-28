@@ -11,20 +11,12 @@
       <p class="tenue">{{ principal.detalle }}</p>
     {% endif %}
 
-    {# El día de un edicto. Su línea ES el contenido —en cuántas
-       publicaciones salió y hasta cuándo—, no la explicación de una oficina,
-       así que va a la vista y no plegada. Y el enlace lleva al edicto, que es
-       lo único que identifica de qué se trata: la IUE y el nombre viven
-       detrás del token (R1).
-
-       Y sin token vigente se pide uno nuevo: el día de un edicto propio se abre SIEMPRE, acá no hay
-       tope, y el enlace sale por el canal verificado como cualquier aviso:
-       sin esto, «el edicto está en la historia» sería cierto solo los
-       primeros 30 días. #}
+    {# El día de un edicto va a la vista y enlaza al edicto (IUE y nombre quedan detrás del token, R1). Sin token vigente se
+       pide uno nuevo, sin tope, y sale por el canal verificado. #}
     {% if dia.edicto %}
       <p>{{ dia.lineas[0].titulo }}</p>
       {% if dia.edicto.token %}
-        <p class="accion-pie"><a class="accion" href="/e/{{ dia.edicto.token }}{% if dia.edicto.ancla %}#e-{{ dia.edicto.ancla }}{% endif %}">{{ textos.DIA_EDICTO_VER }}</a></p>
+        <p class="accion-pie"><a class="boton secundario boton-accion" href="/e/{{ dia.edicto.token }}{% if dia.edicto.ancla %}#e-{{ dia.edicto.ancla }}{% endif %}">{{ textos.DIA_EDICTO_VER }}</a></p>
       {% elif dia.edicto.aviso %}
         {# Post y no un enlace: manda un mensaje, así que un escáner de
            correo que hace GET no puede dispararlo (RFC 8058). #}
@@ -57,16 +49,8 @@
       {% endif %}
     {% endfor %}
 
-    {# El recorrido del día, en una línea de texto: «Ese día el
-       expediente pasó por: Notificaciones → Despacho.» Antes eran cajitas con ▸ que se abrían al tocarlas, y no se
-       veía que se tocaban. Cada oficina que tiene explicación es un enlace a ella en el glosario plegado de abajo
-       (`_glosario.html`, que arma la lista con `oficinas_explicadas` sobre estos mismos días); la que no tiene, va sin
-       enlace.
-
-       Los nombres van como los escribe el Poder Judicial, sin repetir dos seguidos (`oficinas_de`, la misma regla que
-       la frase del aviso). El orden ES dato. Las flechas son solo para la vista: el lector de pantalla oye una coma.
-       La oficina de señal alta va en negrita, para que la resolución del día no la tape, y la última, si el día
-       termina ahí, lleva «acá quedó» para el lector de pantalla. #}
+    {# El recorrido del día en una línea, con los nombres del PJ sin repetir seguidos; el orden es dato. Las oficinas con
+       explicación enlazan al glosario. La de señal alta va en negrita. Las flechas son solo visuales. #}
     {% if dia.recorrido %}
       {% set nombres = oficinas_de(dia.recorrido) %}
       <p class="recorrido">{{ textos.RECORRIDO_LINEA }}

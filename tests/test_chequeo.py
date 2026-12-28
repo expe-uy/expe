@@ -175,11 +175,11 @@ def test_el_texto_del_decreto_no_llega_al_repositorio(entorno):
 
     assert TEXTO_DECRETO not in repr(repo.recibido)
     assert "cumplase" not in repr(repo.recibido)
-    # pero el número sí se guarda
+    # Pero el número sí se guarda
     assert repo.guardados[0][2] == "5/2026"
 
 
-# --- filtrado por nivel hasta la cola ---------------------------------------
+# --- Filtrado por nivel hasta la cola ---------------------------------------
 
 def _con_destino(repo, nivel):
     repo.destinos = [{"suscripcion_id": 1, "nivel": nivel, "destino_id": 10}]
@@ -218,15 +218,7 @@ def test_el_worker_solo_encola_motivo_movimiento(entorno):
 
 
 def test_un_solo_envio_aunque_haya_siete_movimientos_el_mismo_dia(entorno):
-    """Sección 5: hubo días con 7 movimientos, y sin agrupar son 7 mensajes
-    en un minuto.
-
-    Esto cubre la mitad que le toca al código: `encolar` itera destinos, no
-    movimientos, así que emite una orden por suscripción sin importar cuántos
-    movimientos entraron. La otra mitad es el unique
-    (suscripcion_id, destino_id, fecha_lote), que necesita Postgres y no se
-    ejercita acá.
-    """
+    """Un envío por suscripción aunque haya siete movimientos. El unique por día necesita Postgres y no se ejercita acá."""
     conn, repo, poner = entorno
     _con_destino(repo, MAS)
     poner(respuesta([mov("03/09/2026", "Mesa De Giro") for _ in range(7)]))
@@ -248,7 +240,7 @@ def test_sin_movimientos_nuevos_no_encola(entorno):
     assert repo.encolados == []
 
 
-# --- estados que no son DATOS DEL EXPEDIENTE --------------------------------
+# --- Estados que no son DATOS DEL EXPEDIENTE --------------------------------
 
 @pytest.mark.parametrize("estado", [reglas.ESTADO_RESERVA, reglas.ESTADO_NO_ESTA])
 def test_estado_sin_datos_registra_y_no_guarda_movimientos(entorno, estado):
@@ -263,7 +255,7 @@ def test_estado_sin_datos_registra_y_no_guarda_movimientos(entorno, estado):
     assert repo.guardados == []
 
 
-# --- el aviso de desaparición ----------------------------------------------
+# --- El aviso de desaparición ----------------------------------------------
 #
 # Sección 8: se avisa UNA vez y no se da de baja. Existía el texto, existía el
 # motivo en el check de `envios` y existía la constante, y nadie insertaba
@@ -275,7 +267,7 @@ def test_el_expediente_que_desaparece_encola_el_aviso(entorno):
     _con_destino(repo, MAS)
     poner(respuesta([], estado=reglas.ESTADO_NO_ESTA))
 
-    resultado = chequeo.procesar(conn, None, EXP, HOY)
+    resultado = chequeo.procesar(conn, None, dict(EXP, estado=reglas.ESTADO_NO_ESTA), HOY)
 
     assert resultado["dejo_de_verse"] == 1
     assert repo.encolados == [(1, 10, HOY, repo.MOTIVO_DESAPARICION)]
@@ -312,7 +304,7 @@ def test_avisar_marca_el_candado_en_la_misma_transaccion(entorno):
     _con_destino(repo, MAS)
     poner(respuesta([], estado=reglas.ESTADO_NO_ESTA))
 
-    chequeo.procesar(conn, None, EXP, HOY)
+    chequeo.procesar(conn, None, dict(EXP, estado=reglas.ESTADO_NO_ESTA), HOY)
 
     assert repo.estado_avisado == [7]
 
@@ -324,7 +316,7 @@ def test_sin_destinos_entregables_igual_marca_el_candado(entorno):
     conn, repo, poner = entorno
     poner(respuesta([], estado=reglas.ESTADO_NO_ESTA))
 
-    chequeo.procesar(conn, None, EXP, HOY)
+    chequeo.procesar(conn, None, dict(EXP, estado=reglas.ESTADO_NO_ESTA), HOY)
 
     assert repo.encolados == []
     assert repo.estado_avisado == [7]
@@ -397,7 +389,7 @@ def test_error_de_consulta_cuenta_fallo_y_no_toca_nada_mas(entorno):
     assert repo.encolados == []
 
 
-# --- tipos desconocidos ------------------------------------------------------
+# --- Tipos desconocidos ------------------------------------------------------
 
 def test_tipo_desconocido_se_registra_y_avisa_en_menos(entorno):
     conn, repo, poner = entorno
@@ -427,7 +419,7 @@ def test_solo_cuenta_los_movimientos_nuevos(entorno):
     dispararía por el paso del tiempo en vez de por vocabulario nuevo.
     """
     conn, repo, poner = entorno
-    repo.guardar_movimientos = lambda conn, exp_id, filas, historico=False: []   # nada nuevo
+    repo.guardar_movimientos = lambda conn, exp_id, filas, historico=False: []   # Nada nuevo
     poner(respuesta([mov("03/09/2026", "Zaraza Nunca Vista")]))
 
     chequeo.procesar(conn, None, EXP, HOY)
@@ -458,7 +450,7 @@ def test_bajo_el_umbral_no_alerta(entorno, caplog):
     assert "Clasificar" not in caplog.text
 
 
-# --- datos que sí se guardan -------------------------------------------------
+# --- Datos que sí se guardan -------------------------------------------------
 
 def test_guarda_sede_del_movimiento_mas_reciente_y_fecha_maxima(entorno):
     conn, repo, poner = entorno
@@ -489,9 +481,9 @@ def test_movimiento_con_fecha_ilegible_no_tumba_la_corrida(entorno):
     assert repo.guardados[0][1] == "Mesa De Giro"
 
 
-# --- la primera corrida no avisa --------------------------------------------
+# --- La primera corrida no avisa --------------------------------------------
 
-# LA PRIMERA CORRIDA SE DECIDE POR SU CAMPO (14/09/2026), no por
+# LA PRIMERA CORRIDA SE DECIDE POR SU CAMPO, no por
 # `ultimo_chequeo_at`: el alta ahora sella la consulta.
 PRIMERA = dict(EXP, historial_cargado_at=None)
 
@@ -571,7 +563,7 @@ def test_la_segunda_corrida_ya_avisa(entorno):
     assert repo.encolados == [(1, 10, HOY, "movimiento")]
 
 
-# --- la comparación de estados, y el fin del silencio -----------------------
+# --- La comparación de estados, y el fin del silencio -----------------------
 #
 # Antes era igualdad exacta contra el literal. Si el PJ escribiera "Datos del
 # Expediente", el worker no reconocía ninguno de los tres estados, no guardaba
@@ -602,7 +594,7 @@ def test_los_otros_dos_estados_tambien(entorno, crudo):
     _con_destino(repo, MAS)
     poner(respuesta([], estado=crudo))
 
-    resultado = chequeo.procesar(conn, None, EXP, HOY)
+    resultado = chequeo.procesar(conn, None, dict(EXP, estado=crudo), HOY)
 
     assert resultado["sin_datos"] == 1
     assert resultado["dejo_de_verse"] == 1, "no avisó pese a reconocer el estado"
@@ -647,7 +639,7 @@ def test_un_estado_desconocido_no_avisa_desaparicion(entorno):
     assert repo.encolados == []
 
 
-# --- lo que la consulta ya trajo se guarda ---------------------------------
+# --- Lo que la consulta ya trajo se guarda ---------------------------------
 
 def test_el_worker_guarda_el_total_que_devolvio_el_ws(entorno):
     """No es `count(*)` de movimientos: ahí se colapsan los que comparten
@@ -674,9 +666,8 @@ def test_el_worker_guarda_la_sede_de_origen(entorno):
 
 
 def test_la_brecha_entre_lo_devuelto_y_lo_guardado_se_mide(entorno):
-    """Dos movimientos idénticos el mismo día YA NO COLAPSAN (B138): entran los
-    dos, con su ocurrencia, y lo que se cuenta es cuántas veces pasa. Hasta el
-    19/09/2026 la segunda se perdía contra el unique y este test medía eso."""
+    """Dos movimientos idénticos el mismo día YA NO COLAPSAN: entran los dos, con su ocurrencia, y lo que se cuenta es
+    cuántas veces pasa. Hasta la segunda se perdía contra el unique y este test medía eso."""
     conn, repo, poner = entorno
     igual = mov("03/09/2026", "Mesa De Giro")
     poner(respuesta([igual, dict(igual), mov("04/09/2026", "Oficios")]))
@@ -684,10 +675,9 @@ def test_la_brecha_entre_lo_devuelto_y_lo_guardado_se_mide(entorno):
     resultado = chequeo.procesar(conn, None, EXP, HOY)
 
     assert repo.totales == 3
-    # LA REGLA CAMBIÓ DOS VECES. El 14/09/2026: se devuelve, y la corrida
-    # guarda el máximo del día en vez de sumarlo en cada consulta. Y el
-    # 19/09/2026 (B138): **las dos pasadas por la misma oficina se guardan**,
-    # así que ya no se pierde ninguna y lo que se cuenta es cuántas veces pasa.
+    # LA REGLA CAMBIÓ DOS VECES.: se devuelve, y la corrida guarda el máximo del día en vez de sumarlo en cada
+    # consulta. Y: **las dos pasadas por la misma oficina se guardan**, así que ya no se pierde ninguna y lo que se
+    # cuenta es cuántas veces pasa.
     assert resultado["repetidos"] == 1 and resultado["sin_fecha"] == 0
     # Y LAS DOS ENTRAN: antes eran dos filas con el mismo hash y quedaba una.
     guardadas = [f for f in repo.guardados if f[0].isoformat() == "2026-09-03"]
@@ -772,17 +762,16 @@ def test_si_el_tope_no_alcanza_se_procesan_los_que_entran_y_se_cuenta(monkeypatc
     assert metricas.WORKER_CORRIDAS_INCOMPLETAS not in dobles.contadas(justo)
 
 
-# --- cadencia según volumen y pedidos al PJ -----------------------------------
+# --- Cadencia según volumen y pedidos al PJ -----------------------------------
 
-def test_el_worker_pide_dos_horas_sin_importar_el_volumen(monkeypatch):
-    """LA REGLA CAMBIÓ el 14/09/2026: cada dos horas siempre, y bajar a una es
-    una decisión, no un umbral automático (sección 13)."""
+def test_el_worker_pide_la_misma_antiguedad_sin_importar_el_volumen(monkeypatch):
+    """Tres veces por día siempre; cambiarlo es una decisión, no un umbral automático."""
     conn = dobles.ConexionFalsa()
     pedidas = []
     monkeypatch.setattr(chequeo.repo, "expedientes_a_chequear",
                         lambda conn, limite, horas=None: pedidas.append(horas) or [])
     chequeo.correr(conn, None, 10, 0)
-    assert pedidas == [politicas.HORAS_ENTRE_CHEQUEOS] == [2]
+    assert pedidas == [politicas.HORAS_ENTRE_CHEQUEOS] == [3]
 
 
 def test_cada_pedido_al_pj_se_cuenta_con_sus_variantes(entorno):
@@ -814,7 +803,7 @@ def test_consultar_iue_cuenta_cada_variante(monkeypatch):
     assert pj.consultar_iue(None, "u", "0024-000012/2014")["pedidos"] == 2
 
 
-# --- worker y lecturas, por separado; la brecha por corrida (14/09/2026) -----
+# --- Worker y lecturas, por separado; la brecha por corrida -----
 
 def test_una_lectura_no_cuenta_como_chequeo_del_worker(entorno):
     """Sumadas, los segundos por expediente del resumen salían más bajos que
@@ -854,18 +843,7 @@ def test_la_corrida_guarda_el_maximo_del_dia_y_no_suma_por_consulta(monkeypatch)
 
 
 def test_la_corrida_no_revienta_ni_loggea_los_abogados_que_devuelve_procesar(monkeypatch, caplog):
-    """EL WORKER DE PRODUCCIÓN CAYÓ EN CADA CORRIDA DESDE EL 18/09/2026.
-
-    `procesar` devuelve los abogados —una tupla de nombres— para las lecturas
-    que pide una persona (B84), y `correr` sumaba todos los valores: entero más
-    tupla. Los otros tests de `correr` reemplazan `procesar` por un doble que
-    devuelve `{"ok": 1}`, sin abogados, así que pasaban sobre un resultado que el
-    real no devuelve (14.3). ESTE usa la forma del real.
-
-    Y LAS DOS DIRECCIONES, porque el arreglo no es solo que no reviente: si la
-    suma no hubiera reventado, los nombres iban al `log.info` del final, y son
-    nombres de terceros que no pueden quedar en ningún log (B84).
-    """
+    """La corrida no revienta ni loggea los abogados que devuelve `procesar` (una tupla de nombres), con la forma del real."""
     import logging
     monkeypatch.setattr(chequeo.repo, "expedientes_a_chequear",
                         lambda conn, limite, horas=None: [{"id": 1}, {"id": 2}])

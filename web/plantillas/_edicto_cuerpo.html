@@ -4,21 +4,15 @@
    segundo plano: es el MISMO bloque, para que las dos páginas no diverjan. #}
 {% import "_edicto_pj.html" as pj with context %}
 {% import "_edicto_fechas.html" as f with context %}
+{% import "_numero.html" as chip with context %}
 {# Con el Poder Judicial caído, lo último que vimos; y si quedaron días sin mirar, cuáles, en vez de
    dejar que «no apareció nada» se lea como que se miró. #}
 {% set caido = linea_pj(fuente_edictos) %}
 {% if caido %}<p class="meta">{{ caido }}</p>{% endif %}
 {% set faltan = edictos_sin_mirar() %}
 {% if faltan %}<p class="meta">{{ faltan }}</p>{% endif %}
-{# El botón al expediente. Según la cuenta:
-   - Ya lo sigue: «Ver los últimos movimientos», a la página del expediente de la
-     cuenta (`/v/<token>`), NO a la del edicto;
-   - No lo sigue: «Seguir este expediente», el flujo (la posición, no la
-     IUE, en la dirección), con su confirmación y su cupo. Es el único lugar de
-     la página que lo ofrece;
-   - Sin tope: se dice, y no hay botón;
-   - La cuenta no puede seguir (sin un destino verificado): ninguno. Nunca un
-     botón que lleve a un error. #}
+{# El botón según la cuenta: si ya lo sigue, a `/v/<token>`; si no, «Seguir este expediente» (con la posición, no la IUE);
+   sin cupo se dice; sin destino verificado, ninguno. #}
 {% macro accion(d, iue, indice) %}
   {% if not seguir.puede %}
   {% elif iue in seguir.seguidas %}
@@ -29,8 +23,8 @@
     <p class="tenue">{{ (textos.EDICTOS_SEGUIR_TOPE_CORREO if seguir.correo else textos.EDICTOS_SEGUIR_TOPE) | replace("\n", " ") }}</p>
   {% else %}
     <form method="post" action="/e/{{ token }}/seguir/{{ d.grupo.ficha.publicacion }}/{{ d.grupo.edicto }}/{{ indice }}">
-      <p class="tenue">{{ textos.EDICTO_SEGUIR_EXPLICA }}</p>
       <button type="submit" class="boton boton-accion">{{ textos.EDICTO_BOTON_SEGUIR }}</button>
+      <p class="tenue">{{ textos.EDICTO_SEGUIR_EXPLICA }}</p>
     </form>
   {% endif %}
 {% endmacro %}
@@ -39,7 +33,7 @@
 {% macro fuentes_pj(iue) %}
   {%- set enlace_pj = iue | enlace_expediente_pj %}
   <p class="fuentes">{{ textos.EDICTOS_VER_FUENTES_ANTES }}<a href="{{ estados.URL_CONSULTA_IUE }}" rel="noreferrer noopener"
-       target="_blank">{{ textos.EDICTOS_VER_FUENTES_EDICTOS }}</a>{{ textos.EDICTOS_VER_FUENTES_IUE.format(iue=iue) }}
+       target="_blank">{{ textos.EDICTOS_VER_FUENTES_EDICTOS }}</a>{% set partes = textos.EDICTOS_VER_FUENTES_IUE.split("{iue}") %}{{ partes[0] }}<span class="sin-corte">{{ iue }}</span>{{ partes[1] }}
     {%- if enlace_pj %}{{ textos.EDICTOS_VER_FUENTES_O }}<a href="{{ enlace_pj }}" rel="noreferrer noopener"
        target="_blank">{{ textos.EDICTOS_VER_FUENTES_PJ }}</a>{{ textos.EDICTOS_VER_FUENTES_DESPUES }}{% endif %}.</p>
 {% endmacro %}
@@ -47,10 +41,12 @@
      vuelve en vivo falló o trae otro número, así que no hay entrada que
      mostrar. Igual van las fechas y el enlace, que no dependen de ninguna
      consulta: sin eso la pantalla queda casi vacía y no deja saber si no hay
-     nada o si fallamos (R8). Una página sin fechas no existe —van una a una con
+     nada o si fallamos (R8). Una página sin fechas no existe (van una a una con
      las publicaciones del aviso, y un rastreo sin coincidencias no lleva
-     enlace—, y por eso la línea se dibuja solo cuando están. #}
-  {% if not detalles and not debiles %}
+     enlace), y por eso la línea se dibuja solo cuando están. #}
+  {% if not detalles and not debiles and sacadas %}
+    <p>{{ textos.EDICTOS_SACADOS_TODOS }}</p>
+  {% elif not detalles and not debiles %}
     <div class="resolucion-dia">
       {% if fechas %}{{ f.encontrado(fechas) }}{% endif %}
       {{ pj.con_enlace(textos.EDICTOS_PAGINA_NO_DISPONIBLE, estados.URL_PUBLICACIONES,
@@ -59,54 +55,86 @@
   {% endif %}
   {# Las palabras de juzgado del texto, subrayadas y con su definición, como en la página del expediente. #}
   {% set resaltados, terminos = resaltar_edictos(detalles | map(attribute="grupo.ficha.texto") | list) %}
+  {% if detalles | length > 1 %}<p>{{ textos.EDICTOS_PAGINA_VARIOS.format(n=detalles | length) }}</p>{% endif %}
   {% for d in detalles %}
     {# Un bloque por edicto, con la clase de los días de expedientes: sin ella se pegarían unos con otros y el juzgado de uno
        se leería como el comienzo del siguiente. #}
     {# El `id` es la huella del edicto: la historia del expediente enlaza
-       a `#e-<huella>`, para que dos edictos del mismo aviso —que comparten
-       token— lleven a dos lugares distintos de esta página. #}
-    <div class="dia" id="e-{{ d.grupo.ancla }}">
-      {# Un `<h2>` por edicto, para que quien navega por encabezados con un lector de pantalla pueda saltar de uno al siguiente. Solo para lector: a la vista, cada bloque ya se distingue. #}
-      <h2 class="solo-lector">{{ textos.EDICTOS_PAGINA_EDICTO_N.format(n=loop.index) if detalles | length > 1 else textos.EDICTOS_PAGINA_EDICTO_UNO }}</h2>
-      {# La ficha arriba, en el mismo formato que en expedientes: la misma
-         función (`juzgados.ficha`), la misma plantilla (`_juzgado.html`) y el
-         mismo rótulo. El juzgado es la sede ACTUAL, de la Ventanilla: el nombre
-         del edicto dice dónde estaba el expediente, no dónde está (R8,
-         extensión). #}
-      {# Arriba del texto va solo lo que ya tenemos. Con los botones la
-         respuesta del juzgado aparece ABAJO, donde está el botón que la pidió:
-         llenar un hueco arriba le correría el edicto a quien ya está leyendo.
-         Sin JavaScript
-         (`?completo=1`) la ficha va acá. #}
-      {% if not diferido %}{{ pj.arriba(d) }}
-      {# Con los botones (con JavaScript) la ficha llega recién al tocarlos, pero el número que la página pide llevar al juzgado tiene que estar a la vista desde el principio. #}
-      {% elif d.grupo.ficha.todas %}<p>{{ textos.EDICTOS_PAGINA_NUMERO }}: <strong>{% for n in d.grupo.ficha.todas %}{{ n }}{% if not loop.last %}, {% endif %}{% endfor %}</strong></p>{% endif %}
-      {# Las publicaciones de ESTE edicto: entre días cambia el número de aviso,
-         no el del edicto. #}
-      {# El tipo de edicto, del título de su grupo: llega del archivo,
-         sin esperar al Poder Judicial. Sin tipo reconocido, no se dice nada. #}
-      {% if d.grupo.tipo %}<p>{{ textos.EDICTOS_PAGINA_RUBRO }}: <strong>{{ d.grupo.tipo }}</strong></p>
-        {# Qué es ese tipo, en llano. Un tipo sin explicación no dice nada de más. #}
-        {% set explica = textos.EDICTOS_TIPO_EXPLICA.get(d.grupo.tipo) %}
-        {% if explica %}<p>{{ explica }}</p>{% endif %}
-      {% endif %}
-      <div id="edicto-{{ loop.index }}-fechas">{{ f.encontrado(d.grupo.fechas | map(attribute=0) | list) }}</div>
-      {# En qué zona apareció el nombre: en la carátula es una
-         parte del juicio; NOMBRADO es el tramo donde el juzgado nombra a las
-         personas del caso —la curadora designada, a quien se emplaza—; y
-         mencionado es cualquier otro lugar del texto. #}
-      {% if d.grupo.zona == estados.edictos.CARATULA %}<p>{{ textos.EDICTOS_PAGINA_ZONA_CARATULA }}</p>
-      {% elif d.grupo.zona == estados.edictos.NOMBRADO %}<p>{{ textos.EDICTOS_PAGINA_ZONA_NOMBRADO }}</p>
+       a `#e-<huella>`, para que dos edictos del mismo aviso (que comparten
+       token) lleven a dos lugares distintos de esta página. #}
+    {# La ficha del edicto, con el dibujo de la del expediente (`_ficha.html`): título y número en su chip, el tipo con su
+       «+ info» y las fechas en la caja dorada de «Lo último». El `h2` deja saltar de un edicto al siguiente. #}
+    {% set numeros = d.grupo.ficha.todas or () %}
+    {# Una sola tarjeta por edicto: el título y su texto adentro, para que se vea dónde termina cada uno. #}
+    <div class="edicto-bloque">
+    <div class="ficha edicto-ficha" id="e-{{ d.grupo.ancla }}">
+      <div class="cabezal">
+        {# El título dice qué es y de qué juzgado: con varios edictos de un mismo nombre es lo que los distingue. #}
+        {% set juzgado_dicho = juzgado_del_texto(d.grupo.ficha.texto) %}
+        <h2>{% if d.grupo.tipo %}{{ d.grupo.tipo | capitalize }}{% if juzgado_dicho %} · {{ juzgado_dicho }}{% endif %}
+          {%- elif juzgado_dicho %}{{ juzgado_dicho }}
+          {%- elif detalles | length > 1 %}{{ textos.EDICTOS_PAGINA_EDICTO_N.format(n=loop.index, total=detalles | length) }}
+          {%- elif numeros %}{{ textos.EDICTOS_PAGINA_EXPEDIENTE }}{% else %}{{ textos.EDICTOS_PAGINA_EDICTO_UNO }}{% endif %}</h2>
+        {% for n in numeros %}{{ chip.numero(n, seguir.enlaces.get(n) if seguir else None) }}{% endfor %}
+      </div>
+      {# Cuál de los nombres buscados es, si la persona le puso uno propio. #}
+      {% if alias_nombre %}<p class="ficha__caratula">{{ textos.EDICTOS_PAGINA_NOMBRE_BUSCADO }}: <strong>{{ alias_nombre }}</strong></p>{% endif %}
+      {# El tipo, donde el expediente lleva su carátula y su juzgado; la descripción se abre con «+ info», como «+ datos del
+         Juzgado». Sale del título de su grupo, sin esperar al Poder Judicial. Sin tipo reconocido no se dice nada, y un tipo sin
+         explicación va sin el desplegable. #}
+      {% set explica = textos.EDICTOS_TIPO_EXPLICA.get(d.grupo.tipo) if d.grupo.tipo else None %}
+      {% if explica %}<div class="ficha__juzgado edicto-tipo">
+        <details class="oficina oficina--linea juzgado--mas">
+          <summary aria-label="{{ textos.EDICTOS_TIPO_MAS_INFO_NOMBRE }}"><span aria-hidden="true" class="juzgado--signo">+</span>{{ textos.EDICTOS_TIPO_MAS_INFO[1:] }}</summary>
+          <p>{{ explica }}</p>
+        </details>
+      </div>{% endif %}
+      {# Las publicaciones de ESTE edicto: entre días cambia el número de aviso, no el del edicto. Y hasta cuándo salió en el sitio
+         del Poder Judicial, solo con la marca: no dice desde cuándo corre ningún plazo. #}
+      <div class="ficha__nuevo">
+        <div id="edicto-{{ loop.index }}-fechas">{{ f.encontrado(d.grupo.fechas | map(attribute=0) | list, total=detalles | length) }}</div>
+        {% if d.grupo.ultima %}<p>{{ textos.EDICTOS_PAGINA_HASTA_SITIO.replace("{hasta}", d.grupo.fechas[0][0] | fecha_corta) }}</p>{% endif %}
+      </div>
+    </div>
+    <div class="dia">
+      {# Sin JavaScript (`?completo=1`) el juzgado va acá, arriba del texto. Con los botones aparece debajo del que lo pidió: llenar
+         un hueco arriba le correría el edicto a quien ya está leyendo. #}
+      {% if not diferido %}{{ pj.arriba(d, con_numero=False) }}{% endif %}
+      {# Dónde apareció el nombre: NOMBRADO es el tramo donde el juzgado nombra a las personas del caso; mencionado, cualquier otro
+         lugar del texto. En la carátula no se dice nada: se ve en el texto. #}
+      {% if d.grupo.zona == estados.edictos.NOMBRADO %}<p>{{ textos.EDICTOS_PAGINA_ZONA_NOMBRADO }}</p>
       {% elif d.grupo.zona == estados.edictos.MENCIONADO %}<p>{{ textos.EDICTOS_PAGINA_ZONA_MENCIONADO }}</p>{% endif %}
-      {# Hasta cuándo salió en el sitio del Poder Judicial, solo con la marca.
-         No dice desde cuándo corre ningún plazo. #}
-      {% if d.grupo.ultima %}<p>{{ textos.EDICTOS_PAGINA_HASTA_SITIO.replace("{hasta}", d.grupo.fechas[0][0] | fecha_corta) }}</p>{% endif %}
       {# Con la llave prendida, el botón que lo explica en llano (bajo demanda, R3). Va arriba del texto, como en una resolución. #}
       {% if llano_activo and d.grupo.ficha.texto %}{% set caja_id = "en-llano-" ~ loop.index %}{% set edicto = d.grupo.edicto %}{% set en_llano = None %}{% include "_en_llano_edicto.html" %}{% endif %}
+      {% set preguntar = marcables and d.grupo.ancla in marcables %}
       {% if d.grupo.ficha.texto %}<blockquote class="resolucion" id="edicto-{{ loop.index }}-texto">{{ resaltados[loop.index0] | safe }}</blockquote>
         {% import "_copiar.html" as copia with context %}
+        {# «Copiar» va adentro de la caja del texto, abajo a la derecha: lo sube la hoja (`.resolucion + .copiar`). #}
         {{ copia.boton("edicto-" ~ loop.index ~ "-fechas edicto-" ~ loop.index ~ "-texto", textos.COPIAR_TITULO_EDICTO,
                        textos.COPIAR_NOMBRE_EDICTO_N.format(n=loop.index) if detalles | length > 1 else textos.COPIAR_NOMBRE_EDICTO) }}
+      {% endif %}
+      {# De otra persona con el mismo nombre: se saca con confirmación. Solo en los avisos de un nombre. #}
+      {% if preguntar and request.args.get("si") == d.grupo.ancla %}
+        {% with sacados=request.args.get("sacados", 0) | int, llegado=true %}{% include "_reconocido.html" %}{% endwith %}
+      {% elif preguntar %}
+        <div class="reconoce" role="group" aria-labelledby="reconoce-{{ loop.index }}">
+          <p class="reconoce__pregunta" id="reconoce-{{ loop.index }}">{{ textos.EDICTO_RECONOCE }}</p>
+          <form method="post" action="/e/{{ token }}/precisar">
+            <input type="hidden" name="huella" value="{{ d.grupo.ancla }}">
+            <button type="submit" class="boton secundario boton-accion">{{ textos.EDICTO_ES_MIO }}</button>
+          </form>
+          {# «No» pide confirmación antes de sacarlo: se despliega acá mismo. #}
+          <details class="reconoce__no">
+            <summary class="boton secundario boton-accion">{{ textos.EDICTO_NO_ES }}</summary>
+            <form method="post" action="/e/{{ token }}/no-es" class="campo">
+              <input type="hidden" name="huella" value="{{ d.grupo.ancla }}">
+              <p>{{ textos.EDICTO_NO_ES_EXPLICA }}</p>
+              <p>{{ textos.EDICTO_NO_ES_PREGUNTA }}</p>
+              <p class="reconoce__salidas"><button type="submit" name="cambiar" value="1" class="secundario boton-accion">{{ textos.EDICTO_NO_ES_CAMBIAR }}</button>
+                <button type="submit" class="secundario boton-accion">{{ textos.EDICTO_NO_ES_BOTON }}</button></p>
+            </form>
+          </details>
+        </div>
       {% endif %}
 
       {# Lo que viene del Poder Judicial, después: la página se dibuja con
@@ -116,17 +144,8 @@
          `base.html`): pasado el mismo plazo, aparece «no pudimos consultar» y se va la
          espera. El script lo apaga al arrancar y reemplaza este contenido. #}
       {% if diferido and not d.aviso %}
-        {# Un botón por pregunta, abajo del texto del edicto. Cada uno dice cuánto puede tardar ANTES de
-           apretarlo, y cuenta UNA pregunta del tope por hora.
-
-           Las zonas son regiones vivas: llegan vacías y
-           sin `aria-busy`, porque todavía no hay nada en camino; el script la
-           pone al pedir y la baja cuando dibuja, y ahí el lector de pantalla lee
-           lo nuevo. La respuesta de cada pregunta aparece abajo de su botón.
-
-           Los botones no se ven sin el script (`.pj-preguntas` en `base.html`,
-           que los muestra solo con `data-pj`): un botón que no puede hacer nada
-           es peor que no estar. Ahí queda el respaldo de abajo. #}
+        {# Un botón por pregunta, que dice antes cuánto puede tardar y cuenta del tope por hora. Las zonas son regiones vivas
+           que llegan vacías. Sin script los botones no se ven (`.pj-preguntas`). #}
         <div class="pj-respaldo">{{ pj.error_consulta(d) }}</div>
         {# El que dibuja el script, uno por edicto: el número y el enlace son de cada uno. #}
         <template id="pj-error-{{ d.grupo.edicto }}">{{ pj.error_consulta(d) }}</template>
@@ -144,8 +163,8 @@
       {% else %}{{ pj.abajo(d) }}{% endif %}
 
       {# Los expedientes del edicto, en un solo bloque. Una línea por expediente: el número, el
-         enlace para verlo en el Poder Judicial —que es la salida que queda
-         cuando no se puede seguir acá— y lo que se puede hacer con él.
+         enlace para verlo en el Poder Judicial (que es la salida que queda
+         cuando no se puede seguir acá) y lo que se puede hacer con él.
 
          El botón sigue siendo la pregunta: tocarlo es decir que sí. La
          dirección lleva la POSICIÓN en la lista de la entrada, no la IUE: la
@@ -180,12 +199,15 @@
         </div>
       {% endif %}
 
+      {# Las palabras subrayadas ya se explican al tocarlas: la lista entera es un apoyo y va al final. #}
+      {% if detalles | length == 1 and d.grupo.ficha.texto %}{% include "_glosario.html" %}{% endif %}
+    </div>
     </div>
   {% endfor %}
 
   {# Las coincidencias que no son una persona, plegadas. Las palabras
      aparecen en el edicto pero no como una misma persona: no se dibujan como un
-     edicto —sin texto, sin botones, sin consulta al Poder Judicial—, pero se
+     edicto (sin texto, sin botones, sin consulta al Poder Judicial), pero se
      DICEN. Callarlas sería afirmar que no aparecieron. Solo el número y la
      fecha. #}
   {% if debiles %}
@@ -199,4 +221,5 @@
       </ul>
     </details>
   {% endif %}
-  {% include "_glosario.html" %}
+  {# Con varios edictos, un glosario para todos; con uno solo va en su caja, debajo del texto. #}
+  {% if detalles | length != 1 or not detalles[0].grupo.ficha.texto %}{% include "_glosario.html" %}{% endif %}

@@ -1,10 +1,5 @@
-"""B647 (05/11/2026): LA CAÍDA DEL DUODÉCIMO. `politicas.py:599` usaba `datetime.now(TZ)` sin importar `datetime`, en la rama que solo corre con `EDICTOS_ACTIVO_PRODUCCION` puesta: una variable que existe en
-`/etc/expe/env` de producción y en NINGÚN test ni en el CI. `expe-web` y `expe-telegram` murieron al importar `politicas` con un `NameError`, y la suite y el CI dieron verde (14.1: el camino de producción no es el que se prueba).
-
-Tres cosas, una por cada forma en que se escapó:
-1. la rama que falló, con su test (fecha pasada y fecha futura);
-2. un control de nombres sin definir sobre TODO el código de producción (`pyflakes`): lo hubiera visto sin ejecutar nada;
-3. el arranque con el ENTORNO DE PRODUCCIÓN: se importan `web.app` y `telegram.adaptador` con cada variable que lee `politicas.py` en un valor válido de producción, y la lista de variables sale del código: una nueva obliga a decir cuál es su valor.
+"""Un `NameError` en una rama que solo corre con `EDICTOS_ACTIVO_PRODUCCION` tiró la web y el bot con la suite verde. Se cubre con
+el test de la rama, `pyflakes` sobre todo el código y el arranque con las variables de producción, listadas desde el código.
 """
 import ast
 import os

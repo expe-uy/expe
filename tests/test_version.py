@@ -1,12 +1,5 @@
-"""
-El proceso vivo que corre código viejo.
-
-Pasó TRES VECES EN UN DÍA y las tres el síntoma fue distinto: 404 en unas
-rutas, 500 en otras, y un número que el calendario vencido tendría que haber
-apagado. Nunca se vio como "hay que reiniciar", porque las plantillas Jinja sí
-se leen del disco: el proceso sirve plantillas nuevas con código viejo.
-
-`desplegar.sh` reinicia los servicios. Esto es para cuando un proceso quedó atrás igual.
+"""El proceso vivo con código viejo: las plantillas se leen del disco y el código no. `desplegar.sh` reinicia; esto es para el que
+quedó atrás.
 """
 
 import version

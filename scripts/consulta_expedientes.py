@@ -117,7 +117,7 @@ def post_soap(session, url, cuerpo, soap_action, timeout=None):
     r = session.post(url, data=cuerpo.encode("utf-8"), headers=headers,
                      timeout=timeout or TIMEOUT)
     cuerpo_resp = r.content.decode("utf-8", "ignore")
-    # Una respuesta SOAP de verdad trae su `Envelope`, y un decreto puede decir cualquier cosa:
+    # Una respuesta SOAP real trae su `Envelope`, y un decreto puede decir cualquier cosa:
     # la marca vale solo para lo que no es una respuesta del servicio.
     if "Envelope" not in cuerpo_resp and MARCA_MANTENIMIENTO.search(cuerpo_resp):
         raise Mantenimiento("el servicio está en mantenimiento")
@@ -187,8 +187,8 @@ def consultar_iue(session, url, iue, timeout=None):
             e.pedidos = pedidos
             raise
         datos = parsear_iue(root)
-        # Una respuesta sin estado ni movimientos no es una respuesta. Un cuerpo bien formado que no trae el resultado —una
-        # página de mantenimiento en XHTML, un cuerpo vacío— salía como estado
+        # Una respuesta sin estado ni movimientos no es una respuesta. Un cuerpo bien formado que no trae el resultado (una
+        # página de mantenimiento en XHTML, un cuerpo vacío) salía como estado
         # desconocido, y el worker sellaba «última consulta» y ponía `fallos` en 0
         # sobre una consulta que no consultó nada. Ahora es un fallo: lo
         # cuenta el worker y no toca la marca que ve la persona. El caso «el

@@ -10,10 +10,11 @@
   <h2>{{ textos.LICENCIA_GANAS_TITULO }}</h2>
   <ul>{% for fuerte, resto in textos.LICENCIA_GANAS %}<li><strong>{{ fuerte }}</strong>{{ resto }}</li>{% endfor %}</ul>
   <p>{{ textos.LICENCIA_DATOS }}</p>
-  {% if codigo_url %}<p><a href="{{ codigo_url }}" rel="noreferrer">{{ textos.LICENCIA_GITHUB }}</a></p>{% endif %}
+  {% if codigo_url %}<p><a class="boton secundario boton-accion" href="{{ codigo_url }}" rel="noreferrer">{{ textos.LICENCIA_GITHUB }}</a></p>{% endif %}
   <h2>{{ textos.LICENCIA_TEXTO_TITULO }}</h2>
   <p>{{ textos.LICENCIA_TEXTO_ENTRADA }}</p>
   {% include "_eupl_texto.html" %}
-  <p><a href="{{ textos.EUPL_URL }}" rel="noreferrer">{{ textos.LICENCIA_OFICIAL }}</a></p>
+  <p><a class="boton secundario boton-accion" href="{{ textos.EUPL_URL }}" rel="noreferrer">{{ textos.LICENCIA_OFICIAL }}</a></p>
+  {% include "_volver.html" %}
   </div>
 {% endblock %}

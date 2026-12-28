@@ -1,16 +1,6 @@
 #!/usr/bin/env python3
-"""
-Adaptador de Telegram sobre el núcleo del bot.
-
-**No reimplementa ninguna regla.** El parseo es `bot/comandos.py` y la lógica
-es `bot/sesion.py`, los mismos que usa cualquier otro canal. Acá solo se
-traduce entre el formato de Telegram y el núcleo.
-
-Usa long polling (`getUpdates`), en desarrollo y en producción: no necesita una URL pública ni HTTPS, y no hay
-ningún puerto abierto que alguien pueda llamar haciéndose pasar por Telegram.
-
-Uso:
-    DATABASE_URL=... TELEGRAM_TOKEN=... python3 -m telegram.adaptador
+"""Adaptador de Telegram sobre el núcleo del bot: no reimplementa ninguna regla, solo traduce. Long polling, sin puerto abierto.
+  DATABASE_URL=... TELEGRAM_TOKEN=... python3 -m telegram.adaptador
 """
 
 import actividad
@@ -84,18 +74,8 @@ INICIO = "/start"
 
 
 def _consultar_pj(sesion_http, corte=None):
-    """El gancho que el núcleo espera: devuelve la forma NORMALIZADA.
-
-    La normalización la hace `sesion.datos_del_expediente` y no este módulo: la
-    respuesta cruda del WS no trae `sede` ni `ultimo_mov_at`.
-
-    Espera lo de una consulta interactiva, no los 30 segundos del worker: el
-    bot atiende de a un mensaje, y mientras esta espera, esperan todos.
-    Si falla devuelve `sin_respuesta`, que el núcleo dice como tal y no como
-    «No encontré ese expediente».
-
-    `corte` es el disyuntor: cada falla y cada éxito se le
-    avisan, y el núcleo le pregunta si está abierto antes de llamar.
+    """El gancho que el núcleo espera: devuelve la forma normalizada por `sesion.datos_del_expediente`. Timeout corto porque el bot
+    atiende de a uno; si falla devuelve `sin_respuesta`. `corte` es el disyuntor.
     """
     def consultar(iue):
         try:
@@ -118,21 +98,8 @@ def _consultar_pj(sesion_http, corte=None):
 
 
 def _refrescar_pj(sesion_http, corte=None):
-    """Trae del PJ lo que haya aparecido, antes de contestar una lectura.
-
-    Es el mismo chequeo del worker, no una versión de lectura. `procesar`
-    consulta, guarda los movimientos nuevos y encola los avisos que
-    correspondan, y eso último es a propósito: si la lectura guardara los
-    movimientos sin encolar, el worker no volvería a verlos como nuevos —el
-    hash ya estaría— y **mirar el expediente cancelaría el aviso**. Sería el
-    peor modo de falla posible acá: la persona se entera de que revisar le
-    apaga los avisos cuando deja de recibirlos.
-
-    Que además le llegue el aviso de algo que acaba de leer no molesta: es lo
-    que pidió cuando se suscribió.
-
-    `penalizar=False` para que un PJ caído no suba `fallos` por haber mirado,
-    y `timeout` corto porque hay alguien esperando.
+    """El mismo chequeo del worker antes de una lectura: `procesar` guarda los movimientos y encola los avisos, porque guardar sin
+    encolar cancelaría el aviso al mirar. `penalizar=False` y timeout corto.
     """
     def refrescar(conn, exp):
         hoy = datetime.now(politicas.TZ).date()
@@ -227,18 +194,8 @@ def procesar(conn, api, update, consultar, refrescar_pj=None):
 
 
 def _usuario(conn, chat_id, texto):
-    """El usuario del chat, creándolo en su PRIMER mensaje, sea cual sea.
-
-    **El opt-in del canal es el acto de escribirle al bot, no la cadena
-    `/start`.** Un `chat_id` no se puede escribir: existe únicamente porque
-    esa persona abrió el chat y mandó algo. `/start` es la forma
-    canónica porque el cliente de Telegram la manda sola, pero escribir "?" o
-    directamente el número de expediente es exactamente el mismo acto, y
-    `destinos.optin_texto` guarda el literal de lo que haya escrito.
-
-    No exige la cadena `/start`: si la exigiera, el bot contestaría "pasame el
-    número (IUE)", la persona lo pasaría y el bot le repetiría el mismo mensaje.
-    El texto pediría algo que el propio bot va a rechazar.
+    """El usuario del chat, creado en su primer mensaje, sea cual sea: el opt-in es escribirle al bot, no la cadena `/start`.
+    `destinos.optin_texto` guarda lo que escribió.
     """
     usuario_id = repo.usuario_por_chat(conn, chat_id)
     if usuario_id is not None:
@@ -263,11 +220,43 @@ def _optin_de(texto):
     return textos.OPTIN_TELEGRAM_PRIMER_MENSAJE
 
 
+def _con_los_enlaces(ayuda):
+    """La ayuda con sus enlaces a las preguntas, la privacidad y los términos, los que tengan dirección."""
+    enlaces = [marcado.enlace(rotulo, url) for rotulo, url in (
+        (textos.BOT_AYUDA_PREGUNTAS_ROTULO, ENLACE_PREGUNTAS), (textos.BOT_AYUDA_PRIVACIDAD_ROTULO, ENLACE_PRIVACIDAD),
+        (textos.BOT_AYUDA_TERMINOS_ROTULO, ENLACE_TERMINOS)) if url]
+    return marcado.unir("\n\n", [ayuda, marcado.unir("\n", enlaces)]) if enlaces else ayuda
+
+
 def _ver_mis_nombres(respuesta):
-    """El botón a la lista de nombres, bajo el mensaje que dice cómo dejar de buscar uno."""
-    if textos.EDICTOS_PARA_DEJAR not in str(respuesta):
+    """El botón a la lista de nombres, bajo el mensaje que confirma que buscamos un nombre."""
+    if textos.EDICTOS_ACTIVADO not in str(respuesta):
         return None
     return [[{"text": textos.BOTON_EDICTOS_MIS_NOMBRES, "callback_data": comandos.VIGILAR}]]
+
+
+# El comando que salió del menú y la solapa de la cuenta que lo reemplaza.
+EN_LA_CUENTA = {comandos.ALIAS: "", comandos.MAS: "", comandos.MENOS: "", comandos.ULTIMOS: "", comandos.DECRETOS: "",
+                comandos.AUDIENCIAS: "", comandos.EDICTOS: "/edictos", comandos.BUSCAR_EDICTOS: "/edictos",
+                comandos.VIGILAR: "/edictos", comandos.BORRAR_NOMBRE: "/edictos"}
+
+
+def _pantalla_de(texto, comando):
+    """La solapa de la cuenta para ese texto, o None si no es un comando retirado escrito con barra."""
+    if not (texto or "").strip().startswith("/"):
+        return None
+    nombre = comandos.parsear(comando).nombre
+    if EN_LA_CUENTA.get(nombre) == "/edictos" and not politicas.EDICTOS_ACTIVO:
+        return None
+    return EN_LA_CUENTA.get(nombre)
+
+
+def _fila_de_la_cuenta(conn, usuario_id, solapa=""):
+    """«Entrar a mi cuenta», en una fila propia, o ninguna si no se sabe la dirección del sitio."""
+    if not BASE_URL:
+        return []
+    token = bot_repo.token_de_cuenta(conn, usuario_id, None, minimo_dias=politicas.DIAS_MINIMOS_ENLACE_CUENTA)
+    return [[{"text": textos.ENTRAR_A_MI_CUENTA, "url": f"{BASE_URL.rstrip('/')}/m/{token}{solapa}"}]]
 
 
 def botones_pendientes(conn, usuario_id):
@@ -280,29 +269,14 @@ cuál expediente, confirmar una baja, contestar una pregunta abierta.
     """
     estado = bot_repo.estado(conn, usuario_id)
 
-    # Una lectura esperando que la persona elija sobre cuál expediente. Un
-    # botón por suscripción, y cada uno manda `<COMANDO>:<id>`: el mismo
-    # camino que escribirlo con el número, no una rama aparte.
-    # `eligiendo_id` puesto = ya eligió, y lo que falta es otra cosa. NOMBRE
-    # pide dos: si se miraran solo `eligiendo`, después de elegir el
-    # expediente la lista volvería a aparecer debajo de "decime qué nombre le
-    # pongo", como si la elección no hubiera pasado.
-    # El paso de reconocimiento no es una elección de expediente, aunque viaje en
-    # el mismo campo: sin este caso, «¿reconocés esa información?» saldría con la
-    # lista de expedientes abajo. Y los botones solo salen con la pregunta vigente:
-    # el vencimiento vive en el núcleo; el adaptador pregunta, no decide.
+    # Una lectura esperando que la persona elija expediente: un botón por suscripción (`<COMANDO>:<id>`). Con `eligiendo_id` ya
+    # eligió. El paso de reconocimiento no es una elección de expediente, y los botones salen solo con la pregunta vigente.
     eligiendo = sesion.eleccion_vigente(estado)
     # "Sí" y "No" llevan la marca de la pregunta que contestan.
     marca = sesion.marca_pregunta(estado)
 
-    # /edictos (R8). Los apellidos y los nombres se escriben: sin botones, y
-    # sobre todo sin la lista de expedientes de abajo, que no contesta nada.
-    # El alias también se escribe: sin esta rama caería en la de abajo,
-    # que arma un botón por expediente con el estado como comando, o sea
-    # `EDICTOS_ALIAS:7`, que no contesta nada y encima invita a tocarlo.
-    # La pregunta del número tampoco se contesta con un botón: el único es «Cancelar», y solo para quien ya sigue
-    # alguno (a alguien nuevo no hay nada que cancelarle). Sin esta rama caería en la genérica de abajo, que arma un
-    # botón por expediente con `pidiendo_iue` como comando, que no contesta nada.
+    # /edictos (R8): apellidos, nombres y alias se escriben, sin botones ni la lista de expedientes, que no contestarían nada.
+    # La pregunta del número solo lleva «Cancelar» para quien ya sigue alguno.
     if eligiendo == sesion.PIDIENDO_IUE and not bot_repo.suscripciones(conn, usuario_id):
         return None
     # Un solo botón, «Cancelar», en los pasos que se escriben. Sin él
@@ -319,11 +293,13 @@ cuál expediente, confirmar una baja, contestar una pregunta abierta.
         if sus is None:
             return None
         return [[{"text": textos.BOTON_ALIAS_DEJAR.format(alias=sus["alias"]),
-                  "callback_data": f"NO@{marca}"}]]
+                  "callback_data": f"NO@{marca}"}]] + _fila_de_la_cuenta(conn, usuario_id)
     # «¿Querés ver cómo está ahora?» después del nombre del alta: un solo botón, que es el «sí» con la marca de
     # la pregunta, y el núcleo manda el enlace a la página.
     if eligiendo == sesion.VER_AHORA:
-        return [[{"text": textos.BOTON_VER_EXPEDIENTE, "callback_data": f"SI@{marca}"}]]
+        ver, sus_id = _enlace_vista(conn, BASE_URL), estado.get("eligiendo_id")
+        boton = ({"url": ver(sus_id, "")} if ver and sus_id is not None else {"callback_data": f"SI@{marca}"})
+        return [[{"text": textos.BOTON_VER_EXPEDIENTE, **boton}]] + _fila_de_la_cuenta(conn, usuario_id)
     if eligiendo == sesion.EDICTOS_CONFIRMAR:
         si = {"cambiar": textos.BOTON_EDICTOS_CAMBIAR_SI,
               "buscar": textos.BOTON_BUSCAR_EDICTOS_SI,
@@ -374,7 +350,7 @@ cuál expediente, confirmar una baja, contestar una pregunta abierta.
             # ofrece algo para contestar que no se puede promete lo que no cumple.
             filas.append([{"text": textos.BOTON_EDICTOS_VIGILAR_OTRO,
                            "callback_data": "BUSCAR OTRO"}])
-        return filas
+        return filas + _fila_de_la_cuenta(conn, usuario_id)
     if eligiendo == sesion.NOMBRE_FICHA:
         # La ficha de un nombre: sus acciones. «Corregir el nombre» solo con el
         # rastreo sin resolver: corrido, reemplazarlo ya no es gratis. Cada botón
@@ -386,7 +362,7 @@ cuál expediente, confirmar una baja, contestar una pregunta abierta.
         if sesion.estado_busqueda(seg) != sesion.BUSQUEDA_HECHA:
             fila.append({"text": textos.BOTON_EDICTOS_CORREGIR,
                          "callback_data": f"BUSCAR CAMBIAR {seg['id']}"})
-        # «Cambiar el nombre corto» sale siempre: corregir cambia a quién se busca
+        # «Cambiar alias» sale siempre: corregir cambia a quién se busca
         # y esto cómo lo llamamos en los avisos, y el alias no toca ningún límite de
         # R8. Con los dos, el de corregir va primero: el que puede gastar algo no
         # queda escondido detrás del que no.
@@ -406,19 +382,24 @@ cuál expediente, confirmar una baja, contestar una pregunta abierta.
                  [{"text": textos.BOTON_AYUDA_EXPEDIENTES, "callback_data": "EXPEDIENTES"}]]
         if politicas.EDICTOS_ACTIVO:
             filas.append([{"text": textos.BOTON_AYUDA_EDICTOS, "callback_data": comandos.EDICTOS}])
-        return filas
+        return filas + _fila_de_la_cuenta(conn, usuario_id)
     if eligiendo in (sesion.EXPEDIENTES_MENU, sesion.EDICTOS_EXPEDIENTE_MENU):
         # La lista: elegir uno, y nada más. Un botón por expediente con el alias
         # solo (nunca la IUE, R1), más el de dar de alta otro; las acciones viven
         # en la ficha, donde el contexto es uno solo. El botón lleva su suscripción
         # porque es un mensaje congelado en el tiempo y acá hay varios.
-        filas = [[{"text": s["alias"], "callback_data": f"VER_EXPEDIENTE:{s['id']}"}]
-                 for s in bot_repo.suscripciones(conn, usuario_id)]
+        subs = bot_repo.suscripciones(conn, usuario_id)
+        # Cada uno abre su página directo, sin ficha en el chat. Sin dirección del sitio, la ficha.
+        ver = _enlace_vista(conn, BASE_URL)
+        filas = [[{"text": s["alias"], "url": ver(s["id"], "")} if ver else
+                  {"text": s["alias"], "callback_data": f"VER_EXPEDIENTE:{s['id']}"}]
+                 for s in subs]
         # El del final manda el comando que ya existe, no un flujo nuevo:
-        # `ALTA` pide el número con sus confirmaciones.
-        filas.append([{"text": textos.BOTON_EXPEDIENTES_SEGUIR_OTRO,
-                       "callback_data": "ALTA"}])
-        return filas
+        # `ALTA` pide el número con sus confirmaciones. Con el máximo no se ofrece.
+        if len(subs) < politicas.TOPE_EXPEDIENTES:
+            filas.append([{"text": textos.BOTON_EXPEDIENTES_SEGUIR_OTRO,
+                           "callback_data": "ALTA"}])
+        return filas + _fila_de_la_cuenta(conn, usuario_id)
     if eligiendo == sesion.EXPEDIENTE_FICHA:
         # La ficha de uno: sus acciones. **Sin el alias en los botones**,
         # porque el contexto es un solo expediente y además es el título: la
@@ -591,19 +572,20 @@ def _procesar_texto(conn, api, chat_id, texto, consultar, refrescar_pj=None):
                         metricas.entrada_origen(origen))
         # La puerta de edictos arranca el flujo de `/edictos`; todas las demás (portada, expediente, otro)
         # arrancan como `/start`, o sea pidiendo el número del expediente.
-        texto = "/edictos" if origen == "edictos" else INICIO
+        texto = "edictos" if origen == "edictos" else INICIO
 
     comando = normalizar_comando(texto)
 
-    # La bienvenida va en dos casos, y en ninguno más: el `/start` explícito,
-    # y el primer mensaje de alguien que escribió algo que no es un comando.
-    # Ese segundo caso reemplaza al "no entendí", que es una mala forma de
-    # saludar a quien acaba de llegar.
-    #
-    # Lo que NO hace es tragarse el mensaje: si el primer mensaje es una IUE,
-    # se consulta; si es "?", se contesta la ayuda. Contestar la bienvenida a
-    # todo el primer mensaje dejaría sin salida a quien manda el número
-    # directamente.
+    # Un comando que salió del menú, escrito con barra: lleva a la pantalla de la cuenta que hace lo mismo.
+    pantalla = _pantalla_de(texto, comando) if usuario_id and BASE_URL else None
+    if pantalla is not None:
+        bot_repo.guardar_estado(conn, usuario_id)
+        botones = _fila_de_la_cuenta(conn, usuario_id, pantalla)
+        api.enviar(chat_id, textos.BOT_ESTA_EN_LA_CUENTA, botones)
+        return textos.BOT_ESTA_EN_LA_CUENTA
+
+    # La bienvenida va con `/start` y cuando el primer mensaje no es un comando. No se traga el mensaje: una IUE se consulta y
+    # «?» contesta la ayuda.
     recien_llegado_sin_comando = (
         recien_creado
         and comandos.parsear(comando).nombre == comandos.DESCONOCIDO)
@@ -611,8 +593,9 @@ def _procesar_texto(conn, api, chat_id, texto, consultar, refrescar_pj=None):
     if desde_codigo is not None and desde_codigo[0] == codigos_inicio.EDICTOS:
         nombre = desde_codigo[1]
         respuesta = sesion.edictos_con_nombre(conn, bot_repo, usuario_id, nombre["apellidos"], nombre["nombres"])
-        if recien_creado:
-            respuesta = marcado.unir("\n\n", [textos.BOT_NO_SOMOS_PJ, respuesta])
+    elif desde_codigo is not None and desde_codigo[0] == codigos_inicio.EXPEDIENTE:
+        respuesta = sesion.seguir_desde_la_web(conn, bot_repo, usuario_id, comando, consultar,
+                                               enlace_preguntas=ENLACE_PREGUNTAS, enlace_pj=enlace_pj)
     elif comando.upper() == "START" or recien_llegado_sin_comando:
         # El núcleo anota que estamos pidiendo el número: el texto
         # lleva el enlace a `/faqs`, que es del canal, y el estado lo
@@ -632,13 +615,11 @@ def _procesar_texto(conn, api, chat_id, texto, consultar, refrescar_pj=None):
             # Con barra es un comando sin dudas; sin barra, con NOMBRE
             # esperando la palabra, es el nombre.
             explicito=(texto or "").strip().startswith("/"))
-        # Dos puertas no mostrarían «No somos el Poder Judicial» (`/start edictos`, que va directo a la pregunta de edictos, y el número pegado
-        # como primer mensaje, que va directo a «Encontramos un expediente»): es el malentendido caro del producto. En el primer mensaje de la persona,
-        # sea cual sea la respuesta, va esa línea antes. La bienvenida, que ya la lleva, no pasa por acá.
-        if recien_creado:
-            respuesta = marcado.unir("\n\n", [textos.BOT_NO_SOMOS_PJ, respuesta])
-
     botones = botones_pendientes(conn, usuario_id) if usuario_id else None
+    if str(respuesta) == str(sesion.ayuda()):
+        respuesta = _con_los_enlaces(respuesta)
+    if str(respuesta) == textos.BOT_CUENTA:
+        botones = _fila_de_la_cuenta(conn, usuario_id)
     api.enviar(chat_id, respuesta, botones or _ver_mis_nombres(respuesta))
     return respuesta
 

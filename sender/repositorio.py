@@ -31,15 +31,15 @@ def corrido_sql(tabla=""):
 
 CORRIDO = corrido_sql()
 
-# Qué envíos están listos para salir. Una sola definición para `reclamar` y
-# para `hay_envios_esperando`: dos copias del mismo criterio divergen solas
-# y ahí la cola que se cuenta no sería la que se despacha.
-#
-# La barrera del aviso corrido: no sale antes de las `HORA_AVISO_CORRIDO` de su `fecha_lote` en Montevideo
-# (lo que llega a la noche se avisa a la mañana). Sin ella saldría en la próxima pasada del sender, que sería
-# un segundo aviso en el día. Los demás avisos no esperan.
+# Qué envíos están listos, una sola definición para `reclamar` y `hay_envios_esperando`. El aviso corrido no sale antes de
+# `HORA_AVISO_CORRIDO` de su `fecha_lote`; un `enviando` vencido vuelve y cuenta un intento.
+TRABADO = "(estado = 'enviando' and proximo_intento_at <= now() and intentos < " + str(politicas.MAX_INTENTOS - 1) + ")"
+# Lo que se escribe al tomar un envío, en las dos tablas: el plazo para resolverlo.
+TOMAR = ("estado = 'enviando', intentos = {t}intentos + (case when {t}estado = 'enviando' then 1 else 0 end),"
+         " proximo_intento_at = now() + interval '" + str(politicas.HORAS_ENVIO_TRABADO) + " hours'")
 _LISTOS = ("""((estado = 'pendiente'
-          or (estado = 'reintentar' and proximo_intento_at <= now()))
+          or (estado = 'reintentar' and proximo_intento_at <= now())
+          or """ + TRABADO + """)
          and (not """ + CORRIDO + """
               or now() >= (fecha_lote + make_interval(hours => """ + str(politicas.HORA_AVISO_CORRIDO) + """))
                           at time zone """ + _TZ_SQL + """))""")
@@ -52,24 +52,14 @@ def hay_envios_esperando(conn):
 
 
 def reclamar(conn, limite=politicas.MAX_ENVIOS_POR_CORRIDA):
-    """Toma envíos pendientes y los marca `enviando` en la misma transacción.
-
-    El `skip locked` deja correr dos senders en paralelo sin pisarse. Marcar
-    ANTES de llamar al proveedor cubre un solo caso: si el proceso muere entre
-    "el proveedor aceptó" y "guardé el proveedor_id", el envío queda en
-    `enviando` y no vuelve a la cola sola (la ve el cuadre al día siguiente).
-
-    No evita todo duplicado. La regla es «al menos una vez»: un timeout
-    de lectura, en que el proveedor pudo haber aceptado y la respuesta no
-    llegó, se trata como una falla blanda y se reintenta, y la persona puede
-    recibir el mismo aviso dos veces. Un aviso repetido es mejor que uno que
-    no llega.
+    """Toma envíos pendientes y los marca `enviando` antes de llamar al proveedor (`skip locked` permite dos senders). La regla es
+    «al menos una vez»: un timeout se reintenta y puede duplicar.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """
             update envios
-               set estado = 'enviando'
+               set """ + TOMAR.format(t="envios.") + """
              where id in (select id
                             from envios
                            where """ + _LISTOS + """
@@ -84,20 +74,14 @@ def reclamar(conn, limite=politicas.MAX_ENVIOS_POR_CORRIDA):
 
 
 def reclamar_uno(conn, envio_id, canales):
-    """Toma UN envío listo, el que la web acaba de encolar porque la persona lo
-    está esperando, SOLO si su destino es de uno de `canales`.
-
-    El mismo `_LISTOS` y el mismo `skip locked` que `reclamar`: si el sender lo
-    tomó en el medio, esto devuelve None y no pasa nada. **El filtro por canal
-    es lo que evita quemar la fila**: la web arma el transporte de correo y nada
-    más, y un envío de Telegram reclamado ahí se marcaría fallido por «sin
-    transporte» en vez de esperar al sender que sí lo tiene.
+    """Toma un envío listo, solo si su destino es de `canales`: la web arma solo el transporte de correo y reclamar uno de Telegram
+    lo marcaría fallido.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """
             update envios
-               set estado = 'enviando'
+               set """ + TOMAR.format(t="envios.") + """
              where id in (select id
                             from envios
                            where id = %s and """ + _LISTOS + """
@@ -138,27 +122,16 @@ def datos(conn, envio_id):
 
 
 def movimientos_del_lote(conn, expediente_id, fecha_lote, tz, optin_at=None):
-    """Los movimientos que entraron ese día.
-
-    Se agrupa por `visto_at`, o sea cuándo los vimos nosotros, y no por
-    `fecha`: el PJ carga varios días juntos, y lo que junta el aviso es la
-    corrida, no la fecha del movimiento.
-
-    Con `optin_at` (cuándo se suscribió ESTA persona) solo entra lo visto desde
-    entonces: lo que ya vio en su alta no se le repite en el aviso del mismo día.
+    """Los movimientos vistos ese día (por `visto_at`, no por `fecha`, porque el PJ carga varios días juntos). Con `optin_at`, solo
+    desde que esa persona se suscribió.
     """
     return _movimientos(conn, expediente_id, fecha_lote, tz, optin_at, None, None)
 
 
 def movimientos_del_corrido(conn, expediente_id, fecha_lote, tz, optin_at, suscripcion_id, destino_id):
-    """Los de un aviso corrido: los del día del lote, más los del día
-    anterior vistos DESPUÉS del `enviado_at` del aviso de ese día, para esa suscripción y ese destino. Así no repite lo
-    que ya se avisó, salvo lo que cae en `politicas.MINUTOS_MARGEN_CORRIDO` antes de ese `enviado_at`: el margen tapa lo
-    visto mientras aquel aviso se mandaba, y lo repite si ya había entrado («al menos una vez»). Si el aviso del día anterior no llegó a `enviado`, no hay corte y del día anterior no entra nada.
-
-    La misma consulta que `movimientos_del_lote`, con la ventana de más: la usan el sender y la página del aviso, así
-    que los dos muestran lo mismo. Es una función aparte y no un parámetro para que los dobles de los tests de avisos,
-    que imitan la firma de `movimientos_del_lote`, no cambien.
+    """Los de un aviso corrido: los del día del lote más los del anterior vistos después del `enviado_at` de aquel aviso (con
+    `MINUTOS_MARGEN_CORRIDO`; puede repetir). Lo usan el sender y la página. Es una función aparte para no cambiar la firma que
+    imitan los dobles de los tests.
     """
     return _movimientos(conn, expediente_id, fecha_lote, tz, optin_at, suscripcion_id, destino_id)
 
@@ -174,14 +147,14 @@ def _movimientos(conn, expediente_id, fecha_lote, tz, optin_at, suscripcion_id, 
                and ((visto_at at time zone %(tz)s)::date = %(lote)s
                     or (%(sus)s::bigint is not null
                         and (visto_at at time zone %(tz)s)::date = %(lote)s::date - 1
-                        and visto_at > (select max(enviado_at)
+                        and visto_at > coalesce((select max(enviado_at)
                                           from envios
                                          where suscripcion_id = %(sus)s
                                            and destino_id = %(dest)s
                                            and fecha_lote = %(lote)s::date - 1
                                            and estado = 'enviado'
-                                           and motivo not in """ + politicas.MOTIVOS_EXENTOS_SQL + """)
-                                      - make_interval(mins => """ + str(politicas.MINUTOS_MARGEN_CORRIDO) + """)))
+                                           and motivo = 'movimiento')
+                                      - make_interval(mins => """ + str(politicas.MINUTOS_MARGEN_CORRIDO) + """), '-infinity')))
                and (%(optin)s::timestamptz is null or visto_at >= %(optin)s::timestamptz)
              -- Dentro del día, por la posición: el `id` es el orden de
              -- inserción, que se equivoca el día que un día recibe
@@ -197,16 +170,8 @@ def _movimientos(conn, expediente_id, fecha_lote, tz, optin_at, suscripcion_id, 
 
 
 def tipos_del_ultimo_dia(conn, expediente_id):
-    """Los tipos del último día con movimientos guardados.
-
-    El último día y no el último movimiento, a propósito: el web service no da
-    hora y el orden dentro de la fecha es el de su lista, que no es un dato
-    nuestro. Preguntar "¿el último día pasó por Archivo?" no
-    depende de ese orden; "¿el último movimiento es Archivo?" sí.
-
-    Incluye los históricos: acá no se está armando un aviso de novedades sino
-    mirando en qué estado quedó el expediente, y un expediente que se dio de
-    alta ya archivado tiene ese pase entre lo que vino en la primera carga.
+    """Los tipos del último día con movimientos, incluidos los históricos. Se mira el día y no el último movimiento porque el orden
+    dentro de la fecha no es un dato nuestro.
     """
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
@@ -313,6 +278,17 @@ def marcar_reintento(conn, envio_id, error, espera, tabla="envios"):
     )
 
 
+def marcar_error_interno(conn, envio, error, tabla="envios"):
+    """Un error nuestro (o de la base) al armar o mandar: se reintenta con las mismas esperas que una falla del proveedor,
+    porque puede ser de un momento. Agotados los intentos, fallido. Devuelve «reintentar» o «error»."""
+    intentos = (envio.get("intentos") or 0) + 1
+    if intentos >= politicas.MAX_INTENTOS:
+        marcar_fallido(conn, envio["id"], error, tabla)
+        return "error"
+    marcar_reintento(conn, envio["id"], error, politicas.ESPERAS_REINTENTO[intentos - 1], tabla)
+    return "reintentar"
+
+
 def marcar_fallido(conn, envio_id, error, tabla="envios"):
     conn.execute(
         f"update {_tabla(tabla)} set estado = 'fallido', intentos = intentos + 1,"
@@ -371,6 +347,16 @@ def bloquear_por_direccion(conn, direccion):
         (direccion,),
     )
     return cur.rowcount
+
+
+def token_de_cuenta_nuevo(conn, usuario_id):
+    from bot import repositorio as bot_repo
+    return bot_repo.token_de_cuenta_nuevo(conn, usuario_id)
+
+
+def anular_otros_enlaces(conn, token):
+    from bot import repositorio as bot_repo
+    bot_repo.anular_otros_enlaces(conn, token)
 
 
 def token_de_cuenta(conn, usuario_id, vence_at, minimo_dias):

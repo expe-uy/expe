@@ -1,13 +1,6 @@
 {% extends "base.html" %}
 
-{# La portada.
-
-   Por qué no lleva la marca de la cabecera: la marca existe para que quien
-   está leyendo una resolución sepa quién se la muestra, y acá no
-   hay nada que atribuir: la pantalla ENTERA es la marca. Repetirla arriba
-   sería nombrarla dos veces en la misma vista.
-
-   Su script propio (`registro.js`) registra el service worker que la vuelve instalable. #}
+{# La portada, sin la marca de cabecera porque la pantalla entera es la marca. `registro.js` registra el service worker. #}
 
 {# El título de la portada es COMPLETO (la marca ya va adelante), sin el « · expe» de las demás páginas; `og:title` sigue al mismo. #}
 {% block titulo_completo %}{{ textos.TITULO_PORTADA }}{% endblock %}
@@ -22,16 +15,8 @@
 {% endblock %}
 {% block cuerpo_clase %}portada{% endblock %}
 
-{# El diseño de la portada: los textos viven en `textos.py`, los colores salen de los tokens de abajo y la letra es la del sistema.
-
-   LA LETRA: la pila es la del sistema, que no suma peso ni depende de un tercero. `--letra` es el único lugar donde se
-   cambiaría.
-
-   El `h1` no es el isologo: el isologo está en la barra y es el enlace de inicio, con su nombre en el `aria-label`
-   y el dibujo `aria-hidden`; el `h1` es la frase. UN SOLO `h1`, y debajo `h2` y `h3` en orden.
-
-   El pie enlaza a la página de privacidad, y a «Código libre (licencia EUPL)» solo cuando `politicas.CODIGO_URL` existe (`EXPE_CODIGO_PUBLICADO`):
-   sin repositorio publicado no se inventa un destino. #}
+{# Los textos salen de `textos.py`, los colores de tokens y la letra es la del sistema. Un solo `h1` (la frase, no el
+   isologo). El enlace al código solo con `politicas.CODIGO_URL`. #}
 {% block marca %}
 {% with faqs_url = '/faqs' %}
 <header class="px-barra">
@@ -149,8 +134,7 @@
             <ul class="px-demo__recorrido">{% for fecha, oficinas in textos.PORTADA_DEMO_RECORRIDO %}<li>{{ fecha }}: {{ oficinas | join(" → ") }}</li>{% endfor %}</ul>
             <p class="px-demo__derecha"><span class="px-chat__boton">{{ textos.COPIAR_BOTON }}</span></p>
           </div>
-          <p class="px-demo__tenue">{{ textos.MAS_DIAS.format(n=textos.PORTADA_DEMO_DIAS_MAS) }}</p>
-          <p class="px-demo__centro"><span class="px-chat__boton px-chat__boton--lleno">{{ textos.VER_MAS_DIAS }}</span></p>
+          <p class="px-demo__centro"><span class="px-chat__boton">‹</span> {{ textos.MAS_DIAS.format(n=textos.PORTADA_DEMO_DIAS_MAS) }} {{ textos.MAS_DIAS_DETALLE }} <span class="px-chat__boton">›</span></p>
           <ul class="px-demo__preguntas"><li>{{ textos.GLOSARIO_TITULO }}</li><li>{{ textos.PREGUNTA_SIN_ABOGADO }}</li><li>{{ textos.PREGUNTA_VER_EN_PJ }}</li></ul>
           <p class="px-demo__tenue">{{ textos.PORTADA_DEMO_CONSULTADO }}</p>
         </div>
@@ -170,6 +154,10 @@
       <li><span class="px-paso__numero" aria-hidden="true">{{ loop.index }}</span><h3 class="px-h3">{{ titulo }}</h3><p>{{ frase }}</p></li>
       {% endfor %}
     </ol>
+    <p class="instalar-alta">{{ textos.ALTA_INSTALAR_LINEA }}
+      <a href="/faqs?abrir={{ textos.ANCLA_FAQ_INSTALAR }}#{{ textos.ANCLA_FAQ_ANDROID }}">{{ textos.ALTA_INSTALAR_ANDROID }}</a>
+      <span aria-hidden="true">|</span>
+      <a href="/faqs?abrir={{ textos.ANCLA_FAQ_INSTALAR }}#{{ textos.ANCLA_FAQ_IPHONE }}">{{ textos.ALTA_INSTALAR_IPHONE }}</a></p>
   </div>
 </section>
 

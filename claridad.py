@@ -9,7 +9,7 @@ import re
 # no 25 porque la única que queda entre esos dos valores es la advertencia del
 # límite estructural, que es condicional ("si te cita... eso está en...") y
 # parte la frase le saca el vínculo entre la condición y la consecuencia, que
-# es justamente lo que hay que entender.
+# es lo que hay que entender.
 MAX_PALABRAS = 30
 
 
@@ -20,8 +20,8 @@ def bloques(texto):
 def oraciones(bloque):
     """Las oraciones de un bloque, o ninguna si el bloque no es prosa.
 
-    Un bloque sin punto ni signo de cierre es una lista —la ayuda del bot es
-    `COMANDO` y abajo su línea— y ahí contar oraciones da el bloque entero
+    Un bloque sin punto ni signo de cierre es una lista (la ayuda del bot es
+    `COMANDO` y abajo su línea) y ahí contar oraciones da el bloque entero
     como una sola de noventa palabras. No se puede medir el largo de las
     oraciones de algo que no tiene oraciones.
     """

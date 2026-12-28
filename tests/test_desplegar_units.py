@@ -1,8 +1,8 @@
-"""B470 (23/10/2026): `desplegar.sh --con-units` instala las units NUEVAS, y `volver.sh` las saca.
+"""`desplegar.sh --con-units` instala las units NUEVAS, y `volver.sh` las saca.
 
 Se corren DE VERDAD las funciones del guion (extraídas del archivo, entre sus marcas) contra un repo
 git real en un directorio temporal, con `sudo` reemplazado por nada y `systemctl` por un registro. Un
-test que buscara cadenas pasaría igual con el guion roto (14.3). LO QUE NO CUBRE: systemd de verdad y
+test que buscara cadenas pasaría igual con el guion roto (14.3). LO QUE NO CUBRE: systemd y
 el cambio de usuario (`sudo -u expe`); eso se mira en el primer despliegue."""
 
 import pathlib
@@ -80,7 +80,7 @@ def _sh(tmp_path, raiz, cuerpo, funciones):
 def test_una_unit_nueva_se_detecta_y_se_instala_prendiendo_solo_el_timer(tmp_path, repo):
     _publicar(repo, {"expe-nueva.service": "[Service]\nExecStart=/bin/true\n",
                      "expe-nueva.timer": "[Timer]\nOnCalendar=hourly\n"})
-    # el commit nuevo trae los archivos en el disco, como después del `merge`
+    # El commit nuevo trae los archivos en el disco, como después del `merge`
     _git(repo, "merge", "-q", "--ff-only", "origin/main")
     r, destino, registro = _sh(tmp_path, repo, "instalar_units expe-nueva.service expe-nueva.timer",
                                _funciones(DESPLEGAR))
@@ -100,14 +100,14 @@ def test_units_agregadas_lista_solo_los_archivos_nuevos(tmp_path, repo):
 
 
 def test_sin_cambios_en_las_units_no_hay_nada_que_instalar(tmp_path, repo):
-    _publicar(repo, {}, otros={"otra.txt": "algo\n"})      # un commit que no toca las units
+    _publicar(repo, {}, otros={"otra.txt": "algo\n"})      # Un commit que no toca las units
     r, _, _ = _sh(tmp_path, repo, "units_agregadas", _funciones(DESPLEGAR))
     assert r.returncode == 0 and r.stdout.strip() == ""
 
 
 def test_una_unit_modificada_frena_a_units_agregadas_pero_units_cambiadas_la_lista_como_M(tmp_path, repo):
-    """B533 (26/10/2026): B520 modifica las 13 units que corren, y «a mano» eran 13 copias y un daemon-reload.
-    `--con-units` pasa a reinstalar las modificadas; `units_agregadas` queda como estaba."""
+    """Modifica las 13 units que corren, y «a mano» eran 13 copias y un daemon-reload. `--con-units` pasa a reinstalar
+    las modificadas; `units_agregadas` queda como estaba."""
     _publicar(repo, {"expe-viejo.service": "[Service]\nExecStart=/bin/false\n", "expe-nueva.timer": "y\n"})
     r, _, _ = _sh(tmp_path, repo, "units_agregadas", _funciones(DESPLEGAR))
     assert r.returncode == 1
@@ -118,9 +118,7 @@ def test_una_unit_modificada_frena_a_units_agregadas_pero_units_cambiadas_la_lis
 
 def test_reinstalar_units_copia_recarga_y_no_reinicia_nada(tmp_path, repo):
     """Un `.service` modificado NO se reinicia acá: uno de timer se correría, y los de continuo los reinicia el
-    despliegue más abajo. Un `.timer` modificado se reinicia SOLO SI CAMBIÓ SU `OnCalendar` (B612, 01/11/2026; antes
-    ninguno, verificador B381 sobre 1e63760: los diez timers llevan `Persistent=true` y reiniciar uno con una corrida
-    perdida dispara el servicio). Acá el timer es NUEVO en el destino, o sea que no hay calendario viejo que haya cambiado."""
+    despliegue más abajo. Un `.timer` modificado se reinicia SOLO SI CAMBIÓ SU `OnCalendar`. Acá el timer es NUEVO en el destino, o sea que no hay calendario viejo que haya cambiado."""
     _publicar(repo, {"expe-viejo.service": "[Service]\nExecStart=/bin/false\n",
                      "expe-viejo.timer": "[Timer]\nOnCalendar=daily\n"})
     _git(repo, "merge", "-q", "--ff-only", "origin/main")
@@ -130,19 +128,19 @@ def test_reinstalar_units_copia_recarga_y_no_reinicia_nada(tmp_path, repo):
     assert (destino / "expe-viejo.service").read_text() == "[Service]\nExecStart=/bin/false\n"
     log = registro.read_text().splitlines()
     assert log == ["systemctl daemon-reload"], log
-    assert "expe-viejo.timer no estaba instalado" in r.stdout and "no su calendario" not in r.stdout   # B623 punto 11
+    assert "expe-viejo.timer no estaba instalado" in r.stdout and "no su calendario" not in r.stdout   # 1
     assert all("Persistent=true" in l for l in open(RAIZ / "despliegue" / "systemd" / "expe-sender.timer").read().splitlines()
                if l.startswith("Persistent")), "no reiniciar uno que no cambió su calendario vale porque los timers son persistentes"
 
 
 def test_volver_restaura_las_units_que_el_despliegue_modifico(tmp_path, repo):
-    """B533 (verificador sobre 1e63760): deshacer B520 tiene que dejar las units como estaban, no las endurecidas
+    """Deshacer B520 tiene que dejar las units como estaban, no las endurecidas
     con el código viejo. Se calculan antes del reset y se copian después, del disco ya vuelto."""
     anterior, nuevo = _publicar(repo, {"expe-viejo.service": "[Service]\nExecStart=/bin/false\n"})
     destino = tmp_path / "systemd"
     destino.mkdir()
-    (destino / "expe-viejo.service").write_text("[Service]\nExecStart=/bin/false\n")   # la endurecida, instalada
-    # el servidor está en `nuevo` y vuelve a `anterior`: después del reset el disco tiene la unit vieja
+    (destino / "expe-viejo.service").write_text("[Service]\nExecStart=/bin/false\n")   # La endurecida, instalada
+    # El servidor está en `nuevo` y vuelve a `anterior`: después del reset el disco tiene la unit vieja
     _git(repo, "merge", "-q", "--ff-only", "origin/main")
     modificadas = _git(repo, "diff", "--name-only", "--diff-filter=M", anterior, nuevo, "--", "despliegue/systemd").stdout
     assert modificadas.strip().endswith("expe-viejo.service")
@@ -159,7 +157,7 @@ def test_una_unit_borrada_frena(tmp_path, repo):
     _publicar(repo, {}, borrar=["expe-viejo.service"])
     r, _, _ = _sh(tmp_path, repo, "units_agregadas", _funciones(DESPLEGAR))
     assert r.returncode == 1
-    # B533: también para `units_cambiadas`: sacar algo que corre se hace a mano
+    # También para `units_cambiadas`: sacar algo que corre se hace a mano
     r, _, _ = _sh(tmp_path, repo, "units_cambiadas", _funciones(DESPLEGAR))
     assert r.returncode == 1
 
@@ -172,7 +170,7 @@ def test_el_guion_exige_la_bandera_y_sigue_frenando_con_3_sin_ella():
     assert 'if [ "$con_units" = no ]; then' in freno[:300]
     assert freno[:700].count("exit 3") >= 2
     assert DESPLEGAR.index("g merge -q --ff-only origin/main") < DESPLEGAR.index("instalar_units $units_nuevas")
-    # B533: las modificadas se reinstalan después del merge y ANTES del reinicio de web y telegram, que así toman la unit nueva
+    # Las modificadas se reinstalan después del merge y ANTES del reinicio de web y telegram, que así toman la unit nueva
     assert DESPLEGAR.index("instalar_units $units_nuevas") < DESPLEGAR.index("reinstalar_units $units_modificadas") \
         < DESPLEGAR.index("systemctl restart expe-web expe-telegram")
 
@@ -182,7 +180,7 @@ def test_volver_saca_la_unit_que_el_commit_viejo_no_tiene_y_deja_las_demas(tmp_p
     destino.mkdir()
     (destino / "expe-nueva.timer").write_text("t\n")
     (destino / "expe-nueva.service").write_text("s\n")
-    (destino / "expe-viejo.service").write_text("v\n")      # no la agregó este despliegue: se queda
+    (destino / "expe-viejo.service").write_text("v\n")      # No la agregó este despliegue: se queda
     r, destino, registro = _sh(tmp_path, repo, "sacar_units expe-nueva.timer expe-nueva.service",
                                _funciones(VOLVER))
     assert r.returncode == 0, r.stderr
@@ -199,7 +197,7 @@ def test_volver_calcula_lo_agregado_antes_del_reset():
 
 
 def test_una_unit_nueva_marcada_no_habilitar_se_instala_pero_no_se_prende(tmp_path, repo):
-    """B567 (28/10/2026): el cuarto despliegue habilitó `expe-dump.timer` sin la credencial del remoto."""
+    """El cuarto despliegue habilitó `expe-dump.timer` sin la credencial del remoto."""
     _publicar(repo, {"expe-dump.service": "[Service]\nExecStart=/bin/true\n",
                      "expe-dump.timer": "# expe: no-habilitar (B567)\n[Timer]\nOnCalendar=daily\n",
                      "expe-otra.timer": "[Timer]\nOnCalendar=hourly\n"})

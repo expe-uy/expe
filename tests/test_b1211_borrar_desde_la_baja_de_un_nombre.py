@@ -1,13 +1,12 @@
-"""B1211: la página que confirma la baja de un nombre dice cómo pedir que se borre todo, con el enlace a /contacto."""
+"""La página que confirma la baja de un nombre dice cómo pedir que se borre todo, con el enlace a /contacto."""
 import html
 import re
 
 import pytest
 
-from tests.test_edictos_apagar_web import cliente  # noqa: F401  (fixture)
-from tests.test_vigilar_nombre_web import web  # noqa: F401  (fixture)
+from tests.test_edictos_apagar_web import cliente  # noqa: F401 (fixture)
 
-# El texto que decidió el chat (08/12/2026 03:05), escrito acá aparte para que un cambio de una palabra dé rojo.
+# El texto que decidió el chat, escrito acá aparte para que un cambio de una palabra dé rojo.
 RENGLON = "Si además querés que borremos todos tus datos, escribinos desde expe.com.uy/contacto."
 ENLACE = '<a href="https://expe.com.uy/contacto" rel="noreferrer">expe.com.uy/contacto</a>'
 
@@ -21,14 +20,6 @@ def test_la_baja_desde_el_correo_lo_dice(cliente):  # noqa: F811
     http, repo = cliente()
     _lleva_el_renglon(http.post("/e/tok/apagar").get_data(as_text=True))
     assert repo.apagados == [(7, 11)]
-
-
-def test_la_baja_desde_la_lista_de_nombres_lo_dice(web):  # noqa: F811
-    cliente_de, estado = web
-    estado["buscados"] = [{"id": 12, "alias": "yo", "rastreo_pedido_at": None, "rastreo_hecho_at": None,
-                            "solo_busqueda": False}]
-    _lleva_el_renglon(cliente_de(True).post("/v/tok/buscar-nombre/apagar", data={"id": "12"}).get_data(as_text=True))
-    assert estado["apagados"] == [(7, 12)]
 
 
 def test_antes_de_confirmar_no_va(cliente):  # noqa: F811

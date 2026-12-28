@@ -1,4 +1,4 @@
-"""B653 (el responsable, 11/11/2026 19:10: «que de paso saque de todos lados.. el tema de versión beta»): NADA de lo que ve la persona dice «beta».
+"""NADA de lo que ve la persona dice «beta».
 
 Se recorre el HTML que sirve la web (portada, barra, preguntas, sobre expe, contacto, privacidad, el alta, el manifiesto de la app instalable), todos los textos de
 `textos.py` (de donde salen el bot y las páginas) y los 20 correos HTML y de texto. Los nombres internos, las variables, los tests y los documentos del taller no cuentan:
@@ -12,7 +12,7 @@ import pytest
 
 import politicas
 import textos
-from tests.test_alta import montar  # noqa: F401  (fixture)
+from tests.test_alta import montar  # noqa: F401 (fixture)
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "scripts"))
@@ -34,7 +34,7 @@ def test_ninguna_pagina_publica_ni_el_manifiesto_dicen_beta(montar, monkeypatch,
         cuerpo = r.get_data(as_text=True)
         if ruta == "/manifest.json":
             cuerpo = json.dumps(json.loads(cuerpo), ensure_ascii=False)
-        else:   # lo que se lee: sin comentarios ni etiquetas
+        else:   # Lo que se lee: sin comentarios ni etiquetas
             cuerpo = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", cuerpo, flags=re.S)
             cuerpo = re.sub(r"<[^>]+>", " ", cuerpo)
         vistas += 1

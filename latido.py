@@ -1,18 +1,8 @@
-"""El latido externo de cada timer: avisa a Healthchecks.io que corrió, y si terminó bien o mal.
-
-POR QUÉ. Hay un hueco que ninguna alarma interna cierra: `OnFailure` avisa cuando un servicio termina con error, pero un timer parado, deshabilitado o con el calendario
-mal puesto no falla: simplemente no corre, y nadie se entera. Y el vigía, que sería quien compare, corre en el mismo servidor que vigila: nadie vigila al vigía. Un latido AFUERA
-invierte la pregunta: el servicio externo espera un pedido cada tanto y avisa cuando NO llega (cron y tiempo de gracia se definen en el servicio).
-
-CÓMO. Cada unit con timer termina con `ExecStopPost=-/opt/expe/.venv/bin/python -m latido %n`. Systemd le pasa `SERVICE_RESULT` (`success` o la causa del fallo): éxito pega a
-`https://hc-ping.com/<clave>/<nombre-de-la-unit>` y cualquier otra cosa a `.../fail`. El nombre del chequeo en Healthchecks.io es el de la unit (`expe-worker`, `expe-vigia`…), así que no hay
-nada que mapear. Con UNA clave de proyecto alcanza para todos.
-
-La clave es una credencial: vive en `/etc/expe/env` (`HEALTHCHECKS_PING_KEY`) y NUNCA en el repo, un log ni un informe. Este módulo no la imprime ni la deja en ningún mensaje: ni el de un
-error de red (que la lleva dentro de la URL) se registra, solo la clase de la excepción.
-
-Nunca frena al proceso: sale 0 siempre, con un tiempo máximo de 5 segundos, y el `-` delante del comando en la unit hace que ni un fallo de este módulo cambie el resultado de la unit.
-SIN CLAVE no hace nada y lo dice UNA vez por día en el log (si lo dijera en cada corrida, `expe-edictos-pedidas` lo repetiría 1440 veces por día).
+"""El latido externo de cada timer: avisa a Healthchecks.io que corrió, y si bien o mal. Un timer parado no dispara `OnFailure` y
+el vigía corre en el mismo servidor, así que el servicio de afuera avisa cuando el pedido no llega.
+Cada unit con timer termina con `ExecStopPost=-/opt/expe/.venv/bin/python -m latido %n`; el chequeo se llama como la unit. La
+clave (`HEALTHCHECKS_PING_KEY` en `/etc/expe/env`) es una credencial: nunca en el repo ni en un log. Sale siempre 0 en 5
+segundos como mucho; sin clave no hace nada y lo dice una vez por día.
 """
 import datetime
 import json

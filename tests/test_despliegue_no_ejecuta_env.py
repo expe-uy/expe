@@ -1,4 +1,4 @@
-"""B553 (bandeja 27/10/2026 21:15): root no lee ni ejecuta lo que `expe` puede escribir.
+"""Root no lee ni ejecuta lo que `expe` puede escribir.
 
 El archivo de entorno del servidor es de `expe`. Un `. archivo` en un script que
 corre como root lo EJECUTA como root: escribir en ese archivo alcanza para

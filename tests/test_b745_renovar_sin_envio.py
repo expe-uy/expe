@@ -1,13 +1,13 @@
-"""B745 (hallazgo de B733, 24/11/2026): «Mandame un enlace nuevo» con un enlace de expediente que no vino de un aviso daba
-«Algo falló de nuestro lado». El token no tiene envío, así que no tiene lote, y la renovación insertaba `fecha_lote` nula.
-Esos enlaces son los de la cuenta, Telegram, el alta y el recordatorio de audiencia. Sobre Postgres, con datos inventados (R5)."""
+"""«Mandame un enlace nuevo» con un enlace de expediente que no vino de un aviso daba «Algo falló de nuestro lado».
+El token no tiene envío, así que no tiene lote, y la renovación insertaba `fecha_lote` nula. Esos enlaces son
+los de la cuenta, Telegram, el alta y el recordatorio de audiencia. Sobre Postgres, con datos inventados (R5)."""
 import re
 from datetime import datetime, timedelta
 
 import politicas
 import textos
 from sender import repositorio as sender_repo
-from tests.test_integracion import HOY, IUE, _alta, _web_real, base  # noqa: F401  (la fixture)
+from tests.test_integracion import HOY, IUE, _alta, _web_real, base  # noqa: F401 (la fixture)
 
 
 def _vencido(conn, sus, envio_id=None):

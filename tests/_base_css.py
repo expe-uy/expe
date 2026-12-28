@@ -1,4 +1,4 @@
-"""`base.html` ya no trae el CSS en línea (B1049): vive en `web/static/base.css`.
+"""`base.html` ya no trae el CSS en línea: vive en `web/static/base.css`.
 Los tests que miran una regla leen las dos cosas juntas con esto."""
 import pathlib
 

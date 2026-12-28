@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{# La página del enlace del correo. Abrirla no hace nada: entra a la cuenta el POST, que manda sola (`confirmar.js`) o con
+   el botón si no hay JavaScript. Entrar puede tardar unos segundos, porque ahí se busca lo pedido. #}
+{% block titulo %}{{ textos.MIS_EXPEDIENTES_TITULO }}{% endblock %}
+{% block contenido %}
+<div class="pantalla-paso">
+  <h1>{{ textos.MIS_EXPEDIENTES_TITULO }}</h1>
+  <form method="post" action="{{ accion }}" data-confirmar-solo data-espera="{{ textos.ENTRAR_ESPERA }}">
+    <button type="submit" class="boton-accion">{{ textos.ENTRAR_A_MI_CUENTA }}</button>
+    <p class="tenue" id="estado-espera" role="status"></p>
+  </form>
+  <script src="{{ estatico('espera.js') }}" defer></script>
+  <script src="{{ estatico('confirmar.js') }}" defer></script>
+</div>
+{% endblock %}

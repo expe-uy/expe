@@ -1,18 +1,8 @@
-"""Genera `datos/lenguaje/vocabulario.txt`, el VOCABULARIO CERRADO (lista blanca) de `lenguaje.py`.
-
-.venv/bin/python scripts/lenguaje_vocabulario.py [--salida ARCHIVO]
-
-Bloques, en este orden; una palabra va en el primero que la tiene:
-  `# glosario` las palabras de los términos y definiciones de `web/glosario.TERMINOS`
-  `# candidatos` los términos candidatos de `consulta-1-movimientos.md` (no se publica; los grupos que lee `scripts/glosario_a_xlsx.candidatos`)
-  `# movimientos` los tipos, títulos, detalles y recibos de `scripts/movimientos.MOVIMIENTOS`
-  `# textos de usuario` las palabras de los textos que la persona lee (`tests/test_textos.textos_de_usuario`)
-  (`datos/lenguaje/excluidas.txt`, a mano, saca de todos los bloques los nombres corrientes y las marcas)
-  `# funcionales` escrito a mano y conservado por este script: artículos, preposiciones, conjunciones, pronombres y verbos auxiliares. Es el único bloque que se edita.
-
-**Lista blanca, nunca lista negra.** Un diccionario general del español NO entra en la versión 1 (procedencia y licencia quedan por decidir). Una palabra que además es un nombre propio se cuenta
-igual, sin contexto: está en la lista porque es palabra. `tests/test_lenguaje.py::test_el_vocabulario_sale_del_script` compara el archivo con lo que este script genera HOY: si se cambia un texto
-de usuario, hay que volver a correrlo.
+"""Genera `datos/lenguaje/vocabulario.txt`, la lista blanca de `lenguaje.py`: .venv/bin/python scripts/lenguaje_vocabulario.py
+[--salida ARCHIVO]
+Bloques en orden (una palabra va en el primero): glosario, candidatos, movimientos, textos de usuario y funcionales (el único
+que se edita a mano). `excluidas.txt` saca nombres corrientes y marcas. Lista blanca, nunca negra. Un test compara el archivo
+con lo que genera hoy: si cambia un texto de usuario, hay que regenerarlo.
 """
 import pathlib
 import re

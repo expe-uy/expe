@@ -1,4 +1,4 @@
-"""B605 (capacidad del lanzamiento, 31/10/2026): los topes que decidió el responsable y los textos que no prometen un día que no se puede cumplir."""
+"""Los topes que decidió el responsable y los textos que no prometen un día que no se puede cumplir."""
 import re
 
 import politicas
@@ -7,8 +7,9 @@ import textos
 
 
 def test_los_topes_de_capacidad_del_lanzamiento():
-    # El responsable, 31/10/2026 08:53 («ok»), y el chat para el worker: 400 expedientes por corrida cubren 800 distintos a una consulta por segundo.
-    assert politicas.MAX_EXPEDIENTES_POR_CORRIDA == 400
+    # El responsable, 31/10/2026 08:53 («ok»), y el chat para el worker: 400 expedientes por corrida cubrían 800 distintos a una consulta por segundo.
+    # Con tres corridas por día cada una revisa todos, así que el tope pasa a 800 para cubrir los mismos.
+    assert politicas.MAX_EXPEDIENTES_POR_CORRIDA == 800
     assert politicas.MAX_CONSULTAS_PJ_HORA == 300
     assert politicas.MAX_MAILS_VERIFICACION_HORA == 150
     assert politicas.MAX_CONSULTAS_SIN_CUENTA_EXPEDIENTE_HORA == 200

@@ -1,4 +1,4 @@
-"""B721: los textos para lo que la gente ya busca y no encuentra (chat de decisiones, 21/11/2026 15:00).
+"""Los textos para lo que la gente ya busca y no encuentra.
 
 Los textos están escritos acá, no leídos de `textos.py`, para que el test compare contra lo aprobado. No hay páginas
 nuevas: cambian la descripción de `/como-ver-un-expediente` y de `/edictos`, se juntan las dos secciones del número y
@@ -7,9 +7,9 @@ entra una pregunta frecuente sobre la consulta de audiencias.
 import re
 
 import textos
-from tests.test_web import montar  # noqa: F401  (fixture)
+from tests.test_web import montar  # noqa: F401 (fixture)
 
-BASE = "https://ej.uy"  # la URL base del fixture `montar`
+BASE = "https://ej.uy"  # La URL base del fixture `montar`
 DESCRIPCIONES = {
     "/como-ver-un-expediente": ("Para ver un expediente judicial en Uruguay alcanza con su número (IUE): dónde figura, "
                                 "cómo consultarlo gratis en la web del Poder Judicial y qué muestra."),

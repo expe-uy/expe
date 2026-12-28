@@ -1,22 +1,7 @@
-"""El freno de la prueba de carga: la prueba NUNCA deja el servicio caído.
-
-    Resultado = correr_con_freno(tareas, maximo_concurrentes=4, segundos_maximo=120,
-                                 salud=lambda: servicio_responde, cada_segundos=2)
-
-Antes de medir carga hay que poder pararla. Tres cosas la paran, y la primera que ocurra gana:
-1. Un límite de concurrencia: nunca hay más de `maximo_concurrentes` tareas en vuelo a la vez.
-2. Un corte por tiempo: pasados `segundos_maximo` no se lanza ninguna tarea más.
-3. Un corte por salud: cada `cada_segundos` se pregunta si el servicio contesta; a la primera
-   respuesta negativa, o si la pregunta falla o NO CONTESTA en `segundos_salud`, no se lanza ninguna
-   más. Un servicio medio caído es justo el que no contesta la pregunta de salud: esperarla sin tope
-   colgaría el freno entero y también el corte por tiempo.
-
-Se frena antes de lanzar, no matando lo que ya está en vuelo: una tarea a medias contra el servicio
-es peor que dejarla terminar. Lo que ya salió se espera (con un tope) y se devuelve el motivo.
-
-Los hilos son daemon: una tarea trabada no puede retener el proceso al salir (un `ThreadPoolExecutor`
-une sus hilos al terminar el intérprete). Es una pieza chica y sin red a propósito: recibe las tareas y
-la pregunta de salud como funciones, así que se prueba con tareas de juguete.
+"""El freno de la prueba de carga, para que nunca deje el servicio caído:
+  correr_con_freno(tareas, maximo_concurrentes=4, segundos_maximo=120, salud=..., cada_segundos=2)
+Deja de lanzar al llegar a la concurrencia, al tiempo máximo o cuando el servicio no contesta bien (o no contesta en
+`segundos_salud`). No mata lo que está en vuelo. Los hilos son daemon, para que una tarea trabada no retenga el proceso.
 """
 import threading
 import time
@@ -27,7 +12,7 @@ def _en_hilo(funcion, destino):
     def cuerpo():
         try:
             destino.append(("ok", funcion()))
-        except BaseException as e:  # noqa: BLE001 — se cuenta, no se propaga
+        except BaseException as e:  # noqa: BLE001: se cuenta, no se propaga
             destino.append(("error", e))
     hilo = threading.Thread(target=cuerpo, daemon=True)
     hilo.start()

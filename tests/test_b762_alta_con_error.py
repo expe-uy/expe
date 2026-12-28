@@ -1,4 +1,4 @@
-"""B762 (tablero de B903, n.º 5): el alta que vuelve con un error muestra relleno el canal que la persona está usando,
+"""El alta que vuelve con un error muestra relleno el canal que la persona está usando,
 y el error del correo dice qué falta.
 
 Los textos se escriben acá, literales, y no se leen de `textos` (14.3): si alguien cambia uno, este test lo nota.
@@ -9,7 +9,7 @@ import pytest
 
 import textos
 from web.alta import RE_EMAIL, error_del_correo
-from tests.test_alta import montar, pendiente, pendiente_edictos, RepoFalso  # noqa: F401  (fixture)
+from tests.test_alta import montar, pendiente, pendiente_edictos, RepoFalso  # noqa: F401 (fixture)
 from tests.test_puertas_lanzamiento import _cuerpo, _llaves
 
 TELEGRAM_RELLENO = 'class="boton boton-accion medio-telegram"'
@@ -53,24 +53,17 @@ def test_el_script_cambia_el_relleno_al_abrir_y_cerrar():
 
 
 CASOS = [
-    ("", "Falta la dirección de correo. Escribila entera: tu nombre de usuario, una @ (arroba) y el servicio, "
-         "como gmail.com."),
-    ("ana perez@gmail.com", "La dirección de correo tiene un espacio. Sacalo: la dirección va toda junta."),
-    ("anagmail.com", "A la dirección de correo le falta la @ (arroba). Va entre tu nombre de usuario y el servicio, "
-                     "como en …@gmail.com."),
-    ("ana@@gmail.com", "La dirección de correo tiene más de una @ (arroba). Tiene que tener una sola."),
-    ("@gmail.com", "Falta lo que va antes de la @ (arroba): tu nombre de usuario."),
-    ("ana@", "Falta lo que va después de la @ (arroba): el servicio de correo, como gmail.com o hotmail.com."),
-    ("ana@gmail", "Lo que va después de la @ (arroba) está incompleto. Tiene que terminar como gmail.com o "
-                  "adinet.com.uy, con el punto y lo que sigue."),
-    ("ana@gmail.", "Lo que va después de la @ (arroba) está incompleto. Tiene que terminar como gmail.com o "
-                   "adinet.com.uy, con el punto y lo que sigue."),
-    ("ana@.com", "Lo que va después de la @ (arroba) está incompleto. Tiene que terminar como gmail.com o "
-                 "adinet.com.uy, con el punto y lo que sigue."),
-    ("ana@gmail,com", "La dirección de correo tiene un signo que una dirección no lleva, como una coma, un punto y "
-                      "coma, dos puntos, un paréntesis o comillas. Sacalo y probá de nuevo."),
-    ("[ana](x)@gmail.com", "La dirección de correo tiene un signo que una dirección no lleva, como una coma, un punto "
-                           "y coma, dos puntos, un paréntesis o comillas. Sacalo y probá de nuevo."),
+    ("", "Escribí tu correo."),
+    ("ana perez@gmail.com", "El correo tiene un espacio."),
+    ("anagmail.com", "Al correo le falta la @ (arroba)."),
+    ("ana@@gmail.com", "El correo tiene más de una @ (arroba)."),
+    ("@gmail.com", "Falta lo que va antes de la @ (arroba)."),
+    ("ana@", "Falta lo que va después de la @ (arroba)."),
+    ("ana@gmail", "El final del correo está incompleto."),
+    ("ana@gmail.", "El final del correo está incompleto."),
+    ("ana@.com", "El final del correo está incompleto."),
+    ("ana@gmail,com", "El correo tiene un signo que no corresponde."),
+    ("[ana](x)@gmail.com", "El correo tiene un signo que no corresponde."),
 ]
 
 
@@ -82,7 +75,7 @@ def test_cada_error_del_correo_dice_que_falta(email, esperado):
 
 def test_ninguna_direccion_rechazada_se_queda_sin_mensaje():
     """Barrido de formas rotas: toda la que `RE_EMAIL` rechaza recibe uno de los textos, y el del servicio incompleto
-    solo cuando de verdad tiene una @, algo de cada lado y nada raro."""
+    solo cuando tiene una @, algo de cada lado y nada raro."""
     todos = {textos.ALTA_EMAIL_VACIO, textos.ALTA_EMAIL_CON_ESPACIO, textos.ALTA_EMAIL_SIN_ARROBA,
              textos.ALTA_EMAIL_VARIAS_ARROBAS, textos.ALTA_EMAIL_SIN_USUARIO, textos.ALTA_EMAIL_SIN_SERVICIO,
              textos.ALTA_EMAIL_SERVICIO_INCOMPLETO, textos.ALTA_EMAIL_INVALIDO}

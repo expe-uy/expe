@@ -1,17 +1,8 @@
-"""Una sola forma de preguntar si los tests pasan: el código de salida.
-
-    python3 scripts/verificar.py [argumentos de pytest]
-    python3 scripts/verificar.py --mutar archivo buscar reemplazar -- [argumentos de pytest]
-    python3 scripts/verificar.py --r5 (antes de cada commit; frena con código 1)
-
-Por qué existe: decidir leyendo la salida en vez del código de salida da lo contrario de lo
-que pasa. `pytest | tail -5 && commit` (verificar: permitido — es el ejemplo del error) commitea
-con tests en rojo, y buscar "failed" en la última línea falla porque ahí `conftest.py` imprime
-los tests salteados. Acá la decisión sale de `returncode` y de nada más: la salida
-se guarda solo para mostrarla.
-
-`--mutar` rompe el archivo, corre los tests, y exige verde antes y rojo con la
-mutación. El archivo queda como estaba, pase lo que pase.
+"""Una sola forma de preguntar si los tests pasan, el código de salida (leer la salida engaña):
+  python3 scripts/verificar.py [argumentos de pytest]
+  python3 scripts/verificar.py --mutar archivo buscar reemplazar -- [argumentos de pytest]
+  python3 scripts/verificar.py --r5     (antes de cada commit)
+`--mutar` exige verde antes y rojo con la mutación, y deja el archivo como estaba.
 """
 import ipaddress
 import os
@@ -34,20 +25,8 @@ def limpiar_pyc(raiz=RAIZ):
 
 
 class Colgado(Exception):
-    """Una corrida de pytest que pasó el tope de tiempo.
-
-    Es una excepción y no un `verde=False`, y esa es toda la decisión
-    (parte 2). Un test colgado NO es un test que falla: para
-    el harness de mutaciones, `verde_mutado=False` significa «la mutación la
-    agarró el test», o sea SOSTENIDA. Si un cuelgue se devolviera como rojo, el
-    catálogo afirmaría que una regla está verificada **porque su test no
-    terminó**, que es la peor clase de falso verde de todo el proyecto.
-
-    EL CASO: la mutación «el guion sigue desde la copia» dejó al guion de
-    juguete haciendo `exec sh "$0"`, que vuelve a entrar en el mismo `case` y
-    se re-ejecuta para siempre. El test no falló: se colgó. **Seis horas de
-    cierre, y lo que se veía era «la corrida tarda».** Y al matar el pytest a
-    mano, el harness lo leyó como rojo y lo contó como SOSTENIDA.
+    """Una corrida de pytest que pasó el tope de tiempo. Es una excepción y no un rojo, porque en las mutaciones un rojo cuenta
+    como regla verificada y un test colgado no verifica nada.
     """
 
 
@@ -58,16 +37,9 @@ class Colgado(Exception):
 TOPE_SEGUNDOS = 1200
 
 
-# --- El grupo de procesos, y por qué no alcanza matar al hijo -----------------
-# Una corrida cortada por afuera antes de su tope puede dejar procesos vivos por
-# horas, con el padre muerto (PPID 1): `subprocess.run(timeout=...)` mata al
-# HIJO DIRECTO, y el nieto —el `sh` del guion de juguete— queda huérfano y
-# sigue. Un TERM al harness no corre ningún `finally`. Así que el hijo se lanza
-# en **su propio grupo de procesos** (`start_new_session=True`, que con eso
-# vuelve al PID el líder del grupo) y lo que se mata es **el grupo entero**:
-# `killpg` llega al nieto aunque el hijo haya terminado.
-# Y se mata el grupo también en el camino normal, no solo en el tope: un pytest
-# que termina puede dejar un nieto vivo.
+# --- El grupo de procesos ---
+# El hijo se lanza en su propio grupo (`start_new_session=True`) y se mata el grupo entero, también en el camino normal:
+# `timeout` mata solo al hijo directo y los nietos quedan huérfanos.
 ESPERA_TRAS_SENAL = 1.0
 
 # Los PIDs de los pytest vivos que lanzó este proceso. Es lo que miran el
@@ -131,18 +103,8 @@ def _escribir_hijos():
 
 
 def _al_cortar(sig, marco):
-    """TERM o INT al harness: se lleva a los hijos y a sus nietos, y después
-    levanta una excepción, para que corran los `finally` que restauran.
-
-    No se restaura la acción por defecto ni se re-manda la señal: el proceso moriría SIN
-    DESENROLLAR, y el `finally` de `mutar` y el de `mutaciones.py` —lo único que devuelve el
-    archivo mutado a su contenido— no correrían. El árbol quedaría mutado con el centinela como
-    única marca.
-
-    Una excepción y no `sys.exit` directo: `SystemExit` y `KeyboardInterrupt`
-    atraviesan los `except Exception` de quien está en medio, y suben por los
-    `finally` de todos. El código de salida es el convencional (128 + señal), así
-    que quien espera a este proceso distingue «lo cortaron» de «falló».
+    """TERM o INT: mata hijos y nietos y levanta una excepción, para que corran los `finally` que restauran el archivo mutado.
+    Re-mandar la señal dejaría el árbol mutado. Sale con 128 + señal.
     """
     for pid in sorted(HIJOS):
         matar_grupo(pid)
@@ -198,26 +160,9 @@ def correr(args, cwd=RAIZ, tope=TOPE_SEGUNDOS):
 
 
 def centinela_texto(pid, archivo):
-    """El contenido del centinela de mutaciones: **el PID primero**.
-
-    Vive acá y no en el harness, y es a propósito: el harness no tiene tests
-    —es una decisión escrita, no una deuda— y esta línea es **el contrato que
-    lee el hook `PreToolUse`**: primera línea = PID de quien está mutando. Sin
-    el PID, el hook no puede distinguir «hay una corrida viva» de «quedó a
-    medias», que son dos hechos distintos: uno manda a esperar y el otro a
-    restaurar a mano.
-
-    Lo trajo una mutación NO EJERCIDA: la primera versión escribía
-    el PID dentro del harness, y la mutación que lo sacaba no ponía en rojo a
-    nadie, porque los tests del hook escriben su propio centinela de juguete.
-    La salida no fue aflojar el test: fue mover la decisión a un lugar donde se
-    la puede probar, que es la regla del núcleo con UNA definición.
-
-    Y después del PID y la ruta van los hijos, uno por línea, con la forma
-    `hijo <PID>`: son los pytest que esta corrida lanzó, y es lo
-    único que le queda al que viene para limpiar **por PID** los restos de una
-    corrida que se cortó. El hook lee `head -1`, así que las líneas de más no
-    le cambian nada, y sin hijos vivos el texto es el de siempre.
+    """El contenido del centinela de mutaciones, contrato con el hook `PreToolUse`: primera línea el PID de quien muta, después la
+    ruta y un `hijo <PID>` por cada pytest lanzado. Con el PID se distingue una corrida viva de una que quedó a medias. Vive acá
+    para poder probarlo.
     """
     hijos = "".join(f"hijo {h}\n" for h in sorted(HIJOS))
     return f"{pid}\n{archivo}\n{hijos}"
@@ -335,29 +280,12 @@ def hallazgos_del_servidor(texto, reales=frozenset(), ruta=""):
         hallazgos.append("un valor de servidor.env")
     return sorted(set(hallazgos))
 _DATOS = (".json", ".csv", ".log", ".xml", ".env")
-# La única configuración que es un `.json` y va al repo:
-# la del hook `Stop`, que Claude Code exige en ese formato. Se amplía la lista
-# y no se cambia lo que la viola porque no hay forma de expresarla de otra
-# manera, que es lo que decide entre las dos. Va por RUTA EXACTA y no
-# por directorio: un `.json` de datos colgado de `.claude/` sigue frenando el
-# commit, y `tests/test_garantias.py` además exige que ahí adentro no haya
-# nada que no sean hooks.
-# Los `.json` que sí pasan, cada uno con su motivo y ninguno por comodidad. El
-# escaneo frena todo archivo de datos, que es lo correcto —la lista es de lo que
-# PASA— y ampliarla es la puerta que desactiva un test de R5 sin que se
-# note, así que se amplía solo cuando lo que la viola es correcto Y
-# necesario, Y la ampliación va con una aserción que la acote.
+# El único `.json` de configuración que va al repo (el del hook `Stop`), por ruta exacta. Cada excepción al escaneo lleva su
+# motivo y una aserción que la acote.
 _CONFIGURACION = (
     ".claude/settings.json",
-    # El directorio de asesoramiento jurídico gratuito que
-    # publica el pie de los avisos. **Es contenido de producto, como los
-    # textos**, no un volcado: tiene que estar versionado para que el despliegue
-    # lo lleve. **y lo que acota la excepción es un test, no esta línea**:
-    # `tests/test_recursos.py` exige que no traiga ninguna IUE, ningún nombre
-    # con forma de carátula y ningún correo cuya parte local parezca de una
-    # persona —la regla de que un correo es de una oficina solo si su parte
-    # local lo dice—. Verificado: los 16 recursos no traen ni el
-    # bloque `personas`.
+    # El directorio de asesoramiento gratuito es contenido de producto y va versionado. Lo acota `tests/test_recursos.py`: sin
+    # IUE, sin carátulas y sin correos de persona.
     "datos/recursos_legales.json",
     # Los nombres de los defensores de ese directorio, aparte para que el repo público no los lleve (no está en `publico/permitidos.txt`).
     # Son funcionarios publicados por la fuente oficial, y lo que acota la excepción es `tests/test_recursos.py`: cada persona tiene cargo.
@@ -411,14 +339,14 @@ def archivos_a_commitear(cwd=RAIZ):
 # pipe a `tail`, en una cadena que decide. Se busca línea por línea y no se
 # exceptúa ningún archivo entero: una excepción por archivo deja un punto ciego
 # justo en la pieza que hace cumplir la regla. Una línea que CUENTA el error lleva el marcador explícito con su
-# motivo —`verificar: permitido — <motivo>`—, y el marcador vale solo en su
+# motivo (`verificar: permitido) <motivo>`: , y el marcador vale solo en su
 # línea. Sin motivo no exime. Cada exención se lista, y cuántas hay está fijado
 # en `tests/test_cerrar.py`: agregar una nueva pone ese test en rojo.
 MARCADOR_PIPE = re.compile(r"verificar: permitido\s+[—-]+\s*(\S.*)")
 
 
 def _es_pipe(linea):
-    return ("verificar.py" in linea or "pytest" in linea) and "| tail" in linea  # verificar: permitido — es el propio chequeo
+    return ("verificar.py" in linea or "pytest" in linea) and "| tail" in linea  # verificar: permitido: es el propio chequeo
 
 
 def pipes_de_verificacion(rutas, exentas=None):
@@ -469,7 +397,7 @@ if __name__ == "__main__":
     if a[:1] == ["--mutar"]:
         if len(a) < 5 or a[4] != "--":
             sys.exit("uso: verificar.py --mutar ARCHIVO BUSCAR REEMPLAZAR -- [pytest]")
-        # Igual que `mutaciones.py`: en una copia descartable y nunca en la raíz de verdad.
+        # Igual que `mutaciones.py`: en una copia descartable y nunca en la raíz real.
         import copia_descartable
         if os.environ.get(copia_descartable.MARCA) != str(RAIZ):
             sys.exit(copia_descartable.correr_en_copia(RAIZ, "scripts/verificar.py", a))
@@ -481,7 +409,7 @@ if __name__ == "__main__":
     print(salida.rstrip())
     # El veredicto dice si algo se salteó.
     # `conftest.py` ya lo imprime arriba, bajo "reglas sin verificar", pero
-    # quien lee solo la última línea —o la lee desde un aviso en el celular—
+    # quien lee solo la última línea (o la lee desde un aviso en el celular)
     # ve "VERDE" y nada más. El test de integración es el ÚNICO que cubre la
     # familia de la 14.2, las fallas que viven entre dos piezas correctas, y
     # se saltea solo si no hay Postgres: un verde que lo esconde afirma más de

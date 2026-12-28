@@ -1,31 +1,9 @@
-"""
-Topes por hora contra la automatización.
-
-Cuentan las consultas al Poder Judicial que inicia una persona: el alta web ya
-verificada, un número de expediente en el bot y las lecturas en vivo. El worker
-va aparte, porque tiene su propia cadencia y no lo dispara nadie.
-
-Las claves:
-
-- `consultas_pj`, para todo el sistema. Es lo único que hace visible un
-  programa repartido en muchas cuentas, y solo lo hace visible: no lo impide.
-- `consultas_pj:usuario:<id>`, para el número de expediente en el bot. Es lo
-  único que frena a una sola cuenta recorriendo números: el tope de 3
-  frena altas, no consultas.
-- `mails_verificacion` y `mails_renovacion`, los mails que dispara la web sin
-  cuenta de por medio. Son los que sirven para bombardear casillas ajenas.
-- Más: los topes por conexión (ip) y los de la búsqueda sin cuenta, los de la búsqueda por
-  nombre por día (por cuenta y globales) y los de cada edicto (`edicto:*`). Cada uno vive
-  con su función `permitir_*` o `consumir_*` más abajo.
-
-Los números son para enterarse, no para proteger. Viven en `politicas.py`, y el
-resumen diario dice el pico de cada día aunque no se alcancen: si nadie llega
-ni cerca, se bajan.
-
-Cuentan cuántas veces, nunca qué se buscó. Ninguna función de acá recibe la
-IUE, a propósito: un registro de qué números pidió cada cuenta sería la lista
-que este módulo existe para no dejar armar a otros. Las filas
-se borran pasadas `politicas.HORAS_RETENCION_TOPES`.
+"""Topes por hora contra la automatización, sobre las consultas al PJ que inicia una persona (el worker va aparte) y los correos
+que dispara la web sin cuenta.
+Claves: `consultas_pj` (global, para ver un programa repartido), `consultas_pj:usuario:<id>` (frena a una cuenta que recorre
+números), `mails_verificacion` y `mails_renovacion`, y las de ip, búsquedas por nombre y `edicto:*`.
+Los números viven en `politicas.py` y sirven para enterarse; el resumen dice el pico de cada día. Cuentan cuántas veces, nunca
+qué se buscó: ninguna función recibe la IUE. Las filas se borran pasadas `HORAS_RETENCION_TOPES`.
 """
 
 import hashlib
@@ -143,13 +121,8 @@ def huella_ip(ip, ahora=None):
 
 
 def permitir_consulta_sin_cuenta(conn, huella, tipo, ahora=None):
-    """None si una persona SIN CUENTA puede consultar al PJ; si no, qué tope se alcanzó.
-
-    `tipo` (EXPEDIENTE o EDICTOS) elige el cupo: son dos, y NO se prestan nada.
-
-    Primero el tope de la IP, y si lo pasó NO se gasta el cupo de todos: una IP insistiendo no puede dejar sin búsqueda a
-    los demás anónimos. Y no toca `GLOBAL`: el cupo es propio, para que el bot y la gente con cuenta no se queden sin
-    consulta por lo que hacen los que todavía no dejaron un correo. Cuenta cuántas veces, nunca qué se buscó.
+    """None si una persona sin cuenta puede consultar; si no, qué tope se alcanzó. Primero la IP (una IP insistiendo no gasta el
+    cupo de todos) y sin tocar `GLOBAL`. `tipo` elige uno de dos cupos separados.
     """
     ahora = ahora or datetime.now(politicas.TZ)
     clave, maximo = _cupo(tipo)
@@ -261,14 +234,8 @@ def _avisar_techo(valor):
 
 
 def permitir_busqueda_nombre_dia(conn, ahora=None, avisar=None):
-    """True si todavía se puede buscar un NOMBRE sin cuenta hoy: un tope GLOBAL por día, que no mira la cuenta ni la IP.
-
-    Es el invariante del rastreo: los topes por IP y el cupo por hora se evaden con más conexiones; este acota la cosecha de nombres del día
-    entero para todo el sistema. Cuenta cuántas veces, nunca qué se buscó. Va DESPUÉS de los otros dos, así una búsqueda que ya cortaron no lo gasta.
-
-    Dos números: `MAX_BUSQUEDAS_NOMBRE_SIN_CUENTA_DIA` AVISA (un aviso crítico, UNA vez por día: el que cruza justo el número) y
-    `MAX_BUSQUEDAS_NOMBRE_SIN_CUENTA_FUSIBLE_DIA` CORTA. Sin el aviso, una cosecha que llegue al tope dejaría sin búsqueda a todos sin que
-    nadie se entere. `avisar` se inyecta para probarlo.
+    """True si todavía se puede buscar un nombre sin cuenta hoy: un tope global por día que no se evade con más conexiones. Va
+    después de los otros dos. `MAX_BUSQUEDAS_NOMBRE_SIN_CUENTA_DIA` avisa una vez y el `FUSIBLE_DIA` corta.
     """
     ahora = ahora or datetime.now(politicas.TZ)
     valor = _sumar_del_dia(conn, BUSQUEDA_NOMBRE_DIA, ahora)
@@ -344,22 +311,8 @@ def _dia(ahora):
 
 
 def permitir_pregunta_edicto(conn, aviso_id, ahora=None):
-    """True si la página todavía puede consultar al Poder Judicial esta hora.
-
-    Una pregunta es un botón apretado: el juzgado, o dónde
-    más se publicó. Se cuentan preguntas y no aperturas de la página, porque
-    lo que la persona hace es preguntar, una cosa por vez.
-
-    Mirar no gasta: si gastara al mirar, con el Poder Judicial lento le
-    cobraría una de las preguntas de la hora a alguien que terminó viendo
-    «no pudimos consultar». Quien gasta es
-    `gastar_pregunta_edicto`, y lo llama la página **después** de que la
-    consulta volvió con algo.
-
-    Lo que esa separación abre, y va escrito: entre mirar y gastar hay una
-    ventana, así que dos preguntas a la vez pueden pasar las dos. Con doce por
-    hora y una persona, no cambia nada; y lo que de verdad acota los pedidos al
-    Poder Judicial es el tope global, que sigue gastando al mirar.
+    """True si la página todavía puede consultar al PJ esta hora (una pregunta es un botón apretado). Mirar no gasta; gasta
+    `gastar_pregunta_edicto` cuando la consulta volvió con algo. Entre ambos pueden pasar dos; el tope global sigue acotando.
     """
     ahora = ahora or datetime.now(politicas.TZ)
     fila = conn.execute(

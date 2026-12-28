@@ -65,13 +65,20 @@ class RepoFalso:
         self.tokens.append((tipo, vence_at, envio_id))
         return f"tok-{tipo}-{len(self.tokens)}"
 
+    def token_de_cuenta_nuevo(self, conn, usuario_id):
+        self.nuevos = getattr(self, "nuevos", []) + [usuario_id]
+        return "tok-cuenta"
+
+    def anular_otros_enlaces(self, conn, token):
+        self.anulados = getattr(self, "anulados", []) + [token]
+
     def token_de_cuenta(self, conn, usuario_id, vence_at, minimo_dias):
         # El real reusa uno que dure más de `minimo_dias` o emite uno nuevo; acá se anota con qué se lo pidió.
         self.cuentas = getattr(self, "cuentas", []) + [(usuario_id, minimo_dias)]
         return "tok-cuenta"
 
     def token_de_baja(self, conn, suscripcion_id):
-        # el real hace get-or-create; acá se simula que ya existe siempre
+        # El real hace get-or-create; acá se simula que ya existe siempre
         self.baja_creada += 1
         return "tok-baja-fijo"
 
@@ -121,7 +128,7 @@ def correr(monkeypatch, datos=None, movimientos=(), transp=None, intentos=0,
     return repo, transp, resultado
 
 
-# --- el límite de 1 mensaje por segundo por chat -----------------------------
+# --- El límite de 1 mensaje por segundo por chat -----------------------------
 #
 # Sección 7. `destinos.ultimo_msg_at` existía desde el primer día con un
 # comentario que decía que sostenía este límite, y no lo leía ni lo escribía
@@ -180,7 +187,7 @@ def test_un_envio_fallido_tambien_sella(monkeypatch):
     assert repo.sellados == [10]
 
 
-# --- el pie, en los tres motivos -------------------------------------------
+# --- El pie, en los tres motivos -------------------------------------------
 
 @pytest.mark.parametrize("motivo, extra, movs", [
     (textos.MOVIMIENTO, {}, [mov(date(2026, 9, 3), "Decreto", "5/2026")]),
@@ -214,7 +221,7 @@ def test_ningun_mail_lleva_algo_con_forma_de_iue(monkeypatch):
     assert not re.search(r"\d+-\d+/\d{4}", m.get_content() + m["Subject"])
 
 
-# --- el nivel filtra el contenido ------------------------------------------
+# --- El nivel filtra el contenido ------------------------------------------
 
 def test_un_dia_es_una_linea_no_una_por_oficina(monkeypatch):
     """`tipo` registra por dónde pasó el expediente. Cinco movimientos en un
@@ -228,14 +235,14 @@ def test_un_dia_es_una_linea_no_una_por_oficina(monkeypatch):
     cuerpo = transp.enviados[0].get_content()
     assert cuerpo.count(textos.DIA_RESOLVIO) == 1
     # LA LÍNEA DEL DÍA no enumera oficinas: eso vive en la página. Desde la
-    # opción (a) (14/09/2026) las nombra UNA vez la línea de ubicación, porque
+    # opción (a) las nombra UNA vez la línea de ubicación, porque
     # con varias el último día no se afirma dónde está. Mismo caso, expectativa
     # nueva: cada oficina una sola vez, y en esa línea.
     plano = " ".join(cuerpo.split())
-    # B323 (07/10/2026): con tres, «pasó de A a B y por último a C», sin artículo
-    # ni «en ese orden». Antes (B228) era «pasó por A, B y C, en ese orden».
-    # (B1306): la explicación de cada oficina va entre paréntesis en la frase y cada oficina se
-    # nombra UNA vez. Antes (B758, 25/11/2026) iba «pasó de Mesa de giro a Oficina actuaria y por último a Casillero
+    # Con tres, «pasó de A a B y por último a C», sin artículo
+    # ni «en ese orden». Antes era «pasó por A, B y C, en ese orden».
+    # : la explicación de cada oficina va entre paréntesis en la frase y cada oficina se
+    # nombra UNA vez. Antes iba «pasó de Mesa de giro a Oficina actuaria y por último a Casillero
     # término.» y debajo una línea por oficina («Oficina actuaria: es la oficina administrativa del juzgado»), con
     # cada oficina nombrada dos veces. La que habla de un plazo (Casillero Término) sigue sin explicarse en el aviso.
     assert ("El 03/09/2026 pasó de Mesa de giro a Oficina actuaria y por último a "
@@ -265,18 +272,18 @@ def test_una_audiencia_no_queda_tapada_por_la_resolucion(monkeypatch):
         mov(date(2026, 9, 3), "Casillero De Audiencias"),
     ])
     cuerpo = transp.enviados[0].get_content()
-    plano = " ".join(cuerpo.split())     # el detalle va con ajuste de línea
+    plano = " ".join(cuerpo.split())     # El detalle va con ajuste de línea
     assert textos.DIA_RESOLVIO in cuerpo
     # Con un decreto el mismo día, el orden no consta y no se afirma que siga
     # ahí (opción (a), 14/09/2026): va en pasado. Antes iba en presente por
     # ser el último de la lista.
-    # B228, 21/09/2026: la dirección del orden está confirmada (decisión del
+    # La dirección del orden está confirmada (decisión del
     # responsable), así que dice dónde está aunque el día tenga varias oficinas.
     # El caso es el mismo y la expectativa es la nueva (14.3).
     # La audiencia es la última del día: su línea propia va en presente.
     assert "Está en el casillero de audiencias" in cuerpo
     # Lo que importa es que la audiencia tenga LÍNEA PROPIA y no quede como
-    # coletilla de la resolución. El detalle de este tipo se sacó a propósito:
+    # coletilla de la resolución. El detalle de este tipo se sacó:
     # explicaba que no sabemos qué significa, que es un párrafo para dejar a
     # la persona donde ya estaba.
     assert plano.index("Resolución del juzgado") < plano.index("casillero de audiencias")
@@ -297,13 +304,12 @@ def test_sin_movimientos_visibles_no_manda(monkeypatch):
                                [mov(date(2026, 9, 3), "Mesa De Giro")])
     assert res == "descartado"
     assert transp.enviados == []
-    # descartado va aparte de fallido: contarlo como rebote arruina la única
-    # métrica que dice si el mail está llegando
+    # Descartado va aparte de fallido: contarlo como rebote arruina la única métrica que dice si el mail está llegando
     assert repo.descartados == [(99, envio.SIN_VISIBLES)]
     assert repo.fallidos == []
 
 
-# --- la invitación cambia según haya decreto -------------------------------
+# --- La invitación cambia según haya decreto -------------------------------
 
 def test_cta_con_decreto(monkeypatch):
     _, transp, _ = correr(monkeypatch, {}, [mov(date(2026, 9, 3), "Decreto", "5/2026")])
@@ -322,7 +328,7 @@ def test_el_decreto_detecta_por_campo_no_por_tipo(monkeypatch):
     assert textos.CTA_CON_DECRETO in transp.enviados[0].get_content()
 
 
-# --- rebotes ----------------------------------------------------------------
+# --- Rebotes ----------------------------------------------------------------
 
 def test_rebote_duro_bloquea_el_destino(monkeypatch):
     duro = transporte.TransporteFalso(
@@ -352,12 +358,12 @@ def test_envio_ok_guarda_el_id_del_proveedor(monkeypatch):
     assert repo.enviados == [(99, "falso-1")]
 
 
-# --- tokens -----------------------------------------------------------------
+# --- Tokens -----------------------------------------------------------------
 
 def test_movimiento_genera_token_de_vista(monkeypatch):
     repo, _, _ = correr(monkeypatch, {}, [mov(date(2026, 9, 3), "Decreto", "5/2026")])
     assert [t for t, _, _ in repo.tokens] == ["vista"]
-    # atado al envío: el link abre el lote de SU aviso, no lo último
+    # Atado al envío: el link abre el lote de SU aviso, no lo último
     assert repo.tokens[0][2] == 99
 
 
@@ -365,14 +371,13 @@ def test_inactividad_genera_token_seguir_que_vence_con_la_fecha_limite(monkeypat
     repo, transp, _ = correr(monkeypatch, {"motivo": textos.INACTIVIDAD})
     tipo, vence, _ = repo.tokens[0]
     assert tipo == "seguir"
-    # El primer aviso: fecha_lote + 60 días, porque antes de la baja sale un segundo aviso (bandeja 25/11/2026
-    # 13:17, B767). Es lo que el propio mail anuncia.
+    # El primer aviso: fecha_lote + 60 días, porque antes de la baja sale un segundo aviso. Es lo que el propio mail anuncia.
     assert vence.date() == date(2026, 11, 7)
     assert "07/11/2026" in transp.enviados[0].get_content()
 
 
 def test_el_segundo_aviso_dice_que_es_el_segundo_y_la_misma_fecha(monkeypatch):
-    """B767: el segundo, 30 días después del primero, anuncia la misma fecha de baja y su token vence con ella."""
+    """El segundo, 30 días después del primero, anuncia la misma fecha de baja y su token vence con ella."""
     repo, transp, _ = correr(monkeypatch, {"motivo": textos.INACTIVIDAD, "fecha_lote": date(2026, 10, 8),
                                            "primer_aviso": LOTE})
     assert repo.tokens[0][1].date() == date(2026, 11, 7)
@@ -396,16 +401,7 @@ def test_inactividad_cuenta_los_meses_quieto(monkeypatch):
 
 
 def test_con_el_expediente_en_archivo_el_aviso_de_inactividad_lo_dice(monkeypatch):
-    """ARCHIVADO NO ES LO MISMO QUE INACTIVO (BACKLOG B91, sección 5).
-
-    "No registra movimientos" es cierto y engañoso cuando el último día que
-    guardamos es un pase por Archivo: el expediente no está quieto, y el
-    sistema del Poder Judicial lo dice con un movimiento que nosotros tenemos
-    guardado. La persona lee "ya nadie lo mira" sobre otra cosa.
-
-    B1237: «Decir solo qie pasó por la oficina de
-    Archivo , ninguna otra explicacion». La salvedad de antes sale.
-    """
+    """Con el último día en Archivo, el aviso de inactividad dice solo que pasó por la oficina de Archivo."""
     _, transp, _ = correr(monkeypatch,
                           {"motivo": textos.INACTIVIDAD,
                            "ultimo_mov_at": date(2026, 1, 8)},
@@ -414,7 +410,7 @@ def test_con_el_expediente_en_archivo_el_aviso_de_inactividad_lo_dice(monkeypatc
     assert "oficina de Archivo" in cuerpo
     assert "El 08/01/2026, el último día que registramos, pasó por la oficina de Archivo.\n\n" in cuerpo
     assert "terminado" not in cuerpo
-    # sigue siendo el aviso de inactividad: la pregunta y la salida no cambian
+    # Sigue siendo el aviso de inactividad: la pregunta y la salida no cambian
     assert "Hace 8 meses" in cuerpo and "dejamos de seguirlo" in cuerpo
 
 
@@ -438,7 +434,7 @@ def test_motivo_desconocido_es_error(monkeypatch):
         envio.armar(None, repo.datos(None, 1), BASE)
 
 
-# --- escalera de reintentos (sección 7) -------------------------------------
+# --- Escalera de reintentos (sección 7) -------------------------------------
 
 BLANDO = transporte.Resultado(ok=False, error="452 casilla llena")
 
@@ -477,7 +473,7 @@ def test_el_rebote_duro_no_reintenta_nunca(monkeypatch):
     assert repo.bloqueados == [10]
 
 
-# --- el límite estructural --------------------------------------------------
+# --- El límite estructural --------------------------------------------------
 
 def test_el_aviso_no_lleva_la_advertencia_de_la_citacion_en_ningun_canal(monkeypatch):
     """El aviso no repite que una citación está en el texto de la resolución: eso se lee al abrirla, y expe tiene que ser
@@ -501,14 +497,7 @@ def test_sin_decreto_no_dice_nada_de_citaciones(monkeypatch):
 # --- credenciales: el bug insignia de la sección 14, una capa más abajo -----
 
 def test_ses_sin_credenciales_no_se_construye(monkeypatch):
-    """`boto3.client()` NO valida nada.
-
-    Construye igual sin credenciales y revienta recién al mandar, con
-    `NoCredentialsError`, que no estaba en la lista de permanentes: o sea que
-    cada envío se comía los cuatro reintentos, en silencio. Es exactamente el
-    bug que el constructor decía haber arreglado, y el comentario al lado
-    afirmaba que no podía pasar.
-    """
+    """`boto3.client()` no valida las credenciales: falta que no se construya sin ellas."""
     import types
 
     falso = types.SimpleNamespace(
@@ -522,8 +511,8 @@ def test_ses_sin_credenciales_no_se_construye(monkeypatch):
 
 
 def test_un_error_de_credenciales_al_mandar_es_permanente():
-    """La red de atrás: si aparece a mitad de una corrida —una sesión que
-    expira, un rol revocado— no se reintenta cuatro veces."""
+    """La red de atrás: si aparece a mitad de una corrida (una sesión que
+    expira, un rol revocado) no se reintenta cuatro veces."""
     class ClienteRoto:
         def send_raw_email(self, **_):
             raise type("NoCredentialsError", (Exception,), {})()
@@ -534,7 +523,7 @@ def test_un_error_de_credenciales_al_mandar_es_permanente():
     assert r.permanente, "un problema de credenciales no es un rebote blando"
 
 
-# --- el pie no va en el chat, y la advertencia va una sola vez --------------
+# --- El pie no va en el chat, y la advertencia va una sola vez --------------
 
 def test_el_aviso_de_telegram_no_lleva_el_pie(monkeypatch):
     """EN UN CHAT LA PERSONA YA SABE QUIÉN LE ESCRIBE.
@@ -556,7 +545,7 @@ def test_el_aviso_de_telegram_no_lleva_el_pie(monkeypatch):
 
 
 def test_el_mail_SI_lleva_el_pie_entero(monkeypatch):
-    """Y ACÁ NO CAMBIA NADA, a propósito.
+    """Y ACÁ NO CAMBIA NADA.
 
     Un mail sobre un expediente judicial sin origen claro se parece a uno
     oficial: la dirección del remitente puede ser cualquier cosa y no hay
@@ -580,7 +569,7 @@ def test_un_canal_sin_pie_definido_revienta_al_armar():
         textos.armar(textos.RESERVA, None, canal="whatsapp", alias="x")
 
 
-# --- dónde está ahora, también en el mail -----------------------------------
+# --- Dónde está ahora, también en el mail -----------------------------------
 
 def test_el_mail_dice_donde_esta_ahora(monkeypatch):
     """LA SECCIÓN 7 LLAMA A ESTO "el dato más importante que tenemos".
@@ -588,9 +577,8 @@ def test_el_mail_dice_donde_esta_ahora(monkeypatch):
     Estaba en el bot y en la página, y el mail listaba los días sin decirlo en
     ningún lado. No era una decisión: era un hueco.
 
-    (B1306): la oficina lleva su explicación entre paréntesis en la frase. Antes decía «Desde el
-    08/09/2026 está en Oficina actuaria.» y la explicación iba en un renglón aparte.
-    """
+    La oficina lleva su explicación entre paréntesis en la frase. Antes decía «Desde el 08/09/2026 está en Oficina
+    actuaria.» y la explicación iba en un renglón aparte."""
     _, transp, _ = correr(monkeypatch, {"nivel": "MAS"},
                           [mov(date(2026, 9, 8), "Oficina Actuaria")])
     cuerpo = transp.enviados[0].get_content()
@@ -613,7 +601,7 @@ def test_con_un_decreto_al_final_no_hay_linea_de_ubicacion(monkeypatch):
 
 
 def test_con_un_decreto_al_final_igual_dice_cuando_consultamos(monkeypatch):
-    """Sin línea de ubicación, la marca va sola (15/09/2026): sin ella el aviso
+    """Sin línea de ubicación, la marca va sola: sin ella el aviso
     no decía cuándo consultamos."""
     from datetime import timezone
     ahora = datetime.now(timezone.utc)
@@ -629,21 +617,7 @@ def test_con_un_decreto_al_final_igual_dice_cuando_consultamos(monkeypatch):
 
 
 def test_el_aviso_lleva_cuando_consultamos_con_fecha_escrita(monkeypatch):
-    """Sin "es lo último que vimos", la atribución la sostiene la marca. Con
-    la fecha escrita aunque sea hoy: el aviso se lee días después.
-
-    Y PEGADA A LA LÍNEA QUE AFIRMA, EN UN SOLO RENGLÓN, desde el 20/09/2026
-    (B166, decisión del responsable del 19/09). Iba en su propio renglón y se
-    leía como un movimiento más. La regla cambió, no el test para que pase: el
-    caso es el mismo y lo que se verifica es la forma nueva, incluido que la
-    línea pierda su punto final, que con el guion de continuación pegado sería
-    un final y un "sigue" al mismo tiempo.
-
-    (B1306, «El texto del mail trae información confusa y redundante»): con la explicación de
-    la oficina entre paréntesis en la frase, la marca pegada armaba un párrafo sin punto. Vuelve a su renglón propio,
-    debajo y más tenue (cursiva en Telegram): «Consultamos el listado del juzgado el … a las ….» (chat, 15:20). Antes
-    decía «Desde el 08/09/2026 está en Mesa de giro, consultado el 12/12/2026 15:18», en un solo renglón.
-    """
+    """El aviso dice cuándo consultamos, con fecha escrita, en su renglón propio y más tenue."""
     from datetime import timezone
     ahora = datetime.now(timezone.utc)
     local = ahora.astimezone(politicas.TZ)
@@ -664,8 +638,8 @@ def test_el_aviso_lleva_cuando_consultamos_con_fecha_escrita(monkeypatch):
 
 
 def test_en_telegram_la_oficina_de_la_lista_no_repite_su_linea_propia(monkeypatch):
-    """Forma A, probada contra la B el 14/09/2026. En Telegram la línea propia
-    repetía el dato de la lista. En el correo se queda: lleva la explicación."""
+    """Forma A, probada contra la B. En Telegram la línea propia repetía el dato de la lista. En el correo se queda:
+    lleva la explicación."""
     movs = [mov(date(2026, 9, 11), "Mesa De Giro"),
             mov(date(2026, 9, 11), "Decreto", "5/2026"),
             mov(date(2026, 9, 11), "Alguacil")]
@@ -675,19 +649,19 @@ def test_en_telegram_la_oficina_de_la_lista_no_repite_su_linea_propia(monkeypatc
     assert "Estuvo con el alguacil" not in cuerpo
 
     _, transp, _ = correr(monkeypatch, {"nivel": "MAS"}, movs)
-    # B228, 21/09/2026: la dirección del orden está confirmada (decisión del
+    # La dirección del orden está confirmada (decisión del
     # responsable), así que dice dónde está aunque el día tenga varias oficinas.
     # El caso es el mismo y la expectativa es la nueva (14.3).
     assert "Está con el alguacil" in transp.enviados[0].get_content()
 
 
 def test_con_varias_oficinas_el_aviso_las_nombra_a_todas(monkeypatch):
-    """B228: con dos oficinas, «pasó de A a B», con palabras y sin flechas. En
+    """Con dos oficinas, «pasó de A a B», con palabras y sin flechas. En
     el correo y en Telegram, la misma regla que la página y el bot.
 
-    (B1306): cada oficina con su explicación entre paréntesis en la frase. Antes decía «El
-    08/09/2026 pasó de Notificaciones a Mesa de giro.» y en Telegram «pasó de <b>Notificaciones</b> a <b>Mesa de
-    giro</b>», con las explicaciones en renglones aparte."""
+    Cada oficina con su explicación entre paréntesis en la frase. Antes decía «El 08/09/2026 pasó de Notificaciones
+    a Mesa de giro.» y en Telegram «pasó de <b>Notificaciones</b> a <b>Mesa de giro</b>», con las explicaciones en
+    renglones aparte."""
     movs = [mov(date(2026, 9, 8), "Notificaciones"), mov(date(2026, 9, 8), "Mesa De Giro")]
     _, transp, _ = correr(monkeypatch, {"nivel": "MAS"}, movs)
     plano = " ".join(transp.enviados[0].get_content().split())
@@ -736,17 +710,15 @@ def test_una_corrida_que_reclama_todo_lo_que_puede_se_cuenta_con_cola(monkeypatc
         assert (metricas.SENDER_CORRIDAS_CON_COLA in dobles.contadas(conn)) == con_cola
 
 
-# --- las marcas del aviso de Telegram (sección 15) --------------------------
+# --- Las marcas del aviso de Telegram (sección 15) --------------------------
 
 def test_el_aviso_de_telegram_marca_titulo_oficina_y_dia_con_resolucion(monkeypatch):
     """Tres niveles: el alias en negrita, la oficina donde está y el día con
     resolución en negrita. La advertencia del límite va sin marca.
 
-    SIN SUBRAYADO DESDE B294 (01/10/2026): el alias salió de la primera línea
-    —R1, la vista previa no lo muestra— así que dejó de ser el título del
-    aviso, y el subrayado está reservado para los títulos (sección 15). El caso
-    es el mismo y la expectativa es la nueva (14.3).
-    """
+    SIN SUBRAYADO : el alias salió de la primera línea (R1, la vista previa no lo muestra) así que dejó de ser el
+    título del aviso, y el subrayado está reservado para los títulos (sección 15). El caso es el mismo y la
+    expectativa es la nueva (14.3)."""
     import marcado
     _, transp, _ = correr(
         monkeypatch, datos={"destino_tipo": "telegram", "nivel": "MAS"},
@@ -754,7 +726,7 @@ def test_el_aviso_de_telegram_marca_titulo_oficina_y_dia_con_resolucion(monkeypa
                      mov(date(2026, 9, 4), "Mesa De Giro", None)])
     cuerpo = transp.enviados[0][1]
     assert isinstance(cuerpo, marcado.Marcado)
-    assert "<u>" not in cuerpo          # ya no es el título
+    assert "<u>" not in cuerpo          # Ya no es el título
     assert marcado.negrita("divorcio") in cuerpo
     assert "<b>Mesa de giro</b>" in cuerpo
     assert "<b>03/09/2026" in cuerpo
@@ -790,10 +762,10 @@ def _dia_con(decretos):
 
 
 def test_con_dos_decretos_el_aviso_dice_cuantos():
-    """B92 (sí del responsable, 17/09/2026). El aviso decía "El juez decretó."
+    """B92. El aviso decía "El juez decretó."
     una vez con uno o con dos, y la página muestra los dos: el aviso decía una
-    cosa y la página otra. EN LA PÁGINA NO SE CUENTA, y es a propósito: ahí los
-    textos van justo abajo (14/09/2026). En el aviso no van, así que el número
+    cosa y la página otra. EN LA PÁGINA NO SE CUENTA, y es intencional: ahí los
+    textos van justo abajo. En el aviso no van, así que el número
     es lo único que dice que hay más de uno. Mira los dos canales."""
     dia = _dia_con(2)
     for render in (dias.render_mail, dias.render_bot):
@@ -817,14 +789,13 @@ def test_el_correo_de_un_dia_con_dos_decretos_lo_dice(monkeypatch):
     assert "Dos resoluciones del juzgado." in transp.enviados[0].get_content()
 
 
-# --- B126: "no reintentar" no es "bloquear a la persona" ---------------------
+# --- "no reintentar" no es "bloquear a la persona" ---------------------
 
 def test_un_error_permanente_nuestro_no_bloquea_a_la_persona(monkeypatch):
-    """B126 (18/09/2026). `permanente` quería decir a la vez "no reintentar" y
-    "la persona no puede recibir", y lo marcaban errores NUESTROS: un 400 de
-    Telegram por un mensaje mal armado, un canal sin configurar, credenciales de
-    SES. Con cualquiera, cada destino que pasaba quedaba bloqueado para siempre y
-    la persona dejaba de recibir avisos sin que nadie se enterara (14.1)."""
+    """`permanente` quería decir a la vez "no reintentar" y "la persona no puede recibir", y lo marcaban errores
+    NUESTROS: un 400 de Telegram por un mensaje mal armado, un canal sin configurar, credenciales de SES. Con
+    cualquiera, cada destino que pasaba quedaba bloqueado para siempre y la persona dejaba de recibir avisos sin que
+    nadie se enterara (14.1)."""
     nuestro = transporte.Resultado(ok=False, error="400 Bad Request", permanente=True)
     repo, _, res = correr(monkeypatch, {}, [mov(date(2026, 9, 3), "Decreto", "5/2026")],
                           transp=transporte.TransporteFalso(falla_con=nuestro))
@@ -841,15 +812,12 @@ def test_un_canal_sin_configurar_no_bloquea_a_nadie(monkeypatch):
 
 
 def test_el_aviso_no_cuenta_dias_habiles(monkeypatch):
-    """B294, 01/10/2026, decisión del responsable: la línea de ubicación tenía
-    tres tiempos encima —la fecha del movimiento, los días hábiles desde
-    entonces y la fecha en que consultamos— y hay que leerla dos veces para
-    saber cuál es cuál. El del medio es una cuenta nuestra, no un hecho del
-    expediente, y el aviso llega sin que nadie lo pida.
+    """Decisión del responsable: la línea de ubicación tenía tres tiempos encima (la fecha del movimiento, los días
+    hábiles desde entonces y la fecha en que consultamos) y hay que leerla dos veces para saber cuál es cuál. El del
+    medio es una cuenta nuestra, no un hecho del expediente, y el aviso llega sin que nadie lo pida.
 
     **Y NO SE CUENTA, no es que se calcule y se descarte**: el aviso ya no
-    consulta el calendario ni la anomalía, que eran dos consultas por envío.
-    """
+    consulta el calendario ni la anomalía, que eran dos consultas por envío."""
     import calendario
     llamadas = []
     monkeypatch.setattr(calendario, "dias_habiles",
@@ -861,33 +829,13 @@ def test_el_aviso_no_cuenta_dias_habiles(monkeypatch):
     assert llamadas == []
 
 
-# EL TEST DEL AVISO SE FUE CON B294 (01/10/2026). Verificaba que el aviso le
-# pasara la sede a la cuenta de días hábiles (B48), y **el aviso ya no cuenta
-# días hábiles**: la decisión y su motivo están en `_linea_ubicacion`. No es un
-# test que haya que ajustar para que pase —eso dejaría una aserción sobre algo
-# que no ocurre— sino una regla que dejó de haber en este canal (14.3,
-# tercera variante del ancla vencida). **B48 sigue sostenido donde sí aplica**,
-# que es el único lugar que muestra el número:
-# `tests/test_web.py::test_la_cuenta_de_dias_habiles_de_la_pagina_recibe_la_sede`,
-# con su mutación.
+# El aviso no cuenta días hábiles; la sede llega a la cuenta donde el número se muestra, en `tests/test_web.py`.
 
 
-# --- todo motivo que una fila puede tener se puede despachar ------------------
+# --- Todo motivo que una fila puede tener se puede despachar ------------------
 
 def _motivos_de_envios():
-    """Los motivos que el `check` de `envios` admite, leídos del esquema.
-
-    LA FUENTE ES EL ESQUEMA Y NO `textos.CUERPOS`, y la diferencia la encontró
-    este test al escribirse: `CUERPOS` mezcla DOS CLASES de cosas. Están los
-    motivos que una fila puede tener, y está `inactividad_archivo`, que **no es
-    un motivo de fila** —no figura en el `check`— sino el cuerpo alternativo que
-    el sender elige adentro de la rama de `inactividad` cuando el último día es
-    un pase por Archivo (B91). Recorrer `CUERPOS` pedía una rama para un motivo
-    que ninguna fila puede llevar.
-
-    Es la forma de 14.5: un mismo diccionario para dos hechos distintos, y el
-    nombre no los separa. El `check` sí: dice exactamente qué filas existen.
-    """
+    """Los motivos que admite el `check` de `envios`, leídos del esquema: `textos.CUERPOS` mezcla cuerpos que no son motivos."""
     sql = pathlib.Path("db/schema.sql").read_text()
     i = sql.index("motivo         text not null default 'movimiento'")
     bloque = sql[i:sql.index("))", i)]
@@ -896,25 +844,8 @@ def _motivos_de_envios():
 
 @pytest.mark.parametrize("motivo", _motivos_de_envios())
 def test_el_sender_sabe_armar_TODOS_los_motivos_de_envios(monkeypatch, motivo):
-    """B305, 07/10/2026. La lista sale del esquema, no escrita a mano.
-
-    ES EL CASO QUE ESTE ARCHIVO YA TENÍA DOS VECES AL REVÉS: los dos tests
-    parametrizados «en los tres motivos» recorren una lista escrita a mano, y
-    hay ocho. Una lista a mano no tiene verificación (14.5), así que un motivo
-    nuevo no aparece como hueco: aparece como nada.
-
-    Y ES LO QUE FALTABA DE B305. El motivo `edictos_ya_estabas` existía en el
-    `check` de `envios`, en el esquema, en `CUERPOS`, en el script que lo
-    encola y en su test de integración contra Postgres, **y el sender no lo
-    sabía armar**: `armar` terminaba en el `raise` del final. O sea que correr
-    el disparador encolaba filas que nadie podía despachar, y lo único que lo
-    delataba era que el aviso no saliera nunca. Es el quinto caso de 14.3 dado
-    vuelta: ahí el doble inventaba un método que el real no tenía, acá hay
-    productor y no había consumidor.
-
-    LO QUE ESTE TEST NO CUBRE: que el cuerpo diga lo que corresponde. Eso lo
-    miran los tests de cada motivo. Acá lo único que se exige es que el sender
-    no reviente y que el aviso salga.
+    """El sender sabe armar todos los motivos del esquema (uno sin rama encolaba filas que nadie despachaba). No verifica el
+    cuerpo.
     """
     _, transp, res = correr(monkeypatch, {"motivo": motivo},
                             [mov(date(2026, 9, 3), "Decreto", "5/2026")])
@@ -924,7 +855,7 @@ def test_el_sender_sabe_armar_TODOS_los_motivos_de_envios(monkeypatch, motivo):
 
 @pytest.mark.parametrize("motivo", _motivos_de_envios())
 def test_todo_correo_lleva_tus_expedientes_salvo_el_de_borrar_todo(monkeypatch, motivo):
-    """B702 (17/11/2026): todo correo de expe lleva al pie «Tus expedientes», la entrada a la página de la cuenta; la lista
+    """Todo correo de expe lleva al pie «Tus expedientes», la entrada a la página de la cuenta; la lista
     de motivos sale del esquema, así que un motivo nuevo sin el enlace hace fallar esto. La excepción es el correo que
     confirma borrar todo, que no deja nada a qué entrar."""
     repo, transp, res = correr(monkeypatch, {"motivo": motivo}, [mov(date(2026, 9, 3), "Decreto", "5/2026")])
@@ -932,13 +863,14 @@ def test_todo_correo_lleva_tus_expedientes_salvo_el_de_borrar_todo(monkeypatch, 
     msg = transp.enviados[-1]
     plano = msg.get_body(preferencelist=("plain",)).get_content() if hasattr(msg, "get_body") else str(msg)
     if motivo == textos.BORRAR:
-        assert "/m/" not in plano and not getattr(repo, "cuentas", [])
+        assert "/m/" not in plano and not getattr(repo, "nuevos", []) and not getattr(repo, "anulados", [])
     else:
         assert f"{textos.CUENTA_PIE.split('{')[0]}{BASE}/m/tok-cuenta" in plano, motivo
-        assert repo.cuentas == [(DATOS_BASE["usuario_id"], politicas.DIAS_MINIMOS_ENLACE_CUENTA)]
+        # El correo lleva uno nuevo, y al salir anula los anteriores.
+        assert repo.nuevos == [DATOS_BASE["usuario_id"]] and repo.anulados == ["tok-cuenta"]
 
 
-# --- B624 M9: en Telegram la dirección con token va en un botón de URL, no escrita ------
+# --- En Telegram la dirección con token va en un botón de URL, no escrita ------
 
 @pytest.mark.parametrize("motivo, texto_boton, con_acciones", [
     (textos.DESAPARICION, textos.BOTON_VER_ULTIMO_REGISTRO, True),
@@ -951,21 +883,21 @@ def test_B624_M9_en_telegram_la_direccion_va_en_un_boton_y_no_escrita(monkeypatc
     _, transp, res = correr(monkeypatch, {"motivo": motivo, "destino_tipo": "telegram", "destino_valor": "12345"})
     assert res == "enviado"
     chat, cuerpo, botones = transp.enviados[0]
-    assert BASE not in str(cuerpo), cuerpo  # la dirección con token; la pública de ayuda gratuita sí va escrita
+    assert BASE not in str(cuerpo), cuerpo  # La dirección con token; la pública de ayuda gratuita sí va escrita
     urls = [b for fila in botones for b in fila if "url" in b]
-    assert [b["text"] for b in urls] == [texto_boton] and urls[0]["url"].startswith(BASE)
+    assert [b["text"] for b in urls] == [texto_boton, textos.ENTRAR_A_MI_CUENTA] and urls[0]["url"].startswith(BASE)
     acciones = [b["text"] for fila in botones for b in fila if "callback_data" in b]
     assert bool(acciones) is con_acciones
     if con_acciones:
         assert textos.BOTON_BAJA in acciones
-    # el correo conserva la dirección escrita
+    # El correo conserva la dirección escrita
     _, transp_mail, _ = correr(monkeypatch, {"motivo": motivo})
     assert BASE in transp_mail.enviados[0].get_content()
 
 
 @pytest.mark.parametrize("motivo", _motivos_de_envios())
 def test_el_aviso_y_la_bienvenida_llevan_menos_avisos_a_la_pagina_de_la_cuenta(monkeypatch, motivo):
-    """B702: en Telegram «Menos avisos» es un botón del aviso y un comando que nombra la bienvenida; por correo es un enlace a la página de la cuenta, donde se
+    """En Telegram «Menos avisos» es un botón del aviso y un comando que nombra la bienvenida; por correo es un enlace a la página de la cuenta, donde se
     elige, y el HTML lo dibuja con ese rótulo y no con «Tus expedientes»."""
     _, transp, _ = correr(monkeypatch, {"motivo": motivo}, [mov(date(2026, 9, 3), "Decreto", "5/2026")])
     msg = transp.enviados[-1]

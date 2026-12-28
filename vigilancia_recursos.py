@@ -1,13 +1,5 @@
-"""Avisos antes de que se acabe algo: certificado, disco y memoria.
-
-Los tres se terminan sin hacer ruido: un certificado vencido tira el sitio de un
-día para otro, y un disco lleno rompe la base. Una vez por día se miran y, si
-alguno pasó su umbral, se avisa por `alertas.avisar` (Telegram y correo).
-
-El vencimiento del DOMINIO no se puede leer (el WHOIS de `.uy` no lo publica):
-es un paso a mano de quien opera expe.
-
-Nada de nadie en los mensajes (R1/R8): porcentajes, días y el nombre del sitio.
+"""Avisa antes de que se acaben certificado, disco o memoria, una vez por día por `alertas.avisar`. El vencimiento del dominio se
+mira a mano (WHOIS de `.uy` no lo publica). Nada de nadie en los mensajes (R1, R8).
 """
 
 import logging

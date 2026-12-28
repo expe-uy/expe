@@ -1,4 +1,4 @@
-"""B641 (el responsable, 02/11/2026): la galería mostró que «Revisá tu correo» se salía del ancho con el texto al 200 % a 320 px (1.4.10): la dirección del correo,
+"""La galería mostró que «Revisá tu correo» se salía del ancho con el texto al 200 % a 320 px (1.4.10): la dirección del correo,
 que escribe la persona, es una palabra sin cortes dentro del párrafo.
 
 HERRAMIENTA DE TALLER (Playwright y Chromium, solo en la Mac): sin ellos se SALTA con su motivo."""

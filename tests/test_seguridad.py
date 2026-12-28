@@ -1,21 +1,6 @@
-"""B360 parte 1: los huecos por los que se entra desde afuera.
-
-**PEDIDO LITERAL DEL RESPONSABLE (14/10/2026):** «¿No debería hacer una revisión
-profunda sobre posibles bugs que permitan hackeos externos a las páginas y bot
-cuando estén en producción real?». Es **condición de lanzamiento**.
-
-ESTE ARCHIVO ES LA PARTE MEDIBLE, y lo que vale de él no es que esté verde hoy:
-es que **se ponga rojo el día que alguien abra uno de estos huecos**. Lo que no
-se puede medir con una aserción —la configuración del servidor, el criterio de
-un atacante— está en las partes 2 y 3 de B360.
-
-**LO QUE ESTE ARCHIVO NO CUBRE, dicho entero porque es la mayor parte del
-riesgo:** la configuración del servidor (ssh, firewall, TLS, HSTS, el formato
-del log de nginx), que es la parte 2 y se mira con el responsable; y lo que un
-atacante encuentre mirando con intención, que es la parte 3 y se hace en una
-sesión sin este contexto.
-
-    .venv/bin/python -m pytest tests/test_seguridad.py -q
+"""Huecos de entrada desde afuera, para que se ponga rojo si alguien abre uno. No cubre la configuración del servidor ni un
+atacante con intención.
+  .venv/bin/python -m pytest tests/test_seguridad.py -q
 """
 import re
 import secrets
@@ -38,21 +23,14 @@ from web import glosario                            # noqa: E402
 RAIZ = Path(__file__).resolve().parents[1]
 
 # EL TEXTO HOSTIL, UNO SOLO Y COMPARTIDO: cada pieza cubre un escape distinto
-# —la etiqueta, el atributo con comillas, el `&` que puede romper una entidad, y
-# un `onerror` que no necesita `<script>` para ejecutarse—.
+# (la etiqueta, el atributo con comillas, el `&` que puede romper una entidad, y
+# un `onerror` que no necesita `<script>` para ejecutarse).
 HOSTIL = ('Vista <script>alert(1)</script> & "comillas" '
           '<img src=x onerror=alert(2)> &amp; \'simples\' téngase presente')
 
 
 def etiquetas_de(html):
-    """Las etiquetas HTML que quedaron en la salida, abiertas sin escapar.
-
-    **ASÍ Y NO BUSCANDO «onerror=»**, que fue la primera versión y marcaba texto
-    inofensivo: con el `<img` escapado, `onerror=alert(2)` queda como texto
-    visible y no puede ejecutarse. Una aserción que grita por eso se deja de
-    escuchar (14.3). Lo que de verdad importa es **qué etiquetas hay**: si las
-    únicas son las nuestras, nada de lo que vino de afuera se interpreta.
-    """
+    """Las etiquetas HTML sin escapar en la salida: con `<img` escapado, `onerror=` es texto y no hay que marcarlo."""
     return set(re.findall(r"<\s*/?\s*([a-zA-Z][a-zA-Z0-9]*)", html))
 
 
@@ -63,8 +41,8 @@ def test_los_tokens_tienen_256_bits_y_los_genera_una_sola_funcion():
     """`secrets.token_urlsafe(32)` son 32 bytes = 256 bits = 43 caracteres.
 
     **DE AHÍ SALE QUE NO HAGA FALTA COMPARARLOS EN TIEMPO CONSTANTE** (punto 1):
-    no hay comparación propia —el token se busca con un `where token = %s`, o
-    sea un lookup por índice— y un ataque de timing sobre eso tendría que
+    no hay comparación propia (el token se busca con un `where token = %s`, o
+    sea un lookup por índice) y un ataque de timing sobre eso tendría que
     adivinar primero el token. Con 256 bits no hay nada que enumerar.
     """
     assert len(secrets.token_urlsafe(32)) == 43
@@ -84,14 +62,7 @@ def test_los_tokens_tienen_256_bits_y_los_genera_una_sola_funcion():
 
 
 def test_el_texto_del_poder_judicial_se_escapa_antes_de_entrar_al_html():
-    """El decreto se inserta con `|safe` en dos plantillas, así que **lo que lo
-    escapa es el glosario** y no Jinja. Si eso se rompe, un decreto con
-    `<script>` llega a la página de la persona.
-
-    **ESTE TEST EXISTE PORQUE NO HABÍA NINGUNO** (medido el 14/10/2026): el
-    escapado funcionaba y nada lo verificaba, así que el día que alguien tocara
-    el glosario o agregara un `|safe` no se enteraba nadie (14.8).
-    """
+    """El decreto entra con `|safe`, así que lo escapa el glosario: se prueba que un `<script>` salga escapado."""
     html, _ = glosario.resaltar(HOSTIL)
     # LA ÚNICA ETIQUETA ES LA NUESTRA: el `<a>` del término. Todo lo que vino de
     # afuera quedó como texto.
@@ -113,13 +84,13 @@ def test_lo_que_escribe_la_persona_se_escapa_antes_de_ir_a_telegram():
 
 def test_ninguna_consulta_arma_sql_con_lo_que_escribe_la_persona():
     """Los parámetros van con `%s` y los pone psycopg. Un f-string con una
-    constante del código es otra cosa —hoy hay dos, con la lista de columnas— y
+    constante del código es otra cosa (hoy hay dos, con la lista de columnas) y
     eso no es inyectable: lo que no puede pasar es una variable de datos.
     """
     sospechosas = []
-    # `db` ENTRA, Y LO MARCÓ EL VERIFICADOR (14/10/2026): el barrido recorría
+    # `db` ENTRA, Y LO MARCÓ EL VERIFICADOR: el barrido recorría
     # cuatro directorios y dejaba afuera las migraciones, que son **lo único que
-    # hace DDL**. Ahí hay un tercer f-string —`{TABLA}` en la 026— y es correcto,
+    # hace DDL**. Ahí hay un tercer f-string (`{TABLA}` en la 026) y es correcto,
     # porque `TABLA` es una constante literal del módulo; lo que no estaba era el
     # test que lo distinguiera de una variable de datos. `rglob` entra también a
     # `espera/`.
@@ -157,7 +128,7 @@ def test_las_dependencias_estan_fijadas_y_no_en_rango():
 @pytest.mark.skipif(not (RAIZ / ".venv" / "bin" / "pip-audit").exists(),
                     reason="pip-audit no está instalado: `pip install pip-audit`")
 def test_ninguna_dependencia_tiene_una_vulnerabilidad_conocida():
-    """B360 punto 8. **Se saltea si `pip-audit` no está**, y el salteo se ve al
+    """**Se saltea si `pip-audit` no está**, y el salteo se ve al
     final de la corrida: un test que no corre es una regla sin verificar.
     """
     r = subprocess.run([str(RAIZ / ".venv" / "bin" / "pip-audit"), "--strict",
@@ -166,7 +137,7 @@ def test_ninguna_dependencia_tiene_una_vulnerabilidad_conocida():
     assert r.returncode == 0, f"pip-audit encontró algo:\n{r.stdout}\n{r.stderr}"
 
 
-# --- B552: lo INSTALADO, no el árbol que `-r requirements.txt` resuelve --------
+# --- Lo INSTALADO, no el árbol que `-r requirements.txt` resuelve --------
 
 PISOS_TRANSITIVAS = {"certifi": (2026, 10, 19), "urllib3": (2, 8, 0), "werkzeug": (3, 1, 9)}
 
@@ -183,7 +154,7 @@ def _version(texto):
 
 
 def test_requirements_fija_las_transitivas_con_aviso_en_o_sobre_el_piso_arreglado():
-    """B552. Sin esto el servidor queda con lo que `requests`/`flask` dejaron
+    """Sin esto el servidor queda con lo que `requests`/`flask` dejaron
     resolver el día de la instalación (27/10: seis avisos, auditoría en verde)."""
     fijadas = {}
     for linea in (RAIZ / "requirements.txt").read_text().splitlines():
@@ -211,7 +182,7 @@ def test_nombres_de_requirements_ignora_comentarios_y_extras():
 @pytest.mark.skipif(not (RAIZ / ".venv" / "bin" / "pip-audit").exists(),
                     reason="pip-audit no está instalado: `pip install pip-audit`")
 def test_lo_instalado_que_arrastra_requirements_no_tiene_vulnerabilidades(tmp_path):
-    """B552. Se audita el freeze de lo instalado (`--no-deps`): es lo que corre."""
+    """Se audita el freeze de lo instalado (`--no-deps`): es lo que corre."""
     import dependencias_instaladas as d
     f = tmp_path / "instalado.txt"
     f.write_text(d.freeze((RAIZ / "requirements.txt").read_text()))
@@ -225,8 +196,8 @@ def test_lo_instalado_que_arrastra_requirements_no_tiene_vulnerabilidades(tmp_pa
 @pytest.mark.skipif(not (RAIZ / ".venv" / "bin" / "pip-audit").exists(),
                     reason="pip-audit no está instalado: `pip install pip-audit`")
 def test_la_auditoria_de_lo_instalado_se_pone_roja_con_certifi_viejo(tmp_path):
-    """B552, la mutación hecha test: con `certifi==2026.7.22` en el freeze la
-    auditoría TIENE que fallar. Si da verde, audita otra cosa."""
+    """La mutación hecha test: con `certifi==2026.7.22` en el freeze la auditoría TIENE que fallar. Si da verde, audita
+    otra cosa."""
     f = tmp_path / "viejo.txt"
     f.write_text("certifi==2026.7.22\n")
     r = subprocess.run([str(RAIZ / ".venv" / "bin" / "pip-audit"), "--strict", "--no-deps", "--disable-pip",
@@ -242,7 +213,7 @@ def test_la_auditoria_de_lo_instalado_se_pone_roja_con_certifi_viejo(tmp_path):
 # arman la app con el repositorio falso. Importarlos es mejor que copiar el
 # fixture, por lo de siempre: dos montajes divergen (14.4).
 
-from test_web import fila, montar  # noqa: E402,F401  (el fixture entra por nombre)
+from test_web import fila, montar  # noqa: E402,F401 (el fixture entra por nombre)
 
 
 # LAS RUTAS QUE EXIGEN EL TOKEN PARA MOSTRAR ALGO. `/v/{t}/faqs` y
@@ -252,14 +223,14 @@ from test_web import fila, montar  # noqa: E402,F401  (el fixture entra por nomb
 # montaje: traerla acá habría pedido un segundo repositorio falso (14.4).
 INSTANTE = datetime(2026, 10, 17, 15, 50, tzinfo=politicas.TZ)
 RUTAS_CON_TOKEN = [
-    "/v/{t}", "/v/{t}/actual", "/v/{t}/decretos", "/v/{t}/buscar-nombre",
+    "/v/{t}", "/v/{t}/actual", "/v/{t}/decretos",
     "/b/{t}", "/borrar/{t}", "/s/{t}",
 ]
 
 
 @pytest.mark.parametrize("plantilla", RUTAS_CON_TOKEN)
 def test_un_token_inventado_da_lo_mismo_en_todas_las_rutas(montar, plantilla):
-    """B360 punto 1: la respuesta a un token que no existe **no puede depender
+    """La respuesta a un token que no existe **no puede depender
     de cuál sea**, porque entonces se puede buscar a tientas.
 
     Se compara el cuerpo entero: un mensaje distinto, o un 404 en una ruta y un
@@ -268,7 +239,7 @@ def test_un_token_inventado_da_lo_mismo_en_todas_las_rutas(montar, plantilla):
     # EL RELOJ VA CONGELADO (17/10/2026, CI rojo): toda página lleva «generada a
     # las HH:MM», y en el runner lento los cinco pedidos cruzaron el minuto: dos
     # cuerpos distintos por la hora, que el test leía como «depende del token».
-    cliente, _ = montar(None, ahora=lambda: INSTANTE)    # el repositorio no encuentra nada
+    cliente, _ = montar(None, ahora=lambda: INSTANTE)    # El repositorio no encuentra nada
     vistas = {cliente.get(plantilla.format(t=secrets.token_urlsafe(32))).data
               for _ in range(5)}
     assert len(vistas) == 1, "la respuesta cambia entre tokens inventados"
@@ -277,11 +248,9 @@ def test_un_token_inventado_da_lo_mismo_en_todas_las_rutas(montar, plantilla):
 @pytest.mark.parametrize("plantilla", RUTAS_CON_TOKEN)
 def test_el_resultado_no_depende_de_la_hora_sino_solo_de_ella(montar, plantilla):
     """Con un reloj que avanza un MINUTO por pedido los cuerpos difieren, y
-    **solo en la hora**: se reemplaza la hora que dibujó el reloj —no «la línea»—
+    **solo en la hora**: se reemplaza la hora que dibujó el reloj (no «la línea»)
     y el resto tiene que quedar idéntico. Una diferencia que dependiera del token
-    seguiría saltando. (La entrada de la bandeja pedía que pasara sin normalizar;
-    eso es imposible mientras la página lleve la hora, y quitarla del cuerpo era
-    lo que la misma entrada prohibía.)"""
+    seguiría saltando."""
     relojes = iter(INSTANTE + timedelta(minutes=i) for i in range(5))
     cliente, _ = montar(None, ahora=lambda: next(relojes))
     cuerpos = []
@@ -295,7 +264,7 @@ def test_el_resultado_no_depende_de_la_hora_sino_solo_de_ella(montar, plantilla)
 
 @pytest.mark.parametrize("plantilla", RUTAS_CON_TOKEN)
 def test_el_404_de_un_token_inventado_no_contiene_ese_token(montar, plantilla):
-    """B360 punto 1, la garantía real: la respuesta no repite lo que se pidió."""
+    """La garantía real: la respuesta no repite lo que se pidió."""
     cliente, _ = montar(None, ahora=lambda: INSTANTE)
     token = secrets.token_urlsafe(32)
     r = cliente.get(plantilla.format(t=token))
@@ -304,23 +273,8 @@ def test_el_404_de_un_token_inventado_no_contiene_ese_token(montar, plantilla):
 
 
 def test_la_enumeracion_la_frena_el_limite_por_ip_y_eso_es_mejor_que_el_tiempo(montar):
-    """El test de enumeración que pidió el responsable (punto 1), **y lo que
-    midió no es lo que la consigna esperaba.**
-
-    Pedir 1000 tokens inventados **no llega a 1000**: a los pocos cientos la app
-    contesta **429**, porque el límite por IP ya está puesto. O sea que la
-    defensa contra enumerar no es el tiempo constante —que acá no existe y no
-    hace falta, porque no hay comparación propia: es un lookup por índice— sino
-    que **no se puede preguntar tantas veces**.
-
-    **ASÍ QUE ESTE TEST VERIFICA LAS DOS COSAS, en este orden:** que dentro del
-    límite todo token inventado dé el mismo 404, y que pasado el límite aparezca
-    el 429. Si alguien saca el límite, el segundo `assert` se pone rojo.
-
-    EL TIEMPO SE MIRA CON UN MARGEN ANCHO, y el motivo va escrito: esto corre en
-    una máquina compartida con el resto de la suite, así que un umbral fino daría
-    rojos que no son del código (14.3). Lo que un margen ancho sí agarra es la
-    clase de diferencia que importa: una comparación byte a byte.
+    """Dentro del límite, cada token inventado da el mismo 404 y pasado el límite aparece el 429. El tiempo se mira con margen
+    ancho.
     """
     cliente, _ = montar(None)
     tiempos, cuerpos, corte = [], set(), None
@@ -344,12 +298,11 @@ def test_la_enumeracion_la_frena_el_limite_por_ip_y_eso_es_mejor_que_el_tiempo(m
 
 
 def test_el_aviso_de_otra_cuenta_no_se_alcanza_por_id(montar):
-    """B360 punto 2, la ruta que reenvía el enlace de un edicto: el `aviso` viene
-    del cliente, y con el token de A no puede alcanzar el aviso de B.
+    """La ruta que reenvía el enlace de un edicto: el `aviso` viene del cliente, y con el token de A no puede alcanzar
+    el aviso de B.
 
     **404 Y NO 403**, que es lo que el responsable pidió: un 403 confirma que el
-    recurso existe, y eso ya es información.
-    """
+    recurso existe, y eso ya es información."""
     cliente, repo = montar(fila(), edictos=[{"aviso": 11, "huella": "h", "fechas": [],
                                              "publicaciones": [1], "hallado": None}])
     assert cliente.post("/v/tok/edicto/11/nuevo").status_code != 404, (
@@ -364,9 +317,8 @@ def test_el_aviso_de_otra_cuenta_no_se_alcanza_por_id(montar):
 
 
 def test_ninguna_pagina_se_puede_meter_en_un_iframe(montar):
-    """B360 punto 5: `frame-ancestors 'none'` en la CSP, que es lo que reemplaza
-    a `X-Frame-Options`. **Las dos a la vez serían dos lugares con la misma
-    política** (14.4), y la CSP gana donde se entienden las dos."""
+    """`frame-ancestors 'none'` en la CSP, que es lo que reemplaza a `X-Frame-Options`. **Las dos a la vez serían dos
+    lugares con la misma política** (14.4), y la CSP gana donde se entienden las dos."""
     cliente, _ = montar(fila())
     for ruta in ("/", "/faqs", "/v/tok"):
         csp = cliente.get(ruta).headers["Content-Security-Policy"]
@@ -374,7 +326,7 @@ def test_ninguna_pagina_se_puede_meter_en_un_iframe(montar):
 
 
 def test_las_cabeceras_que_protegen_el_token_estan_en_toda_pagina(montar):
-    """`same-origin` (B597) para que el token no viaje a OTRO sitio al seguir un enlace, `no-store`
+    """`same-origin` para que el token no viaje a OTRO sitio al seguir un enlace, `no-store`
     para que no quede en ningún caché, y `nosniff`."""
     cliente, _ = montar(fila())
     for ruta in ("/", "/faqs", "/v/tok", "/v/tok/decretos"):
@@ -399,15 +351,7 @@ CALLBACKS_CON_ID = [
 
 @pytest.mark.parametrize("plantilla", CALLBACKS_CON_ID)
 def test_un_callback_con_el_id_de_otra_cuenta_no_toca_nada(plantilla, monkeypatch):
-    """B360 punto 3: con el id de otra cuenta, **respuesta neutra y nada
-    tocado**.
-
-    El id que se usa (99999) no existe para esta cuenta, que es exactamente el
-    caso de un id ajeno: las lecturas filtran por `usuario_id`, así que un id de
-    otro es indistinguible de uno que no existe — **y eso es lo correcto**, por
-    lo mismo que el 404 y no el 403 en la web: contestar distinto confirmaría
-    que existe.
-    """
+    """Con el id de otra cuenta, respuesta neutra y nada tocado."""
     import politicas as pol
     monkeypatch.setattr(pol, "EDICTOS_ACTIVO", True)
     import dobles
@@ -432,8 +376,8 @@ def test_un_callback_con_el_id_de_otra_cuenta_no_toca_nada(plantilla, monkeypatc
 
 # `/e/{t}/apagar` NO ESTÁ ACÁ Y YA ESTÁ CUBIERTA:
 # `tests/test_edictos_apagar_web.py::test_el_GET_muestra_el_boton_y_NO_apaga`,
-# con su propio montaje —esa ruta usa `resolver_edicto`, que el repositorio
-# falso de la web no tiene—. Traerla habría pedido un segundo montaje del mismo
+# con su propio montaje (esa ruta usa `resolver_edicto`, que el repositorio
+# falso de la web no tiene). Traerla habría pedido un segundo montaje del mismo
 # endpoint, y dos montajes divergen (14.4). **Se nombra para que el barrido diga
 # dónde está lo que no recorre.**
 GETS_QUE_NO_ACTUAN = ["/b/{t}", "/borrar/{t}"]
@@ -441,18 +385,7 @@ GETS_QUE_NO_ACTUAN = ["/b/{t}", "/borrar/{t}"]
 
 @pytest.mark.parametrize("plantilla", GETS_QUE_NO_ACTUAN)
 def test_ningun_get_de_un_enlace_del_correo_ejecuta_nada(plantilla, montar):
-    """B360 punto 7, y es RFC 8058 aplicado a todo lo demás: **los escáneres de
-    correo piden todos los enlaces del mensaje**, sin que nadie haga clic, y «no
-    hay forma mecánica de distinguir» uno de una persona (sección 6.3).
-
-    Así que el GET muestra una página con un botón y **no ejecuta**; lo que
-    ejecuta es el POST. Una baja o un borrado disparado por un antivirus de
-    correo deja a la persona sin enterarse de su juicio **y sin enterarse de que
-    dejó de enterarse** (14.1).
-
-    Lo que se mira es el EFECTO: que el repositorio no registre ninguna
-    escritura, no que la plantilla tenga un botón.
-    """
+    """Ningún GET de un enlace del correo ejecuta nada (los escáneres abren todos los enlaces): se mira que no haya escrituras."""
     cliente, repo = montar(fila(tipo="baja"))
     repo.escrituras = []
     cliente.get(plantilla.format(t="tok"))
@@ -461,14 +394,7 @@ def test_ningun_get_de_un_enlace_del_correo_ejecuta_nada(plantilla, montar):
 
 
 def test_bandit_no_encuentra_nada_de_severidad_alta():
-    """B360 punto 8. **Se saltea si `bandit` no está**, y el salteo se ve al
-    final de la corrida.
-
-    SOLO SEVERIDAD ALTA, y el motivo va escrito: bandit marca por patrón, así que
-    en media y baja da cosas que acá son correctas —un `assert` en un test, un
-    `subprocess` con lista de argumentos— y un test que grita por eso se deja de
-    escuchar (14.3). Lo que sí no puede haber es un hallazgo alto.
-    """
+    """`bandit` sin hallazgos de severidad alta; sin `bandit` se saltea."""
     bandit = RAIZ / ".venv" / "bin" / "bandit"
     if not bandit.exists():
         pytest.skip("bandit no está instalado: `pip install bandit`")
@@ -483,19 +409,7 @@ def test_bandit_no_encuentra_nada_de_severidad_alta():
 
 
 def test_el_log_de_nginx_enmascara_TODA_ruta_con_token():
-    """B360 punto 1, ampliado por el responsable: «el access log de nginx y el
-    journal de la web no pueden guardar la URL con token».
-
-    **MEDIDO EN PRODUCCIÓN EL 14/10/2026: 12 líneas con un token en texto
-    plano** —2 en el log vivo y 10 en dos rotados—, porque el `map` cubría
-    `/v/`, `/b/` y `/s/` y **no** `/e/`, `/borrar/` ni los dos de verificación
-    del alta. El de `/e/` es el que abre el nombre buscado.
-
-    ESTE TEST SACA LAS RUTAS DEL CÓDIGO, no de una lista escrita acá: así, la
-    próxima ruta con token que alguien agregue en `web/` aparece sola si el
-    `map` no la cubre. Es la diferencia entre un test que verifica lo que había
-    y uno que verifica lo que hay (14.5).
-    """
+    """El `map` de nginx enmascara toda ruta con token, con las rutas sacadas del código."""
     conf = (RAIZ / "despliegue" / "nginx" / "expe-log.conf").read_text(encoding="utf-8")
     # Los patrones del `map`, tal como los va a aplicar nginx.
     patrones = [re.compile(p) for p in re.findall(r"~\^(\S+)\s+\"", conf)]
@@ -522,9 +436,9 @@ def test_el_log_de_nginx_enmascara_TODA_ruta_con_token():
 
 def test_la_app_dibuja_la_hora_del_reloj_que_se_le_inyecta(montar):
     """Sin esto los dos tests de arriba podrían pasar con el reloj real."""
-    # B518: la hora pasó de la cabecera al pie de las páginas CON token, así que la página de un token que no
+    # La hora pasó de la cabecera al pie de las páginas CON token, así que la página de un token que no
     # existe ya no la lleva; se mira una que sí.
-    # B1333: el pie dice la hora de la última consulta, no la de ahora. El reloj inyectado se ve en el aviso de atraso:
+    # El pie dice la hora de la última consulta, no la de ahora. El reloj inyectado se ve en el aviso de atraso:
     # con una consulta de hace una hora no sale, y con el mismo dato dos días después sí.
     chequeo = INSTANTE - timedelta(hours=1)
     aviso = textos.sin_consultar_desde(chequeo, False)

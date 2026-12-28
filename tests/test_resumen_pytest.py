@@ -1,4 +1,4 @@
-"""B404: el resumen de pytest que el CI deja legible por la API (nombres y total, nunca mensajes)."""
+"""El resumen de pytest que el CI deja legible por la API (nombres y total, nunca mensajes)."""
 import pathlib
 import subprocess
 import sys
@@ -55,7 +55,7 @@ def test_corre_de_verdad_como_script(tmp_path):
 
 
 def test_el_ci_instala_el_cliente_de_postgres_de_la_version_del_servicio():
-    """B404: el runner trae el cliente 16 y el servicio es 17; `pg_dump` no vuelca un servidor más nuevo."""
+    """El runner trae el cliente 16 y el servicio es 17; `pg_dump` no vuelca un servidor más nuevo."""
     ci = (RAIZ / ".github" / "workflows" / "ci.yml").read_text()
     servicio = ci.split("image: postgres:")[1].split()[0]
     assert f"postgresql-client-{servicio}" in ci

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 import politicas
 from sender import confirmar_nombres
 from sender.transporte import Resultado, TransporteFalso
-from tests.test_integracion import base  # noqa: F401  (fixture)
+from tests.test_integracion import base  # noqa: F401 (fixture)
 from web import repositorio as web_repo
 
 HOY = datetime(2027, 3, 10, 12, 0, tzinfo=politicas.TZ)

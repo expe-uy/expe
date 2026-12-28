@@ -1,11 +1,10 @@
-"""B931 (auditoría de Telegram, bandeja 26/11/2026 14:00).
+""".
 
 1. La ficha del expediente en el bot decía solo «Último movimiento: 23/11/2026», y la usuaria preguntó qué pasó ese
    día. Ahora dice si ese día hubo una resolución, dónde está (la línea del alta) y qué es cada oficina que nombra,
-   con la misma selección del aviso (B758: sin las que hablan de un plazo).
+   con la misma selección del aviso.
 2. El botón «Menos avisos» se aplicaba de un toque y sin decir qué se deja de recibir. Ahora pregunta, con «Sí, menos
-   avisos» / «No», diciendo que las resoluciones del juez siguen llegando.
-"""
+   avisos» / «No», diciendo que las resoluciones del juez siguen llegando."""
 from datetime import date, datetime
 
 import dobles
@@ -100,7 +99,7 @@ def test_el_si_del_boton_cambia_el_nivel_con_el_recibo():
     _menos_por_boton(repo)
     r = str(_menos_por_boton(repo))
     assert ("nivel", 5, comandos.MENOS) in repo.hecho
-    assert "Con /mas volvés a recibir todo." in r
+    assert "te avisamos solo" in r
 
 
 def test_un_si_escrito_tambien_confirma():

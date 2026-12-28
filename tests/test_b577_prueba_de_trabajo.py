@@ -1,4 +1,4 @@
-"""B577 (29/10/2026): la prueba de trabajo de la búsqueda por nombre sin cuenta (`prueba_de_trabajo.py`). Datos inventados (R5)."""
+"""La prueba de trabajo de la búsqueda por nombre sin cuenta (`prueba_de_trabajo.py`). Datos inventados (R5)."""
 from datetime import datetime, timedelta
 
 import dobles

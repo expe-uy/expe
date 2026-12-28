@@ -1,15 +1,5 @@
-"""B940 (auditoría de los correos con una usuaria externa, bandeja 26/11/2026 15:10; el responsable, 26/11 22:01: «sí a 1, 3 y 4;
-el 2 no se saca»): cuando el correo manda al juzgado, da cómo llegar. Los números son los de la galería.
-
-- 4 (dejó de aparecer): debajo de «Para saber qué pasó, consultá en el juzgado.», la ficha del juzgado con el rótulo
-  «El último juzgado que registramos:», y la Defensoría con el enlace a /ayuda-gratuita.
-- 5 (reserva) y 17 (edicto de un expediente seguido): el enlace a /ayuda-gratuita debajo de la Defensoría.
-- 1, 2 y 3 (movimiento): una sola línea final, con resolución o sin ella; nunca «es un trámite interno».
-- 11 (bienvenida): «salvo para preguntarte, si pasan meses sin movimiento, si querés seguir».
-- 22 (una hora antes): «Hoy, en una hora», «Es hoy, …» y «Si no podés ir, llamá ya al juzgado.» debajo de la ficha.
-- Telegram lleva el mismo texto que el correo, con la Defensoría y su enlace.
-
-Datos inventados (R5). Lo esperado va letra por letra, no armado con la constante (14.3).
+"""Cuando el correo manda al juzgado da cómo llegar: ficha o teléfono, Defensoría y ayuda gratuita, y una sola línea final.
+Telegram lleva el mismo texto. Datos inventados (R5).
 """
 from datetime import date
 
@@ -108,7 +98,7 @@ def test_los_de_un_nombre_y_los_que_no_traen_edicto_no_llevan_el_enlace(monkeypa
 # ---------------------------------------------------------------- 1, 2 y 3: la línea final del movimiento
 
 def _movimiento(mp, movs, canal="email"):
-    datos = {"motivo": textos.MOVIMIENTO, "nivel": "MAS"}  # en MÁS, para que salga el día sin resolución
+    datos = {"motivo": textos.MOVIMIENTO, "nivel": "MAS"}  # En MÁS, para que salga el día sin resolución
     if canal == "telegram":
         datos.update(destino_tipo="telegram", destino_valor="123")
     _, tr, res = correr(mp, datos, movs)
@@ -124,7 +114,7 @@ def test_con_y_sin_resolucion_el_enlace_cierra_el_aviso_sin_la_linea_de_que_hace
         antes, despues = cuerpo.split(cta, 1)
         enlace, resto = despues.split("\n\n", 1)
         assert enlace.startswith("\nhttps://"), cta
-        # B1055 (el responsable, 02/12/2026 12:47, «se borran los textos actuales y no se suma nada nuevo»): la línea ya no está.
+        # La línea ya no está.
         assert resto.startswith(textos.FIRMA_CORREO), cta
         assert QUE_HACER not in cuerpo and "trámite interno" not in cuerpo, cta
 
@@ -138,5 +128,5 @@ def test_el_movimiento_por_telegram_no_lleva_la_linea(monkeypatch):
 
 # ---------------------------------------------------------------- 22: una hora antes
 
-# B1068 (el responsable, 02/12/2026): el aviso de audiencia se rehízo con la forma del responsable; «Si no podés ir, llamá ya al juzgado.» salió con las
+# El aviso de audiencia se rehízo con la forma del responsable; «Si no podés ir, llamá ya al juzgado.» salió con las
 # demás frases de antes. El aviso entero está en `test_b1068_aviso_audiencia`.

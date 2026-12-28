@@ -1,15 +1,4 @@
-"""`/salud` contesta por un worker de dos, y el despliegue mira todos (B363).
-
-EL HALLAZGO: el verificador vio `/salud` devolviendo dos pid distintos y
-preguntó si eran dos workers o dos procesos. Medido en producción el
-14/10/2026: son los dos workers de `gunicorn --workers 2` —normal— **y de paso
-apareció que `al_dia` y el 200/503 son del worker que atienda**, porque
-`version.Version` se construye por proceso. Un despliegue que se conforma con un
-200 se da por bueno con la mitad del servicio atrás (14.1).
-
-EL INSTRUMENTO, NO EL PRODUCTO: un error acá **deja pasar un despliegue a
-medias**, que es la clase de falla que no se ve hasta que alguien abre la página.
-"""
+"""`/salud` contesta por un worker de dos, así que el despliegue mira los dos pid."""
 
 import sys
 import pathlib
@@ -109,12 +98,12 @@ def test_el_maestro_no_entra_en_los_esperados():
     assert pids == {101, 102}
 
 
-# ---------------------------------------------------------------- de punta a punta
+# ---------------------------------------------------------------- De punta a punta
 
 def test_los_dos_scripts_del_despliegue_preguntan_por_TODOS_los_workers():
     """LA MITAD DE FORMA, y por eso se dice qué no cubre: que los `.sh` llamen al
     chequeo. Puede dar falso verde si alguien lo llama y después ignora su código
-    de salida — en `desplegar.sh` eso lo tapa el `if !`, que está a la vista."""
+    de salida: en `desplegar.sh` eso lo tapa el `if !`, que está a la vista."""
     raiz = pathlib.Path(__file__).resolve().parents[1]
     # `recargar.sh` es del banco de pruebas y no se publica: en la copia pública solo está `desplegar.sh`.
     for nombre in ("desplegar.sh",) + (("recargar.sh",) if (raiz / "despliegue" / "recargar.sh").exists() else ()):
@@ -126,7 +115,7 @@ def test_los_dos_scripts_del_despliegue_preguntan_por_TODOS_los_workers():
     assert "--commit" in (raiz / "despliegue" / "desplegar.sh").read_text()
 
 
-# --- B371 (19/10/2026): los pedidos a la vez reparten entre los workers -------------------------
+# --- Los pedidos a la vez reparten entre los workers -------------------------
 
 def _servicio_de_dos_workers(duracion=0.05):
     """Un `/salud` de juguete con la forma que medimos: dos workers que atienden de a UN pedido, y el
@@ -141,7 +130,7 @@ def _servicio_de_dos_workers(duracion=0.05):
         with cerrojo:
             libre = next((w for w in (1, 2) if not ocupado[w]), None)
             if libre is None:
-                libre = 1                       # todos ocupados: espera en la cola del primero
+                libre = 1                       # Todos ocupados: espera en la cola del primero
             ocupado[libre] = True
         time.sleep(duracion)
         with cerrojo:

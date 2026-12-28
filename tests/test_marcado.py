@@ -33,14 +33,12 @@ def test_el_bloque_monoespaciado_escapa_lo_que_envuelve():
 
 
 def test_el_bloque_monoespaciado_NO_acepta_marcado_adentro():
-    """TELEGRAM NO ANIDA ENTIDADES ADENTRO DE `pre`, medido el 19/09/2026
-    mandando la lista de decretos al bot de prueba: con las fechas en negrita
-    volvió con 18 entidades `bold`, y la misma lista dentro de `<pre>` volvió
-    con una sola, la del título.
+    """TELEGRAM NO ANIDA ENTIDADES ADENTRO DE `pre`, medido mandando la lista de decretos al bot de prueba: con las
+    fechas en negrita volvió con 18 entidades `bold`, y la misma lista dentro de `<pre>` volvió con una sola, la del
+    título.
 
     Así que un `Marcado` adentro son marcas que no se van a ver. Falla al
-    armarlo, que es donde se puede leer el motivo, y no al mirar la pantalla.
-    """
+    armarlo, que es donde se puede leer el motivo, y no al mirar la pantalla."""
     with pytest.raises(ValueError):
         marcado.monoespaciado(marcado.negrita("08/09/2026"))
 

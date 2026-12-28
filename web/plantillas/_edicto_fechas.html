@@ -1,18 +1,30 @@
 {# La línea de las fechas, en un solo lugar. La usan el bloque de cada
    edicto y la pantalla que no pudo leer ninguna publicación: las dos dicen lo
    mismo porque es el mismo hecho, y las fechas salen del aviso sin consultar
-   nada. Nuestro sujeto y el rango, no las fechas sueltas: son las
+   nada. Van todas, una por una. `total` es cuántos edictos hay en la página: con uno, la línea dice que es un solo
+   edicto; con más, cada caja dice sus fechas; sin él (no se pudo leer ninguno) no se afirma cuántos son. Nuestro sujeto: son las
    publicaciones en las que NOSOTROS lo encontramos, y decir "se publicó" le
    atribuiría a la fuente lo que es nuestro. #}
-{% macro encontrado(fechas) %}
+{% macro encontrado(fechas, total=0) %}
   {% set dias = fechas | sort %}
   {# La FECHA es el dato de esa línea y va en peso medio. Sale de `fecha_corta` (un `date` formateado), nunca de un dato de alguien: `| safe` es seguro porque solo entran constantes de `textos`, el número de publicaciones y fechas, y el único HTML es el `<strong>` que armamos acá. #}
   <p class="fecha-dia">{% if dias | length == 1 %}{{
-    textos.EDICTOS_PAGINA_ENCONTRADO_UNA.replace("{desde}", "<strong>" ~ (dias[0] | fecha_corta) ~ "</strong>") | safe
-  }}{% else %}{{
-    textos.EDICTOS_PAGINA_ENCONTRADO
-      .replace("{veces}", textos.EDICTOS_PAGINA_PUBLICACIONES.replace("{n}", dias | length | string))
+    (textos.EDICTOS_PAGINA_UNA_FECHA if total else textos.EDICTOS_PAGINA_ENCONTRADO_UNA).replace("{desde}", "<strong>" ~ (dias[0] | fecha_corta) ~ "</strong>") | safe
+  }}{% elif total and dias | length > 3 %}{{
+    (textos.EDICTOS_PAGINA_MISMO_EDICTO_MUCHAS if total == 1 else textos.EDICTOS_PAGINA_DE_VARIOS_MUCHAS)
+      .replace("{n}", dias | length | string)
       .replace("{desde}", "<strong>" ~ (dias[0] | fecha_corta) ~ "</strong>")
       .replace("{hasta}", "<strong>" ~ (dias[-1] | fecha_corta) ~ "</strong>") | safe
+  }}{% else %}{{
+    (textos.EDICTOS_PAGINA_MISMO_EDICTO if total == 1 else textos.EDICTOS_PAGINA_DE_VARIOS if total else textos.EDICTOS_PAGINA_ENCONTRADO)
+      .replace("{n}", dias | length | string)
+      .replace("{dias}", "<strong>" ~ (dias[:-1] | map("fecha_corta") | join(", ")) ~ " y " ~ (dias[-1] | fecha_corta) ~ "</strong>") | safe
   }}{% endif %}</p>
+  {# Con más de tres, la lista entera va plegada. «Copiar» la incluye sin el rótulo del desplegable (`no-copiar`). #}
+  {% if total and dias | length > 3 %}
+  <details class="edicto-dias">
+    <summary class="no-copiar">{{ textos.EDICTOS_PAGINA_VER_FECHAS.format(n=dias | length) }}</summary>
+    <p>{{ textos.EDICTOS_PAGINA_LISTA_FECHAS.format(dias=(dias[:-1] | map("fecha_corta") | join(", ")) ~ " y " ~ (dias[-1] | fecha_corta)) }}</p>
+  </details>
+  {% endif %}
 {% endmacro %}

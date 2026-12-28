@@ -1,0 +1,11 @@
+{# La barra de abajo de las páginas de la cuenta y de lo compartido: «‹», «Inicio» y «Salir». La que no lleva a
+   ningún lado queda apagada y no se anuncia, así las tres no cambian de lugar. «Salir» va a la portada. En lo compartido, «Inicio» es lo compartido: nunca la cuenta. #}
+{% macro barra(atras=none, atras_texto=none, inicio=none) %}
+<nav class="barra-abajo" aria-label="{{ textos.BARRA_ARIA }}">
+  {% if atras %}<a class="barra-abajo__atras" href="{{ atras }}"><span aria-hidden="true">‹</span><span class="solo-lector">{{ atras_texto or textos.VOLVER }}</span></a>
+  {% else %}<span class="barra-abajo__atras barra-abajo__apagado" aria-hidden="true" aria-disabled="true">‹</span>{% endif %}
+  {% if inicio %}<a href="{{ inicio }}">{{ textos.BARRA_INICIO }}</a>
+  {% else %}<span class="barra-abajo__apagado" aria-hidden="true" aria-disabled="true">{{ textos.BARRA_INICIO }}</span>{% endif %}
+  <a href="/" aria-label="{{ textos.CUENTA_SALIR }}">{{ textos.BARRA_SALIR }}</a>
+</nav>
+{% endmacro %}

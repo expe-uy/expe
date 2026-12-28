@@ -1,19 +1,9 @@
-"""B934 (auditoría de la web con una usuaria externa, bandeja 26/11/2026 14:50): un enlace que ya no anda dice qué pasó
-y qué hacer.
-
-- `/borrar/<token>` que no existe tiene su texto: si lo usó para borrar, ya está borrado; si no, por dónde pedirlo.
-- `/v` y `/m` que no existen no dicen «abrilo de nuevo desde el mensaje» (lo acaba de abrir de ahí) ni «si diste de
-  baja ese expediente», que era falso: la baja deja el token vivo. Dicen las causas reales y dónde está lo de hoy.
-- `/e` que no existe, sin «buscar».
-- El alta usada o vencida dice cómo saber si quedó hecha: el asunto de la bienvenida.
-- La 404 lleva debajo del título las dos formas de empezar, con las llaves de la portada.
-Los valores se escriben acá y no se leen de `textos` (14.3), salvo los que vienen de otra constante a propósito.
-"""
+"""Un enlace que ya no anda (`/borrar`, `/v`, `/m`, `/e`, alta, 404) dice qué pasó y qué hacer, con causas reales."""
 import pytest
 
 import politicas
 import textos
-from tests.test_web import montar  # noqa: F401  (fixture)
+from tests.test_web import montar  # noqa: F401 (fixture)
 from web import app as mod_app
 
 
@@ -77,11 +67,9 @@ def test_el_de_edictos_sin_vigilar_y_sin_el_nombre_que_buscabamos():
     assert "borraste tus datos" in t and "de nuevo" in t
 
 
-def test_el_alta_usada_o_vencida_dice_como_saber_si_quedo_hecha():
-    asunto = textos.ASUNTOS[textos.BIENVENIDA]
-    assert asunto == "Ya estás siguiendo un expediente"
+def test_el_alta_usada_o_vencida_lo_dice():
     for t in (textos.VERIFICAR_VENCIDO_SIN_DATOS, textos.ALTA_LINK_INVALIDO):
-        assert f"ya quedó hecho: en tu correo hay uno nuestro con el asunto «{asunto}»" in _plano(t)
+        assert "ya se usó" in _plano(t)
         assert "anotada" not in t and "anotado" not in t, "sin género"
 
 

@@ -1,5 +1,4 @@
-"""B707 (bandeja 17/11/2026 13:35): con el bot público prendido y el alta por web apagada (como estuvo producción hasta
-B698, y como queda si se apaga el correo) la web ofrece Telegram y en ninguna puerta ofrece el correo para anotarse."""
+"""Con el bot público prendido y el alta por web apagada la web ofrece Telegram y en ninguna puerta ofrece el correo para anotarse."""
 import re
 
 import pytest
@@ -33,7 +32,7 @@ def test_ninguna_puerta_ofrece_el_correo_y_las_de_alta_ofrecen_telegram(cliente,
     for frase in re.findall(r"[^.?]*\bcorreo\b[^.?]*", _visible(html)):
         assert "preparación" in frase, frase
     if ruta in ("/alta", "/edictos/alta"):
-        # «Por Telegram» en /alta; «Empezar por Telegram» en /edictos/alta desde B906
+        # «Por Telegram» en /alta; «Empezar por Telegram» en /edictos/alta
         assert "por telegram" in _visible(html).lower()
     if ruta == "/":
         assert 'href="/alta"' in html

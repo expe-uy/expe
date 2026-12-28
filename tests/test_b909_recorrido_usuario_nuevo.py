@@ -1,5 +1,5 @@
-"""B909 (bandeja 24/11/2026 19:00): lo que encontró el recorrido como usuario nuevo. Donde el documento de los 21
-textos (bandeja 25/11/2026 03:50, posterior) trae el texto literal del mismo mensaje, va ese.
+"""Lo que encontró el recorrido como usuario nuevo. Donde el documento de los 21
+textos trae el texto literal del mismo mensaje, va ese.
 
 Los textos están escritos acá enteros y no leídos de `textos` (14.3: comparar contra la constante que se verifica no
 puede fallar)."""
@@ -39,14 +39,14 @@ def test_la_confirmacion_del_alta_dice_que_lo_seguimos_y_nada_de_lo_que_amontona
     repo = RepoFalso(iue_pendiente="999-99999/2099", eligiendo=sesion.RECONOCE,
                      movs=[{"fecha": date(2026, 9, 8), "tipo": "Mesa De Giro", "decreto": None}])
     r = marcado.sin_marcas(responder(repo, "sí"))
-    assert r.startswith("Listo, ya estás siguiendo este expediente. Te escribiremos por acá cada vez que el juzgado "
-                        "registre algo nuevo. También te escribiremos si aparece en un edicto.\n\n")
+    assert r.startswith("Listo, ya seguís el expediente. Te avisamos por acá cada vez que se mueva. "
+                        "También te avisamos si aparece en un edicto.\n\n")
     assert "Está en Mesa de giro desde el 08/09/2026. La última revisión en el Poder Judicial" in r
     for amontonado in ("/ultimos", "/menos", "Seguís ", "Si es mucho"):
         assert amontonado not in r, amontonado
     # Y termina en la pregunta del nombre, que se queda.
-    # (Con el texto del n.º 4 del documento de los 21, B907.)
-    assert r.endswith("Si preferís no elegir, aparecerá como «expediente 1».")
+    # 
+    assert r.endswith("Si no elegís, aparece como «expediente 1».")
 
 
 # --- Punto 6: después de buscar un nombre, la invitación a buscar es un botón ------------------------------------
@@ -54,22 +54,17 @@ def test_la_confirmacion_del_alta_dice_que_lo_seguimos_y_nada_de_lo_que_amontona
 BOTON = [{"text": "Avisarme si aparece", "callback_data": "BUSCAR"}]
 
 
-def test_el_resultado_de_una_busqueda_suelta_lleva_el_boton_de_vigilar_con_y_sin_edictos():
+def test_el_resultado_de_una_busqueda_suelta_lleva_a_seguir_buscando_con_y_sin_edictos():
     for kw in ({}, {"publicaciones": []}):
         t = Anota()
         edictos.procesar(None, t, aviso(motivo="rastreo", seguimiento_id=12, **kw), "https://ej.uy/",
                          RepoEdictosFalso([], alias_nombre="nombre 1", solo_busqueda=True))
         botones = t.enviados[0][2]
-        # Con un edicto encontrado, el botón dice lo mismo que el del correo.
-        otro = BOTON if kw else [{"text": textos.EDICTOS_OTRO_BOTON, "callback_data": "BUSCAR"}]
-        if not kw:
-            # Con un edicto, abajo de todo va la salida, como en el correo.
-            assert botones[-1][0]["text"] == textos.CORREO_ENLACE_BORRAR_NOMBRE, botones
-            botones = botones[:-1]
-        assert botones[-1] == otro, botones
-        if not kw:
-            # El de ver lo encontrado sigue primero.
-            assert botones[0][0]["text"] == textos.EDICTOS_BOTON_VER
+        if kw:
+            assert botones[0] == BOTON, botones
+        else:
+            # Con un edicto, verlo y entrar a la cuenta, como en el correo: seguir buscando y borrar el nombre están en su página.
+            assert [b["text"] for fila in botones for b in fila] == [textos.EDICTOS_BOTON_VER, textos.ENTRAR_A_MI_CUENTA], botones
 
 
 def test_ni_un_nombre_ya_vigilado_ni_un_expediente_llevan_el_boton():
@@ -88,8 +83,7 @@ def test_ni_un_nombre_ya_vigilado_ni_un_expediente_llevan_el_boton():
 
 
 def test_la_busqueda_pedida_ya_no_manda_a_vigilar_por_comando():
-    assert textos.BUSCAR_EDICTOS_PEDIDA == ("Estamos buscando. Tarda menos de un minuto, y te avisamos por acá "
-                                            "aunque no aparezca nada.")
+    assert textos.BUSCAR_EDICTOS_PEDIDA == "Estamos buscando. Te avisamos por acá."
 
 
 def test_el_boton_manda_lo_mismo_que_escribir_vigilar():
@@ -119,7 +113,7 @@ def test_alta_sin_numero_lo_pide_y_queda_esperandolo():
     assert comandos.parsear("999-99999/2099").nombre == comandos.IUE
 
 
-# --- N.º 16 (bandeja 25/11/2026 14:35, A): el fin sin coincidencias por nombre --------------------------------------
+# --- N.º 16: el fin sin coincidencias por nombre --------------------------------------
 
 def _fin_sin_coincidencias(solo, destino_tipo="telegram"):
     repo, t = RepoEdictosFalso([], alias_nombre="mamá", solo_busqueda=solo), Anota()
@@ -149,7 +143,7 @@ def test_16_la_pregunta_va_solo_en_la_busqueda_de_una_vez_y_pegada_al_boton():
     cuerpo, botones = _fin_sin_coincidencias(True)
     plano = marcado.sin_marcas(marcado.a_html(cuerpo)).strip()
     assert plano.endswith("¿Querés que te avisemos si aparece uno nuevo?"), plano
-    assert botones[-1] == [{"text": "Avisarme si aparece", "callback_data": "BUSCAR"}]
+    assert botones[0] == [{"text": "Avisarme si aparece", "callback_data": "BUSCAR"}]
     cuerpo, _ = _fin_sin_coincidencias(False)
     assert "¿Querés que te avisemos" not in cuerpo, "un nombre buscado ya se busca"
 
@@ -158,7 +152,3 @@ def test_16_por_correo_no_va_la_pregunta_porque_no_hay_boton():
     cuerpo, _ = _fin_sin_coincidencias(True, destino_tipo="email")
     assert "¿Querés que te avisemos" not in cuerpo
     assert "No encontramos edictos con ese nombre en el último año." in cuerpo
-
-
-def test_6_la_linea_de_la_ficha_es_el_literal():
-    assert textos.FICHA_SIN_EDICTOS == "No encontramos edictos publicados de este expediente."

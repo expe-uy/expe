@@ -2,17 +2,9 @@
 {% block titulo %}{{ titulo }}{% endblock %}
 {% block contenido %}
   <h1>{{ titulo }}</h1>
-    {# `parrafos` y NO `pre-wrap`.
-
-     Los textos de `textos.py` traen el corte duro a los ~70 caracteres porque
-     el mail es de ancho fijo, y el bot los necesita así. En HTML ese corte no
-     significa nada: la frase se parte donde terminaba la línea del mail y no
-     donde termina la columna, y queda "Lo anotamos porque / queremos
-     armarlo". El ancho es del MEDIO, no del texto.
-
-     Es el mismo problema que resuelve `reflow` para Telegram. #}
+    {# `parrafos` y no `pre-wrap`: el corte duro de `textos.py` es para el mail y el bot, no para HTML. #}
   {{ cuerpo|parrafos }}
-  {# Lo que conviene anotarse antes de tocar el botón, cada cosa con su título: una lista de verdad, que el lector de
+  {# Lo que conviene anotarse antes de tocar el botón, cada cosa con su título: una lista real, que el lector de
      pantalla anuncia con cuántos elementos tiene. #}
   {% for l in listas or [] %}
   <h2>{{ l.titulo }}</h2>
@@ -23,14 +15,14 @@
   {% if l.pie %}<p>{{ l.pie }}</p>{% endif %}
   {% endfor %}
   {# Borrar todo nombra los derechos en una línea que lleva a /privacidad, donde está el párrafo entero. #}
-  {% if derechos %}<p><a href="{{ derechos.href }}">{{ derechos.texto }}</a></p>{% endif %}
+  {% if derechos %}<p><a class="boton secundario boton-accion" href="{{ derechos.href }}">{{ derechos.texto }}</a></p>{% endif %}
   {# El GET solo muestra esto; ejecuta el POST. En la baja y en apagar los
      edictos, ese POST es también el de `List-Unsubscribe-Post`. #}
-  {# Al lado del botón, la salida que no hace nada: lleva a la portada, o a `no_href`. Donde la acción no tiene vuelta (`irreversible`),
-     la salida va llena y el botón solo con borde, para que lo que borra no se vea como cualquier otro paso. #}
+  {# Al lado del botón, la salida que no hace nada: lleva a la portada, o a `no_href`. La salida
+     va siempre llena y el botón solo con borde, para que lo que borra no se vea como cualquier otro paso. #}
   <form method="post" action="{{ accion }}" class="confirmar__botones">
-    <button type="submit" class="boton-accion{% if irreversible %} secundario{% endif %}">{{ boton }}</button>
-    {% if no %}<a class="boton boton-accion{% if not irreversible %} secundario{% endif %}" href="{{ no_href or '/' }}">{{ no }}</a>{% endif %}
+    <button type="submit" class="boton-accion{% if no %} secundario{% endif %}">{{ boton }}</button>
+    {% if no %}<a class="boton boton-accion" href="{{ no_href or '/' }}">{{ no }}</a>{% endif %}
   </form>
   {# Una segunda salida, más grande y más lejos: en la página de la baja,
      borrar todo. Va debajo y con su título, para que no se toque creyendo que
@@ -45,4 +37,8 @@
     </form>
   </section>
   {% endif %}
+  {# Un enlace vencido no deja a nadie sin salida: además de pedir otro, se puede volver al inicio. #}
+  {% if vencido %}{% include "_volver.html" %}{% endif %}
+  {# Desde la página de un edicto se está adentro: la barra de abajo. #}
+  {% if inicio_cuenta %}{% import "_barra_abajo.html" as abajo with context %}{{ abajo.barra(atras=no_href, atras_texto=textos.EDICTO_LLANO_VOLVER, inicio=inicio_cuenta) }}{% endif %}
 {% endblock %}

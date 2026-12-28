@@ -1,23 +1,12 @@
 {% extends "base.html" %}
-{# El resultado del seguimiento de edictos (R8). Detrás del token, como la
-   página del expediente: acá sí va el juzgado y el número, porque son lo único
-   que permite distinguir un homónimo. El mensaje del bot no dice
-   de qué se trata.
-
-   Un bloque por edicto, no por aparición. Un edicto se publica
-   varios días seguidos con el mismo número, así que sin agrupar la página
-   mostraría diez veces el mismo edicto, con su rubro, su juzgado y su teléfono
-   repetidos. Las fechas van juntas en una línea.
-
-   Qué se muestra se resuelve por qué llegó (R8, extensión): con la tabla por
-   medio y el documento firmado no va ningún texto nuestro, porque el documento
-   dice lo que el texto cortado habría dicho; sin ellos va el texto del estado
-   que corresponda, para que no se lea como que no hay nada. #}
+{# El resultado del seguimiento de edictos (R8), detrás del token: ahí van juzgado y número. Un bloque por edicto y no por
+   aparición, con las fechas juntas. Con documento firmado no va texto nuestro; si no, el del estado que corresponda. #}
 {% block titulo %}{{ textos.TITULO_EDICTO }}{% endblock %}
 {% block cabeza %}{% if buscando %}
+{% set contestado %}{% if request.args.get("si") %}si={{ request.args.get("si") | urlencode }}&sacados={{ request.args.get("sacados", 0) | int }}{% endif %}{% endset %}
 {# Sin javascript, la página completa: lee todo antes de
    dibujar, y tarda lo que tarda la lectura (`?completo=1`). #}
-<noscript><meta http-equiv="refresh" content="0; url=/e/{{ token }}?completo=1"></noscript>
+<noscript><meta http-equiv="refresh" content="0; url=/e/{{ token }}?completo=1{% if contestado %}&{{ contestado }}{% endif %}"></noscript>
 <script src="{{ estatico('glosario.js') }}" defer></script>
 <script src="{{ estatico('edicto.js') }}" defer></script>
 {% endif %}{% endblock %}
@@ -26,26 +15,17 @@
 {% import "_edicto_fechas.html" as f with context %}
   {# El título sin tarjeta (una tarjeta con solo un título parecería una caja vacía). #}
   <h1>{{ textos.EDICTOS_PAGINA_TITULO_IUE if por_iue else textos.EDICTOS_PAGINA_TITULO }}</h1>
-  {# La salvedad, según por dónde llegó este edicto. Por
-     nombre dice que puede ser de otra persona que se llama igual, porque un
-     nombre no identifica (R8). Por IUE no, y no es un recorte: el número de
-     expediente lo declaró la propia persona al darlo de alta, es único y no
-     tiene homónimos, así que esa duda sería inventada sobre un dato que no la
-     admite. Lo que vale igual por los dos caminos —que la publicación
-     puede valer como notificación aunque no se haya enterado— se conserva en
-     los dos textos. #}
-  {# La frase que más importa, en `.limite` (el amarillo, que el CSS reserva para «lo que no se puede pasar por alto»): es el ÚLTIMO
-     párrafo de las dos salvedades («Si es tuyo, consultá cuanto antes…»). El resto queda en texto común. #}
+  {# Lo que encontramos, según por dónde llegó este edicto. Lo que conviene hacer va en `.limite` (el amarillo, que el CSS
+     reserva para «lo que no se puede pasar por alto»): por un expediente seguido va acá, porque es suyo; por un nombre va al
+     final, después de haber leído el edicto, porque un nombre no identifica (R8). #}
   {% set salvedad = (textos.EDICTOS_PAGINA_SALVEDAD_IUE if por_iue else textos.EDICTOS_PAGINA_SALVEDAD).split("\n\n") %}
   {{ salvedad[0] | parrafos }}
-  {# Cuál de los nombres buscados es: el alias va en el cuerpo, nunca en un título (R1). #}
-  {% if alias_nombre %}<p>{{ textos.EDICTOS_NOMBRE_ALIAS.format(alias=alias_nombre) }}</p>{% endif %}
-  {% if salvedad[1:-1] %}{{ salvedad[1:-1] | join("\n\n") | parrafos }}{% endif %}
-  <div class="limite">{{ salvedad[-1] | parrafos }}</div>
+  {% if por_iue %}<div class="limite">{{ salvedad[-1] | parrafos }}</div>{% endif %}
 {% if buscando %}
   {# La página se arma enseguida y lo que hay que leer de las
      publicaciones llega por `/e/<token>/buscar`: el pedido no espera la lectura. #}
-  <div id="edicto-cuerpo" aria-live="polite" aria-busy="true">
+  <p class="solo-lector" role="status" id="edicto-aviso"></p>
+  <div id="edicto-cuerpo">
     {% if fechas %}<div class="resolucion-dia">{{ f.encontrado(fechas) }}</div>{% endif %}
     <p class="tenue cargando"><span class="puntos" aria-hidden="true"><i></i><i></i><i></i></span>{{ textos.EDICTOS_PAGINA_BUSCANDO }}</p>
   </div>
@@ -55,38 +35,33 @@
   <template id="pj-error">{{ pj.con_enlace(textos.EDICTOS_PAGINA_SIN_CONSULTA, estados.URL_CONSULTA_IUE, textos.EDICTOS_ENLACE_CONSULTA_IUE) }}</template>
   <template id="pj-sin-juzgado">{{ textos.EDICTOS_PAGINA_SIN_JUZGADO | parrafos }}</template>
   <div id="pj-origen" data-pj="/e/{{ token }}/pj" data-completo="/e/{{ token }}?completo=1"
-       data-espera="{{ espera }}" data-buscar="/e/{{ token }}/buscar"
+       data-espera="{{ espera }}" data-buscar="/e/{{ token }}/buscar{% if request.args.get("si") %}?si={{ request.args.get("si") | urlencode }}&sacados={{ request.args.get("sacados", 0) | int }}{% endif %}"
        data-entre="{{ entre_sondeos }}" data-maximo="{{ maximo_busqueda }}"
        data-sondeo="{{ sondeo_pj }}" hidden></div>
 {% else %}{% include "_edicto_cuerpo.html" %}{% endif %}
 
   {# «Primero el detalle»: quien solo buscó decide acá, con el edicto a la vista, si quiere avisos. Sin tocarlo no se busca nada. #}
   {% if ofrecer_avisos %}
-  <h2>{{ textos.EDICTOS_OTRO_PREGUNTA }}</h2>
-  <form method="post" action="/e/{{ token }}/buscar-nombre" class="ofrecer-avisos">
+  <h2 class="seccion-edicto">{{ textos.EDICTOS_OTRO_PREGUNTA }}</h2>
+  <p>{{ textos.EDICTOS_OTRO_AYUDA }}</p>
+  {# Las dos respuestas pesan lo mismo; borrar va con borde y pregunta antes, para que no se toque por error. #}
+  <form method="post" action="/e/{{ token }}/buscar-nombre" class="ofrecer-avisos confirmar__botones">
     <button type="submit" class="boton-accion">{{ textos.EDICTOS_OTRO_BOTON }}</button>
+    <a class="boton boton-accion secundario" href="/e/{{ token }}/apagar">{{ textos.CORREO_ENLACE_BORRAR_NOMBRE }}</a>
   </form>
   {% endif %}
 
-  {# Qué llevar a la consulta. Sin «Qué es un edicto»: quien llega acá ya sabe por qué. #}
-  {{ textos.EDICTOS_QUE_LLEVAR | parrafos }}
+  {% if not por_iue %}<div class="limite seccion-edicto">{{ salvedad[-1] | parrafos }}</div>{% endif %}
 
-  {# El pie de ayuda, la misma constante que las otras tres páginas. No es por la norma: 3.2.6 pide consistencia donde
-     la ayuda está, no que esté en todas. Es por el momento del producto — esta
-     es la pantalla donde alguien acaba de enterarse de que lo emplazaron, y no
-     puede quedar sin a dónde ir.
-
-     Va una vez y después del bucle, no por cada edicto: con tres coincidencias
-     saldría tres veces, y un pie repetido deja de leerse.
-
-     Y no se le agrega nada sobre plazos. La urgencia ya está dicha arriba, en
-     la salvedad —"si es tuyo, consultá cuanto antes"—. Desde cuál fecha corre el
-     plazo no se dice (está preguntado al abogado), y agregar un número
-     sin respaldo de un abogado no se hace. #}
+  {# El pie de ayuda, una sola vez y después del bucle. No habla de plazos: desde cuándo corren no se dice sin respaldo de un
+     abogado. #}
   <div class="nota-abogado">
     {{ textos.PIE_PAGINA|parrafos }}
     {{ textos.PIE_AYUDA_GRATUITA|parrafos }}
+    {{ textos.EDICTOS_QUE_LLEVAR|parrafos }}
   </div>
+  {% if volver_cuenta %}{% import "_barra_abajo.html" as abajo with context %}
+  {{ abajo.barra(atras=volver_cuenta, atras_texto=textos.CUENTA_VOLVER_A_MI_CUENTA, inicio=volver_cuenta.removesuffix("/edictos")) }}{% endif %}
   <script src="{{ estatico('copiar.js') }}" defer></script>
   {% if llano_activo %}<script src="{{ estatico('llano.js') }}" defer></script>{% endif %}
 {% endblock %}

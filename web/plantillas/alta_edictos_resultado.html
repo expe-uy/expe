@@ -4,36 +4,30 @@
 {% block contenido %}
 <div class="pantalla-paso">
   {# «resultado primero» para edictos (la extensión de R8). Sale de un POST: sin el nombre en la dirección y con `noindex`. Del edicto, solo número, tipo y fecha: ni el texto ni la IUE. #}
-  <h1>{{ textos.EDICTOS_WEB_TITULO }}</h1>
-
-  {# El aviso de «puede ser otra persona» sale solo cuando hay coincidencia, en una línea y arriba del resultado (es freno de R8: va antes). Sin coincidencia no
-     corresponde: no se encontró a nadie que pueda ser otra persona. Con un solo apellido se suma la advertencia de que aparecen muchas más. `role="note"`: se anuncia como nota. #}
-  {% if busqueda.apariciones %}
-  <div class="destacado" role="note">
-    <p>{{ textos.EDICTOS_RP_HOMONIMOS_UNA_LINEA }}</p>
-    {% if un_solo_apellido %}<p>{{ textos.EDICTOS_RP_UN_APELLIDO }}</p>{% endif %}
-  </div>
-  {% endif %}
-
-  {# El resultado es texto de cuerpo (18 px, peso normal), sin caja propia ni clase de título, con el nombre como lo escribió la persona (la búsqueda lo normaliza —minúsculas,
-     sin tildes—, pero eso no se muestra). El foco que pone el código (para el lector de pantalla) lleva `tabindex="-1"` y no dibuja contorno; el contorno
+  {# El resultado es texto de cuerpo (18 px, peso normal), sin caja propia ni clase de título, con el nombre como lo escribió la persona (la búsqueda lo normaliza (minúsculas,
+     sin tildes), pero eso no se muestra). El foco que pone el código (para el lector de pantalla) lleva `tabindex="-1"` y no dibuja contorno; el contorno
      aparece solo con `:focus-visible` del teclado. Sin cuenta solo «hay» o «no hay»: ni juzgado, ni fecha, ni tipo, ni número, ni PDF, ni cantidad; el paso siguiente lleva al bot sin
      poner el nombre en la dirección, en un parámetro de `start` ni en un registro (R8). #}
+  <h1{% if busqueda.apariciones %} tabindex="-1" data-foco{% endif %}>{{ textos.EDICTOS_RP_TITULO_HAY if busqueda.apariciones else textos.EDICTOS_WEB_TITULO }}</h1>
   <section class="resultado-busqueda">
   {% if busqueda.apariciones %}
-    <p class="buscado">{{ textos.EDICTOS_RP_BUSCAMOS_NOMBRE.format(nombre=(nombres ~ " " ~ apellidos).strip()) }}</p>
-    <h2 tabindex="-1" data-foco>{{ textos.EDICTOS_RP_HAY.format(en_la_ventana=ventana_en) }}</h2>
+    {# La salvedad del homónimo (R8) va siempre que hay coincidencia, y solo acá. #}
+    <p class="resultado-texto">{{ textos.EDICTOS_RP_CON_EL_NOMBRE.format(nombre=(nombres ~ " " ~ apellidos).strip(), de_la_ventana=ventana) }}</p>
+    <p class="ayuda" role="note">{{ textos.EDICTOS_RP_HOMONIMOS_UNA_LINEA }}</p>
   {% elif busqueda.completa %}
     <p class="resultado-texto" tabindex="-1" data-foco>{{ textos.EDICTOS_RP_NINGUNO_CUERPO.format(nombre=(nombres ~ " " ~ apellidos).strip(), de_la_ventana=ventana) }}</p>
     <p class="ayuda">{{ textos.EDICTOS_RP_NINGUNO_AYUDA }}</p>
   {% endif %}
   {% if not busqueda.completa %}{% if not busqueda.apariciones %}<p class="buscado">{{ textos.EDICTOS_RP_BUSCAMOS_NOMBRE.format(nombre=(nombres ~ " " ~ apellidos).strip()) }}</p>{% endif %}<p{% if not busqueda.apariciones %} tabindex="-1" data-foco{% endif %}>{{ textos.EDICTOS_RP_INCOMPLETO.format(de_la_ventana=ventana) }}</p>{% endif %}
   </section>
+  {# Sin coincidencias no hay nada que reconocer: la ayuda de arriba ya dice por qué probar con otro. #}
+  <div class="no-es">{% if busqueda.apariciones %}<p id="no-es">{{ textos.WEB_NO_ES_EL_QUE_BUSCABAS }}</p>{% endif %}
+    <a class="boton secundario boton-accion" href="/edictos/alta"{% if busqueda.apariciones %} aria-describedby="no-es"{% endif %}>{{ textos.EDICTOS_WEB_CORREGIR }}</a></div>
 
   {# Sin ningún medio abierto (`medios.modo == "ninguno"`: ni el bot ni el correo) no se ofrece un paso que no se puede cumplir; antes de abrir las puertas
      la búsqueda muestra el resultado y nada más. #}
   {% if medios.modo != "ninguno" %}
-  <h2>{{ textos.EDICTOS_DETALLE_PASO_TITULO if busqueda.apariciones else textos.EDICTOS_RP_AVISAME_TITULO }}</h2>
+  <p class="entrada">{{ textos.rp_paso("edicto" if busqueda.apariciones else "sin-edicto", medios.modo) }}</p>
   {% set formulario %}
   <form method="post" action="/edictos/alta" class="ficha alta__form" novalidate data-prueba-de-trabajo>
     <input type="hidden" name="apellidos" value="{{ apellidos }}">
@@ -49,11 +43,11 @@
       <input type="text" id="sitio" name="sitio" value="" tabindex="-1" autocomplete="off">
     </div>
     {% include "_prueba_envio.html" %}
-    <button type="submit" class="boton-accion">{{ textos.EDICTOS_DETALLE_PASO_BOTON if busqueda.apariciones else textos.ALTA_RP_AVISAME_BOTON }}</button>
+    <button type="submit" class="boton-accion">{{ textos.ALTA_RP_AVISAME_BOTON }}</button>
   </form>
   <script src="{{ estatico('prueba_de_trabajo.js') }}" defer></script>
   {% endset %}
-  {% with formulario=formulario, elegir_primero=true, preguntar=true, ayuda_telegram=textos.ALTA_AYUDA_TELEGRAM, guarda_telegram=textos.ALTA_RP_TELEGRAM_GUARDA %}{% include "_medios.html" %}{% endwith %}
+  {% with formulario=formulario, elegir_primero=true, caso="edicto" if busqueda.apariciones else "sin-edicto", ayuda_telegram=textos.ALTA_AYUDA_TELEGRAM, guarda_telegram=textos.ALTA_RP_TELEGRAM_GUARDA %}{% include "_medios.html" %}{% endwith %}
   {% endif %}
   <script src="{{ estatico('foco.js') }}" defer></script>
 </div>

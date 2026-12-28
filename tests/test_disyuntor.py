@@ -66,7 +66,7 @@ def test_pasado_el_corte_se_vuelve_a_probar():
     assert d.cortado()
     reloj.t += 2
     assert not d.cortado()
-    # una sola falla al volver a probar no corta de nuevo
+    # Una sola falla al volver a probar no corta de nuevo
     assert d.falla() is False
 
 

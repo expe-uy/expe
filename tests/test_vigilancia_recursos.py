@@ -1,4 +1,4 @@
-"""B561: avisos de certificado, disco y memoria."""
+"""Avisos de certificado, disco y memoria."""
 
 import ssl
 from datetime import datetime, timedelta, timezone

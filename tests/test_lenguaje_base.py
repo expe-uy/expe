@@ -1,4 +1,4 @@
-"""B402 tramo 2: el registro del conteo del lenguaje contra Postgres real. Nada del caso llega a las tablas."""
+"""El registro del conteo del lenguaje contra Postgres real. Nada del caso llega a las tablas."""
 import logging
 import pathlib
 from datetime import date
@@ -103,7 +103,8 @@ def test_el_interruptor_rechaza_valores_raros():
         politicas._lenguaje_activo({"LENGUAJE_ACTIVO": "si"})
 
 
-# --- los tres puntos de conteo ---------------------------------------------------------------------------------------------------------
+# --- Los tres puntos de conteo
+# ---------------------------------------------------------------------------------------------------------
 
 COMUN = "se cita a la parte para que conteste dentro del plazo"
 
@@ -188,7 +189,7 @@ def test_una_publicacion_que_ya_estaba_leida_no_se_cuenta_otra_vez(base, monkeyp
     import archivo_edictos as ae
     import edictos
     recibidas = []
-    # Devuelve True como el real cuando extrae: con False el día queda `no_leida` (B1289).
+    # Devuelve True como el real cuando extrae: con False el día queda `no_leida`.
     monkeypatch.setattr(ae, "guardar_texto", lambda carpeta, fecha, datos, conn=None: recibidas.append(conn) or True)
     monkeypatch.setattr(ae, "se_puede_abrir", lambda d: True)
     monkeypatch.setattr(edictos, "titulos_desconocidos", lambda d: 0)

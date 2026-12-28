@@ -1,4 +1,4 @@
-"""B618 (3): la audiencia que convoca el decreto es lo que no se puede pasar por alto: va con el estilo `.limite` (el amarillo), no con el de nota gris, y su encabezado es un `h3`."""
+"""La audiencia que convoca el decreto es lo que no se puede pasar por alto: va con el estilo `.limite` (el amarillo), no con el de nota gris, y su encabezado es un `h3`."""
 import _base_css
 import pathlib
 

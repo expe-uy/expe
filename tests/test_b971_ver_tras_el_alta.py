@@ -1,11 +1,6 @@
-"""B971 (el responsable, 29/11/2026 08:12): tras el alta en Telegram, el nombre con botón y después la web.
-
-«cuando introducis por primera vez el nro de expediente para seguirlo, una vez validado, creo que lo ideal es que
-salga un menu de poner un nombre o dejarlo como expediente-x y luego que pregunte si queres ver los movimientos... y
-te mande la web». (1) La pregunta del nombre lleva el botón «Dejarlo como «expediente 1»» (ya estaba desde B527) y
-escribir sigue funcionando; (2) con el nombre puesto, escrito o con el botón, «¿Querés ver cómo está ahora?» con el
-botón «Ver el expediente»; (3) el botón manda el /v/<token> de los avisos con «Ahí ves todos los movimientos.», y la
-oración del botón de explicar solo con `EXPE_LLANO_IA` prendida. Lo de /alias (renombrar) no lo ofrece."""
+"""Tras el alta en Telegram: nombre con botón (escribir también sirve), después «¿Querés ver cómo está ahora?» y el enlace
+`/v/<token>`, con el botón de explicar solo con `EXPE_LLANO_IA`.
+"""
 from datetime import datetime
 
 import dobles
@@ -68,7 +63,7 @@ def test_ver_el_expediente_manda_el_enlace_sin_la_oracion_de_explicar_con_la_lla
     r = responder(repo, "SI", explicito=True, enlace_vista=_enlace)
     assert r == f"{ENLACE}\n\nAhí ves todos los movimientos."
     assert "999-99999/2099" not in r  # R1: el número no va
-    assert not repo.estado(None, 1)["eligiendo"]  # la pregunta se cerró
+    assert not repo.estado(None, 1)["eligiendo"]  # La pregunta se cerró
 
 
 def test_ver_el_expediente_con_la_llave_prendida_nombra_el_boton_de_explicar(monkeypatch):
@@ -78,7 +73,7 @@ def test_ver_el_expediente_con_la_llave_prendida_nombra_el_boton_de_explicar(mon
     r = responder(repo, "SI", explicito=True, enlace_vista=_enlace)
     assert r == (f"{ENLACE}\n\nAhí ves todos los movimientos. En cada resolución podés tocar "
                  "«Explicar esta resolución».")
-    # el nombre del botón es el de la página, no una copia
+    # El nombre del botón es el de la página, no una copia
     assert f"«{textos.EXPLICACION_BOTON_IA}»" in r
 
 
@@ -89,12 +84,12 @@ def test_otra_cosa_descarta_la_pregunta_y_no_dice_que_no_entendimos():
     assert "Ahí ves" not in r and repo.estado(None, 1)["eligiendo"] != sesion.VER_AHORA
     repo = _tras_el_alta()
     responder(repo, "divorcio")
-    assert responder(repo, "no") == "Cuando quieras, con /ultimos ves los últimos movimientos."
+    assert responder(repo, "no") == "Cuando quieras, los ves en /expedientes."
 
 
 def test_renombrar_con_alias_no_ofrece_ver_el_expediente():
     """La pregunta del nombre de /alias es la misma, pero no viene del alta: ver el expediente no viene a cuento."""
-    # el estado que deja «/alias» con un solo expediente (`_atender_alias`): sin la marca del alta
+    # El estado que deja «/alias» con un solo expediente (`_atender_alias`): sin la marca del alta
     repo = RepoFalso(activas=[{"id": 1, "alias": "expediente 1", "nivel": politicas.NIVEL_INICIAL,
                                "iue": "999-99999/2099", "expediente_id": 7}],
                      eligiendo=comandos.ALIAS, eligiendo_id=1)

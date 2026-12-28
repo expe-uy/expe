@@ -1,11 +1,5 @@
-"""El emparejamiento de la guía de oficinas contra la tabla de sedes (B141).
-
-ESTO ES EL INSTRUMENTO, no el producto: de acá salen los números que decide
-mirando el responsable, así que un error suyo no produce una pantalla rota,
-produce un informe creíble y falso (14.3). Los casos son formas REALES de la
-guía, copiadas de `local/guia/guia-2026-09-19.json`, que es dónde ya falló.
-
-Los correos son institucionales del Poder Judicial y no son de ninguna persona.
+"""El emparejamiento de la guía contra la tabla de sedes; un error daría un informe creíble y falso. Los casos son formas reales de
+la guía y los correos, institucionales.
 """
 from scripts import cruce_guia as C
 
@@ -39,11 +33,10 @@ def test_un_turno_sin_ordinal_cuenta_igual():
 def test_los_numeros_de_despues_de_turnos_no_son_turnos():
     """Lo que va después de la palabra «Turnos» no agrega turnos.
 
-    ES UNA PRECAUCIÓN Y SE DICE: medido sobre las 515 fichas del 19/09/2026,
-    **ninguna** cambia de resultado por este corte —«(TAF 1 y 2)» repite los
-    números que ya estaban—. El título de abajo está CONSTRUIDO con la forma
-    del paréntesis que la guía usa de verdad y un número que no es un turno,
-    que es lo que pasaría con «(Ley 19.293)» o con un número de edificio."""
+    ES UNA PRECAUCIÓN Y SE DICE: medido sobre las 515 fichas, **ninguna** cambia de resultado por este corte («(TAF
+    1 y 2)» repite los números que ya estaban). El título de abajo está CONSTRUIDO con la forma del paréntesis que
+    la guía usa y un número que no es un turno, que es lo que pasaría con «(Ley 19.293)» o con un número de
+    edificio."""
     assert [t for _n, t in C.turnos_de(
         "Tribunales de Apelaciones de Familia de 1º y 2º Turnos (TAF 7)")] == ["1", "2"]
 
@@ -88,8 +81,8 @@ def test_el_numero_del_turno_no_es_un_pedazo_de_otro_numero():
     """`jcivil10` no es del turno 1 aunque su nombre contenga un 1.
 
     CASO REAL DE LA GUÍA, y no una precaución: buscar el número como texto
-    suelto deja al 10 sin correo —porque el 1 del otro turno también está
-    adentro de `jcivil10`— y es uno de los dos correos que se pierden así."""
+    suelto deja al 10 sin correo (porque el 1 del otro turno también está
+    adentro de `jcivil10`) y es uno de los dos correos que se pierden así."""
     f = {"titulo": "Juzgados Letrados en lo Civil de 1º y 10º Turnos",
          "correo_electronico": ["jcivil1@poderjudicial.gub.uy",
                                 "jcivil10@poderjudicial.gub.uy"]}
@@ -171,9 +164,8 @@ def test_solo_se_propone_lo_que_esta_vacio():
 
 
 def test_ningun_script_tiene_escrita_una_ruta_de_la_mac():
-    """B211: `cruce_guia.GUIA` era `/home/usuario/...`, y en el servidor
-    `completar_sedes` no encontraba la guía sin que nada fallara a la vista.
-    Se mira con `ast` para que un comentario que cuenta el caso no cuente."""
+    """`cruce_guia.GUIA` era `/home/usuario/...`, y en el servidor `completar_sedes` no encontraba la guía sin que nada
+    fallara a la vista. Se mira con `ast` para que un comentario que cuenta el caso no cuente."""
     import ast
     import pathlib
     malas = []
@@ -196,8 +188,8 @@ def test_la_guia_se_lee_de_la_ruta_que_se_le_pasa(tmp_path):
     assert C.GUIA.is_relative_to(C.RAIZ)
 
 
-# --------------------------------------------------------------------------
-# B389: el teléfono en línea reemplaza al cargado, en cuatro sedes
+# -------------------------------------------------------------------------- El teléfono en línea reemplaza al
+# cargado, en cuatro sedes
 
 class ConexionTelefonos:
     def __init__(self, tabla):

@@ -1,11 +1,4 @@
-"""
-Trae el texto del decreto en vivo, en cada carga.
-
-R2: NO se escribe en ningún lado. Ni en la base, ni en un cache, ni en el log.
-El detalle técnico de una falla sí se loggea, pero nunca el texto: un decreto
-menciona a terceros que no son usuarios del sistema, y un log es persistencia
-igual que una tabla.
-"""
+"""Trae el texto del decreto en vivo. R2: no se escribe en ningún lado; el log lleva el detalle técnico, nunca el texto."""
 
 import logging
 from dataclasses import dataclass

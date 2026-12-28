@@ -1,40 +1,8 @@
 #!/usr/bin/env python3
-"""
-Las defensorías públicas, extraídas de las dos fuentes de ADEPU.
-
-QUÉ ES: los datos de contacto de la Defensoría y de los consultorios
-jurídicos para el pie, verificados. **Esto cubre la Defensoría; los consultorios
-de Facultad NO están en ninguna de las dos fuentes**, así que no cierra con
-esto y el reporte lo dice.
-
-Las dos fuentes, y cuál manda:
-
-- **La página** `adepu.uy/servicio-de-la-defensoria-publica-en-el-uruguay/`, que
-  es la mejor: trae el correo propio de cada defensoría, los cargos con sus
-  nombres, y **las tres formas de pedir hora**, una de ellas la Agenda Web del
-  Poder Judicial. No tiene fecha.
-- **El PDF** `Lista-de-Defensores-actualizada.pdf`, embebido en
-  `adepu.uy/oficinas-y-defensorias-2/` por el visor de Google. **Sí tiene fecha**
-  en sus metadatos (23/04/2025) y no tiene correos. Sirve para cruzar.
-
-La fuente es adepu, la asociación de defensores, no el poder judicial. El
-contenido es del dominio `poderjudicial.gub.uy` —los correos lo son— así que el
-dato es oficial aunque quien lo publica no lo sea. **Lo que se cargue lleva fecha
-de verificación nuestra**, no la de la fuente: la fecha dice hasta cuándo alguien
-verificó (el corolario de la vigencia).
-
-Los nombres de los defensores se extraen, por
-son funcionarios públicos en un directorio público y **sí son a
-quien consultar**, a diferencia del actuario. Lo que queda por decidir es qué se
-MUESTRA, y hasta entonces esto escribe a `local/`, fuera del repo.
-
-No se imprimen nombres en la salida de consola, y no es privacidad: son
-trescientos y no le sirven a nadie en una terminal. Van al archivo; la consola
-lleva conteos y una muestra de oficinas.
-
-Uso:
-    python3 scripts/extraer_defensorias.py -> local/defensorias/
-    python3 scripts/extraer_defensorias.py -d /tmp/x
+"""Las defensorías públicas, extraídas de las dos fuentes de ADEPU: la página (correos, cargos y formas de pedir hora, sin fecha) y
+el PDF `Lista-de-Defensores-actualizada.pdf` (con fecha, sin correos, para cruzar). No cubre los consultorios de Facultad.
+Lo que se cargue lleva fecha de verificación nuestra, no de la fuente. Los nombres van a `local/` y no a la consola.
+  python3 scripts/extraer_defensorias.py [-d DIRECTORIO]
 """
 
 import argparse
@@ -62,7 +30,7 @@ ENCABEZADO = re.compile(r"^(DEPARTAMENTO DE |[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .
 # secciones. Una de ellas, «división recursos humanos», viene DESPUÉS del
 # encabezado de Montevideo: si cambiara el lugar, **las diez oficinas de la capital
 # quedarían con «División Recursos Humanos» como su lugar**, y eso manda a alguien a un lugar que no existe.
-# Por eso el filtro mira el HECHO —que nombre un departamento— y no la FORMA de la línea.
+# Por eso el filtro mira el HECHO (que nombre un departamento) y no la FORMA de la línea.
 DEPARTAMENTOS = (
     "ARTIGAS", "CANELONES", "CERRO LARGO", "COLONIA", "DURAZNO", "FLORES",
     "FLORIDA", "LAVALLEJA", "MALDONADO", "MONTEVIDEO", "PAYSANDU", "PAYSANDÚ",
@@ -70,7 +38,7 @@ DEPARTAMENTOS = (
     "SAN JOSÉ", "SORIANO", "TACUAREMBO", "TACUAREMBÓ", "TREINTA Y TRES",
 )
 # El correo pegado al nombre de la oficina: tres títulos de la
-# página traen el correo adentro —uno lo trae dos veces— y así entraban al
+# página traen el correo adentro (uno lo trae dos veces) y así entraban al
 # directorio. El nombre termina donde empieza el correo o los dos puntos.
 NOMBRE_HASTA = re.compile(r"\s*:?\s*[\w.+-]+@.*$")
 
@@ -78,8 +46,8 @@ NOMBRE_HASTA = re.compile(r"\s*:?\s*[\w.+-]+@.*$")
 def departamento_de(linea):
     """El departamento que nombra ese encabezado, o None si es una sección.
 
-    Una sola función para las dos cosas —si el encabezado cambia el lugar, y
-    cuál es ese lugar— porque son el mismo hecho. Y acepta las dos formas
+    Una sola función para las dos cosas (si el encabezado cambia el lugar, y
+    cuál es ese lugar) porque son el mismo hecho. Y acepta las dos formas
     que trae la página: «DEPARTAMENTO DE X» y «DEPARTAMENTO X»; sin la segunda,
     «Departamento Treinta Y Tres» quedaría como nombre de lugar.
     """
@@ -91,14 +59,8 @@ def departamento_de(linea):
     return arriba.title() if arriba in DEPARTAMENTOS else None
 TELEFONO = re.compile(r"^Tel\.?:\s*(.+)$", re.I)
 CORREO = re.compile(r"([\w.+-]+)@poderjudicial\.gub\.uy")
-# La parte local decide si un correo es de oficina, nunca el dominio (la
-# quinta vez): `secdorismorales@poderjudicial.gub.uy` es de una persona y
-# `defcivilmontevideo@` es de una oficina, con el mismo dominio.
-# Los prefijos son los de las dos fuentes, y cada uno nombra una función. Los
-# de mediación entraron con la guía del Poder Judicial:
-# `centrodemediacion…`, `centromediacion…`, `c_mediacion…`, `contactomediacion`
-# e `int_def…` son los 57 que trae la guía, y los 57 nombran una oficina o un
-# servicio, ninguno una persona.
+# Si un correo es de oficina lo dice la parte local y no el dominio. Los prefijos son los de las dos fuentes y cada uno nombra
+# una función o un servicio, nunca una persona.
 CORREO_DE_OFICINA = re.compile(
     r"^(def|dinadef|defensoria|centrodemediacion|centromediacion|c_mediacion"
     r"|contactomediacion|int_def)", re.I)
@@ -109,30 +71,14 @@ PERSONA = re.compile(
     r"(?P<nombre>[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ'\s]{2,},\s*[A-ZÁÉÍÓÚ][^()]*?)"
     r"(?:\s*\((?P<nota>[^)]+)\))?$")
 DIRECCION = re.compile(r"^[A-ZÁÉÍÓÚ0-9]")
-# Una dirección es una calle, no una persona. `DIRECCION`
-# acepta cualquier línea que empiece con mayúscula o número, o sea que es el
-# cajón donde cae lo que no matcheó nada: **una línea de persona cuyo cargo
-# tiene un punto adentro —«Secretario II Abogado de Def. Públicas Dr/a. …»— se
-# publicó como la dirección de una defensoría**. Es la 14.6 otra vez, en el
-# campo donde más caro sale: el nombre de una persona impreso como un domicilio.
-# Por qué se descarta por la forma de persona y no se acota la de calle: un
-# nombre de calle lleva «Dr.» y un número igual que un cargo (es el caso que la
-# 14.2 ya tiene catalogado con los juzgados de Las Piedras), así que la lista de
-# lo que pasa no puede separarlos. Lo que sí es inequívoco es «APELLIDO, Nombre»
-# —mayúsculas, coma, y un nombre— que ninguna calle tiene.
+# Lo que tiene forma de persona («APELLIDO, Nombre») se descarta: `DIRECCION` acepta casi cualquier línea y podría publicar un
+# nombre como domicilio. No se acota la forma de calle porque una calle lleva «Dr.» y número igual que un cargo.
 ES_PERSONA = re.compile(r"[A-ZÁÉÍÓÚÑ]{3,},\s*[A-ZÁÉÍÓÚ][a-záéíóúñ]")
 
 
 def _descifrar_cfemail(hexa):
-    """Un correo escondido por Cloudflare: `data-cfemail` en hexadecimal, con el
-    primer byte de clave y el resto xor.
-
-    Hace falta porque sin esto no hay ningún correo. La página los sirve
-    ofuscados y **el navegador los muestra recién después de correr el JavaScript
-    de Cloudflare**: bajada con `curl`, la página trae cero correos, y la primera
-    extracción dio 0 de 35 sin que nada fallara. Descifrarlo acá es reproducible
-    y no necesita navegador; leerlo del DOM sería depender de que ese script
-    corra.
+    """Un correo ofuscado por Cloudflare (`data-cfemail`: primer byte de clave, el resto xor). Sin descifrarlo, la página bajada no
+    trae ningún correo.
     """
     clave = int(hexa[:2], 16)
     return "".join(chr(int(hexa[i:i + 2], 16) ^ clave)
@@ -235,15 +181,9 @@ COLUMNAS = [
 ]
 
 
-# --- La clave estable y el diff -------------------------------------------------
-# que el diff sea legible es el objetivo de la pieza, y lo que lo decide no es
-# comparar dos JSON —eso es trivial— sino **con qué clave se comparan**. Por
-# nombre no se puede: el cruce entre la página y el PDF dio 22 de 39, porque la
-# fuente abrevia distinto («Defensoría Púb. Familia»). Sin clave estable, un
-# refresco diría «17 nuevas y 17 que desaparecieron» y nadie lo podría leer.
-# La clave: el correo de la oficina, que es único y
-# no cambia con la redacción, para las 35 que lo tienen; y compuesta por lugar +
-# materia para las 11 que no.
+# --- La clave estable y el diff ---
+# Para que el diff se pueda leer, la clave es el correo de la oficina y, si no tiene, lugar + materia. Por nombre no sirve
+# porque la fuente abrevia distinto.
 
 def materia_de(nombre):
     """La materia o la localidad que distingue a una oficina de otra del mismo
@@ -264,18 +204,8 @@ def clave_de(oficina):
 
 
 def comparar(publicado, nuevo):
-    """Qué cambió entre el directorio publicado y el recién extraído.
-
-    El caso que la propia clave crea, resuelto de antemano por: **si una oficina cambia de correo, la clave por correo la leería
-    como una que desaparece y una nueva.** Cuando un alta y una baja comparten su
-    clave compuesta —el mismo lugar y la misma materia— se presentan como
-    «posible cambio de correo» y no como dos movimientos.
-
-    Y el caso que eso deja, que tampoco se resuelve solo: si DOS oficinas del
-    mismo lugar y la misma materia cambian de correo a la vez, el apareo es
-    ambiguo. Ahí se dicen como ambiguas y las mira una persona, en vez de elegir
-    una al azar, que es lo que el resto del proyecto hace cuando la estructura no
-    alcanza (la coincidencia por estructura de `cargar_sedes.py`).
+    """Qué cambió entre el directorio publicado y el recién extraído. Un alta y una baja con la misma clave compuesta se presentan
+    como posible cambio de correo; si son varias, como ambiguas, para que las mire una persona.
     """
     viejas = {clave_de(o)[0]: o for o in publicado}
     nuevas = {clave_de(o)[0]: o for o in nuevo}
@@ -340,8 +270,8 @@ def main():
     ap.add_argument("-d", "--directorio", default="local/defensorias")
     # Las fuentes bajadas viven en `local/`, no en `/tmp`: `/tmp` se vacía con un reinicio, y `local/` es el
     # lugar del proyecto para lo que vive fuera del repo y no se puede perder. Y
-    # el que se perdía sin ruido no era el script —ese se reescribe— sino **el
-    # resultado de la extracción**, porque el valor por defecto decía `local/` y
+    # lo que se perdía sin ruido era **el resultado de la extracción** (el script
+    # se reescribe), porque el valor por defecto decía `local/` y
     # la corrida lo había escrito en otro lado.
     ap.add_argument("--pagina", default="local/defensorias/adepu-servicio.html")
     ap.add_argument("--pdf", default="local/defensorias/defensores.pdf")

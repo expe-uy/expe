@@ -1,4 +1,4 @@
-"""B475 (23/10/2026), puntos 1 y 2: la verificación de propiedad en los buscadores y IndexNow.
+"""Puntos 1 y 2: la verificación de propiedad en los buscadores y IndexNow.
 
 El tercer punto (el glosario como páginas) NO está acá: ninguna de sus cuatro definiciones tiene aprobación
 registrada (ver `informes/PREGUNTA-glosario-20261023-1900.md`)."""
@@ -13,7 +13,7 @@ import textwrap
 import pytest
 
 import politicas
-from tests.test_web import fila, montar  # noqa: F401  (fixture)
+from tests.test_web import fila, montar  # noqa: F401 (fixture)
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "scripts"))
@@ -23,7 +23,7 @@ CODIGO_G = "abcDEF123_-xyz0123456789"
 CODIGO_B = "BING0123456789ABCDEF0123456789AB"
 
 
-# --- las etiquetas de verificación ----------------------------------------------------------
+# --- Las etiquetas de verificación ----------------------------------------------------------
 
 def test_sin_las_variables_no_sale_ninguna_etiqueta(montar, monkeypatch):
     monkeypatch.delenv("VERIFICACION_GOOGLE", raising=False)
@@ -124,7 +124,7 @@ def test_las_direcciones_que_salen_son_las_del_sitemap_de_verdad(montar):
         def get(self, url, **kw):
             return R(200, xml)
     s = Real()
-    # la base del montaje es la de los tests, que el sitemap ya trae adentro
+    # La base del montaje es la de los tests, que el sitemap ya trae adentro
     base = re.search(r"<loc>(https?://[^/<]+)", xml).group(1)
     s.get = lambda url, **kw: R(200, xml)
     assert indexnow.main(["--base", base], sesion=s) == 0

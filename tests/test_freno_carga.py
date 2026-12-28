@@ -1,4 +1,4 @@
-"""B373 (b): el freno de la prueba de carga. Con tareas de juguete y relojes inyectados."""
+"""El freno de la prueba de carga. Con tareas de juguete y relojes inyectados."""
 import pathlib
 import sys
 import threading

@@ -1,4 +1,4 @@
-"""B906 (bandeja 25/11/2026 03:50, opción C): el texto de `/edictos` en Telegram con las palabras del responsable, sin emojis y
+"""El texto de `/edictos` en Telegram con las palabras del responsable, sin emojis y
 sin cadencia, y los botones «Buscar ahora» y «Avisarme si aparece». Contra Postgres, por el adaptador entero."""
 import re
 

@@ -1,11 +1,11 @@
-"""B1176: el aviso a todas las cuentas sale también por correo, como promete la pregunta frecuente."""
+"""El aviso a todas las cuentas sale también por correo, como promete la pregunta frecuente."""
 import datetime
 
 import pytest
 
 import textos
 from sender import transporte
-from tests.test_avisar_cierre import TEXTO, _usuario, avisar_cierre, base  # noqa: F401  (fixture)
+from tests.test_avisar_cierre import TEXTO, _usuario, avisar_cierre, base  # noqa: F401 (fixture)
 from sender.transporte import con_marca
 
 ASUNTO = "asunto de prueba"

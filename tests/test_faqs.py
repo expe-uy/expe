@@ -1,11 +1,4 @@
-"""
-Las preguntas frecuentes en `/faqs` (B235, 21/09/2026, pedido del responsable).
-
-La página era `/que-es`. Pasa a `/faqs`, y la dirección vieja redirige de forma
-permanente sin perder el ancla de cada pregunta: el fragmento no llega al
-servidor, así que lo que lo sostiene es que `/faqs` declare cada ancla vieja
-dentro de la pregunta a la que apuntaba.
-"""
+"""La página es `/faqs`; `/que-es` redirige y `/faqs` declara cada ancla vieja en su pregunta."""
 
 import _base_css
 import pathlib
@@ -16,7 +9,7 @@ import pytest
 
 import politicas
 import textos
-from tests.test_web import fila, montar  # noqa: F401  (fixture)
+from tests.test_web import fila, montar  # noqa: F401 (fixture)
 from web import app as mod_app
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
@@ -33,14 +26,14 @@ def _fuentes():
         if ".venv" in ruta.parts or "tests" in ruta.parts or not ruta.is_file():
             continue
         if ruta.name == "mutaciones.py":
-            continue  # sus patrones rompen el código a propósito
+            continue  # Sus patrones rompen el código
         yield ruta
 
 
 def test_ningun_enlace_nuevo_a_la_direccion_vieja():
     """Todo lo que apuntaba a `/que-es` apunta a `/faqs`: la portada, el alta,
     las cabeceras de las páginas con token, el bot y el sitemap. Un enlace nuevo
-    a la vieja andaría —redirige— y por eso no fallaría nunca: lo agarra esto."""
+    a la vieja andaría (redirige) y por eso no fallaría nunca: lo agarra esto."""
     viejos = []
     for ruta in _fuentes():
         for n, linea in enumerate(ruta.read_text(errors="ignore").splitlines(), 1):
@@ -76,10 +69,8 @@ def test_la_direccion_vieja_redirige_para_siempre_y_sin_tocar_el_ancla(montar, v
 def _seccion_de(html, ancla):
     """La pregunta (el `<details>`) que contiene el `id`, o None.
 
-    Desde B249 cada pregunta es un acordeón, y las anclas viejas van adentro
-    del `summary`: o sea en la parte que se ve TAMBIÉN con la pregunta cerrada,
-    que es lo que hace que un enlace guardado siga cayendo en su pregunta.
-    """
+    Cada pregunta es un acordeón, y las anclas viejas van adentro del `summary`: o sea en la parte que se ve TAMBIÉN
+    con la pregunta cerrada, que es lo que hace que un enlace guardado siga cayendo en su pregunta."""
     for m in re.finditer(r'<details class="faq" id="[^"]+">.*?</details>', html, re.S):
         if f'id="{ancla}"' in m.group(0):
             return m.group(0)
@@ -98,14 +89,7 @@ def test_cada_ancla_vieja_cae_en_su_pregunta(montar, monkeypatch, version):
     html = cliente.get("/faqs").get_data(as_text=True)
     publicadas = {p for _, pares in agrupada for p, _ in pares}
     vistas = 0
-    # CINCO ANCLAS VIEJAS SE QUEDAN SIN DESTINO MIENTRAS EL BOT NO SEA PÚBLICO
-    # (B214, 27/09/2026), Y ES UN COSTO ASUMIDO, NO UN HUECO: un `/que-es#p3` ya
-    # publicado abre la página y no cae en ninguna sección, porque la pregunta que
-    # ese ancla nombraba no se publica. **La página abre igual**, así que lo que se
-    # pierde es el salto y no el contenido; y se recupera solo el día que se
-    # prenda `BOT_PUBLICO`, sin tocar nada. Se acepta acá por la lista declarada,
-    # para que el ancla de una pregunta que desaparezca **sin decisión** siga
-    # poniendo esto en rojo.
+    # Cinco anclas viejas sin destino mientras el bot no sea público: costo asumido, con lista declarada.
     for ancla, pregunta in textos.ANCLAS_ANTERIORES.items():
         hoy = textos.titulo_de_hoy(pregunta)
         titulos = {hoy, textos._SIN_EDICTOS.get(hoy, (hoy,))[0]} & publicadas
@@ -127,10 +111,9 @@ def test_cada_ancla_vieja_cae_en_su_pregunta(montar, monkeypatch, version):
 
 def test_la_pregunta_dada_de_baja_lleva_a_la_que_la_reemplaza():
     """La 23 era «¿Qué pasa con los datos de la otra parte?», que no se publica
-    más (B235): su ancla lleva a «¿Cómo cuidan mis datos?», que cuenta lo mismo."""
+    más: su ancla lleva a «¿Cómo cuidan mis datos?», que cuenta lo mismo."""
     assert textos.ANCLAS_ANTERIORES["p23"] == "¿Cómo cuidan mis datos?"
-    # Y desde B397 esa pregunta tampoco se publica con ese título: el ancla cae
-    # en la que cuenta qué se guarda.
+    # Y esa pregunta tampoco se publica con ese título: el ancla cae en la que cuenta qué se guarda.
     assert textos.titulo_de_hoy("¿Cómo cuidan mis datos?") in dict(textos.FAQ_CON_EDICTOS)
     todas = {p for p, _ in textos.FAQ_CON_EDICTOS}
     assert "¿Qué pasa con los datos de la otra parte?" not in todas
@@ -144,27 +127,16 @@ def test_el_ancla_sale_del_titulo_y_no_se_corre():
     assert not set(anclas) & set(textos.ANCLAS_ANTERIORES), "choca con una vieja"
 
 
-# --- el enlace al bot, apagado ----------------------------------------------------
-
-@pytest.mark.usefixtures("llaves_apagadas")
-def test_probalo_aca_solo_con_el_bot_publico():
-    base = "No. Alcanza con escribirle al bot."
-    assert textos._probalo(base, False) == base
-    prendido = textos._probalo(base, True)
-    assert prendido.endswith(f"Probalo [acá]({textos.BOT_TELEGRAM_URL}).")
-    assert politicas.BOT_PUBLICO is False
-    # SOBRE EL CATÁLOGO (B214): esa pregunta está tapada mientras el bot no sea
-    # público, y lo que este test cuida es que su versión NO lleve el enlace.
-    assert textos.BOT_TELEGRAM_URL not in " ".join(r for _, r in textos._CON_EDICTOS_PLANA)
+# --- El enlace al bot, apagado ----------------------------------------------------
 
 
 def test_el_enlace_del_texto_se_convierte_despues_de_escapar(montar, monkeypatch):
     """La forma `[texto](https://…)` pasa a enlace; el resto del texto sigue
     escapado, y una dirección que no es https queda como texto."""
-    texto = textos._probalo("Hola <b>.", True) + "\n\nOtro [x](javascript:alert(1))."
+    texto = f"Hola <b>. Probalo [acá]({textos.BOT_TELEGRAM_URL}).\n\nOtro [x](javascript:alert(1))."
     monkeypatch.setattr(mod_app.textos, "FAQ_AGRUPADA", (("Grupo", (("¿P?", texto),)),))
     monkeypatch.setattr(mod_app.textos, "FAQ", (("¿P?", texto),))
-    cliente, _ = montar(fila())  # el JSON-LD se arma al montar la app
+    cliente, _ = montar(fila())  # El JSON-LD se arma al montar la app
     html = cliente.get("/faqs").get_data(as_text=True)
     assert f'<a href="{textos.BOT_TELEGRAM_URL}" rel="noreferrer">acá</a>' in html
     assert "&lt;b&gt;" in html and 'href="javascript' not in html
@@ -174,7 +146,7 @@ def test_el_enlace_del_texto_se_convierte_despues_de_escapar(montar, monkeypatch
 
 @pytest.mark.usefixtures("llaves_apagadas")
 def test_la_portada_con_el_bot_publico_ofrece_las_puertas_y_no_el_bot(montar, monkeypatch):
-    """B481 (bandeja `2e48f15`): Telegram es un MEDIO y no un destino. Con `BOT_PUBLICO` prendido la portada ofrece las
+    """Telegram es un MEDIO y no un destino. Con `BOT_PUBLICO` prendido la portada ofrece las
     dos puertas de acción y la línea de «por ahora», pero NO el botón del bot ni su texto: el bot se elige en la página de
     acción. Lo que se mira es el ENLACE: la dirección sí va en el `sameAs` del JSON-LD, que no se toca ni se ve."""
     cliente, _ = montar(fila())
@@ -185,7 +157,7 @@ def test_la_portada_con_el_bot_publico_ofrece_las_puertas_y_no_el_bot(montar, mo
     assert "Si no tenés Telegram, instalalo" not in html and "¿No tenés Telegram?" not in html
     assert 'href="/alta"' in html and textos.PORTADA_PUERTA_EXPEDIENTES in html
     assert textos.PORTADA_PROXIMAMENTE not in html
-    # B412: la frase de «por ahora» solo cuando el bot es público (y solo Telegram: sin el correo prometido).
+    # La frase de «por ahora» solo cuando el bot es público (y solo Telegram: sin el correo prometido).
     assert textos.PORTADA_POR_AHORA in html
     assert "/faqs" in html
 
@@ -200,12 +172,12 @@ def test_la_portada_sin_bot_publico_no_dice_que_funciona_por_telegram(montar, mo
 def test_la_portada_no_dice_version_beta_y_no_lleva_el_que_es(montar):
     cliente, _ = montar(fila())
     html = cliente.get("/").get_data(as_text=True)
-    assert "beta" not in html.lower()   # B653 (el responsable, 11/11/2026): se fue «Versión beta»
+    assert "beta" not in html.lower()   # Se fue «Versión beta»
     assert "portada__que-es" not in html
 
 
 def test_las_anclas_de_instalar_siguen_en_la_pregunta_aunque_la_portada_ya_no_la_enlace(montar):
-    """B480: la portada ya no lleva la línea de instalar, pero la pregunta y sus anclas siguen (las usa B481)."""
+    """La portada ya no lleva la línea de instalar, pero la pregunta y sus anclas siguen."""
     cliente, _ = montar(fila())
     faqs = cliente.get("/faqs").get_data(as_text=True)
     assert all(f'id="{a}"' in faqs for a in ("instalar", "android", "iphone"))
@@ -229,33 +201,31 @@ def test_faqs_abrir_despliega_solo_la_pregunta_pedida(montar):
 
 
 def test_las_anclas_vacias_del_summary_no_son_items_del_flex():
-    """21/10/2026: cada `<span id>` vacío del summary era un ítem flex y sumaba
+    """Cada `<span id>` vacío del summary era un ítem flex y sumaba
     un gap; la sangría dependía de cuántas anclas viejas tenía cada pregunta."""
     css = _base_css.leer(pathlib.Path(__file__).parent.parent / "web/plantillas/base.html")
     assert re.search(r"details\.faq > summary > span\[id\]:empty \{ position: absolute; \}", css)
 
 
 def test_la_portada_no_lleva_el_cierre_de_B324(montar):
-    """Su enlace vive en el CUERPO y es una decisión escrita (sección 8): es lo
-    que alguien quiere mirar antes de poner sus datos. B324 mueve el de la
-    cabecera de las otras cinco páginas y **la portada no se toca**.
+    """Su enlace vive en el CUERPO y es una decisión escrita (sección 8): es lo que alguien quiere mirar antes de poner
+    sus datos. mueve el de la cabecera de las otras cinco páginas y **la portada no se toca**.
 
     Y es la dirección que nadie mira: el cierre sale solo donde hay un
     `faqs_href`, así que una página que no lo pone no lo muestra, y eso no
-    falla en ningún lado si algún día se le agrega sin querer.
-    """
+    falla en ningún lado si algún día se le agrega sin querer."""
     cliente, *_ = montar()
     html = cliente.get("/").get_data(as_text=True)
     assert 'class="pie-faqs"' not in html, "la portada no lleva el cierre"
-    # B620: el enlace a las preguntas frecuentes del final de las páginas SALE (queda en la barra); la portada no lleva nav de pie.
-    # B636: con UNA excepción, el enlace a «Privacidad» (la ley pide que se encuentre; va en el pie de todas las páginas, la portada incluida).
+    # El enlace a las preguntas frecuentes del final de las páginas SALE (queda en la barra); la portada no lleva nav de pie.
+    # Con UNA excepción, el enlace a «Privacidad» (la ley pide que se encuentre; va en el pie de todas las páginas, la portada incluida).
     assert html.count('class="pie-sitio__enlaces"') == 1 and 'href="/privacidad"' in html
     assert 'class="px-nav__enlace" href="/faqs"' in html
 
 
 @pytest.mark.parametrize("version", ["con", "sin"])
 def test_cada_titulo_anterior_cae_en_la_pregunta_que_lo_reemplaza(montar, monkeypatch, version):
-    """B397: los títulos cambiaron casi todos, y `/faqs#como-borro-todo` ya
+    """Los títulos cambiaron casi todos, y `/faqs#como-borro-todo` ya
     publicado tiene que seguir cayendo en su pregunta. El ancla vieja va
     adentro de la pregunta nueva, y ningún `id` se repite (lo cubre el test de
     arriba). Las de una pregunta que no se publica (las del bot, o las de
@@ -274,7 +244,7 @@ def test_cada_titulo_anterior_cae_en_la_pregunta_que_lo_reemplaza(montar, monkey
             assert hoy in textos._TAPADAS_SIN_BOT or hoy in en_edictos, hoy
             continue
         if ancla in {textos.ancla_faq(p) for p in publicadas}:
-            continue  # el título viejo es hoy el de otra pregunta: gana la de hoy
+            continue  # El título viejo es hoy el de otra pregunta: gana la de hoy
         seccion = _seccion_de(html, ancla)
         assert seccion and hoy in seccion, f"{viejo!r} no cae en {hoy!r}"
 

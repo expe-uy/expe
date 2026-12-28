@@ -1,17 +1,5 @@
-"""
-Agrupa movimientos por día.
-
-**Un día no es una lista de novedades: es un día de tránsito.** El campo `tipo`
-del PJ registra por dónde pasó el expediente, no qué pasó (ver el encabezado de
-`scripts/movimientos.py`). Listar siete movimientos como siete novedades es
-tratar el ruteo como hechos, que es el mismo error de traducir "Archivo" como
-"el expediente se archivó", en la presentación.
-
-Entonces: **una línea por día**, y el recorrido completo plegado para quien lo
-quiera abrir.
-
-Lo comparten el mail, la página y Telegram. Una segunda versión
-de esta lógica sería una segunda idea de qué es una novedad.
+"""Agrupa movimientos por día. El `tipo` del PJ dice por dónde pasó el expediente, no qué pasó (ver `scripts/movimientos.py`): va
+una línea por día y el recorrido plegado. La comparten el correo, la página y Telegram.
 """
 
 import re
@@ -80,17 +68,8 @@ def _es_decreto(mov):
 
 
 def agrupar(movimientos, nivel, actual=None):
-    """Devuelve los días que superan el nivel, del más nuevo al más viejo.
-
-    `actual` es lo que devuelve `donde_esta` sobre el expediente: (tipo,
-    fecha) del último movimiento. El día de esa fecha va en PRESENTE, porque
-    es el estado de hoy; los demás, en pasado. Sin `actual`, todo en pasado,
-    que nunca afirma que algo sigue así.
-
-    El nivel decide **qué días se muestran**, no qué se ve dentro de un día:
-    el recorrido plegado trae todas las oficinas, sin filtrar. Quien pidió
-    menos avisos igual puede ver el detalle completo del día que sí le
-    avisamos.
+    """Los días que superan el nivel, del más nuevo al más viejo. El día de `actual` (lo que devuelve `donde_esta`) va en presente
+    y los demás en pasado. El nivel decide qué días se muestran, no qué se ve dentro de un día.
     """
     clave_hoy = clasificar(actual[0])["clave"] if actual else None
     por_fecha = {}
@@ -111,7 +90,7 @@ def _quieto(dia):
     """Un día del que no hay nada que contar: una sola oficina, sin resolución.
 
     No es «sin importancia»: es que su contenido entero es dónde estuvo, y eso
-    se dice igual —mejor— en una línea con el rango. Un día con dos oficinas SÍ
+    se dice igual (mejor) en una línea con el rango. Un día con dos oficinas SÍ
     tiene algo que contar, que es el recorrido.
     """
     return (len(dia.recorrido) == 1 and not dia.decretos
@@ -119,17 +98,8 @@ def _quieto(dia):
 
 
 def _juntar_quietos(dias, actual=None):
-    """Días seguidos en la MISMA oficina, en una sola línea.
-
-    Veinte días de Mesa De Giro serían veinte tarjetas que dicen lo mismo. Con
-    el rango, lo que la persona lee es cuánto estuvo ahí, que es la pregunta.
-
-    **El día actual no se junta**, y no es un detalle: es el que va en presente
-    —«ahora está en…»— y adentro de un rango esa afirmación se pierde. Es la
-    misma razón por la que `agrupar` lo marca aparte.
-
-    **Vive acá y no en la página** para que llegue igual al bot y al correo: dos
-    ideas de qué es un día serían dos historias distintas del mismo expediente.
+    """Días seguidos en la misma oficina, en una sola línea con su rango. El día actual no se junta, porque va en presente. Está
+    acá para que llegue igual a la página, el bot y el correo.
     """
     fecha_actual = actual[1] if actual else None
     salida = []
@@ -148,15 +118,8 @@ def _juntar_quietos(dias, actual=None):
 
 
 def dia_de_edicto(edicto):
-    """Un edicto como un día más de la historia del expediente.
-
-    Fechado el primer día, que es cuando salió: las otras apariciones son el
-    mismo edicto repitiéndose, porque se publica diez días hábiles (artículo
-    89). Por eso el texto dice en cuántas publicaciones y hasta cuándo, en vez
-    de contar diez edictos.
-
-    No lleva ninguna IUE ni ningún nombre (R1): lo que identifica vive detrás
-    del token, igual que en el aviso.
+    """Un edicto como un día más, fechado el primer día: se publica diez días hábiles (art. 89), así que el texto dice cuántas
+    publicaciones y hasta cuándo. Sin IUE ni nombres (R1).
     """
     # Con una sola publicación, otro texto: el de varias dice «en 1
     # publicaciones, del 07/10 al 07/10», que es el plural con uno y un rango
@@ -171,7 +134,7 @@ def dia_de_edicto(edicto):
             desde=fechas.dia_y_mes(edicto["fecha"]),
             hasta=fechas.dia_y_mes(edicto["hasta"]))
     # El detalle es el texto de la línea y no la explicación de una oficina: el
-    # bot señala y la página explica (`render_bot` omite los detalles a
+    # bot señala y la página explica (`render_bot` omite los detalles
     # propósito), y acá lo que dice en cuántas publicaciones salió es el
     # contenido del día. Por eso va como título de su línea.
     return Dia(fecha=edicto["fecha"], titulo=textos.DIA_EDICTO_TITULO,
@@ -193,16 +156,8 @@ def dia_de_edicto(edicto):
 
 
 def con_edictos(dias, edictos):
-    """Mezcla los días del expediente con sus edictos, por fecha.
-
-    **Es una fuente más y no una sección aparte**: para la persona, que salga un edicto de su expediente es
-    algo que pasó ese día, igual que un decreto. Separarlo la obligaría a
-    cruzar dos listas por fecha.
-
-    El nivel no lo filtra, y es a propósito: un edicto puede valer como
-    notificación (artículo 89 del CGP), así que es de lo que no se puede
-    perder quien pidió menos avisos. Es el mismo criterio que la audiencia y
-    el cambio de juzgado.
+    """Mezcla los días del expediente con sus edictos, por fecha. El nivel no los filtra: un edicto puede valer como notificación
+    (art. 89 del CGP).
     """
     if not edictos:
         return dias
@@ -269,14 +224,8 @@ def _armar_dia(fecha, movs, clave_actual=None):
     lineas += [Linea(_titulo(f, clave_actual), f["detalle"], urgente=True,
                      explica=True, clave=f["clave"])
                for f in altos]
-    # Y las de señal media también. **El título genérico se justifica porque la lista de
-    # abajo cubre la oficina, y en el correo esa lista no existe: sin lista, el
-    # genérico borra el dato.**
-    # No cambian la página: ahí se dibuja `lineas[0]` y el resto se lee en el
-    # recorrido, que es lo que vuelve innecesaria esta línea justamente ahí.
-    # `urgente=False`: no son lo que no puede quedar tapado, así que van sin el
-    # detalle en el correo. El nivel sigue decidiendo el énfasis, no la
-    # presencia.
+    # Las de señal media también: el título genérico vale porque la lista de abajo nombra la oficina, y en el correo no hay
+    # lista. Van sin urgencia ni detalle.
     lineas += [Linea(_titulo(f, clave_actual), f["detalle"], explica=True,
                      clave=f["clave"],
                      # `urgente` acá es «lleva su detalle en el aviso», no «es
@@ -295,14 +244,8 @@ def _armar_dia(fecha, movs, clave_actual=None):
     # los movimientos llegan del primero al último del día.
     return Dia(fecha=fecha, lineas=lineas, decretos=decretos,
                termina_en_oficina=bool(movs) and not _es_decreto(movs[-1]),
-               # Las OFICINAS del día. El decreto no es una oficina: es que el
-               # juez decretó, y el título del día ya lo dice.
-               # **sin los tipos en blanco**: un movimiento que no es decreto y
-               # trae el `tipo` vacío dejaría `recorrido` en `['']`, que los
-               # llamadores leen como «hay recorrido», y `frase_paso([])` lanzaría
-               # `IndexError` en el aviso, la página, `/ultimos` y el bot. Lo que
-               # trae el Poder Judicial no lo controlamos. La pregunta «¿hay
-               # recorrido?» y la frase salen del mismo dato.
+               # Las oficinas del día, sin el decreto ni los tipos en blanco: `recorrido` en `['']` se leería como que hay
+               # recorrido y `frase_paso([])` fallaría.
                recorrido=[m["tipo"] for m in movs
                           if not _es_decreto(m) and oficinas_de([m["tipo"]])])
 
@@ -334,14 +277,8 @@ def oficina_alta(tipo):
 
 
 def _titulo_aviso(dia):
-    """El título del día en el AVISO: con más de un decreto, dice cuántos.
-    Sin el título genérico cuando el día no trae decreto: «El expediente estuvo en
-    trámite» no dice nada, repite la fecha de la línea de ubicación y el pasado
-    sugiere que ya no está en trámite. En el aviso va el recorrido escrito.
-
-    **Y devuelve vacío si no hay ni decreto ni oficinas**, que es un día del
-    que no sabemos nada: ahí el día no se renderiza, en vez de ocupar un
-    renglón para no decir nada.
+    """El título del día en el aviso; con más de un decreto, cuántos. Sin decreto no va el título genérico (se escribe el
+    recorrido), y sin decreto ni oficinas devuelve vacío y el día no se muestra.
     """
     # Días seguidos en la misma oficina: el rango en vez de una línea por
     # día. La misma constante para los tres canales.
@@ -365,7 +302,7 @@ def titulo_pagina(dia):
 
     Sin punto final: en la página son títulos y no oraciones, y abajo va lo que el
     título abre. En el correo y en el bot los mismos textos van con su punto,
-    porque ahí la oración termina de verdad, así que lo que se
+    porque ahí la oración termina, así que lo que se
     saca es el punto acá y no el de la constante.
     """
     return _sin_punto_final(_titulo_pagina(dia))
@@ -409,7 +346,7 @@ def _titulo_pagina(dia):
         # La misma constante que el bot, sin los días hábiles: dos constantes
         # para la misma oración serían dos oraciones. El punto se saca
         # acá, como con los demás títulos de la página, porque en el bot y en
-        # el correo la oración termina de verdad.
+        # el correo la oración termina.
         return textos.BOT_PASO_POR.format(
             fecha=fechas.corta(dia.fecha), habiles="",
             recorrido=frase_paso(oficinas_de(dia.recorrido)))
@@ -417,35 +354,16 @@ def _titulo_pagina(dia):
 
 
 def dias_despues(movimientos, fecha):
-    """Las fechas con movimiento posteriores a `fecha`, de la más vieja a la más
-    nueva.
-
-    PARA QUÉ: el bloque «Qué pasó después» de la página del aviso. La tarjeta de
-    arriba dice dónde está hoy y la lista de abajo es la del aviso: las dos son
-    ciertas en fechas distintas, y esto es lo que dice que el aviso quedó viejo.
-
-    Solo las fechas, y la ubicación la siguen dando `donde_esta` y `paso_por`
-    sobre todos los movimientos: una segunda idea de dónde está el expediente
-    serían dos. Lo único que esto agrega es CUÁNTOS días se movió.
+    """Las fechas con movimiento posteriores a `fecha`, de la más vieja a la más nueva, para «Qué pasó después» en la página del
+    aviso. La ubicación la siguen dando `donde_esta` y `paso_por`.
     """
     return sorted({m["fecha"] for m in movimientos if m["fecha"] > fecha})
 
 
 def frase_despues(movimientos, fecha_aviso, edictos=(), visto="",
                   mostrados=()):
-    """«Desde este aviso»: la línea principal y los hechos posteriores.
-
-    Devuelve `(principal, hechos)`: cada hecho posterior es un renglón propio con
-    su enlace, porque pegarlos con «y» juntaría un edicto al final de una oración
-    sobre oficinas.
-
-    **La principal siempre nombra la oficina y siempre dice cuándo miramos.**
-    Las dos cosas son por lo mismo: este bloque existe para decir que el aviso
-    quedó viejo, y «sigue ahí» sin oficina obliga a subir a buscarla, y sin la
-    marca afirma el presente sobre una lectura que puede ser de ayer.
-
-    La ubicación sigue saliendo de `donde_esta` y `paso_por`: acá no se decide
-    dónde está el expediente, solo desde cuándo.
+    """«Desde este aviso»: (principal, hechos). Cada hecho posterior va en su renglón con su enlace. La principal nombra la oficina
+    y cuándo se consultó.
     """
     posteriores = dias_despues(movimientos, fecha_aviso)
     ubicacion = donde_esta(movimientos)
@@ -475,16 +393,8 @@ def frase_despues(movimientos, fecha_aviso, edictos=(), visto="",
             principal = textos.MOV_DESPUES_UNA.format(
                 fecha=cuando, oficina=ubicacion[0], visto=visto)
 
-    # Un renglón por hecho, de lo más nuevo a lo más viejo, con su enlace.
-    # Un edicto que ya tiene su día arriba no se repite acá: un edicto es un día
-    # de la historia, y saldría dos veces con el mismo enlace.
-    # La condición es «está visible», no «existe», y por eso la decide quien
-    # pagina y no esta función: con la lista cortada el edicto vuelve a ser lo
-    # único que lo nombra, y entonces su renglón tiene que salir. `mostrados`
-    # son las fechas de los días que la página efectivamente puso arriba.
-    # El decreto posterior no entra en esta regla, y es la decisión y no un
-    # olvido: su renglón lleva «Ver el decreto», que es un destino distinto del
-    # día de la lista, así que no es la misma cosa dos veces.
+    # Un renglón por hecho, del más nuevo al más viejo, con su enlace. Un edicto que ya está visible arriba (`mostrados`) no se
+    # repite; el decreto sí, porque su enlace lleva a otro lado.
     hechos = []
     mostrados = set(mostrados or ())
     for e in sorted((e for e in (edictos or []) if e["fecha"] > fecha_aviso
@@ -507,17 +417,8 @@ def frase_despues(movimientos, fecha_aviso, edictos=(), visto="",
 
 
 def _renglones_aviso(dia, sin_titulo=False):
-    """(título, líneas) del día en el aviso: UNA sola definición para los dos
-    canales, porque dos serían dos ideas de qué lleva un día.
-
-    Con una sola oficina, su explicación es el título del día. Si no, el día saldría con la oficina dos veces en dos
-    renglones: «Pasó por Casillero Término.» y debajo «Está en el casillero de
-    término». Son el nombre crudo del Poder Judicial y su explicación en
-    castellano llano, así que no se puede borrar ninguna de las dos: se junta.
-
-    Con dos oficinas o más no se junta, y es a propósito: ahí el título es el
-    recorrido —que es lo que pasó ese día— y las explicaciones de cada oficina
-    van abajo, una por renglón.
+    """(título, líneas) del día en el aviso, igual para los dos canales. Con una sola oficina, el nombre y su explicación van
+    juntos; con dos o más, el título es el recorrido y las explicaciones van abajo.
     """
     # Un día con título propio no deriva ninguno y no se come su primera línea:
     # sus líneas son todas contenido. Un día de movimientos usa la
@@ -541,8 +442,8 @@ def render_mail(dia, sin_titulo=False):
     """
     # `sin_titulo`: lo que la línea de ubicación ya dijo no se repite («repite la fecha»). Se omite el TÍTULO y no el día: el título
     # de un día sin decreto es su recorrido, que es lo mismo que dice la
-    # ubicación, y las líneas de abajo son otra cosa —el título del diccionario
-    # de cada oficina, «Está en el casillero de término»—, que la ubicación no
+    # ubicación, y las líneas de abajo son otra cosa (el título del diccionario
+    # de cada oficina, «Está en el casillero de término»), que la ubicación no
     # dice porque cita el nombre crudo del Poder Judicial. Omitir el día entero
     # las borraría.
     titulo, lineas = _renglones_aviso(dia, sin_titulo)
@@ -553,22 +454,9 @@ def render_mail(dia, sin_titulo=False):
 
 
 def donde_esta(movimientos):
-    """Dónde está el expediente ahora, según el último movimiento registrado.
-
-    `tipo` no dice qué pasó sino dónde está el expediente, así que el movimiento
-    más reciente es su ubicación actual.
-
-    El orden dentro del día: el web service no da hora y lista lo más nuevo
-    primero, también dentro de un mismo día (la pantalla del Poder Judicial dice
-    que ordena en forma descendente, y el flujo real lo muestra). Guardados en
-    ese orden, el id más bajo es el más nuevo, así que toda consulta que arme días
-    ordena `id desc` dentro de la fecha
-    (`test_dentro_del_dia_todas_las_lecturas_van_del_mas_viejo_al_mas_nuevo`).
-
-    El expediente está en la última oficina del último día, tenga una o varias.
-    Si el día termina en un decreto no hay una oficina que sea la última: devuelve
-    None y la línea la arma `paso_por`. El nombre de la oficina se cita tal como
-    lo escribe el PJ: es lo único que la fuente afirma.
+    """Dónde está el expediente según el último movimiento. El WS no da hora y lista lo más nuevo primero, así que el id más bajo
+    es el más nuevo y los días se ordenan `id desc` (hay test). Si el día termina en un decreto devuelve None y la línea la arma
+    `paso_por`. El nombre de la oficina va como lo escribe el PJ.
     """
     del_dia = _ultimo_dia(movimientos)
     if not del_dia or _es_decreto(del_dia[-1]):
@@ -580,16 +468,8 @@ def donde_esta(movimientos):
 
 
 def paso_por(movimientos):
-    """Las oficinas del último día, EN ORDEN, cuando no se dice dónde está.
-
-    Devuelve (nombres, fecha) si el último día tuvo dos oficinas o más, o si
-    terminó en un decreto; None si no. Los decretos no son oficinas y no se
-    nombran.
-
-    En orden y sin sacar repetidas: el orden dentro
-    del día es dato, y la frase («de A a B…») lo dice. Sacar la
-    repetida —dos pasadas por Mesa De Giro— haría falso el orden. Solo se
-    juntan dos pasadas SEGUIDAS por la misma oficina, que no son dos vueltas.
+    """(oficinas del último día en orden, fecha) si tuvo dos o más o terminó en un decreto; si no, None. Se juntan solo las pasadas
+    seguidas por la misma oficina: sacar otras repetidas falsearía el orden.
     """
     del_dia = _ultimo_dia(movimientos)
     nombres = secuencia(del_dia)
@@ -605,14 +485,8 @@ def paso_por(movimientos):
 
 
 def secuencia(movs):
-    """Las oficinas de un día, del primero al último, sin decretos y sin repetir
-    una oficina que sigue a sí misma.
-
-    Sin «la oficina» ni artículo: un solo criterio para todas, el nombre tal como
-    lo escribe el Poder Judicial. El riesgo es que «Oficios» se lea como un
-    sustantivo común («pasó de Oficios a Oficina Actuaria»), y se acepta a cambio
-    de que lo que afirmamos coincida letra por letra con lo que la persona ve en
-    la web.
+    """Las oficinas de un día, en orden, sin decretos ni repetidas seguidas. Van tal como las escribe el Poder Judicial, sin
+    artículo, para que coincidan con lo que se ve en su web.
     """
     return oficinas_de([m["tipo"] for m in movs if not _es_decreto(m)])
 
@@ -701,19 +575,6 @@ def oficinas_explicadas(listas):
     return salida
 
 
-def frase_lector(nombres):
-    """El recorrido del día escrito para el lector de pantalla.
-    Es la misma frase que la visible (`frase_paso`); las flechas de la página
-    quedan ocultas para él. Junta las pasadas seguidas por la misma oficina con
-    `oficinas_de`, igual que el título visible: lo que se oye es lo que se lee.
-    Los chips de la página siguen crudos, porque son el recorrido y no la frase.
-    """
-    nombres = oficinas_de(nombres)
-    if len(nombres) == 1:
-        return textos.RECORRIDO_LECTOR_UNA.format(oficina=nombres[0])
-    return textos.RECORRIDO_LECTOR.format(recorrido=frase_paso(nombres))
-
-
 def _ultimo_dia(movimientos):
     if not movimientos:
         return []
@@ -734,18 +595,8 @@ def enumerar(nombres, envolver=None):
 
 
 def render_bot(dia, marcar=False, sin_titulo=False):
-    """El día tal como va a un chat.
-
-    Dos diferencias con el mail, y las dos son del medio:
-
-    1. **Sin sangría colgante.** El mail es de ancho fijo y la sangría alinea;
-       Telegram envuelve solo y no la mantiene, así que la segunda línea de un
-       detalle vuelve al margen y el bloque se lee torcido.
-    2. **Sin la explicación de cada oficina.** El bot señala y la página
-       explica. Con el detalle de las líneas urgentes día por día, en una
-       lista de doce días el mismo texto de Notificaciones saldría una vez
-       por cada día que pasó por ahí. La explicación vive en la página, una
-       vez por tipo.
+    """El día tal como va a un chat: sin la sangría del correo (Telegram no la respeta) y sin la explicación de cada oficina, que
+    se repetiría día tras día y ya está en la página.
     """
     # Los renglones salen de `_renglones_aviso`, igual que en el correo: el
     # motivo de cada decisión está escrito ahí.
@@ -764,16 +615,8 @@ def render_bot(dia, marcar=False, sin_titulo=False):
 
 
 def hecho_de(dia):
-    """El hecho del día SIN su fecha, para la lista de `/ultimos`.
-    En la página la fecha va adentro de la frase y acá no: la lista la alinea en
-    su propia columna. Son dos formas del mismo hecho y por eso salen del mismo
-    lugar.
-
-    Con una oficina va su nombre solo; con más, la frase de `frase_paso`, sin
-    flechas (un lector de pantalla anunciaría «flecha» en cada renglón). Los
-    nombres salen de `oficinas_de`, que junta las pasadas seguidas por la misma
-    oficina. Un rango de días dice el mismo nombre que un día suelto: la fecha
-    «del 04/09 al 09/09» ya dice que fueron varios.
+    """El hecho del día sin su fecha, para la lista de `/ultimos`. Sin flechas, que un lector de pantalla anunciaría en cada
+    renglón.
     """
     if dia.edicto is not None:
         return textos.HECHO_EDICTO
@@ -787,18 +630,8 @@ def hecho_de(dia):
 
 
 def render_ultimos_bot(jornadas, enlace_de=None):
-    """`/ultimos` como una sola lista cronológica.
-
-    **Qué no lleva:** subtítulo con el rango, el bloque «Días del expediente en
-    cada oficina» —que vive en la web, donde hay dónde mirarlo— ni un bloque
-    aparte de edictos. Un rango enmarcaría el mensaje con las fechas de los
-    movimientos y la lista también trae edictos.
-
-    **Una historia y no tres listas:** movimientos, resoluciones y edictos
-    mezclados por fecha, que es la misma decisión para la página.
-
-    `enlace_de` recibe `(dia)` y devuelve la dirección o None; lo arma el
-    adaptador, porque el núcleo no sabe la URL base.
+    """`/ultimos` como una sola lista cronológica: movimientos, resoluciones y edictos mezclados por fecha. `enlace_de(dia)`
+    devuelve la dirección o None y lo arma el adaptador.
     """
     lineas = [marcado.subrayado(textos.BOT_ULTIMOS_LISTA_TITULO)]
     for dia in jornadas:

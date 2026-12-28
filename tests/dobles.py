@@ -47,12 +47,10 @@ class ConexionFalsa:
             clave = (params[0], params[1])
             self.topes[clave] = self.topes.get(clave, 0) + 1
             return CursorFalso(fila=(self.topes[clave],))
-        # Y LA LECTURA, DESDE B137 (25/09/2026): mirar el tope de aperturas dejó
-        # de gastarlo, así que ahora hay un `select` sobre la misma tabla. El
-        # real devuelve la fila si existe y ninguna si no; el doble hace lo
-        # mismo, porque devolver siempre cero escondería la diferencia entre
-        # «nunca se abrió» y «se abrió y la cuenta es cero», que es justo lo que
-        # el código pregunta.
+        # Y LA LECTURA, : mirar el tope de aperturas dejó de gastarlo, así que ahora hay un `select` sobre la misma tabla.
+        # El real devuelve la fila si existe y ninguna si no; el doble hace lo mismo, porque devolver siempre cero
+        # escondería la diferencia entre «nunca se abrió» y «se abrió y la cuenta es cero», que es justo lo que el código
+        # pregunta.
         if "select valor from topes_por_hora" in sql:
             clave = (params[0], params[1])
             return CursorFalso(fila=((self.topes[clave],) if clave in self.topes
@@ -91,16 +89,8 @@ def contadas(conn):
 
 
 def en_html(texto, html):
-    """¿Aparece este texto en la página?
-
-    Compara con los espacios normalizados de los dos lados. Los textos de
-    `textos.py` traen el corte duro del mail, y la página los reflowea porque
-    el ancho es del medio y no del texto (sección 7). Comparar literal ataría
-    los tests a un detalle de presentación que ya decidimos que no es del
-    texto.
-
-    Y compara BLOQUE POR BLOQUE, porque la página parte los párrafos en `<p>`:
-    lo que importa es que el contenido esté, no que llegue en una sola cadena.
+    """Si el texto está en la página, normalizando espacios y bloque por bloque, porque `textos.py` trae el corte duro del mail y
+    la página parte en párrafos.
     """
     plano = " ".join(html.split())
     bloques = [" ".join(b.split()) for b in texto.split("\n\n") if b.strip()]

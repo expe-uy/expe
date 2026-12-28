@@ -33,8 +33,8 @@ for m in marcas:
     if not cons:
         continue
     # La marca gobierna la primera asignación, y además las que siguen sin
-    # comentario en el medio solo si son el mismo texto —el nombre de la
-    # primera es prefijo del suyo, como `X` y `X_BOTON`—. Agrupar por «no hay
+    # comentario en el medio solo si son el mismo texto (el nombre de la
+    # primera es prefijo del suyo, como `X` y `X_BOTON`). Agrupar por «no hay
     # comentario en el medio» metía adentro cinco constantes ajenas (medido:
     # BOT_DESCARTADO y las tres de la lista cuelgan de `BOT_ALTA_ULTIMOS`), y
     # una lista que pide revisar textos finales se descarta entera.
@@ -52,7 +52,7 @@ for m in marcas:
 
 # Dónde se busca al emisor. `dias.py` entró: arma los textos que
 # comparten la página, el correo y el bot, y sin él sus constantes salían como
-# «nadie lo emite», que es otra cosa —un texto muerto— y manda a revisar mal.
+# «nadie lo emite», que es otra cosa (un texto muerto) y manda a revisar mal.
 ARCHIVOS = ["bot", "web", "telegram", "sender", "worker", "resumen",
             "textos.py", "dias.py", "edictos.py", "juzgados.py", "recursos.py"]
 
@@ -110,19 +110,7 @@ print("Generada desde `textos.py` con `scripts/textos_pendientes.py`: no se edit
 print("a mano, se regenera. **Dónde** es la pantalla donde se ve, no el archivo.\n")
 print("Para verlos en el banco: el bot de prueba, y la web de prueba en el")
 print("`BASE_URL` de `local/prueba.env`, que el arranque deriva solo.\n")
-# Acá decía que los de edictos no los leía nadie, y era falso.
-# Decía «`EDICTOS_ACTIVO` está en False en producción —verificado —, así que los 16 de edictos viven detrás del interruptor y hoy no
-# los lee nadie». **Edictos está PRENDIDO en producción **
-# (`EDICTOS_ACTIVO_PRODUCCION=2026-09-21` en `/etc/expe/env`), y 
-# el camino por IUE mandó dos avisos reales, uno de ellos con su enlace abierto.
-# Es la afirmación negativa que envejece: la escribió quien miró el
-# interruptor, dejó de valer el día que alguien lo prendió, y nadie vuelve a la
-# línea que dice que algo está apagado. **Y acá costaba más que en otros
-# lugares: este encabezado decide el orden de la revisión**, así que mandaba a
-# dejar para después textos que ya le llegan a una persona.
-# Y el número se va con ella: «los 16 de edictos» era de cuando la lista tenía
-# 18 constantes y hoy tiene 60, o sea un número escrito a mano sobre un total
-# que se mueve. Lo que queda es el hecho, con su fecha.
+# Edictos está prendido en producción, así que sus textos les llegan a personas y no se dejan para después al revisar.
 print("**TODOS PUEDEN LLEGARLE A ALGUIEN.** Edictos está **prendido** en")
 print("producción desde el 21/09/2026, así que ya no hay un grupo que viva detrás")
 print("del interruptor: los dos cuerpos de correo salen en cada aviso de")

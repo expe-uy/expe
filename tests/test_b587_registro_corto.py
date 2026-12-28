@@ -1,5 +1,5 @@
-"""B587, sumas del responsable del 30/10/2026 (18:55 a 18:58): el registro corto de TODA búsqueda (IP, subred, cadencia; sin nombre ni IUE), las alertas que lo conservan 90 días
-y la marca por subred. Contra Postgres real y datos inventados (R5)."""
+"""Sumas del responsable (18:55 a 18:58): el registro corto de TODA búsqueda (IP, subred, cadencia; sin nombre ni
+IUE), las alertas que lo conservan 90 días y la marca por subred. Contra Postgres real y datos inventados (R5)."""
 from datetime import datetime, timedelta
 
 import pytest
@@ -33,7 +33,8 @@ def _filas(base):
     return base.execute("select ip, subred, momento, intervalo_s, resultado, conservar_hasta, sobre from registro_busquedas order by id").fetchall()
 
 
-# --- toda búsqueda deja una fila, sin nombre ni IUE --------------------------------------------------------------
+# --- Toda búsqueda deja una fila, sin nombre ni IUE
+# --------------------------------------------------------------
 
 def test_toda_busqueda_deja_una_fila_con_ip_subred_hora_cadencia_y_las_cabeceras_cifradas(base):
     assert _reg(base) and _reg(base, ahora=AHORA + timedelta(seconds=7, milliseconds=500), resultado=429)
@@ -76,7 +77,7 @@ def test_a_las_48_horas_se_borra_y_antes_no(base):
 
 def test_con_una_alerta_las_filas_de_las_48_horas_sobreviven_y_se_borran_a_los_90_dias(base):
     _reg(base, ahora=AHORA - timedelta(hours=30))
-    _reg(base, ahora=AHORA - timedelta(hours=60))          # fuera de las 48 horas: no se conserva
+    _reg(base, ahora=AHORA - timedelta(hours=60))          # Fuera de las 48 horas: no se conserva
     assert rb.alertar(base, AHORA, rb.ALERTA_UMBRAL_DIA) is True
     tarde = AHORA + timedelta(hours=politicas.HORAS_REGISTRO_BUSQUEDAS + 5)
     assert rb.borrar_vencidos(base, tarde) == 1, "la de 60 horas se borró y la de 30 se conserva"
@@ -112,7 +113,8 @@ def test_pasar_el_umbral_del_dia_dispara_la_alerta_en_el_30_y_no_en_el_29(base, 
     assert base.execute("select motivo from registro_alertas").fetchall() == [(rb.ALERTA_UMBRAL_DIA,)]
 
 
-# --- una conexión que choca dispara la alerta -----------------------------------------------------------------------------------
+# --- Una conexión que choca dispara la alerta
+# -----------------------------------------------------------------------------------
 
 def test_una_conexion_que_choca_contra_un_tope_dispara_la_alerta(base):
     _reg(base)
@@ -121,7 +123,8 @@ def test_una_conexion_que_choca_contra_un_tope_dispara_la_alerta(base):
     assert _filas(base)[0][5] is not None, "la fila anterior pasó a conservarse"
 
 
-# --- la subred --------------------------------------------------------------------------------------------------------------------------
+# --- La subred
+# --------------------------------------------------------------------------------------------------------------------------
 
 def _buscar_desde(base, ips, ahora=AHORA):
     return [ataques.observar(base, ahora, ip, 200, None, NOMBRES, CABECERAS, "ua", True, clave=PUBLICA, avisar=lambda m: None) for ip in ips]
@@ -135,23 +138,23 @@ def test_varias_ip_de_una_misma_24_pasan_el_umbral_y_la_subred_queda_marcada_sin
     assert base.execute("select red from ataques_conexiones where hasta > %s", (AHORA,)).fetchall() == [("203.0.113.0/24",)]
     assert base.execute("select motivo from registro_alertas").fetchall() == [(rb.ALERTA_SUBRED,)]
     assert base.execute("select ultima_ip from ataques_conexiones where red = '203.0.113.0/24'").fetchone()[0] == ips[-1], "la última IP: la que hizo pasar el umbral"
-    # la ÚLTIMA IP, la que la hizo pasar el umbral, queda en el registro corto —que la alerta conserva 90 días—
-    # y desde ahí, un pedido de esa subred que CHOCA sí deja su sobre con IP
+    # La ÚLTIMA IP, la que la hizo pasar el umbral, queda en el registro corto (que la alerta conserva 90 días) y
+    # desde ahí, un pedido de esa subred que CHOCA sí deja su sobre con IP
     assert ataques.observar(base, AHORA, "203.0.113.200", 429, ataques.MOTIVO_TOPE_IP_DIA, NOMBRES, CABECERAS, "ua", True, clave=PUBLICA, avisar=lambda m: None) is True
     assert base.execute("select ip, subred from ataques_pedidos").fetchall() == [("203.0.113.200", "203.0.113.0/24")]
 
 
 def test_lo_mismo_con_una_48_en_ipv6(base):
     n = politicas.MAX_BUSQUEDAS_NOMBRE_SUBRED_DIA
-    ips = [f"2001:db8:1:{i:x}::1" for i in range(n)]          # bloques /64 distintos de una misma /48
+    ips = [f"2001:db8:1:{i:x}::1" for i in range(n)]          # Bloques /64 distintos de una misma /48
     _buscar_desde(base, ips)
     assert base.execute("select red from ataques_conexiones where hasta > %s", (AHORA,)).fetchall() == [("2001:db8:1::/48",)]
 
 
 def test_subredes_distintas_no_se_suman(base):
-    """H7 (B594): antes afirmaba «ninguno devolvió True» y «cero filas de pedidos», que con «Ok b» son ciertas sumadas o no. Ahora mira lo que el código decide: las marcas y la alerta."""
+    """H7: antes afirmaba «ninguno devolvió True» y «cero filas de pedidos», que con «Ok b» son ciertas sumadas o no. Ahora mira lo que el código decide: las marcas y la alerta."""
     n = politicas.MAX_BUSQUEDAS_NOMBRE_SUBRED_DIA
-    ips = [f"203.0.{i % 2 + 113}.{i + 1}" for i in range(n)]       # la mitad en cada /24
+    ips = [f"203.0.{i % 2 + 113}.{i + 1}" for i in range(n)]       # La mitad en cada /24
     _buscar_desde(base, ips)
     assert base.execute("select count(*) from ataques_conexiones where red like '%/24'").fetchone()[0] == 0
     assert base.execute("select count(*) from registro_alertas where motivo = %s", (rb.ALERTA_SUBRED,)).fetchone()[0] == 0
@@ -162,9 +165,9 @@ def test_la_marca_de_subred_solo_registra_y_el_aviso_no_lleva_la_ip(base, avisos
     n = politicas.MAX_BUSQUEDAS_NOMBRE_SUBRED_DIA
     for i in range(n):
         ataques.observar(base, AHORA, f"203.0.113.{i + 1}", 200, None, NOMBRES, CABECERAS, "ua", True, clave=PUBLICA)
-    assert len(avisos) == 2 and all("203.0.113" not in a for a in avisos)        # la alerta del día y la línea de la subred
+    assert len(avisos) == 2 and all("203.0.113" not in a for a in avisos)        # La alerta del día y la línea de la subred
     assert [a for a in avisos if "subred" in a], "el aviso de la subred"
-    # NO CORTA (H20, B594): `observar` no tiene cómo cortar —devuelve si guardó una fila, no si dejar pasar— y la marca de subred no toca los topes que sí cortan.
+    # NO CORTA: `observar` no tiene cómo cortar (devuelve si guardó una fila, no si dejar pasar) y la marca de subred no toca los topes que sí cortan.
     assert base.execute("select count(*) from topes_por_hora where clave like 'busqueda_nombre:%' or clave like 'edicto:%'").fetchone()[0] == 0
 
 
@@ -185,16 +188,17 @@ def test_una_busqueda_sin_prueba_de_trabajo_valida_no_cuenta_para_la_subred(base
 
 
 def test_la_subred_cuenta_por_dia(base):
-    """H7 (B594): la cuenta de ayer no suma a la de hoy. Mira la marca, no el valor que devuelve `observar` (que con «Ok b» es False con o sin marca)."""
+    """H7: la cuenta de ayer no suma a la de hoy. Mira la marca, no el valor que devuelve `observar` (que con «Ok b» es False con o sin marca)."""
     n = politicas.MAX_BUSQUEDAS_NOMBRE_SUBRED_DIA
     _buscar_desde(base, [f"203.0.113.{i + 1}" for i in range(n - 1)])
     _buscar_desde(base, ["203.0.113.250"], ahora=AHORA + timedelta(days=1))
     assert base.execute("select count(*) from ataques_conexiones where red like '%/24'").fetchone()[0] == 0
 
 
-# --- la ruta -------------------------------------------------------------------------------------------------------------------------------
+# --- La ruta
+# -------------------------------------------------------------------------------------------------------------------------------
 
-from tests.test_alta import montar, RepoFalso  # noqa: E402,F401  (fixture)
+from tests.test_alta import montar, RepoFalso  # noqa: E402,F401 (fixture)
 from tests.test_alta_edictos_resultado_primero import _buscar, archivo_con, puerta, ENTRADA  # noqa: E402,F401
 from tests.test_alta_resultado_primero import _con_base_compartida  # noqa: E402
 
@@ -206,9 +210,9 @@ def test_la_ruta_registra_toda_salida_con_su_codigo_y_sin_el_nombre(montar, puer
     cliente, repo, *_ = montar()
     _con_base_compartida(repo, monkeypatch)
     cliente.post("/edictos/alta/buscar", data=_buscar())                              # 200
-    cliente.post("/edictos/alta/buscar", data={**_buscar(), "apellidos": ""})        # sin nombre: 400
+    cliente.post("/edictos/alta/buscar", data={**_buscar(), "apellidos": ""})        # Sin nombre: 400
     malo = _buscar(); malo["solucion"] = "0"
-    cliente.post("/edictos/alta/buscar", data=malo)                                    # prueba mala: 400
+    cliente.post("/edictos/alta/buscar", data=malo)                                    # Prueba mala: 400
     assert [(t, r, p) for t, r, p, _ in vistos] == [("edictos", 200, True), ("edictos", 400, None), ("edictos", 400, False)]
     assert all("Inventado" not in x for *_, x in vistos)
 
@@ -232,14 +236,15 @@ def test_si_el_registro_corto_revienta_la_busqueda_contesta_igual(montar, puerta
 
 
 def test_mantenimiento_borra_el_registro_corto(base):
-    """H20 (B594): antes buscaba el texto de la llamada en el fuente (pasaba con la llamada en un comentario). Ahora corre el barrido contra la base."""
+    """H20: antes buscaba el texto de la llamada en el fuente (pasaba con la llamada en un comentario). Ahora corre el barrido contra la base."""
     import mantenimiento
     _reg(base)
     mantenimiento.barrer(base, AHORA + timedelta(hours=politicas.HORAS_REGISTRO_BUSQUEDAS, minutes=5))
     assert _filas(base) == []
 
 
-# --- la herramienta del responsable y el resumen -------------------------------------------------------------------------------------------
+# --- La herramienta del responsable y el resumen
+# -------------------------------------------------------------------------------------------
 
 def test_la_herramienta_muestra_el_ritmo_por_ip_y_las_ip_por_subred_sin_ningun_nombre(tmp_path):
     import io

@@ -11,9 +11,8 @@ import datetime
 import circulares
 import politicas
 
-# Texto real del listado, del 17/09/2026, recortado. Los títulos son públicos
-# e institucionales; los que nombran personas entran a propósito, porque lo
-# que se verifica es justamente que NO se impriman.
+# Texto real del listado, recortado. Los títulos son públicos e institucionales; los que nombran personas entran,
+# porque lo que se verifica es que NO se impriman.
 LISTADO = """\
 Circulares
 Mostrando 1 - 20 de 4226
@@ -50,7 +49,7 @@ def test_solo_se_reconocen_los_temas_declarados():
 
 def test_lo_que_no_es_de_un_tema_nuestro_se_cuenta_y_no_se_imprime():
     """LA LISTA ES DE LO QUE PASA (14.6). Los títulos nombran personas
-    —ascensos, ceses, designaciones— así que del resto va el número y nada
+    (ascensos, ceses, designaciones) así que del resto va el número y nada
     más. Un filtro al revés dejaría pasar el primero que nadie previó."""
     nuestras, total = circulares.nuevas(LISTADO, desde=circulares.clave(95, 2026))
     assert total == 7, "las siete posteriores a la 095"

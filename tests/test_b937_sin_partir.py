@@ -1,4 +1,4 @@
-"""B937 (auditoría de la web con una usuaria externa, bandeja 26/11/2026 14:50): las páginas que se leen enteras no
+"""Las páginas que se leen enteras no
 parten palabras con guion al final del renglón ni justifican el texto. Revisa lo que B729 había decidido."""
 import _base_css
 import pathlib

@@ -1,26 +1,8 @@
-"""Axe-core sobre cada página del sitio, en el banco.
-
-.venv/bin/python scripts/axe_paginas.py [local/axe-informe.md]
-
-Herramienta de taller, no producto («R8 gobierna el producto, no el
-taller»): `playwright` y `axe-playwright-python` viven en `requirements-dev.txt` y
-Chromium se baja con `python -m playwright install chromium`. El servidor no los
-instala.
-
-QUÉ HACE: monta la web con los MISMOS dobles de `tests/test_web.py` (repositorio
-falso, consulta al PJ falsa, nada de base ni de red), la sirve en 127.0.0.1 y le
-pasa axe a cada página, a dos anchos (1280 y 375) y en los dos temas (claro y
-oscuro). No apunta a expe.com.uy ni al Poder Judicial. Todos los datos son
-inventados enteros (R5).
-
-Qué no puede ver, y hay que decirlo cada vez que se reporta: axe encuentra
-una parte de los problemas (se suele citar un 30 a 40 %); el orden de foco real,
-si un texto alternativo describe bien, si un encabezado dice lo que contiene y la
-experiencia con un lector de pantalla quedan para una revisión con la pantalla
-delante. **Un informe sin hallazgos no dice que la página sea accesible.**
-
-El informe no lleva datos: por cada hallazgo, la regla, el impacto y el selector del
-elemento. Nada del HTML de la página.
+"""Axe-core sobre cada página, con los dobles de `tests/test_web.py`, en 127.0.0.1, a 1280 y 375 px y en los dos temas. Herramienta
+de taller (Playwright, `requirements-dev.txt`).
+  .venv/bin/python scripts/axe_paginas.py [local/axe-informe.md]
+Axe encuentra solo una parte de los problemas: un informe sin hallazgos no dice que la página sea accesible. El informe no lleva
+datos ni HTML.
 """
 
 import dataclasses
@@ -46,7 +28,6 @@ from web import decreto as mod_decreto                     # noqa: E402
 
 import test_alta                                           # noqa: E402
 import test_b959_llano_ia as test_llano                    # noqa: E402
-import test_vigilar_nombre_web as test_vigilar            # noqa: E402
 import test_web                                            # noqa: E402
 from web import alta as mod_alta                          # noqa: E402
 from test_web import RepoFalso, fila, mov                  # noqa: E402
@@ -93,6 +74,13 @@ def _montar_alta(mp, repo=None, base_url="https://ej.uy", remitente="avisos@ej.u
     mp.setattr(mod_alta, "repo", repo)
     mp.setattr(mod_alta, "bot_repo", bot_repo)
     mp.setattr(mod_app, "repo", repo)
+    # Confirmar el alta muestra la cuenta, con la forma de `_montar_cuenta`: sin esto esas pantallas daban 500 y no se miraban.
+    repo.cuenta_token = lambda conn, token: {"token": token, "usuario_id": 5,
+                                             "vence_at": datetime.now(politicas.TZ) + timedelta(days=10)}
+    repo.marcar_cuenta_usada = lambda conn, token: None
+    repo.expedientes_de_la_cuenta = lambda conn, uid: []
+    repo.expedientes_dejados_de_la_cuenta = lambda conn, uid: []
+    mp.setattr(mod_app.bot_repo, "nombres_vigilados", lambda conn, uid: [], raising=False)
     repo.despachados = []
     mp.setattr(mod_app.sender_envio, "despachar_ahora", lambda *a, **k: None)
     mp.setattr(mod_app.psycopg, "connect", lambda *a, **k: dobles.ConexionFalsa())
@@ -108,20 +96,6 @@ def _montar_alta(mp, repo=None, base_url="https://ej.uy", remitente="avisos@ej.u
     return mod_app.crear_app(dsn="postgresql://falso", sesion_pj=object(),
                              transporte=transporte.TransporteFalso(),
                              remitente=remitente, base_url=base_url)
-
-
-def _montar_vigilar(mp, vigilados=()):
-    """`/v/tok/buscar-nombre`: las firmas son las de `tests/test_vigilar_nombre_web.py`."""
-    app, repo = _montar(mp, fila(), [], [], [])
-    repo.resolver = lambda conn, token, tipo: (
-        dict(test_vigilar.FILA) if token == "tok" else None)
-    mp.setattr(mod_app.bot_repo, "seguimiento_edictos", lambda conn, uid: None,
-               raising=False)
-    mp.setattr(mod_app.bot_repo, "cuantos_nombres_vigilados",
-               lambda conn, uid: len(vigilados), raising=False)
-    mp.setattr(mod_app.bot_repo, "nombres_vigilados",
-               lambda conn, uid: list(vigilados), raising=False)
-    return app
 
 
 def _montar_cuenta(mp, vence_en_dias=10, expedientes=2):
@@ -264,9 +238,6 @@ def escenarios():
         ("lo último", "/v/tok/actual", expediente()),
         ("lista de resoluciones", "/v/tok/decretos", expediente()),
         ("un decreto", "/v/tok/decreto/123%2F2026", expediente()),
-        ("buscar edictos", "/v/tok/buscar-nombre", lambda mp: _montar_vigilar(mp)),
-        ("vigilar edictos, con dos nombres", "/v/tok/buscar-nombre", lambda mp: _montar_vigilar(
-            mp, [{"id": 1, "alias": "Nombre 1"}, {"id": 2, "alias": "Nombre 2"}])),
         ("preguntas frecuentes con token", "/v/tok/faqs", expediente()),
         ("confirmar baja", "/b/tok", expediente(fila(tipo="baja", **base))),
         ("seguimiento", "/s/tok", expediente(fila(tipo="seguir", **base))),

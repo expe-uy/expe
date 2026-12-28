@@ -1,38 +1,8 @@
 #!/usr/bin/env python3
-"""
-Armar `datos/recursos_legales.json` desde el directorio semilla.
-
-Qué hace, y por qué no es un `cp`: el semilla trae
-**`verificado_en` como UNA CADENA** —la fecha en que el agente lo armó— y
-`recursos.py` espera **un diccionario por bloque**, porque la vigencia es por
-bloque: al vencer se cae el bloque y no el recurso. Son dos formas distintas del
-mismo campo, y nadie las había cruzado: medido, `recursos.vigente`
-y `recursos.por_vencer` **revientan** con el semilla tal cual
-(`'str' object has no attribute 'get'`), y `por_vencer` lo llama el resumen
-diario.
-
-**Las fechas del semilla no se copian, y esa es la decisión**: «fechas de verificación solo donde alguien nuestro verificó». La
-fecha del semilla es del agente que lo armó leyendo las fuentes, y su propio
-`_meta` lo dice: «el agente de seguimiento debe re-verificar contra la fuente y
-marcar cambios». O sea que **no es una comprobación nuestra**, y escribirla como
-si lo fuera es exactamente lo que la vigencia existe para no hacer: una fecha
-dice hasta cuándo alguien VERIFICÓ, no hasta cuándo nos gustaría que valiera
-(el corolario de R5).
-
-**Así que salen todas en `null`, y eso no es un hueco: es lo diseñado.** `null`
-no es vencido —el bloque se muestra— y la línea del resumen cuenta los que no
-tienen fecha nuestra, «un número que si no baja dice que la re-verificación no
-corre» (pieza 4). Con los 16 en `null`, ese número arranca en 16 y es la
-señal de que falta verificar, en vez de un aviso que nunca suena.
-
-**Lo que sí se conserva: `fuente_url`**, que es lo único que hace posible
-re-verificar, y todo el resto del recurso tal como vino.
-
-Es idempotente: con el mismo semilla produce el mismo archivo.
-
-Uso:
-    python3 scripts/publicar_recursos.py # dice qué haría
-    python3 scripts/publicar_recursos.py --aplicar # escribe datos/
+"""Arma `datos/recursos_legales.json` desde el directorio semilla. El semilla trae `verificado_en` como cadena y `recursos.py`
+espera un diccionario por bloque. Sus fechas no se copian, porque no son una verificación nuestra: salen en `null` y el resumen
+las cuenta. Se conserva `fuente_url`. Idempotente.
+  python3 scripts/publicar_recursos.py [--aplicar]
 """
 
 import json
@@ -49,29 +19,16 @@ DESTINO = RAIZ / "datos" / "recursos_legales.json"
 
 BLOQUES = ("contacto", "personas")
 
-# Las dos fuentes de oficinas, y por qué cada una.
-# **el semilla no es una extracción: es un resumen.** Su `_meta` lista once
-# `fuentes_madre` —entre ellas la página de ADEPU y la guía del Poder Judicial—
-# y las resumió en **una entrada por SERVICIO** en vez de extraer sus oficinas.
-# Medido: el semilla son 16 entradas con **1 dirección, 0
-# teléfonos, 0 correos y 0 personas**, mientras la extracción de ADEPU tiene
-# **46 oficinas con 294 personas** y la guía **42 defensorías con sus 42
-# correos**. Con eso publicado, el directorio era la cáscara.
-# La guía va de base y adepu completa, y no al revés: la guía es del propio
-# Poder Judicial, se bajó y **las 42 tienen correo, teléfono,
-# dirección, departamento y localidad**; el PDF de ADEPU es de **abril de 2025**
-# y lo único que tiene y la guía no son **las personas**. Es la misma forma que
-# `completar_sedes.py`: se llena el campo vacío, no se pisa nada.
-# CÓMO APAREAN, medido: **33 de los 35 correos de ADEPU están en la guía** y
-# **35 de los 46 títulos coinciden exactos**, así que la llave es el correo de
-# oficina y, si no hay, el título normalizado.
+# El semilla resume una entrada por servicio, casi sin contactos, así que las oficinas salen de las extracciones: la guía del
+# Poder Judicial de base (completa y más fresca) y ADEPU aportando las personas. Se aparean por correo de oficina y, si no, por
+# título.
 FUENTE_ADEPU = "https://adepu.uy/servicio-de-la-defensoria-publica-en-el-uruguay/"
 FUENTE_GUIA = "https://www.poderjudicial.gub.uy/guia-de-oficinas"
 
 
 def _de_oficina(correos):
     """Los correos cuya PARTE LOCAL dice que son de una oficina, nunca por el
-    dominio. La regla es la del extractor —una sola definición— y acá se
+    dominio. La regla es la del extractor (una sola definición) y acá se
     aplica a los de la guía, que no pasaban por ella.
     """
     # Importado acá adentro y con la raíz en el path: este script corre tanto
@@ -95,14 +52,8 @@ def _id(*partes):
 
 
 def defensorias(extraccion, fichas):
-    """Una entrada por oficina de la Defensoría: la guía de base, ADEPU completando.
-
-    DEVUELVE (recursos, cuántas aparearon). La guía manda en el contacto —es del
-    propio Poder Judicial y más fresca— y de ADEPU entran **las personas**, que
-    la guía no tiene, y las oficinas que la guía no lista por separado.
-
-    La llave es el correo de oficina y si no el título, medido: 33 de los 35
-    correos de ADEPU están en la guía y 35 de los 46 títulos coinciden exactos.
+    """(recursos, cuántas aparearon): una entrada por oficina, la guía en el contacto y ADEPU con las personas y las oficinas que
+    la guía no lista.
     """
     por_correo, por_titulo = {}, {}
     for o in extraccion:
@@ -127,7 +78,7 @@ def defensorias(extraccion, fichas):
             fuente=FUENTE_GUIA))
 
     # Las que la guía no lista: entran con lo de ADEPU y su propia fuente. Son
-    # oficinas de verdad —DINADEF y las especializadas de la capital—, y dejarlas
+    # oficinas reales (DINADEF y las especializadas de la capital), y dejarlas
     # afuera sería publicar menos de lo que sabemos.
     for o in extraccion:
         if id(o) in usadas:
@@ -168,7 +119,7 @@ def _recurso(ident, nombre, lugar, localidad, direccion, telefono, correos,
 def centros_de_mediacion(fichas):
     """Los centros de mediación de la guía, uno por oficina.
 
-    No tienen personas —la guía no las trae— así que su bloque `personas` no
+    No tienen personas (la guía no las trae) así que su bloque `personas` no
     existe y `recursos._tiene` no lo cuenta, que es lo correcto: un bloque vacío
     no vence.
     """
@@ -203,17 +154,8 @@ def sin_repetidos(oficinas):
 
 
 def convertir(semilla, oficinas=(), copiado_el=None):
-    """El directorio publicable, con `verificado_en` por bloque y sin fechas.
-
-    Devuelve (datos, cuántos recursos, cuántas fechas del semilla se dejaron
-    afuera), para que quien corre esto vea lo segundo y no lo descubra después.
-
-    `oficinas` son las que salen de las extracciones. Van
-    DESPUÉS de los servicios: lo primero que alguien necesita leer es qué es
-    cada servicio y quién puede usarlo, y recién después a dónde ir.
-
-    `copiado_el` es el día en que se arma el archivo (una `date`), y va a `_meta.copiado_el`: /ayuda-gratuita lo da como
-    la fecha de lo que publicaban las fuentes. No es una verificación nuestra, que va por bloque y en null.
+    """El directorio publicable, con `verificado_en` por bloque y sin fechas: (datos, recursos, fechas del semilla descartadas).
+    Las oficinas van después de los servicios. `copiado_el` va a `_meta.copiado_el`, que no es una verificación.
     """
     recursos = list(semilla.get("recursos") or [])
     # `sedes_montevideo` se cae del paraguas cuando entran las oficinas: son las

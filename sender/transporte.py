@@ -34,15 +34,7 @@ class Resultado:
 
 
 def de(remitente):
-    """El «De:» con el nombre del producto delante de la dirección: quien recibe un correo sobre un expediente
-    judicial tiene que ver quién se lo manda antes de abrirlo, y la dirección
-    sola no lo dice.
-
-    El nombre sale de `textos.NOMBRE`, que es el mismo que dice el pie: dos
-    copias serían dos nombres en cuanto alguien toque uno. Y se arma
-    sobre la dirección PARSEADA, así que un `REMITENTE` que ya traiga nombre
-    no queda con dos.
-    """
+    """El «De:» con `textos.NOMBRE` delante de la dirección parseada."""
     return formataddr((textos.NOMBRE, parseaddr(remitente)[1]))
 
 
@@ -113,17 +105,8 @@ class TransporteFalso:
 
 @dataclass
 class TransporteSES:
-    """Amazon SES en sa-east-1.
-
-    Se manda raw para conservar las cabeceras de baja, que `send_email` no deja
-    poner.
-
-    Un timeout de lectura vuelve como falla blanda y se reintenta aunque SES
-    pudo haber aceptado el correo: «al menos una vez».
-
-    Por acá llega solo el rechazo en el momento. El rebote o la queja que SES
-    avisa después llega por SNS a `web/ses.py`, que bloquea el destino por
-    dirección.
+    """Amazon SES en sa-east-1, en raw para conservar las cabeceras de baja. Un timeout es falla blanda («al menos una vez»). Los
+    rebotes y quejas llegan por SNS a `web/ses.py`.
     """
 
     region: str = "sa-east-1"
@@ -135,8 +118,8 @@ class TransporteSES:
         # reintentos de cada mail, en silencio. Por lo mismo las credenciales se
         # chequean acá: `boto3.client` construye igual sin credenciales y
         # revienta recién al mandar, con `NoCredentialsError`.
-        # `get_credentials` resuelve la cadena entera —variables de entorno,
-        # perfil, rol de instancia— sin pegarle a la red.
+        # `get_credentials` resuelve la cadena entera (variables de entorno,
+        # perfil, rol de instancia) sin pegarle a la red.
         if self.cliente is None:
             import boto3
             sesion = boto3.Session()

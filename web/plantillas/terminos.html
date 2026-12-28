@@ -15,5 +15,6 @@
       {% else %}<ul>{% for item in bloque %}<li>{% if item is string %}{{ item|con_enlaces }}{% else %}<strong>{{ item[0] }}</strong>{{ item[1] }}{% endif %}</li>{% endfor %}</ul>{% endif %}
     {% endfor %}
   {% endfor %}
+  {% include "_volver.html" %}
   </div>
 {% endblock %}

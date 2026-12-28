@@ -1,4 +1,4 @@
-"""B1134: la página del expediente ordenada para quien no es abogado. Datos inventados enteros (R5)."""
+"""La página del expediente ordenada para quien no es abogado. Datos inventados enteros (R5)."""
 import re
 from datetime import date, datetime, time, timedelta
 
@@ -44,7 +44,7 @@ def test_hay_un_solo_recorrido_y_sin_desplegables(montar):
 
 
 def test_el_titulo_del_recorrido_dice_de_que_es_y_la_lista_va_a_la_vista(montar):
-    """B1332: el título con sus dos puntos y debajo la lista, sin plegable."""
+    """El título con sus dos puntos y debajo la lista, sin plegable."""
     html = _pagina(montar, movimientos=[mov("Despacho Del Juez"), mov("Mesa De Prueba")])
     assert "<h2>Por dónde pasó el expediente:</h2>" in html
     tarjeta = html[html.index('class="dia recorridos"'):html.index('id="recorrido-lista"')]
@@ -69,7 +69,7 @@ def test_la_hora_de_la_consulta_va_al_pie(montar):
 def test_con_mas_de_un_dia_sin_consultar_se_avisa_arriba(montar):
     html = _pagina(montar, f=fila(ultimo_chequeo_at=datetime.now(politicas.TZ) - timedelta(hours=30)))
     assert "No pudimos consultar el Poder Judicial desde el " in _primera_tarjeta(html)
-    # B1333: el pie dice siempre de cuándo es la información (08:57), también atrasada.
+    # El pie dice siempre de cuándo es la información (08:57), también atrasada.
     assert "Información actualizada al " in html
 
 
@@ -99,6 +99,6 @@ def test_los_textos_nuevos():
 
 
 def test_la_frase_del_proveedor_de_ia_no_pierde_espacios():
-    """B1141: en /privacidad salía «resolución,le» y «apretás«Explicar»."""
-    boton = f"«{textos.EXPLICACION_BOTON_IA}»"
-    assert f"apretás {boton}, el texto" in textos.LLANO_IA_PRIVACIDAD
+    """En /privacidad salía «resolución,le» y «apretás«Explicar»."""
+    botones = f"«{textos.EXPLICACION_BOTON_IA}» o «{textos.EDICTO_LLANO_BOTON}»"
+    assert f"apretás {botones}, el texto" in textos.LLANO_IA_PRIVACIDAD

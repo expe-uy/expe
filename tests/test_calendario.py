@@ -1,11 +1,4 @@
-"""
-El calendario judicial y las dos condiciones para mostrar días hábiles.
-
-LO QUE MÁS IMPORTA ACÁ NO ES QUE LA CUENTA DÉ BIEN, es que el número
-DESAPAREZCA cuando no lo podemos sostener. Un calendario vencido o una feria
-extraordinaria sin cargar hacen que la cuenta siga dando un número, y ese
-número le dice a alguien si su juicio está parado.
-"""
+"""El calendario judicial: importa que el número de días hábiles desaparezca cuando no se puede sostener."""
 
 from datetime import date, timedelta
 
@@ -18,7 +11,7 @@ import metricas
 import textos
 
 
-# --- feriados nacionales ---------------------------------------------------
+# --- Feriados nacionales ---------------------------------------------------
 
 def test_la_pascua_es_la_conocida():
     """Aritmética, no una afirmación sobre Uruguay: de acá salen Carnaval y
@@ -47,9 +40,9 @@ def test_los_feriados_laborables_no_estan():
         assert date(2026, laborable[1], laborable[0]) not in f
 
 
-# --- ferias judiciales -----------------------------------------------------
+# --- Ferias judiciales -----------------------------------------------------
 
-# --- las ordinarias las fija la ley ----------------------------------------
+# --- Las ordinarias las fija la ley ----------------------------------------
 
 def test_la_feria_mayor_arranca_el_25_de_diciembre():
     """LA CARGA ANTERIOR DECÍA 1 AL 31 DE ENERO Y ESTABA MAL.
@@ -102,7 +95,7 @@ def test_la_feria_no_cuenta_como_dia_habil():
     assert calendario.dias_habiles(date(2026, 1, 5), date(2026, 1, 30)) == 0
 
 
-# --- la primera condición: vigencia ----------------------------------------
+# --- La primera condición: vigencia ----------------------------------------
 
 def test_el_calendario_declara_hasta_cuando_vale():
     assert calendario.hay_calendario(calendario.VIGENTE_HASTA)
@@ -119,7 +112,7 @@ def test_la_caducidad_avisa_antes_de_llegar():
     assert calendario.por_caducar(v.toordinal() and v) is not None
 
 
-# --- la segunda condición: la anomalía -------------------------------------
+# --- La segunda condición: la anomalía -------------------------------------
 
 class ConexionConMetrica(dobles.ConexionFalsa):
     """Una conexión que contesta la consulta de anomalía abierta."""
@@ -179,7 +172,7 @@ def test_una_corrida_necesita_dias_seguidos():
     assert anomalia._corridas([date(2026, 9, 11), date(2026, 9, 14)])
 
 
-# --- lo que ve la persona --------------------------------------------------
+# --- Lo que ve la persona --------------------------------------------------
 
 def test_sin_dato_la_frase_se_corta_sin_explicar_nada():
     """None no es cero: es "no lo sabemos". Y no se reemplaza por un texto:
@@ -202,10 +195,9 @@ def test_con_dato_la_frase_lo_dice():
 
 
 def test_cero_dias_habiles_no_dice_nada():
-    """LA REGLA CAMBIÓ el 14/09/2026. Decía "hoy mismo" si la fecha era la de
-    hoy, y la fecha ya lo dice. Con cero no se dice nada, sea hoy o no: del
-    viernes al domingo también da cero, y "hoy mismo" un 13/09 sobre un
-    movimiento del 11/09 era una fecha falsa."""
+    """LA REGLA CAMBIÓ. Decía "hoy mismo" si la fecha era la de hoy, y la fecha ya lo dice. Con cero no se dice nada,
+    sea hoy o no: del viernes al domingo también da cero, y "hoy mismo" un 13/09 sobre un movimiento del 11/09 era
+    una fecha falsa."""
     from datetime import date
     assert calendario.dias_habiles(date(2026, 9, 11), date(2026, 9, 13)) == 0
     assert textos.habiles(0) == ""
@@ -213,19 +205,19 @@ def test_cero_dias_habiles_no_dice_nada():
 
 
 def test_los_dias_inhabiles_nacionales_no_son_habiles():
-    """Declarados por la Suprema Corte, fuera de las ferias (14/09/2026). El
+    """Declarados por la Suprema Corte, fuera de las ferias. El
     24/12/2025 es un día antes de la feria mayor, y se contaba como hábil."""
     for dia in (date(2025, 2, 10), date(2025, 2, 11), date(2025, 12, 24)):
         assert not calendario.es_habil(dia), dia
-    # y los vecinos siguen siendo hábiles
+    # Y los vecinos siguen siendo hábiles
     assert calendario.es_habil(date(2025, 2, 12))
     assert calendario.es_habil(date(2025, 12, 23))
 
 
 def test_la_cuenta_de_dias_habiles_descuenta_los_inhabiles_sueltos():
-    # del viernes 7 al miércoles 12 de febrero: el lunes y el martes no cuentan
+    # Del viernes 7 al miércoles 12 de febrero: el lunes y el martes no cuentan
     assert calendario.dias_habiles(date(2025, 2, 7), date(2025, 2, 12)) == 1
-    # el 24 inhábil, el 25 feriado y el 26 ya es feria
+    # El 24 inhábil, el 25 feriado y el 26 ya es feria
     assert calendario.dias_habiles(date(2025, 12, 23), date(2025, 12, 26)) == 0
 
 
@@ -237,16 +229,7 @@ def test_todo_dia_inhabil_lleva_su_circular():
 
 
 def test_la_cuenta_de_dias_habiles_usa_la_MISMA_regla_que_es_habil():
-    """LA REGLA ESTABA ESCRITA DOS VECES (16/09/2026, B107). `es_habil` y
-    `dias_habiles` repetían las cuatro condiciones, sin que ninguna mandara
-    sobre la otra (14.4): romper la feria en una dejaba la cuenta intacta, y el
-    test de la feria seguía en verde con la feria desactivada. Lo encontró una
-    mutación.
-
-    Esto cruza las dos: día por día, la cuenta tiene que dar exactamente los
-    que `es_habil` acepta. Si alguien vuelve a escribir las condiciones adentro
-    del bucle, se pone rojo apenas divergen.
-    """
+    """La cuenta de días hábiles usa la misma regla que `es_habil`, día por día."""
     desde, hasta = date(2025, 12, 20), date(2026, 3, 1)
     uno, dia = 0, desde
     while dia < hasta:
@@ -259,12 +242,12 @@ def test_la_cuenta_de_dias_habiles_usa_la_MISMA_regla_que_es_habil():
 # --- B48: los días inhábiles de una sola sede --------------------------------
 
 def test_un_dia_inhabil_de_una_sede_cuenta_solo_para_esa_sede(monkeypatch):
-    """B48 (sección 6.4): la mayoría de las inhabilidades son de una sede —17
-    circulares en 2024, 6 en 2025— y el calendario nacional las contaba como
+    """B48 (sección 6.4): la mayoría de las inhabilidades son de una sede (17
+    circulares en 2024, 6 en 2025) y el calendario nacional las contaba como
     hábiles, así que para esa sede la cuenta daba de más. La tabla va aparte y
     la cuenta la recibe junto con la sede del expediente. Con la sede escrita
     distinto (mayúsculas, tildes, espacios) tiene que ser la misma."""
-    dia = date(2026, 9, 9)          # un miércoles cualquiera
+    dia = date(2026, 9, 9)          # Un miércoles cualquiera
     monkeypatch.setattr(calendario, "_INHABILES_SEDE", calendario._indice_por_sede(
         ((dia, "Jdo.Ldo. Ejemplo 2ºT", "circular inventada para el test"),)))
     desde, hasta = date(2026, 9, 7), date(2026, 9, 11)

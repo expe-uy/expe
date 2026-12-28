@@ -1,20 +1,8 @@
 #!/usr/bin/env python3
-"""
-Job de inactividad.
-
-Avisa cuando un expediente lleva quieto `politicas.MESES_INACTIVIDAD`; si nadie
-contesta que lo quiere seguir, manda un segundo aviso `politicas.DIAS_HASTA_BAJA`
-después, y solo sin respuesta a los dos da de baja la suscripción, otros
-`DIAS_HASTA_BAJA` más tarde. Por qué el plazo es largo está junto a la constante, en
-`politicas.py`: dar de baja una causa viva es el peor error posible acá.
-
-Proceso aparte, con cadencia diaria. No es un paso del worker: la cadencia es
-otra, y mezclado un bug de inactividad podría frenar el chequeo.
-
-Este job NO manda mails. Encola en `envios` y el sender manda.
-
-Uso:
-    DATABASE_URL=postgresql://... python3 -m inactividad.job
+"""Job de inactividad: si un expediente lleva quieto `politicas.MESES_INACTIVIDAD` avisa, repite `DIAS_HASTA_BAJA` después y, sin
+respuesta a los dos, da de baja la suscripción otros `DIAS_HASTA_BAJA` más tarde.
+Es un proceso diario aparte, para que un bug acá no frene el chequeo. No manda correos: encola en `envios`.
+  DATABASE_URL=postgresql://... python3 -m inactividad.job
 """
 
 import argparse

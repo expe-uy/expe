@@ -1,12 +1,7 @@
-"""El registro corto de las búsquedas sin cuenta. La IP de TODA búsqueda, 48 horas; 90 días si salta una alerta.
-
-Las IP se guardan un par de días porque sin ellas no se puede rastrear el comportamiento de un ataque.
-Es el registro del que se sacan conclusiones forenses (qué IP, a qué ritmo, desde qué subred), y por eso NO lleva el nombre ni la IUE buscados: esos solo existen, cifrados,
-para las conexiones y subredes marcadas (`ataques.py`). Las cabeceras van en un sobre cifrado con la clave pública; sin clave el sobre queda vacío (la IP, la hora, el
-User-Agent y la cadencia se guardan igual).
-
-LAS ALERTAS (`alertar`) hacen dos cosas: las filas de las últimas 48 horas pasan a conservarse 90 días (`conservar_hasta`) y, una vez por día, el aviso crítico lo dice,
-sin ninguna IP. Nunca falla el pedido: cualquier error se loguea por su clase.
+"""El registro corto de las búsquedas sin cuenta: la IP de toda búsqueda por 48 horas, 90 días si salta una alerta. Sirve para
+rastrear un ataque, así que no lleva el nombre ni la IUE (esos van cifrados y solo para conexiones marcadas, `ataques.py`); las
+cabeceras van en sobre cifrado.
+`alertar` extiende a 90 días las filas de las últimas 48 horas y avisa una vez por día, sin IP. Nunca hace fallar el pedido.
 """
 import ipaddress
 import json

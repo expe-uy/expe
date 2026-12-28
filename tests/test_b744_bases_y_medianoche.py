@@ -1,4 +1,4 @@
-"""B744 (24/11/2026): dos rojos de la suite que no eran del cambio que se cerraba.
+"""Dos rojos de la suite que no eran del cambio que se cerraba.
 
 1. Ocho tests creaban y borraban bases (y un rol) con nombre fijo, el mismo en todas las carpetas: el catálogo de otro
    worktree, corriendo a la vez, le borró `expe_migrar_prueba` a la suite del cierre.

@@ -1,14 +1,6 @@
-"""«RESULTADO PRIMERO» EN EL ALTA DE EXPEDIENTES (B494/B496, 25/10/2026, bandeja `5e46605`).
-
-La persona escribe el número, ve el estado del expediente SIN HABER DEJADO UN CORREO, y recién después se le pide. Todo detrás de
-`ALTA_RESULTADO_PRIMERO`, apagado en producción. Qué se afirma:
-  - sin la llave la ruta no existe y el formulario es el de hoy;
-  - con la llave el formulario pide solo el número y manda por POST;
-  - el resultado no lleva carátula ni fragmento (R1) y sale con `noindex` y sin el número en la dirección;
-  - NADA de lo buscado se escribe: ni en el repositorio, ni en un parámetro de la base, ni en un log;
-  - el cupo es PROPIO y el tope por IP está EN LA BASE: no se gasta el tope de las cuentas;
-  - el PJ caído, el expediente que no existe y el campo trampa tienen su respuesta y no escriben nada.
-LOS TEXTOS SE ESCRIBEN ACÁ y no se leen de `textos` (14.3).
+"""«Resultado primero» en expedientes, detrás de `ALTA_RESULTADO_PRIMERO`: sin la llave no existe; el formulario pide solo el
+número por POST; el resultado sin carátula (R1) y con `noindex`; nada de lo buscado se escribe; cupo propio y tope por IP en la
+base; cada falla tiene respuesta. Textos escritos acá.
 """
 
 import logging
@@ -18,7 +10,7 @@ import pytest
 import politicas
 import textos
 import topes
-from tests.test_alta import montar, pendiente, RepoFalso, IUE  # noqa: F401  (fixture)
+from tests.test_alta import montar, pendiente, RepoFalso, IUE  # noqa: F401 (fixture)
 
 CARATULA = "INVENTADA, ANA C/ EJEMPLO, LUIS - DAÑOS Y PERJUICIOS"
 BUSCAR = {"iue": IUE, "desde": "0"}
@@ -67,9 +59,9 @@ def test_con_la_llave_el_formulario_pide_solo_el_numero_y_va_por_post(montar, ll
     cuerpo = cliente.get("/alta").get_data(as_text=True)
     assert 'action="/alta/buscar"' in cuerpo and 'method="post"' in cuerpo
     assert 'name="iue"' in cuerpo and 'name="email"' not in cuerpo
-    # B653: sin el título «¿Qué expediente seguimos?»: la etiqueta del campo alcanza
-    assert "¿Qué expediente seguimos?" not in cuerpo and ">Número de expediente<" in cuerpo and ">Buscar expediente<" in cuerpo
-    # y el campo trampa y la hora siguen: la defensa contra programas ingenuos no se pierde
+    # Sin el título «¿Qué expediente seguimos?»: la etiqueta del campo alcanza
+    assert "¿Qué expediente seguimos?" not in cuerpo and ">Número de expediente<" in cuerpo and ">Buscar<" in cuerpo
+    # Y el campo trampa y la hora siguen: la defensa contra programas ingenuos no se pierde
     assert 'name="sitio"' in cuerpo and 'name="desde"' in cuerpo
 
 
@@ -82,13 +74,12 @@ def test_el_resultado_muestra_juzgado_y_ultimo_movimiento_sin_caratula_ni_fragme
     assert repo.consultas == [IUE], "una sola consulta al PJ"
     assert "<h1>Encontramos el expediente</h1>" in cuerpo   # B653
     assert "<dt>Último movimiento</dt><dd>" in cuerpo and "<dt>Juzgado</dt>" in cuerpo and f"<dt>Número de expediente</dt><dd>{IUE}</dd>" in cuerpo
-    # para reconocerlo, los nombres tapados (dos letras) y el tipo de juicio si la carátula lo trae; nunca los nombres enteros.
-    partes, tipo = textos.caratula_tapada(CARATULA)
+    # Para reconocerlo, la carátula y el tipo de juicio si la trae
+    partes, _ = textos.caratula_y_tipo(CARATULA)
     assert f"<dt>Carátula</dt><dd>{partes}</dd>" in cuerpo
-    for prohibido in ("INVENTADA", "EJEMPLO, LUIS", "Inventada", CARATULA[:10]):
-        assert prohibido not in cuerpo
-    # el paso siguiente: el correo, hacia el mismo POST /alta de siempre, con el número oculto
-    assert textos.ALTA_LINEA_RP in cuerpo and ">Enviar<" in cuerpo
+    # El paso siguiente: el correo, hacia el mismo POST /alta de siempre, con el número oculto
+    assert "¿Por dónde querés ver el detalle y recibir los avisos?" in cuerpo and ">Continuar<" in cuerpo
+    assert cuerpo.index("¿No es el que buscabas?") < cuerpo.index(">Buscar otro expediente</a>") < cuerpo.index("¿Por dónde querés ver")
     assert 'action="/alta"' in cuerpo and f'name="iue" value="{IUE}"' in cuerpo and 'name="email"' in cuerpo
     assert transp.enviados == []
 
@@ -98,10 +89,10 @@ def test_el_resultado_sale_con_noindex_y_sin_el_numero_en_la_direccion(montar, l
     r = cliente.post("/alta/buscar", data=BUSCAR)
     assert r.headers["X-Robots-Tag"] == "noindex, nofollow"
     assert "no-store" in r.headers["Cache-Control"]
-    # y lo sostiene la lista blanca: la ruta no puede estar entre las indexables
+    # Y lo sostiene la lista blanca: la ruta no puede estar entre las indexables
     from web import app as mod_app
     assert "alta.buscar_primero" not in mod_app.INDEXABLES
-    # no hay una dirección con el número: el GET no atiende y la ruta no lleva parámetros
+    # No hay una dirección con el número: el GET no atiende y la ruta no lleva parámetros
     assert cliente.get("/alta/buscar").status_code == 405
     assert cliente.get("/alta/buscar?iue=" + IUE).status_code == 405
     assert IUE not in r.request.full_path
@@ -116,7 +107,7 @@ def test_si_no_deja_el_correo_NO_SE_GUARDA_NADA_de_lo_buscado(montar, llave, cap
     base = _parametros(repo)
     assert IUE not in base and "999-99999" not in base and "Ejemplo" not in base and "INVENTADA" not in base
     assert IUE not in caplog.text and "INVENTADA" not in caplog.text
-    # lo único que se ESCRIBIÓ son contadores (topes y métricas); lo demás son lecturas, como la dirección del juzgado
+    # Lo único que se ESCRIBIÓ son contadores (topes y métricas); lo demás son lecturas, como la dirección del juzgado
     for c in repo.conexiones:
         for sql, _ in c.ejecutado:
             assert (sql.lstrip().lower().startswith("select")
@@ -131,7 +122,7 @@ def test_el_tope_por_ip_corta_sin_consultar_y_sin_gastar_el_cupo_de_todos(montar
     assert len(repo.consultas) == 2, "la tercera no llegó al PJ"
     claves = {p[0] for c in repo.conexiones for sql, p in c.ejecutado if "topes_por_hora" in sql}
     assert topes.GLOBAL not in claves, "el cupo de las cuentas y del bot no se toca"
-    # y la IP no queda en claro en la base
+    # Y la IP no queda en claro en la base
     assert not any("127.0.0.1" in k for k in claves)
 
 
@@ -189,7 +180,7 @@ def test_el_campo_trampa_y_el_formato_frenan_antes_de_consultar(montar, llave):
     cliente, repo, *_ = montar()
     assert cliente.post("/alta/buscar", data={**BUSCAR, "sitio": "x"}).status_code == 400
     assert cliente.post("/alta/buscar", data={"iue": "no es un número", "desde": "0"}).status_code == 400
-    assert cliente.post("/alta/buscar", data={"iue": IUE}).status_code == 400  # sin hora
+    assert cliente.post("/alta/buscar", data={"iue": IUE}).status_code == 400  # Sin hora
     assert repo.consultas == []
 
 
@@ -202,7 +193,7 @@ def test_el_segundo_paso_sigue_siendo_el_alta_de_siempre(montar, llave):
 
 
 def test_la_llave_vale_true_en_produccion_y_la_puerta_de_prueba_sigue_exigiendo_una_base_de_prueba():
-    """B576 (29/10/2026, decisión del responsable): en PRODUCCIÓN (sin ninguna variable) la llave vale True. El atributo del módulo lo apaga el fixture de la suite
+    """En PRODUCCIÓN (sin ninguna variable) la llave vale True. El atributo del módulo lo apaga el fixture de la suite
     (`tests/conftest.py`), así que el valor de producción se prueba llamando a la función, no leyéndolo."""
     assert politicas.ALTA_RESULTADO_PRIMERO_EN_PRODUCCION is True
     assert politicas._alta_resultado_primero({}) is True, "en producción, prendida"
@@ -216,17 +207,17 @@ def test_la_llave_vale_true_en_produccion_y_la_puerta_de_prueba_sigue_exigiendo_
 
 
 def test_B500_el_paso_1_no_dice_elegi_como_solo_con_la_llave_prendida(montar, monkeypatch):
-    """Con la llave prendida no hay nada que elegir; apagada, quedan los textos del responsable (B490), sin cambio.
+    """Con la llave prendida no hay nada que elegir; apagada, quedan los textos del responsable, sin cambio.
 
-    `BOT_PUBLICO` se apaga A PROPÓSITO (B537, 27/10/2026): con las dos llaves la página pregunta por el medio y la
-    línea vuelve a decir «Elegí cómo:» (B508, su propio test). Este test es del caso sin pregunta, y dejaba la llave
-    como viniera del módulo: en `main` apagada, y en la rama `lanzamiento` prendida, donde daba rojo (B505, clase A)."""
+    `BOT_PUBLICO` se apaga A PROPÓSITO: con las dos llaves la página pregunta por el medio y la
+    línea vuelve a decir «Elegí cómo:». Este test es del caso sin pregunta, y dejaba la llave
+    como viniera del módulo: en `main` apagada, y en la rama `lanzamiento` prendida, donde daba rojo."""
     monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
     monkeypatch.setattr(politicas, "BOT_PUBLICO", False)
     monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
     cliente, *_ = montar()
     for ruta, con, sin in (("/alta", "Te avisamos cada vez que se mueva el expediente en el Juzgado.", "Te avisamos cada vez que se mueva el expediente en el Juzgado. ¿Por dónde querés que te avisemos?"),
-                           # B906 (24/11/2026): la línea de edictos dice buscar y avisar, con la ventana en palabras.
+                           # La línea de edictos dice buscar y avisar, con la ventana en palabras.
                            ("/edictos/alta", "Buscamos en los edictos del último año y te avisamos si tu nombre aparece en uno nuevo.",
                             "Buscamos en los edictos del último año y te avisamos si tu nombre aparece en uno nuevo. ¿Por dónde querés que te avisemos?")):
         apagada = _plano(cliente.get(ruta).get_data(as_text=True))
@@ -238,16 +229,15 @@ def test_B500_el_paso_1_no_dice_elegi_como_solo_con_la_llave_prendida(montar, mo
 
 
 def test_B500_la_ayuda_del_iue_dice_pedirlo_y_ningun_texto_dice_pedilo_en_el_juzgado():
-    assert "pedíselo a tu abogado o en el juzgado" in textos.ALTA_AYUDA_IUE   # B653: el texto del responsable
+    assert "pedíselo a tu abogado o en el juzgado" in textos.ALTA_AYUDA_IUE   # El texto del responsable
     import pathlib
     assert "pedilo en el juzgado" not in pathlib.Path(textos.__file__).read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("correo, bot, con_invitacion", [(True, False, False), (False, True, False), (True, True, True)])
-def test_B508_la_linea_dice_elegi_como_solo_cuando_la_pagina_pregunta_por_el_medio(
-        montar, monkeypatch, correo, bot, con_invitacion):
-    """Con «resultado primero» la línea corta («Te avisamos cuando se mueva.») solo vale cuando NO hay nada que elegir: con un solo
-    medio. Con los dos (`modo == "ambos"`) la página pregunta, y la pregunta lleva su invitación (textos del responsable, B490)."""
+@pytest.mark.parametrize("correo, bot", [(True, False), (False, True), (True, True)])
+def test_B508_con_resultado_primero_la_entrada_no_pregunta_por_el_medio(
+        montar, monkeypatch, correo, bot):
+    """Con «resultado primero» las dos entradas van directo a buscar: el canal se pregunta una sola vez, con el resultado."""
     monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", correo)
     monkeypatch.setattr(politicas, "BOT_PUBLICO", bot)
     monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
@@ -255,13 +245,13 @@ def test_B508_la_linea_dice_elegi_como_solo_cuando_la_pagina_pregunta_por_el_med
     cliente, *_ = montar()
     for ruta in ("/alta", "/edictos/alta"):
         plano = _plano(cliente.get(ruta).get_data(as_text=True))
-        # /alta va directo al número: la pregunta del canal solo queda en edictos.
-        assert ("por dónde querés que te avisemos" in plano) is (con_invitacion and ruta == "/edictos/alta"), (ruta, correo, bot)
+        assert "por dónde querés que te avisemos" not in plano, (ruta, correo, bot)
 
 
 def test_B509_la_busqueda_no_cuenta_en_el_tope_de_diez_por_hora_del_alta(montar, llave, monkeypatch):
-    """Decisión del chat (26/10/2026, a favor de la persona): once búsquedas desde una IP no dan 429 por `por_ip_alta`; el tope de la
-    búsqueda es el de la base (que acá se sube para aislar el caso). Y once PEDIDOS DE CORREO desde la misma IP sí lo dan."""
+    """(26/10/2026, a favor de la persona): once búsquedas desde una IP no dan 429 por `por_ip_alta`; el tope de la
+    búsqueda es el de la base (que acá se sube para aislar el caso). Y once PEDIDOS DE CORREO desde la misma IP sí
+    lo dan."""
     monkeypatch.setattr(politicas, "MAX_CONSULTAS_SIN_CUENTA_IP_HORA", 1000)
     monkeypatch.setattr(politicas, "MAX_CONSULTAS_SIN_CUENTA_EXPEDIENTE_HORA", 1000)
     cliente, repo, *_ = montar()
@@ -279,7 +269,8 @@ def test_B509_cuando_se_agota_el_tope_de_la_base_la_busqueda_si_corta(montar, ll
     assert codigos == [200, 200, 200, 429, 429]
 
 
-# --- B563: UN PJ CAÍDO NO LE GASTA EL CUPO A LA PERSONA -----------------------------------------------------------------------------------------
+# --- UN PJ CAÍDO NO LE GASTA EL CUPO A LA PERSONA
+# -----------------------------------------------------------------------------------------
 
 def _claves_de_topes(repo):
     return {p[0] for c in repo.conexiones for sql, p in c.ejecutado if "insert into topes_por_hora" in sql}
@@ -324,14 +315,23 @@ def test_B563_mirar_no_escribe_nada_y_gastar_si():
     assert len([1 for sql, _ in conn.ejecutado if "insert into topes_por_hora" in sql]) == 2
 
 
-def test_la_caratula_tapada_deja_dos_letras_de_cada_nombre_y_el_tipo_de_juicio():
-    """para reconocer el expediente antes de dar el correo, sin mostrar quiénes son."""
-    partes, tipo = textos.caratula_tapada("PÉREZ, ANA C/ HORNERO S.A. - DIVORCIO POR SOLA VOLUNTAD")
-    assert partes == "PÉ···, AN··· contra HO··· S.A." and tipo == "DIVORCIO POR SOLA VOLUNTAD"
-    assert "ÉREZ" not in partes and "NA" not in partes.split()[1]
-    partes, tipo = textos.caratula_tapada("PÉREZ, ANA C/ HORNERO S.A. Daños y perjuicios.")
-    assert tipo == "" and partes.startswith("PÉ···, AN··· contra HO··· S.A."), "sin « - » no se inventa el tipo"
-    assert textos.caratula_tapada("") == ("", "")
-    # «C/» y «c/» salen como «contra»
-    assert textos.caratula_tapada("PÉREZ, ANA C/ SOSA, LUIS")[0] == "PÉ···, AN··· contra SO···, LU···"
-    assert textos.caratula_tapada("PÉREZ, ANA c/ SOSA, LUIS")[0] == "PÉ···, AN··· contra SO···, LU···"
+def test_la_caratula_sale_entera_y_el_tipo_de_juicio_aparte():
+    partes, tipo = textos.caratula_y_tipo("PÉREZ, ANA C/ HORNERO S.A. - DIVORCIO POR SOLA VOLUNTAD")
+    assert partes == "PÉREZ, ANA contra HORNERO S.A." and tipo == "DIVORCIO POR SOLA VOLUNTAD"
+    assert textos.caratula_y_tipo("PÉREZ, ANA C/ HORNERO S.A. Daños y perjuicios.")[1] == "", "sin « - » no se inventa el tipo"
+    assert textos.caratula_y_tipo("") == ("", "")
+
+@pytest.mark.parametrize("accion,datos,ocultos", [
+    ("/alta", {"iue": IUE}, [f'name="iue" value="{IUE}"']),
+    ("/edictos/alta", {"apellidos": "Inventado Ejemplo", "nombres": "Ana", "hay": "1"},
+     ['name="apellidos" value="Inventado Ejemplo"', 'name="nombres" value="Ana"', 'name="hay" value="1"'])])
+def test_un_correo_mal_escrito_se_corrige_solo_sin_volver_a_pedir_lo_buscado(montar, llave, monkeypatch, accion, datos, ocultos):
+    for nombre in ("EDICTOS_ACTIVO", "BOT_PUBLICO"):
+        monkeypatch.setattr(politicas, nombre, True)
+    cliente, repo, _, transp = montar()
+    r = cliente.post(accion, data={"email": "ana@ejemplo", "desde": "0", **datos})
+    html = r.get_data(as_text=True)
+    assert r.status_code == 400 and transp.enviados == [] and repo.escrito == []
+    assert all(f'type="hidden" {o}' in html for o in ocultos)
+    assert f'action="{accion}"' in html and 'value="ana@ejemplo"' in html and 'aria-describedby="error-alta"' in html
+    assert ">Continuar<" in html and 'aria-controls="formulario-correo" aria-expanded="true"' in html, "vuelve con el correo abierto"

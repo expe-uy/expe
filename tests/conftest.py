@@ -1,4 +1,4 @@
-"""Ninguna prueba lee el Llavero real de quien la corre (B449): con la clave guardada, una prueba de
+"""Ninguna prueba lee el Llavero real de quien la corre: con la clave guardada, una prueba de
 «sin clave» pasaría o fallaría según la Mac. `EXPE_LLAVERO_CMD=false` = el Llavero siempre vacío."""
 import pytest
 
@@ -10,17 +10,18 @@ def _llavero_vacio(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _sin_lanzar_la_busqueda_de_edictos(monkeypatch):
-    """B1123: la web y el bot lanzan `tanda_edictos --solo-rastreos` en otro proceso, con el entorno de quien corre la suite (que puede
-    apuntar a la base local, R6). Ninguna prueba lo lanza de verdad; la que mira el disparo lo vuelve a parchear."""
+    """La web y el bot lanzan `tanda_edictos --solo-rastreos` en otro proceso, con el entorno de quien corre la suite (que puede
+    apuntar a la base local, R6). Ninguna prueba lo lanza; la que mira el disparo lo vuelve a parchear."""
     import tanda_edictos
     monkeypatch.setattr(tanda_edictos, "disparar_busqueda", lambda: True)
 
 
 @pytest.fixture(autouse=True)
 def _resultado_primero_apagado_por_defecto(monkeypatch):
-    """B576 (29/10/2026): `ALTA_RESULTADO_PRIMERO` vale True en producción, y casi todos los tests del alta son del flujo de siempre (el correo primero).
-    Acá nace APAGADA para la suite; el test que la necesita la prende a mano, y el valor de producción lo prueba `tests/test_b576_resultado_primero.py`
-    llamando a `politicas._alta_resultado_primero({})`, no leyendo este atributo."""
+    """`ALTA_RESULTADO_PRIMERO` vale True en producción, y casi todos los tests del alta son del flujo de siempre (el
+    correo primero). Acá nace APAGADA para la suite; el test que la necesita la prende a mano, y el valor de
+    producción lo prueba `tests/test_b576_resultado_primero.py` llamando a `politicas._alta_resultado_primero({})`,
+    no leyendo este atributo."""
     import politicas
     monkeypatch.setattr(politicas, "ALTA_RESULTADO_PRIMERO", False)
 
@@ -33,11 +34,12 @@ def _alta_sin_prueba_de_trabajo(monkeypatch):
 
 
 def pytest_configure(config):
-    """B1060: `CI_PARTE` y `CI_PARTES` se leen acá una vez, se guardan en `config` y se sacan de `os.environ`: un test que lanza pytest
-    en un subproceso no las hereda (heredadas, el subproceso partía su colección y devolvía «deselected» en vez de «skipped»).
-    B1037: con `pytest -n`, cada worker con su propia base. `DATABASE_URL_TEST` (la del CI, `expe_integracion`) se reescribe
-    en cada worker a `expe_integracion_gwN`... con el sufijo de prueba al final: `expe_gwN_integracion`. Así la guarda de
-    `bases.es_base_de_prueba` la sigue aceptando. Sin xdist no hace nada."""
+    """`CI_PARTE` y `CI_PARTES` se leen acá una vez, se guardan en `config` y se sacan de `os.environ`: un test que
+    lanza pytest en un subproceso no las hereda (heredadas, el subproceso partía su colección y devolvía
+    «deselected» en vez de «skipped»). Con `pytest -n`, cada worker con su propia base. `DATABASE_URL_TEST` (la del
+    CI, `expe_integracion`) se reescribe en cada worker a `expe_integracion_gwN`... con el sufijo de prueba al
+    final: `expe_gwN_integracion`. Así la guarda de `bases.es_base_de_prueba` la sigue aceptando. Sin xdist no hace
+    nada."""
     import os
     config._ci_partes = getattr(config, "workerinput", {}).get("ci_partes") or _partes_pedidas()
     if config.pluginmanager.hasplugin("xdist"):
@@ -60,7 +62,8 @@ def pytest_configure(config):
 
 
 def _duraciones_conocidas():
-    """B1076: `{archivo: segundos}` de `tests/duraciones_ci.txt` (JSON con extensión .txt: la guarda de datos crudos rechaza los .json; lo regenera `scripts/duraciones_ci.py`); `{}` si no está o está roto."""
+    """`{archivo: segundos}` de `tests/duraciones_ci.txt` (JSON con extensión .txt: la guarda de datos crudos rechaza
+    los .json; lo regenera `scripts/duraciones_ci.py`); `{}` si no está o está roto."""
     import json
     import pathlib
     try:
@@ -71,10 +74,11 @@ def _duraciones_conocidas():
 
 
 def repartir_archivos(conteos, partes, duraciones=None):
-    """B1060/B1076: `{archivo: parte}` (1..partes) que equilibra el tiempo de cada parte, sin partir un archivo (los fixtures de
-    módulo no corren dos veces). Cada archivo pesa lo que dice `duraciones` (segundos); uno que no está pesa la mediana de los
-    conocidos, y sin ningún dato pesa su cantidad de tests. Los archivos de más a menos peso (empate: por nombre) van, uno a uno,
-    a la parte con menos peso acumulado. Es función de la colección y del json versionado, iguales en las dos máquinas del CI."""
+    """B1076: `{archivo: parte}` (1..partes) que equilibra el tiempo de cada parte, sin partir un archivo (los fixtures
+    de módulo no corren dos veces). Cada archivo pesa lo que dice `duraciones` (segundos); uno que no está pesa la
+    mediana de los conocidos, y sin ningún dato pesa su cantidad de tests. Los archivos de más a menos peso (empate:
+    por nombre) van, uno a uno, a la parte con menos peso acumulado. Es función de la colección y del json
+    versionado, iguales en las dos máquinas del CI."""
     duraciones = duraciones or {}
     conocidas = sorted(duraciones[a] for a in conteos if a in duraciones)
     mediana = conocidas[len(conocidas) // 2] if conocidas else None

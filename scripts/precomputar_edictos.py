@@ -1,29 +1,7 @@
 #!/usr/bin/env python3
-"""
-La corrida única que le da sus derivados —el `.pre` y el `.iue`— a las
-publicaciones que ya están en disco.
-
-Por qué una corrida única y no generarlo al vuelo: **generarlo al vuelo habría
-sido un lector con dos caminos, uno de ellos lento y mudo** —volver a los 73
-segundos sin que nada lo diga—, que es 14.7 con otra cara: la garantía que,
-cuando se rompe, se ve igual que cuando funciona.
-
-Con esto, **toda publicación en disco tiene sus cuatro archivos siempre**, que es
-la regla que la rotación ya sostiene hacia adelante, y el lector puede no tener
-camino de respaldo: un `.pre` que falta es un error ruidoso.
-
-Se paga una vez, y son segundos para el archivo entero.
-
-Lee el `.txt` y no el PDF: el texto guardado trae las páginas separadas y las
-marcas de tipo, así que las páginas de cada entrada salen de ahí sin
-volver a abrir un PDF de 2 mb.
-
-Es idempotente: saltea las que ya lo tienen, así que volver a correrla no hace
-nada. Con `--forzar` las regenera todas, que es lo que pone el archivo entero en
-un solo formato. Y al terminar verifica que la cuenta de `.pre` iguale la de publicaciones;
-si no, sale con error y dice cuáles faltan.
-
-Uso: EDICTOS_ARCHIVO=/var/lib/expe/edictos python3 scripts/precomputar_edictos.py
+"""La corrida única que genera el `.pre` y el `.iue` de las publicaciones ya en disco, para que el lector no necesite un camino de
+respaldo. Lee el `.txt` y no el PDF. Idempotente (`--forzar` regenera todo) y al final verifica que no falte ninguno.
+  EDICTOS_ARCHIVO=/var/lib/expe/edictos python3 scripts/precomputar_edictos.py
 """
 
 import argparse
@@ -49,23 +27,8 @@ DERIVADOS = ("pre", "iue")
 
 
 def respaldar(carpeta, stems, ahora):
-    """Los derivados que se van a pisar, a una copia con fecha y FUERA de la
-    carpeta que lee el sistema. Devuelve (dónde, cuántos, bytes).
-
-    Salió de un caso: la regeneración pisó los 248 `.pre` de
-    producción sin guardar nada, y la pregunta «qué tenían esas 25 entradas»
-    dejó de poder contestarse. **Costó 40 segundos regenerar y habría costado lo
-    mismo guardar.**
-
-    Afuera y no en una subcarpeta: adentro la copia es un archivo más para todo
-    lo que recorre el archivo de publicaciones —la rotación la podría borrar, y
-    el tamaño del archivo dejaría de ser el del archivo—.
-
-    Si no se puede guardar, revienta y no se pisa nada, que es la parte de la
-    regla que de verdad protege: una operación que no puede conservar el estado
-    anterior no es una regeneración, es un reemplazo a ciegas. Por eso el
-    `mkdir` va SIN `exist_ok`: una carpeta que ya está es otra corrida del mismo
-    segundo, y pisarla sería pisar el respaldo.
+    """Copia con fecha, fuera de la carpeta del archivo, de los derivados que se van a pisar. Devuelve (dónde, cuántos, bytes). Si
+    no se puede guardar, lanza y no se pisa nada; por eso el `mkdir` va sin `exist_ok`.
     """
     destino = carpeta.parent / f"{carpeta.name}-antes-{ahora:%Y-%m-%dT%H-%M-%S}"
     destino.mkdir(parents=True)
@@ -89,8 +52,8 @@ def faltan(carpeta):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     # `--Forzar` existe y no es comodidad. Los derivados
-    # los escriben DOS caminos —la bajada diaria, de las páginas en memoria, y
-    # esta corrida, que lee el `.txt`— y hasta el arreglo producían **formatos
+    # los escriben DOS caminos (la bajada diaria, de las páginas en memoria, y
+    # esta corrida, que lee el `.txt`) y hasta el arreglo producían **formatos
     # distintos para la misma publicación**: medido, 124 de 248 `.pre` con `\r`
     # crudo y 124 sin. Con el escritor normalizando los dos coinciden, y
     # regenerar es lo que pone a las 248 en un solo formato: medido, 20 en 3 s,

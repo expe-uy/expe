@@ -1,14 +1,4 @@
-"""El banco confirma qué menú quedó registrado (B335, 14/10/2026).
-
-EL CASO: el 12/10 el bot de prueba mostró el menú viejo después de recargar y no
-se pudo saber por qué, porque el log decía «menú de comandos publicado: 16» **y
-el menú viejo y el nuevo tenían los mismos 16** —se cambió un comando por otro—.
-Un renglón que no distingue lo que dice distinguir es el modo degradado con la
-cara del normal (14.1) y una afirmación sin verificar (14.3).
-
-EL INSTRUMENTO, NO EL PRODUCTO: un error acá **da por bueno un banco que corre
-con otro menú**, y lo que se prueba ahí decide qué se despliega.
-"""
+"""El banco confirma qué menú quedó registrado, para no dar por bueno uno viejo con la misma cantidad de comandos."""
 
 from tests.taller_marca import solo_en_el_taller
 import pathlib
@@ -72,8 +62,8 @@ def test_no_poder_leer_se_dice_DISTINTO_de_no_coincidir():
 @solo_en_el_taller
 def test_el_banco_confirma_el_menu_despues_de_recargar():
     """LA MITAD DE FORMA, y se dice (14.3): que `banco.sh` lo llame. Puede dar
-    falso verde si alguien lo llama y después ignora lo que dice — acá eso está
-    a la vista, porque la llamada termina en `|| true` a propósito: el menú es
+    falso verde si alguien lo llama y después ignora lo que dice: acá eso está
+    a la vista, porque la llamada termina en `|| true`: el menú es
     comodidad y no puede frenar el banco."""
     raiz = pathlib.Path(__file__).resolve().parents[1]
     banco = (raiz / "despliegue" / "banco.sh").read_text()
@@ -115,7 +105,7 @@ def test_el_log_del_arranque_dice_QUE_menu_publico(caplog):
 
 
 def test_el_menu_del_commit_se_calcula_con_el_entorno_del_bot_de_prueba(tmp_path):
-    """25/10/2026: el verificador calculaba el menú SIN `prueba.env` y con `BOT_PUBLICO_PRUEBA=1` daba otro que el bot:
+    """El verificador calculaba el menú SIN `prueba.env` y con `BOT_PUBLICO_PRUEBA=1` daba otro que el bot:
     un «NO» falso. El entorno sale del archivo, sin comentarios ni líneas en blanco."""
     env = tmp_path / "prueba.env"
     env.write_text("# un comentario\nTELEGRAM_TOKEN=abc\n\nBOT_PUBLICO_PRUEBA=1\n   # otro\n")

@@ -1,4 +1,4 @@
-"""B463 (23/10/2026): el estado de cada fuente del Poder Judicial, sus episodios y el aviso al responsable.
+"""El estado de cada fuente del Poder Judicial, sus episodios y el aviso al responsable.
 
 El SQL se prueba contra Postgres real (los dobles no agarran un `on conflict`); la clasificación y los
 textos, puros. Nada de nadie: ni IUE ni nombres en ningún mensaje ni columna."""
@@ -18,7 +18,7 @@ import fuentes_pj as fp
 import politicas
 import vigia
 from tests.test_archivo_edictos import CON_PDF, PAGINA, Resp, Sesion, cliente
-from tests.test_integracion import base  # noqa: F401  (fixture)
+from tests.test_integracion import base  # noqa: F401 (fixture)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import consulta_expedientes as ce  # noqa: E402
@@ -32,7 +32,7 @@ def mins(n):
     return T0 + timedelta(minutes=n)
 
 
-# --- la clasificación ---------------------------------------------------------
+# --- La clasificación ---------------------------------------------------------
 
 @pytest.mark.parametrize("exc,tipo", [
     (ce.Mantenimiento("x"), fp.MANTENIMIENTO),
@@ -76,7 +76,7 @@ def test_una_respuesta_del_servicio_que_dice_esas_palabras_no_es_mantenimiento()
     assert ce.post_soap(S(R(200, cuerpo)), "u", "<x/>", "a") is not None
 
 
-# --- el registro, contra Postgres ----------------------------------------------
+# --- El registro, contra Postgres ----------------------------------------------
 
 def episodios(conn):
     return conn.execute("select fuente, tipo, inicio, fin from pj_episodios order by id").fetchall()
@@ -94,7 +94,7 @@ def test_tres_fallas_que_abarcan_diez_minutos_abren_uno_con_inicio_en_la_primera
     assert episodios(base) == []
     fp.registrar(base, fp.EXPEDIENTES, fp.MANTENIMIENTO, mins(10))
     assert episodios(base) == [(fp.EXPEDIENTES, fp.MANTENIMIENTO, mins(0), None)]
-    # y las fallas siguientes no abren otro
+    # Y las fallas siguientes no abren otro
     fp.registrar(base, fp.EXPEDIENTES, fp.MANTENIMIENTO, mins(30))
     assert len(episodios(base)) == 1
 
@@ -134,7 +134,7 @@ def test_el_aviso_sale_una_vez_por_episodio_y_el_de_vuelta_al_cerrar(base):
     pendientes = fp.por_avisar(base)
     assert [(p[1], p[2]) for p in pendientes] == [("caida", fp.EXPEDIENTES)]
     fp.marcar_avisado(base, pendientes[0][0], "caida", mins(13))
-    assert fp.por_avisar(base) == []                      # una sola vez mientras dura
+    assert fp.por_avisar(base) == []                      # Una sola vez mientras dura
     fp.registrar(base, fp.EXPEDIENTES, fp.OK, mins(40))
     vuelta = fp.por_avisar(base)
     assert [(p[1], p[2]) for p in vuelta] == [("vuelta", fp.EXPEDIENTES)]
@@ -168,7 +168,7 @@ def test_las_tablas_no_guardan_nada_de_nadie(base):
                         "avisado_at", "vuelta_avisada_at", "ultima_prueba_at", "recordado_at"}
 
 
-# --- el aviso del vigía ----------------------------------------------------------
+# --- El aviso del vigía ----------------------------------------------------------
 
 class ApiFalsa:
     def __init__(self, falla=False):
@@ -192,7 +192,7 @@ def test_la_pasada_avisa_la_caida_una_vez_y_la_vuelta(base, canal):
         fp.registrar(base, fp.EXPEDIENTES, fp.MANTENIMIENTO, mins(m))
     api = ApiFalsa()
     assert vigia.pasada_pj(base, api, mins(13)) == 0
-    assert vigia.pasada_pj(base, api, mins(18)) == 0       # no se repite
+    assert vigia.pasada_pj(base, api, mins(18)) == 0       # No se repite
     assert len(api.enviados) == 1
     assert "la consulta de expedientes" in api.enviados[0] and "mantenimiento" in api.enviados[0]
     assert "10:00" in api.enviados[0]
@@ -219,7 +219,7 @@ def test_el_mensaje_no_lleva_ninguna_iue():
                 assert not re.search(r"\d{1,4}-\d{1,6}/\d{4}", t), t
 
 
-# --- quién registra --------------------------------------------------------------
+# --- Quién registra --------------------------------------------------------------
 
 def _insertos(conn):
     return [p for s, p in conn.ejecutado if "insert into pj_fuentes" in s]
@@ -257,4 +257,4 @@ def test_un_registro_que_falla_no_tumba_la_consulta():
     class Rota(dobles.ConexionFalsa):
         def execute(self, *a, **k):
             raise RuntimeError("base caída")
-    fp.registrar_si_puede(Rota(), fp.EXPEDIENTES, fp.ERROR)       # no lanza
+    fp.registrar_si_puede(Rota(), fp.EXPEDIENTES, fp.ERROR)       # No lanza

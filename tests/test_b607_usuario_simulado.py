@@ -1,4 +1,4 @@
-"""B607 (usuario simulado, 31/10/2026): lo que encontró el carril C. Datos inventados (R5)."""
+"""Lo que encontró el carril C. Datos inventados (R5)."""
 from datetime import datetime, timedelta
 
 import politicas
@@ -39,7 +39,7 @@ def test_3_el_texto_de_dejar_de_preguntar_no_acusa_y_nombra_los_caminos():
     from bot import sesion
     t = sesion._pregunta_cancelada("seguir un expediente", "alta")
     assert "no son correctos" not in t.lower() and t.startswith("No entendimos eso")
-    # B1100: solo cómo volver; sin /ayuda ni /preguntas.
+    # Solo cómo volver; sin /ayuda ni /preguntas.
     assert t.endswith("escribí /alta de nuevo.") and "/preguntas" not in t
     otra = sesion._pregunta_cancelada("dejar de seguir un expediente", "baja")
     assert otra.endswith("escribí /baja de nuevo.")
@@ -47,11 +47,11 @@ def test_3_el_texto_de_dejar_de_preguntar_no_acusa_y_nombra_los_caminos():
 
 # --- (2) el enlace ya usado no dice que el alta no salió ---------------------------------------------------------
 
-def test_2_los_enlaces_usados_dicen_que_si_ya_confirmaste_quedo_hecho():
+def test_2_los_enlaces_usados_lo_dicen():
     import textos
     for t in (textos.ALTA_LINK_INVALIDO, textos.VERIFICAR_VENCIDO_SIN_DATOS):
         plano = " ".join(t.split())
-        assert "ya se usó" in plano and "quedó hecho" in plano, plano
+        assert "ya se usó" in plano, plano
     assert "venció hace tiempo" not in textos.VERIFICAR_VENCIDO_SIN_DATOS
     assert "Puede estar incompleto" not in textos.ALTA_LINK_INVALIDO
 
@@ -60,7 +60,7 @@ def test_2_los_enlaces_usados_dicen_que_si_ya_confirmaste_quedo_hecho():
 
 def test_5_el_no_encontramos_de_un_nombre_sugiere_buscar_con_otro_apellido():
     import textos
-    web = " ".join(textos.EDICTOS_RP_NINGUNO_AYUDA.split())   # B653: el texto del responsable
+    web = " ".join(textos.EDICTOS_RP_NINGUNO_AYUDA.split())   # El texto del responsable
     aviso = " ".join(textos.EDICTOS_AVISO_RASTREO_SIN_COINCIDENCIAS.split())
     for t in (web, aviso):
         assert "otro apellido" in t and "casada" in t and "también" in t

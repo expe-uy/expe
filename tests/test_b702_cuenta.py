@@ -1,4 +1,4 @@
-"""B702 (bandeja 17/11/2026 11:25): la página de la cuenta tiene lo que Telegram tiene con /menos, /mas, /alias y
+"""La página de la cuenta tiene lo que Telegram tiene con /menos, /mas, /alias y
 /audiencias (en la web, en «Lo último» de cada caja), y el correo de aviso lleva «Menos avisos» a esa página.
 
 Contra Postgres real, porque lo que decide es que la acción toque solo un expediente de ESA cuenta. Datos inventados (R5)."""
@@ -6,7 +6,7 @@ from datetime import date, time, timedelta
 
 import textos
 from bot import repositorio as bot_repo
-from tests.test_cuenta import _cuenta, _vence, cliente  # noqa: F401  (la fixture)
+from tests.test_cuenta import _cuenta, _vence, cliente  # noqa: F401 (la fixture)
 from tests.test_integracion import IUE, base  # noqa: F401
 from worker import reglas
 

@@ -1,4 +1,4 @@
-"""B764 (tablero de B903, n.º 6): todo correo de edictos que trae un edicto dice qué es un edicto, y el de un nombre
+"""Todo correo de edictos que trae un edicto dice qué es un edicto, y el de un nombre
 dice, una sola vez, que puede ser otra persona con el mismo nombre.
 
 Recorre las mismas combinaciones que `test_correo_edictos_igual.py` (motivo, expediente seguido o nombre, alias,
@@ -13,7 +13,7 @@ from sender import edictos
 
 ENLACE = "https://ejemplo.invalid/e/tok"
 # Las dos formas en que los textos dicen que puede ser otra persona: la del correo y la del bot.
-HOMONIMO = re.compile(r"puede\s+ser\s+(?:de\s+)?otra\s+persona\s+(?:con\s+el\s+mismo\s+nombre|que\s+se\s+llama\s+igual)", re.I)
+HOMONIMO = re.compile(r"(?:puede|podría)\s+ser\s+(?:de\s+)?otra\s+persona\s+(?:con\s+un\s+nombre\s+similar|con\s+el\s+mismo\s+nombre|que\s+se\s+llama\s+igual)", re.I)
 
 
 def _texto_y_enlace(aviso, alias, solo):
@@ -74,7 +74,7 @@ def test_el_edicto_nuevo_de_un_nombre_vigilado_dice_que_puede_ser_otra_persona()
     cuerpo = edictos.armar_correo(aviso, texto, enlace, ENLACE + "/apagar", "expe <hola@ejemplo.invalid>",
                                   textos.PIE, None, "https://ejemplo.invalid/", alias="Mamá").get_content()
     assert cuerpo.startswith(textos.EDICTOS_CORREO_ENCONTRADO_ALIAS.format(alias="Mamá") + "\n\n"
-                             + textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO + "\n\n" + textos.EDICTOS_CORREO_SI_ES_PARA_VOS_NOMBRE)
+                             + textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO + "\n\n" + textos.EDICTOS_CORREO_ENLACE)
 
 
 def test_el_reenvio_del_edicto_de_un_expediente_no_se_lee_como_uno_nuevo():

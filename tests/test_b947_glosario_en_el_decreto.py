@@ -1,4 +1,4 @@
-"""B947 (reabre B195): un término del glosario dentro del texto de un decreto se ve como enlace o como palabra, nunca como
+"""Un término del glosario dentro del texto de un decreto se ve como enlace o como palabra, nunca como
 marcado. Con el decreto 9002/2099 del banco («Agréguese el escrito presentado y téngase presente.»), que tiene
 términos del glosario, se arma la página de la resolución y la del expediente, y se mira lo que se ve: el texto de la resolución sin
 etiquetas, sin URL, sin ancla y sin sintaxis de enlace; y cada término, un `<a>` nuestro a una definición que está en
@@ -11,7 +11,7 @@ import pytest
 
 import escenarios_pj
 import pj_inventado
-from tests.test_web import DECRETOS, fila, montar, mov  # noqa: F401  (fixtures)
+from tests.test_web import DECRETOS, fila, montar, mov  # noqa: F401 (fixtures)
 
 DECRETO_BANCO = pj_inventado.llenar(escenarios_pj.ESCENARIOS["movimiento_nuevo"]["decretos"]["9002/2099"],
                                     datetime.datetime(2099, 3, 3, 10, 0))

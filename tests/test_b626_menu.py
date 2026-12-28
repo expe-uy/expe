@@ -1,4 +1,4 @@
-"""B626 (el responsable, 01/11/2026): el menú ☰ de la barra en el celular, y el orden de los enlaces.
+"""El menú ☰ de la barra en el celular, y el orden de los enlaces.
 
 HERRAMIENTA DE TALLER (Playwright y Chromium, solo en la Mac): sin ellos se SALTA con su motivo. El orden se prueba sobre el HTML servido (no sobre la plantilla)."""
 import threading
@@ -23,8 +23,8 @@ def _sin_chromium():
 _MOTIVO = _sin_chromium()
 pytestmark = pytest.mark.skipif(_MOTIVO is not None, reason=_MOTIVO or "")
 
-# B936 suma «Seguir un expediente» primero, con el alta abierta (como la sirven estos escenarios).
-ENLACES = ["Seguir un expediente", "Preguntas frecuentes", "Sobre expe", "Contacto", "Entrar"]   # B1346; «Entrar», 19/12/2026
+# Suma «Seguir un expediente» primero, con el alta abierta (como la sirven estos escenarios).
+ENLACES = ["Seguir un expediente", "Preguntas frecuentes", "Sobre expe", "Contacto", "Entrar"]   # «Entrar», 19/12/2026
 
 
 def _servir(ruta):
@@ -43,7 +43,7 @@ def _servir(ruta):
 
 
 def _abrir(ruta, ancho, js=True, inyectar=False):
-    """`inyectar`: el test agrega un estilo, que la CSP de la página no deja (B1049); solo ese navegador la saltea."""
+    """`inyectar`: el test agrega un estilo, que la CSP de la página no deja; solo ese navegador la saltea."""
     from playwright.sync_api import sync_playwright
     url, srv, mp = _servir(ruta)
     pw = sync_playwright().start()
@@ -81,7 +81,7 @@ def test_en_el_celular_el_boton_se_ve_y_los_enlaces_se_abren_y_se_cierran_con_el
         assert boton.get_attribute("aria-expanded") == "true"
         assert pag.locator("#menu-enlaces").is_visible()
         assert pag.evaluate(TEXTOS_ENLACES) == ENLACES
-        # uno debajo del otro
+        # Uno debajo del otro
         ys = pag.evaluate("() => [...document.querySelectorAll('#menu-enlaces a')].filter(a => a.offsetParent).map(a => a.getBoundingClientRect().top)")
         assert ys == sorted(ys) and len(set(round(y) for y in ys)) == len(ys)
         pag.locator("#menu-enlaces a").first.focus()
@@ -107,7 +107,7 @@ def test_en_escritorio_no_hay_boton_y_los_enlaces_van_en_fila(ruta):
 
 @pytest.mark.parametrize("ruta", ["/", "/faqs"])
 def test_sin_javascript_tambien_son_las_tres_rayas_a_la_derecha_y_abren_y_cierran(ruta):
-    """en el celular nunca un menú horizontal."""
+    """En el celular nunca un menú horizontal."""
     pag, cerrar = _abrir(ruta, 390, js=False)
     try:
         abrir, cierre = pag.locator(".menu-ancla:not(.menu-ancla--cerrar)"), pag.locator(".menu-ancla--cerrar")
@@ -125,7 +125,8 @@ def test_sin_javascript_tambien_son_las_tres_rayas_a_la_derecha_y_abren_y_cierra
         cerrar()
 
 
-# ---------------------------------------------------------------- B638 (el responsable, 02/11/2026): la barra del celular como cabecera de aplicación
+# ---------------------------------------------------------------- La barra del celular como cabecera de
+# aplicación
 
 RUTAS_B638 = ["/", "/contacto"]
 
@@ -204,11 +205,11 @@ def test_B638_abierto_los_enlaces_van_a_la_derecha_uno_por_renglon(ruta):
         pag.locator(".menu-boton").click()
         cajas = pag.evaluate("() => [...document.querySelectorAll('#menu-enlaces a')].filter(a => a.offsetParent).map(a => { const r = a.getBoundingClientRect(); return [r.x, r.width, r.height, r.top]; })")
         assert len(cajas) == len(ENLACES)
-        # a la derecha, debajo del botón, y más juntos (36 px; WCAG 2.2 AA pide 24).
+        # A la derecha, debajo del botón, y más juntos (36 px; WCAG 2.2 AA pide 24).
         assert all(36 <= h < 44 for _, _, h, _ in cajas), cajas
         assert pag.evaluate("() => [...document.querySelectorAll('#menu-enlaces a')].filter(a => a.offsetParent && !a.classList.contains('barra-entrar')).every(a => getComputedStyle(a).textAlign === 'right' && getComputedStyle(a).justifyContent === 'flex-end')")
         assert len({round(t) for *_, t in cajas}) == len(ENLACES), "uno debajo del otro"
-        # la tarjeta es angosta (13 rem), no de borde a borde.
+        # La tarjeta es angosta (13 rem), no de borde a borde.
         assert all(150 <= w < 230 for _, w, _, _ in cajas), "angosto: ni apretado ni a todo el ancho"
     finally:
         cerrar()

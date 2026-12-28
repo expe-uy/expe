@@ -1,4 +1,4 @@
-"""B611: las demás pantallas con el lenguaje de la portada nueva. Es aspecto: la barra con «Versión beta», el pie del responsable y los botones; los enlaces de
+"""Las demás pantallas con el lenguaje de la portada nueva. Es aspecto: la barra con «Versión beta», el pie del responsable y los botones; los enlaces de
 navegación NO van en las páginas que se abren desde un aviso del bot."""
 import pathlib
 import re
@@ -7,7 +7,7 @@ import pytest
 
 import politicas
 import textos
-from tests.test_web import montar  # noqa: F401  (fixture)
+from tests.test_web import montar  # noqa: F401 (fixture)
 
 PLANTILLAS = pathlib.Path(__file__).resolve().parent.parent / "web" / "plantillas"
 DEL_BOT = ("detalle", "decretos", "un_decreto", "edicto")
@@ -22,18 +22,18 @@ def _fuente(nombre):
 
 
 def test_una_pagina_publica_lleva_la_barra_con_los_tres_enlaces_y_el_pie_sin_enlace(montar):
-    """B620: la barra de la portada en todas las páginas, con «Preguntas frecuentes», «Sobre expe» y «Contacto»; «Versión beta» fuera del `<nav>`; el pie sin enlace a las preguntas."""
+    """La barra de la portada en todas las páginas, con «Preguntas frecuentes», «Sobre expe» y «Contacto»; «Versión beta» fuera del `<nav>`; el pie sin enlace a las preguntas."""
     cliente, *_ = montar()
     h = cliente.get("/faqs").get_data(as_text=True)
     barra = h[h.index('<header class="marca">'):h.index("</header>")]
     nav = barra[barra.index('<nav class="marca__nav"'):]
-    assert re.findall(r'class="marca__enlace" href="([^"]+)"', nav) == ["/alta", "/faqs", "/sobre-expe", "/contacto"]   # B936: primero cómo empezar. B627: «Contacto» va al formulario. B1346: el orden que pidió el responsable
+    assert re.findall(r'class="marca__enlace" href="([^"]+)"', nav) == ["/alta", "/faqs", "/sobre-expe", "/contacto"]   # Primero cómo empezar. «Contacto» va al formulario. El orden que pidió el responsable
     assert "beta" not in barra.lower(), "B653 (el responsable, 11/11/2026): la barra ya no lleva «Versión beta»"
     assert "<footer" not in h, "el pie va solo en la portada"
 
 
 def test_todas_las_paginas_llevan_la_barra_y_ninguna_la_vacia():
-    """B620: las que se abren desde un aviso del bot llevan los mismos enlaces (esto reemplaza lo de B611 que las dejaba sin ellos)."""
+    """Las que se abren desde un aviso del bot llevan los mismos enlaces."""
     assert not [f.stem for f in PLANTILLAS.glob("*.html") if "barra_enlaces %}" in f.read_text(encoding="utf-8")], "ya no hay bloque que vacíe la barra"
     assert "_barra_enlaces.html" in _fuente("base") and "_barra_enlaces.html" in _fuente("portada")
 
@@ -53,7 +53,8 @@ def test_el_pie_comun_usa_la_direccion_de_faqs_de_la_pagina_y_no_queda_el_cierre
 
 
 def test_los_botones_son_de_8_px_y_no_pildora():
-    """B653 REHECHA (el responsable, 11/11/2026): el botón único tiene esquinas de 8 px (maqueta aprobada); la píldora de B611 se fue."""
+    """REHECHA (el responsable, 11/11/2026): el botón único tiene esquinas de 8 px (maqueta aprobada); la píldora de
+    B611 se fue."""
     base = _css()
     inicio = base.index("button, .boton {")
     assert "border-radius: var(--radio-chico)" in base[inicio:inicio + 700] and "--radio-chico: 0.5rem" in base
@@ -75,7 +76,7 @@ def test_la_linea_de_pagina_generada_va_dentro_del_pie_y_no_suelta_entre_el_cuer
 
 
 def test_las_tarjetas_y_la_hoja_toman_la_forma_de_la_portada_en_escritorio():
-    """B611 (01/11/2026, el responsable: «hacé lo visual»): tarjetas más redondeadas (`--radio` 1rem) y con más aire en escritorio. El `h1` NO crece:
+    """Tarjetas más redondeadas (`--radio` 1rem) y con más aire en escritorio. El `h1` NO crece:
     decisión escrita de B115 (en estas páginas es el alias que puso la persona y lo importante es la resolución)."""
     base = _fuente("base") + _css()
     assert re.search(r"--radio: 1rem;", base)
@@ -86,7 +87,7 @@ def test_las_tarjetas_y_la_hoja_toman_la_forma_de_la_portada_en_escritorio():
 @pytest.mark.parametrize("ruta", ["/", "/faqs"])
 @pytest.mark.parametrize("edictos", [True, False])
 def test_B1342_buscar_un_edicto_va_segundo_en_las_dos_barras_y_solo_con_su_puerta_abierta(montar, monkeypatch, ruta, edictos):
-    """B1342. La común (`/faqs`) y la de la portada (`/`), con la misma llave que la puerta de la portada."""
+    """La común (`/faqs`) y la de la portada (`/`), con la misma llave que la puerta de la portada."""
     monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
     monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", edictos)
     cliente, *_ = montar()

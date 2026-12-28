@@ -1,32 +1,9 @@
-"""
-El juzgado donde está un expediente: datos de contacto, horario y qué hace.
-
-Lo usan el comando /juzgado del bot, la ficha de la página de detalle y la
-página del decreto. No va en los avisos: ahí se vuelve firma y deja de leerse.
-
-De dónde sale cada cosa:
-
-- **Dirección, teléfono y correo:** la tabla de sedes (`sedes.py`), cargada
-  del listado de autoridades del PJ. Si la sede no mapea, no se inventa nada.
-- **El horario:** `politicas.HORARIO_ATENCION_PUBLICO`, con su fuente y la
-  fecha en que se verificó. Pasada la validez no se muestra, igual que el
-  calendario de ferias.
-- **Qué hace ese juzgado:** borradores propios, escritos para la consulta al abogado.
-  **Se publican sin validar**, decidido: el nombre de la sede
-  solo no le dice nada a nadie, y una explicación imperfecta es preferible a
-  ninguna. El riesgo está asumido. La procedencia queda acá, no en la
-  pantalla. Un test exige que estos textos sean los del documento.
-
-EL TELÉFONO: el PJ escribe "1907 Int. 7771", central más interno. El enlace
-`tel:` lleva solo la central, y el interno va al lado como texto, porque se
-marca después de que atienden. Se muestra "Tel: 1907 Interno 7771" en la
-página y en el bot, desde las mismas constantes.
-
-Lo que se enlaza. Con el filtro por turno se sabe qué número es de qué
-turno, y se enlazan además cuatro formas que no reescriben el texto ni adivinan un número:
-la etiqueta del turno propio cuando el filtro ya se aplicó, dos teléfonos
-separados por guion cuando los dos tienen forma de teléfono, el guion dentro
-del número y varios internos. Lo que sigue sin forma de teléfono va tal cual y sin
+"""El juzgado de un expediente: contacto, horario y qué hace. Lo usan `/juzgado`, la ficha y la página del decreto; no va en los
+avisos.
+Dirección, teléfono y correo salen de la tabla de sedes (`sedes.py`); sin fila no se inventa. El horario es
+`politicas.HORARIO_ATENCION_PUBLICO` mientras esté vigente. Las descripciones son borradores propios publicados sin validar
+(decidido); un test exige que sean los del documento.
+El teléfono «1907 Int. 7771» enlaza solo la central y muestra el interno como texto. Lo que no tiene forma de teléfono va sin
 enlace.
 """
 
@@ -44,8 +21,8 @@ log = logging.getLogger("juzgados")
 
 BORRADOR = "borrador propio, sin validar"
 # Sin texto, y declarado: el tipo sigue en la tabla para que el guardia siga
-# exigiendo que estén TODOS —sacarlo haría que un olvido se vea igual que una
-# decisión— y lo que no tiene es la descripción.
+# exigiendo que estén TODOS (sacarlo haría que un olvido se vea igual que una
+# decisión) y lo que no tiene es la descripción.
 SIN_DESCRIPCION = "sin descripción: el tipo no dice la materia"
 BORRADOR_SIN_FUENTE = ("borrador propio, sin validar "
                        "y sin respaldo en la página oficial")
@@ -132,8 +109,6 @@ _TURNO_T = re.compile(
     rf"(?<!\d)(\d{{1,2}})\s*{_ORDINAL}\s*[º°ª]?\s*"
     rf"(?:y\s*(\d{{1,2}})\s*{_ORDINAL}\s*[º°ª]?\s*)?(?:T\.|Tº|T°|T\b|turno)", re.I)
 _TURNO_ENTRE_PARENTESIS = re.compile(r"\(\s*(\d{1,2})\s*[º°ª]\s*\)")
-_TELEFONO_SIMPLE = re.compile(
-    r"^(?P<central>\d{4}\s?\d{4}|1907)(?:\s*int\.?\s*(?P<interno>\d{3,5}))?$", re.I)
 # La forma que se enlaza: la simple, más el guion dentro del número y varios
 # internos ("Int. 7771 y 7772").
 _TELEFONO_ENLAZABLE = re.compile(
@@ -141,17 +116,11 @@ _TELEFONO_ENLAZABLE = re.compile(
     r"(?:\s*int\.?\s*(?P<interno>\d{3,5}(?:\s*(?:y|,)\s*\d{3,5})*))?$", re.I)
 
 
-# El nombre de la sede, escrito entero, para mostrar.
-# El PJ abrevia ("Jdo.Ldo. Rocha 2 T"), y "Jdo.Ldo." no le dice nada a nadie.
-# Se reemplazan SOLO abreviaturas conocidas, sin inventar estructura: lo que no
-# tiene una forma reconocida queda tal cual, y un nombre que ya viene entero
-# también. Es para mostrar: la clave, el cruce con la tabla de sedes y el hash
-# siguen usando el nombre del PJ.
-# Las dos formas: la del PDF ("Jdo.Paz 8 Secc. Soriano") y la del web service,
-# sin espacios ("Jdo.Paz 7a.Sec.Rocha").
+# El nombre de la sede escrito entero, solo para mostrar (la clave y el hash usan el del PJ). Expande abreviaturas conocidas, en
+# la forma del PDF y en la del WS sin espacios.
 _SECCION_PAZ = re.compile(r"^Jdo\.\s*Paz\s+(\d{1,2})\s*[ªa]?\.?\s*Secc?\.?\s*(?P<lugar>[^()\d.]+)$", re.I)
 _PREFIJOS = (
-    (re.compile(r"^Jdo\.\s*Paz\s+Dptal\.\s*", re.I), "Juzgado de Paz Departamental"),
+    (re.compile(r"^(?:Jdo\.|Juzgado)\s*Paz\s+Dptal\.\s*", re.I), "Juzgado de Paz Departamental"),
     (re.compile(r"^Jdo\.\s*Paz\s+", re.I), "Juzgado de Paz"),
     (re.compile(r"^Jdo\.\s*Ldo\.\s*", re.I), "Juzgado Letrado"),
     (re.compile(r"^Trib\.\s*Apel\.\s*", re.I), "Tribunal de Apelaciones"),
@@ -307,7 +276,7 @@ def oficina_que_atiende(tipo, turno):
     juzgado tiene oficina propia.
 
     «Listado» decide qué horario se dice: los que la ficha lista toman el de la
-    oficina, y los que no —el 22 y el 23— mandan a consultar por teléfono, que
+    oficina, y los que no (el 22 y el 23) mandan a consultar por teléfono, que
     es mejor que afirmar una hora que la fuente no les da.
     """
     turnos = {TIPO_PAZ_DE_LA_CAPITAL: politicas.OFGECEN_TURNOS_PAZ,
@@ -341,32 +310,13 @@ def horario_por_vencer(hoy):
 
 
 def ficha(conn, hoy, sede=None, ventanilla=None):
-    """La ficha del juzgado, una sola para expedientes y para edictos, o None.
-
-    Hay dos fuentes del mismo hecho: la TABLA de sedes, sacada del
-    listado de autoridades del Poder Judicial (`sedes.datos_de`), y la VENTANILLA
-    ÚNICA, que llega con el edicto (`ventanilla.Ubicacion`). Una segunda forma de
-    armar la ficha serían dos listas del mismo hecho sin que ninguna mande,
-    así que la precedencia se escribe acá, campo por campo, y cada campo
-    dice de dónde salió en `fuentes`:
-
-    - QUÉ JUZGADO: la Ventanilla, si la trajo, porque da la sede ACTUAL; la del
-      web service es la del último movimiento, que el día de una remisión nombra
-      al juzgado que acaba de soltar el expediente. Sin Ventanilla, la
-      sede del web service.
-    - La fila de la tabla se busca con ese nombre. No siempre la encuentra:
-      una sede sin estructura única en el listado no cruza.
-    - DIRECCIÓN: la tabla, que trae la localidad; sin fila, la de la Ventanilla
-      con su ciudad.
-    - TELÉFONO: la Ventanilla primero, **porque es el orden escrito en R8,
-      extensión**; sin Ventanilla, la tabla, filtrada por turno.
-    - CORREO: solo la tabla. La Ventanilla no lo trae.
-    - HORARIO: el general (`horario`), el mismo para todos, cuando hay algún
-      dato del juzgado.
-    - DESCRIPCIÓN: por el tipo de juzgado.
-
-    Nunca rompe la página ni el bot: si la tabla no se puede leer, sale lo que
-    haya. Sin Ventanilla, cada campo sale de la tabla de sedes.
+    """La ficha del juzgado, para expedientes y edictos, o None. Junta la tabla de sedes y la Ventanilla Única; `fuentes` dice de
+    dónde salió cada campo:
+    - juzgado: la Ventanilla si la trajo (es la sede actual; la del WS es la del último movimiento), si no el WS;
+    - dirección: la tabla; sin fila, la de la Ventanilla con su ciudad;
+    - teléfono: primero la Ventanilla (R8, extensión), si no la tabla filtrada por turno;
+    - correo: solo la tabla; horario: el general; descripción: por tipo de juzgado.
+    Nunca rompe la página ni el bot.
     """
     v = ventanilla if ventanilla is not None and getattr(ventanilla, "sede", "") else None
     nombre = v.sede if v else sede
@@ -446,13 +396,8 @@ def linea_vecinas(vecinas, textos):
 
 
 def linea_horario(juzgado, textos):
-    """La línea del horario de la ficha, o None sin horario.
-
-    El horario de un juzgado que se
-    atiende en otra oficina es el de LA OFICINA, y la línea lo dice, para que
-    quien llegue a las 16 a un juzgado de la mañana no lea una hora que el
-    juzgado no dio. Los demás van sin rótulo. La usan el bot y la página:
-    una sola redacción.
+    """La línea del horario, o None. Si el juzgado se atiende en otra oficina, dice que el horario es el de la oficina. La usan el
+    bot y la página.
     """
     if not juzgado.get("horario"):
         return None
@@ -538,39 +483,3 @@ def datos_aviso(juzgado, textos, sede=None):
     if sede:
         return {"linea": nombre_legible(sede), "telefonos": "", "mapa": None}
     return None
-
-
-def texto_bot(alias, juzgado, textos):
-    """El mensaje de /juzgado, con marcas. Telegram detecta solo los teléfonos
-    y correos. El nombre de la sede va entero (`nombre_legible`)."""
-    if not juzgado:
-        return textos.BOT_JUZGADO_SIN_SEDE.format(alias=alias)
-    lineas = [marcado.armar(textos.BOT_JUZGADO_TITULO,
-                            alias=marcado.subrayado(marcado.negrita(alias))),
-              "", marcado.negrita(nombre_legible(juzgado["nombre"]))]
-    if juzgado.get("suprimida"):
-        lineas += ["", marcado.negrita(textos.JUZGADO_SUPRIMIDA)]
-    if juzgado["tiene_datos"]:
-        if juzgado.get("atendido_en"):
-            lineas += [textos.JUZGADO_SE_ATIENDE_EN, juzgado["atendido_en"]]
-        if juzgado["direccion"]:
-            lineas.append(juzgado["direccion"])
-            lineas.append(marcado.enlace(textos.JUZGADO_MAPA, enlace_mapa(juzgado["direccion"])))
-        lineas += _lineas_telefono(juzgado, textos)
-        if juzgado["mail"]:
-            lineas.append(textos.JUZGADO_CORREO.format(correo=juzgado["mail"]))
-        if juzgado["horario"]:
-            # SIN RÓTULO, a propósito: la
-            # línea es el horario y nada más. La única
-            # excepción es la de la OFGECEN: ahí el rótulo dice de quién es.
-            lineas.append(linea_horario(juzgado, textos))
-        elif juzgado.get("horario_por_telefono") and juzgado["telefonos"]:
-            lineas.append(textos.JUZGADO_HORARIO_POR_TELEFONO)
-        vecinas = linea_vecinas(juzgado.get("vecinas"), textos)
-        if vecinas:
-            lineas.append(vecinas)
-    # Sin datos, el nombre y nada más: un
-    # dato de contacto que no tenemos no se muestra ni se anuncia que falta.
-    if juzgado["descripcion"]:
-        lineas += ["", marcado.cursiva(juzgado["descripcion"])]
-    return marcado.unir("\n", lineas)

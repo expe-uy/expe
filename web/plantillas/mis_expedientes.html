@@ -10,7 +10,7 @@
     {% if error %}<div class="destacado error-campo" id="error-correo" role="alert" tabindex="-1" data-foco>{{ error }}</div>{% endif %}
     <div class="campo">
       <label for="email">{{ textos.MIS_EXPEDIENTES_CORREO }}</label>
-      <input type="email" id="email" name="email" value="{{ email }}" required autocomplete="email" inputmode="email"{% if error %} aria-invalid="true" aria-describedby="error-correo" autofocus{% endif %}>
+      <input type="email" id="email" name="email" value="{{ email }}" aria-required="true" autocomplete="email" inputmode="email"{% if error %} aria-invalid="true" aria-describedby="error-correo" autofocus{% endif %}>
     </div>
     {# La misma prueba de trabajo que el alta: este formulario manda un correo a la dirección escrita. #}
     {% include "_prueba_envio.html" %}
@@ -22,5 +22,6 @@
   <p class="primera-vez">{{ textos.ENTRAR_PRIMERA_VEZ }}
     {% if alta_abierta() %}<a href="/alta">{{ textos.PORTADA_PUERTA_EXPEDIENTES }}</a>{% endif %}{% if alta_abierta() and puerta_edictos_abierta() %} {{ textos.ENTRAR_PRIMERA_VEZ_O }} {% endif %}{% if puerta_edictos_abierta() %}<a href="/edictos/alta">{{ textos.PORTADA_PUERTA_EDICTOS }}</a>{% endif %}.</p>
   {% endif %}
+  {% include "_volver.html" %}
 </div>
 {% endblock %}

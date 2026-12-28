@@ -1,5 +1,5 @@
 """`/llms.txt`: qué es expe para un asistente de IA, de las mismas constantes que la portada y la misma
-lista que el sitemap (bandeja 21/11/2026 12:58)."""
+lista que el sitemap."""
 import re
 
 import textos

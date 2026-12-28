@@ -1,30 +1,10 @@
 #!/usr/bin/env python3
-"""
-El mensaje a quien ya estaba suscripto cuando edictos se prendió.
-
-    DATABASE_URL=... python3 scripts/avisar_edictos_a_los_de_antes.py # dice qué haría
-    DATABASE_URL=... python3 scripts/avisar_edictos_a_los_de_antes.py --aplicar
-
-La decisión: quien ya tenía un
-expediente tiene el interruptor de edictos en `true` por el default de la 019 y
-**nadie se lo dijo**. El alta lo anuncia de ahora en adelante; para los que ya
-estaban, un mensaje con la salida, una sola vez.
-
-Es un paso que alguien ejecuta a propósito, no un timer. Le escribe a gente que
-no pidió nada hoy, así que la decisión de mandarlo es de quien lo corre, igual
-que prender edictos o llenar el archivo.
-
-La idempotencia sale del histórico de `envios`, sin ninguna marca nueva: si esa
-persona ya tiene una fila con este motivo, no se encola otra. Es la misma forma
-que el aviso de un rastreo, que ES la marca de que se hizo (una
-columna «ya se avisó» sería el mismo hecho en dos lugares).
-
-Uno por persona y no por expediente, aunque `envios` cuelgue de una suscripción:
-lo que cambió es el producto, no un expediente. Se cuelga de la suscripción más
-vieja, que es la que la persona reconoce, y el texto no la nombra (R1).
-
-Qué no hace: no prende ni apaga nada. El interruptor ya está en `true`; esto
-solo avisa, y el mensaje dice cómo apagarlo.
+"""El mensaje, una sola vez, a quien ya seguía un expediente cuando edictos se prendió y tiene el interruptor en `true` sin que
+nadie se lo dijera. Lo corre una persona.
+  DATABASE_URL=... python3 scripts/avisar_edictos_a_los_de_antes.py            # dice qué haría
+  DATABASE_URL=... python3 scripts/avisar_edictos_a_los_de_antes.py --aplicar
+Es idempotente porque mira `envios`. Uno por persona, colgado de la suscripción más vieja y sin nombrarla (R1). No prende ni
+apaga nada.
 """
 
 import argparse

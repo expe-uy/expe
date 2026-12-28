@@ -1,23 +1,6 @@
-"""
-El corte automático de las consultas interactivas al PJ.
-
-El mismo principio que el backoff del worker, aplicado a lo interactivo. El
-worker, cuando el PJ falla, espera más antes de volver a consultar ese
-expediente. El bot no puede esperar: tiene a alguien mirando el teléfono, y
-atiende de a un mensaje. Con el PJ caído cada consulta espera el plazo entero
-antes de rendirse, y todos los que escribieron después esperan detrás.
-
-Con el corte abierto el bot no consulta: las lecturas contestan con lo
-guardado y la consulta por número dice que el PJ no responde. Con el PJ caído
-cada mensaje cuesta cero en vez de `politicas.SEGUNDOS_ESPERA_LECTURA`.
-
-No se abre con una falla aislada. Una consulta lenta suelta no quiere decir
-que el PJ esté caído, y un corte por esa sola consulta dejaría sin servicio a
-quien llegue justo después. El umbral y su motivo están en `politicas.py`.
-
-Vive en memoria y por proceso, a propósito: lo usa un solo proceso, el bot, y
-lo que protege es su fila. Si el proceso se reinicia, el corte arranca
-cerrado, que es el lado seguro: a lo sumo se paga una espera más.
+"""El corte automático de las consultas interactivas al PJ. El bot atiende de a un mensaje: con el PJ caído, cada consulta
+esperaría el plazo entero y haría cola. Con el corte abierto se contesta con lo guardado.
+No se abre con una falla aislada (umbral en `politicas.py`). Vive en memoria del proceso del bot y al reiniciar arranca cerrado.
 """
 
 import time

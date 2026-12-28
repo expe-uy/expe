@@ -1,9 +1,8 @@
-"""B1111 (03/12/2026): «Agendar» ponía la audiencia una hora antes.
+"""«Agendar» ponía la audiencia una hora antes.
 
 El `.ics` salía con `TZID=America/Montevideo` y sin `VTIMEZONE`: el calendario del teléfono resolvía la zona con sus
 reglas, y con las del horario de verano que Uruguay ya no usa leía las 13:30 como 12:30. Ahora el instante va en UTC.
-El `.ics` se lee a mano (RFC 5545): `icalendar` no es una dependencia. Datos inventados.
-"""
+El `.ics` se lee a mano (RFC 5545): `icalendar` no es una dependencia. Datos inventados."""
 from datetime import date, datetime, time, timezone
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo

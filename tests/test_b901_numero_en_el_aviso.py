@@ -1,4 +1,4 @@
-"""B901 (el responsable, 24/11/2026, bandeja 09:25 y 21:00): el cuerpo de cada aviso lleva el número de expediente y el juzgado, que
+"""El cuerpo de cada aviso lleva el número de expediente y el juzgado, que
 ya están en la base; la carátula no, porque no se guarda. Lo que se ve sin abrir nada, el asunto del correo y la primera
 línea del aviso, no cambia.
 
@@ -69,7 +69,7 @@ def test_el_renglon_sin_numero_es_vacio_y_el_aviso_sale_como_antes():
     assert textos.expediente_del_aviso(IUE, None) == NUMERO
     # Quien arma un aviso sin pasar el renglón lo arma como antes de B901: sin hueco y sin la llave suelta.
     _, cuerpo = textos.armar(textos.RENOVACION, None, "email", alias="mi juicio", link="https://ej.uy/v/x")
-    # B938: el cuerpo empieza diciendo que el anterior venció; el resto, como antes.
+    # El cuerpo empieza diciendo que el anterior venció; el resto, como antes.
     assert cuerpo.startswith("El enlace anterior venció. Tu seguimiento sigue igual.\n\n"
                              "Este es tu nuevo enlace para ver el expediente «mi juicio».\n\nVer expediente:\n")
     assert "{expediente}" not in cuerpo
@@ -85,7 +85,7 @@ def test_el_recordatorio_y_el_ics_sin_juzgado_salen_con_el_alias_como_antes():
     assert f"SUMMARY:Audiencia · {IUE}" in t and f"LOCATION:{LEGIBLE}\\, Calle Inventada 123" in t
     assert "DESCRIPTION:Resolución del 01/10/2099.\\nPara mayor información\\, verificá la resolución en Expe." in t
     assert "mi juicio" not in t
-    # B1068: sin número el aviso sale sin su segunda línea; con él, la primera no cambia (R1).
+    # Sin número el aviso sale sin su segunda línea; con él, la primera no cambia (R1).
     sin = textos.audiencia_recordatorio("dia", "mi juicio", aud)
     con = textos.audiencia_recordatorio("dia", "mi juicio", aud, IUE)
     assert con == sin.replace("\n", f"\nNúmero de expediente: {IUE}\n", 1)
@@ -103,7 +103,7 @@ def test_lo_que_el_sender_lee_de_la_base_no_trae_la_caratula(base):
 
 @pytest.mark.parametrize("sede, esperado", [(SEDE, f"{NUMERO}\nJuzgado: {LEGIBLE}"), (None, NUMERO)])
 def test_B901_el_edicto_por_IUE_trae_el_numero_y_el_juzgado_de_la_base(base, sede, esperado):
-    """La consulta real de `sender.edictos.expediente_de` (bandeja 23:00, A): el renglón de la suscripción, con la sede
+    """La consulta real de `sender.edictos.expediente_de`: el renglón de la suscripción, con la sede
     si está y el número solo si no; de una suscripción que no existe, vacío."""
     from sender import edictos as sender_edictos
     uid = base.execute("insert into usuarios default values returning id").fetchone()[0]

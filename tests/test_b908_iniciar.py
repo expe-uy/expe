@@ -1,12 +1,5 @@
-"""B908 (el responsable, 24/11/2026 18:50): el salto de la web a Telegram.
-
-«nadie le explicó al usuario que tiene que poner Start BOT»: Telegram abre la página del bot con un botón «Iniciar»
-(«Start» en inglés) y la web no lo decía; la ficha del bot decía «Somos expe.com.uy». Tres arreglos:
-  1. debajo de cada botón de la web que abre Telegram, el paso que sigue;
-  2. la descripción corta y la larga del bot dicen qué hace, salen de `textos.py` y las publica el arranque;
-  3. cada botón lleva a su puerta (`start=expediente`, `start=edictos`). Que el bot va directo a ese camino lo
-     prueban `test_telegram.py` (`/start expediente`, `/start edictos`); acá, que todos los enlaces la lleven.
-LOS TEXTOS SE ESCRIBEN ACÁ y no se leen de `textos` (14.3).
+"""El salto de la web a Telegram: bajo cada botón, el paso que sigue («Iniciar»); descripciones del bot desde `textos.py`; cada
+botón lleva a su puerta (`start=expediente`, `start=edictos`). Textos escritos acá.
 """
 import ast
 import pathlib
@@ -17,7 +10,7 @@ import pytest
 import politicas
 import textos
 from telegram.api import API, TelegramError
-from tests.test_alta import montar, RepoFalso  # noqa: F401  (fixture)
+from tests.test_alta import montar, RepoFalso  # noqa: F401 (fixture)
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 INICIAR = "tocá iniciar (abajo de todo, o start si tu telegram está en inglés)"
@@ -93,14 +86,14 @@ def test_cada_pagina_con_un_boton_a_telegram_dice_iniciar_y_lleva_su_puerta(mont
     monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", web)
     monkeypatch.setattr(politicas, "BOT_PUBLICO", bot)
     monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
-    monkeypatch.setattr(politicas, "ALTA_RESULTADO_PRIMERO", ruta != "/alta")  # con «resultado primero» /alta va directo al número
+    monkeypatch.setattr(politicas, "ALTA_RESULTADO_PRIMERO", modo != "ambos" and ruta != "/alta")  # Con «resultado primero» el selector va recién con el resultado
     r = cliente.get(ruta)
     assert r.status_code == 200
     cuerpo = r.get_data(as_text=True)
     enlaces = re.findall(r'href="(https://t\.me/[^"]*)"', cuerpo)
     assert enlaces, f"{ruta} en modo {modo} no tiene botón a Telegram"
     assert all(e.endswith(f"?start={puerta}") for e in enlaces), enlaces
-    if modo != "ambos":      # con los dos medios, «Por Telegram» abre Telegram directo y no lleva texto debajo
+    if modo != "ambos":      # Con los dos medios, «Por Telegram» abre Telegram directo y no lleva texto debajo
         assert INICIAR in _plano(cuerpo)
     else:
         assert INICIAR not in _plano(cuerpo)

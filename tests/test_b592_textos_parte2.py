@@ -1,4 +1,5 @@
-"""B592, parte 2 (31/10/2026): los textos de la búsqueda por nombre y de la pregunta de la dirección IP dicen lo que hace el registro de B587.
+"""Parte 2: los textos de la búsqueda por nombre y de la pregunta de la dirección IP dicen lo que hace el registro
+de B587.
 
 Revisión `revision-20261030.md`, gravedad alta y media. Cada test ata una afirmación corregida al código o al texto vecino; no repite la comparación con el CSV (`test_faqs.py`)."""
 import pathlib
@@ -16,7 +17,7 @@ def _plano(t):
 
 
 def test_ningun_texto_de_la_busqueda_dice_que_no_se_guardo_nada():
-    # El registro corto guarda la dirección IP de toda búsqueda (B587): «no se guardó nada» ya es falso.
+    # El registro corto guarda la dirección IP de toda búsqueda: «no se guardó nada» ya es falso.
     for nombre in ("ALTA_RP_TOPE", "ALTA_RP_TOPE_EXPEDIENTE", "EDICTOS_PT_SIN_JS", "EDICTOS_PT_SIN_JS_PREVIO"):
         assert not re.search(r"no se guard[óo] nada|no guardamos nada", _plano(getattr(textos, nombre)), re.I), nombre
 
@@ -36,7 +37,7 @@ def test_el_tope_de_la_busqueda_de_expediente_no_dice_que_se_guarda_el_numero():
 
 
 def test_B1307_el_tope_de_expedientes_es_diez_por_hora_por_ip_y_dice_en_una_hora():
-    """B1307: tres por hora y por IP era poco para una familia, una oficina o una red de celular. Diez, con el
+    """Tres por hora y por IP era poco para una familia, una oficina o una red de celular. Diez, con el
     tope global intacto. Los dos topes que cortan la búsqueda son por hora, así que el texto dice «en una hora» y no
     «más tarde, o mañana»."""
     assert politicas.MAX_CONSULTAS_SIN_CUENTA_IP_HORA == 10

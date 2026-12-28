@@ -1,15 +1,4 @@
-"""
-`--dry-run` no puede tocar la cola.
-
-El bug que originó este test: el ensayo usaba el transporte falso pero el
-repositorio real, así que no mandaba mails pero igual reclamaba filas, creaba
-tokens y las marcaba enviadas. Visto desde afuera, "no manda mails" y "no
-manda mails pero igual quema la cola" se ven exactamente iguales.
-
-La conexión falsa de acá tiene la semántica mínima que hace falta para
-distinguirlos: en autocommit las escrituras se aplican, y sin autocommit
-quedan pendientes hasta un commit que en dry-run nunca llega.
-"""
+"""`--dry-run` no puede tocar la cola: la conexión falsa deja pendientes las escrituras sin autocommit."""
 
 import sys
 from datetime import date
@@ -85,6 +74,12 @@ class RepoSobreConexion:
                 return "tok-baja"
         return self.crear_token(conn, suscripcion_id, "baja", None)
 
+    def token_de_cuenta_nuevo(self, conn, usuario_id):
+        return "tok-cuenta"
+
+    def anular_otros_enlaces(self, conn, token):
+        pass
+
     def token_de_cuenta(self, conn, usuario_id, vence_at, minimo_dias):
         return "tok-cuenta"
 
@@ -119,11 +114,11 @@ def correr_main(monkeypatch):
             return c
 
         monkeypatch.setattr(envio.psycopg, "connect", connect_falso)
-        # sin esto, la rama sin --dry-run arma un TransporteSES real
+        # Sin esto, la rama sin --dry-run arma un TransporteSES real
         monkeypatch.setattr(envio.transporte, "TransporteSES",
                             envio.transporte.TransporteFalso)
         monkeypatch.setattr(envio, "repo", RepoSobreConexion())
-        # B596 (H10): los avisos de edictos y los recordatorios que fallan hacen salir al sender con 1. Estos tests miran la COLA de expedientes con una conexión que no sirve para
+        # Los avisos de edictos y los recordatorios que fallan hacen salir al sender con 1. Estos tests miran la COLA de expedientes con una conexión que no sirve para
         # esas dos tandas (no tiene `cursor` ni `execute`), que antes fallaban en silencio: no son lo que se ensaya acá.
         monkeypatch.setattr(envio.sender_edictos, "correr", lambda *a, **k: {})
         monkeypatch.setattr(envio.sender_recordatorios, "correr", lambda *a, **k: {})

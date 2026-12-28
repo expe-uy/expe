@@ -1,4 +1,4 @@
-"""B948 (reabre B97): la pregunta «¿alguien se entera de que sigo un expediente?» está en las preguntas frecuentes,
+"""La pregunta «¿alguien se entera de que sigo un expediente?» está en las preguntas frecuentes,
 con lo que hace expe hoy (no avisa a nadie, consulta el sistema y no la persona) y sin afirmar nada de lo que el
 juzgado registra. Se mira sobre el HTML que llega al navegador en `/faqs` y en la de vuelta con token, y sobre la
 constante que lee el bot."""
@@ -6,7 +6,7 @@ import re
 from html.parser import HTMLParser
 
 import textos
-from tests.test_web import fila, montar  # noqa: F401  (fixture)
+from tests.test_web import fila, montar  # noqa: F401 (fixture)
 
 PREGUNTA = "¿La otra parte, los abogados o el juzgado se enteran de que estoy siguiendo el expediente?"
 

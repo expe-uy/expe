@@ -1,27 +1,8 @@
 #!/usr/bin/env python3
-"""
-`BASE_URL` del banco: siempre `http://127.0.0.1`, con el puerto del web de prueba.
-
-EL PORQUÉ. El web del banco escucha solo en 127.0.0.1. Abierto a la red, lo abre
-cualquiera en la misma Wi-Fi o en la red privada de la máquina, y la base de prueba
-puede tener expedientes reales (R6). Con el web cerrado, un enlace a la IP de la red o
-al nombre `.local` no abre: nadie escucha ahí. Y un enlace que no abre empuja a abrir el
-puerto otra vez, que es justo lo que no se hace.
-
-Desde el teléfono se llega con un túnel ssh hacia 127.0.0.1 y el mismo puerto. Con el
-túnel, los mismos enlaces del bot de prueba abren también en el teléfono.
-
-Las reglas, en orden:
-
-  1. **Si ya es `http://127.0.0.1` con puerto, no se toca y no se dice nada.**
-  2. **Si es otra cosa, se reescribe** a `http://127.0.0.1`, conservando el puerto
-     (5001 si no tenía), con respaldo, y **se dice qué cambió**, con las dos a la vista.
-  3. **Si no hay `BASE_URL` o no se puede leer, no se toca** y se dice.
-
-Y nunca toca `.env`: esa es la configuración de producción, y un script que se
-equivoca de archivo reescribe el `BASE_URL` de los avisos reales. Lo sostiene un
-test.
-
+"""`BASE_URL` del banco: siempre `http://127.0.0.1` con el puerto del web de prueba, que no escucha en la red porque su base puede
+tener expedientes reales (R6). Desde el teléfono se llega con un túnel ssh.
+Si ya es así no se toca; si es otra cosa se reescribe conservando el puerto, con respaldo y diciendo qué cambió; si falta, se
+dice. Nunca toca `.env`, que es producción.
 Uso: python3 despliegue/base_url_del_banco.py local/prueba.env
 """
 

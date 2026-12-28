@@ -1,18 +1,8 @@
-"""La fecha y la hora de la audiencia que un decreto convoca.
-
-El clasificador (`scripts/audiencias.py`) dice SI un decreto convoca y con qué
-patrones; este módulo saca los VALORES: día, mes, año y hora. Lee el texto en
-memoria y devuelve solo la fecha y la hora, nunca una letra del texto (R2).
-
-Las reglas:
-  - Con día, mes y hora inequívocos se toma. Con día y mes y sin hora, se toma
-    igual y la hora queda en `None` (un juez no cita sin
-    hora, así que es un error de tipeo del decreto y la persona tiene que saberlo).
-  - Con DOS fechas distintas no se ofrece nada: afirmar una que no es es peor
-    que no ofrecerla.
-  - Sin año, la próxima ocurrencia posterior a la fecha del decreto; el año
-    inferido se dice (`anio_inferido`). Una fecha escrita con año cuyo mes no
-    existe o cuyo día no es del mes no se ofrece.
+"""La fecha y la hora de la audiencia que un decreto convoca. `scripts/audiencias.py` dice si convoca; este módulo saca día, mes,
+año y hora, leyendo el texto en memoria sin devolver nada más (R2).
+- Con día y mes y sin hora se toma igual, con la hora en `None`, para que la persona sepa que falta.
+- Con dos fechas distintas no se ofrece nada.
+- Sin año se toma la próxima ocurrencia posterior al decreto y se avisa (`anio_inferido`). Una fecha imposible no se ofrece.
 """
 import re
 from dataclasses import dataclass
@@ -118,8 +108,8 @@ def _hora(texto, desde):
 
 # Si la resolución les pide a las partes ir EN PERSONA a la audiencia. Lo que decide es el texto de una sola oración, y
 # la regla es esta: si no se puede detectar con seguridad, no se dice nada; nunca al revés.
-# Por eso pide las cuatro cosas en la MISMA oración —«audiencia», una obligación con el verbo de ir, «personalmente» y que
-# el sujeto sean las partes— y basta una sola de las salvedades para callarse. Un falso negativo deja la caja como estaba;
+# Por eso pide las cuatro cosas en la MISMA oración («audiencia», una obligación con el verbo de ir, «personalmente» y que
+# el sujeto sean las partes) y basta una sola de las salvedades para callarse. Un falso negativo deja la caja como estaba;
 # un falso positivo le dice a alguien que tiene que ir cuando la resolución no lo pide, o se lo pide a otro.
 _DEBE_IR = re.compile(r"\b(?:deber[áa]n?|debiendo|tendr[áa]n?\s+que)\s+(?:(?:las|ambas)\s+partes\s+)?"
                       r"(?:comparecer|concurrir|asistir|presentarse)\b", re.I)
@@ -161,3 +151,32 @@ def extraer(texto, fecha_decreto):
     (f, (fin, inferido)), = fechas.items()
     reemplaza = "prorrógase" in r["verbos"] or bool(_REEMPLAZO.search(texto))
     return Audiencia(f, _hora(texto, fin), inferido, reemplaza)
+
+
+# Lo que un edicto escribe después de la hora para los minutos («a la hora 14 y 30»).
+_Y_MINUTOS = re.compile(r"\s*y\s*(15|30|45)\b")
+
+
+def de_edicto(texto, publicado):
+    """La audiencia a la que cita un edicto publicado el `publicado`, o None. En la duda, None.
+
+    Un edicto transcribe decretos viejos, así que solo cuentan las fechas posteriores a su publicación: tiene que quedar UNA, y tener
+    la palabra «audiencia» cerca. Dos fechas por venir son dos audiencias o dos edictos pegados, y no se ofrece ninguna."""
+    if not clas.AUDIENCIA.search(texto or "") or clas.clasificar(texto)["clase"] == clas.MENCIONA:
+        return None
+    fechas = _fechas(texto, publicado)
+    if None in fechas:
+        return None
+    futuras = {f: v for f, v in fechas.items() if f > publicado}
+    if len(futuras) != 1:
+        return None
+    (f, (fin, inferido)), = futuras.items()
+    if not clas.AUDIENCIA.search(texto[max(0, fin - 250):fin + 80]):
+        return None
+    hora = _hora(texto, fin)
+    if hora is not None and hora.minute == 0:
+        m = _HORA.search(texto, fin)
+        y = _Y_MINUTOS.match(texto, m.end())
+        if y:
+            hora = hora.replace(minute=int(y.group(1)))
+    return Audiencia(f, hora, inferido, False)

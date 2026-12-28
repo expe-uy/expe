@@ -1,4 +1,4 @@
-"""B580 (tramo 2): el envío de los recordatorios de audiencia (`sender/recordatorios.py`). Contra Postgres real, con transportes falsos y datos inventados (R5).
+"""El envío de los recordatorios de audiencia (`sender/recordatorios.py`). Contra Postgres real, con transportes falsos y datos inventados (R5).
 
 La audiencia es el 03/11/2099 a las 10:00: «una semana antes» es el 27/10 a las 10:00, «un día antes» el 02/11 a las 10:00 y «una hora antes» el 03/11 a las 09:00."""
 from datetime import date, datetime, time, timedelta
@@ -62,8 +62,9 @@ def test_manda_lo_que_vencio_por_telegram_con_la_fecha_la_hora_y_el_enlace(base)
     t = _correr(base, {"telegram": tg}, datetime(2099, 11, 2, 10, 5, tzinfo=TZ))
     assert t["enviados"] == 1 and len(tg.enviados) == 1
     chat, texto, botones = tg.enviados[0]
-    # B624 M8 y M9: el enlace va en un BOTÓN DE URL (no escrito: el lector deletrea el token) y lleva a la RESOLUCIÓN, no al expediente.
-    # B1068: sin sede no hay mapa; quedan «Agendar» (el `.ics`) y «Más información» (la resolución), uno por fila.
+    # Y M9: el enlace va en un BOTÓN DE URL (no escrito: el lector deletrea el token) y lleva a la RESOLUCIÓN, no al
+    # expediente. Sin sede no hay mapa; quedan «Agendar» (el `.ics`) y «Más información» (la resolución), uno por
+    # fila.
     assert chat == "12345" and [b[0]["text"] for b in botones] == ["Agendar", "Más información"]
     assert botones[0][0]["url"].startswith(f"{BASE_URL}/v/") and botones[0][0]["url"].endswith(".ics")
     assert botones[1][0]["url"].startswith(f"{BASE_URL}/v/") and botones[1][0]["url"].endswith("/decretos")
@@ -155,12 +156,12 @@ def test_por_correo_lleva_el_pie_la_baja_y_un_asunto_sin_alias_ni_iue(base):
     assert "List-Unsubscribe" in msg
     cuerpo = msg.get_body(preferencelist=("plain",)).get_content()
     assert "Mañana tenés una audiencia por «mi juicio»" in cuerpo and "no reemplaza las notificaciones del juzgado" in cuerpo
-    # B1068: el número en la segunda línea; ni en el asunto ni en la primera. Los enlaces van escritos, uno por párrafo.
+    # El número en la segunda línea; ni en el asunto ni en la primera. Los enlaces van escritos, uno por párrafo.
     assert cuerpo.splitlines()[1] == f"Número de expediente: {IUE}" and IUE not in cuerpo.splitlines()[0]
     assert re.search(r"\n\nAgendar: https://ej\.uy/v/\S+\.ics\n\nMás información: https://ej\.uy/v/\S+/decretos\n", cuerpo)
-    # B617 (7) y (8): el alias va en OTRO párrafo y el enlace de baja se VE en el cuerpo, además de la cabecera.
+    # Y (8): el alias va en OTRO párrafo y el enlace de baja se VE en el cuerpo, además de la cabecera.
     assert "Para dejar de seguir este expediente:\n" in cuerpo and "/b/" in cuerpo.split("Para dejar de seguir este expediente:")[1]
-    # B1068: el apodo va en la primera línea, en los dos canales (la persona lo puso para reconocer el juicio).
+    # El apodo va en la primera línea, en los dos canales (la persona lo puso para reconocer el juicio).
     assert cuerpo.split("\n\n")[0].startswith("Mañana tenés una audiencia por «")
 
 
@@ -193,7 +194,7 @@ def test_sin_nada_que_mandar_no_hace_nada(base):
 
 
 def test_B624_A5_el_alias_no_va_en_la_primera_linea_del_recordatorio():
-    """B1068: la primera línea lleva el alias y nunca el número (R1); el número va en la segunda."""
+    """La primera línea lleva el alias y nunca el número (R1); el número va en la segunda."""
     import textos
     for hora in (None, time(10, 0)):
         t = textos.audiencia_recordatorio("dia", "ALIASRARO", {"fecha": date(2099, 11, 3), "hora": hora, "decreto_fecha": date(2099, 10, 1)})
@@ -239,7 +240,7 @@ def _resolucion(base, sus, numero, fecha=date(2099, 10, 1)):
 
 @pytest.mark.parametrize("tipo", ["telegram", "email"])
 def test_ver_la_resolucion_abre_la_que_cito_a_la_audiencia(base, tipo):
-    """B742: el botón del recordatorio va a la resolución que citó, no a la lista. Por los dos canales."""
+    """El botón del recordatorio va a la resolución que citó, no a la lista. Por los dos canales."""
     m = _mundo(base, tipo=tipo)
     _resolucion(base, m["sus"], "12/2099")
     _resolucion(base, m["sus"], "11/2099", fecha=date(2099, 9, 20))

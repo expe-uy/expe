@@ -1,9 +1,8 @@
-"""B983: «¿Por qué expe explica con palabras simples?», con la tesis de Miller Genta.
+"""«¿Por qué expe explica con palabras simples?», con la tesis de Miller Genta.
 
-El texto es el del responsable (bandeja, 29/11/2026 10:57). La pregunta queda apagada detrás de `politicas.TESIS_EN_FAQ` hasta
+El texto es el del responsable. La pregunta queda apagada detrás de `politicas.TESIS_EN_FAQ` hasta
 que el responsable diga que le avisó a la autora. Prendida se prueba en un proceso aparte: `textos` arma la lista de preguntas al
-importarse, y recargarlo acá dejaría a los demás módulos con la lista vieja.
-"""
+importarse, y recargarlo acá dejaría a los demás módulos con la lista vieja."""
 import json
 import os
 import subprocess
@@ -11,9 +10,9 @@ import sys
 
 import politicas
 import textos
-from tests.test_web import montar  # noqa: F401  (fixture)
+from tests.test_web import montar  # noqa: F401 (fixture)
 
-PREGUNTA = "¿Por qué expe explica con palabras simples?"  # escritas acá: el test no lee la constante para compararlas
+PREGUNTA = "¿Por qué expe explica con palabras simples?"  # Escritas acá: el test no lee la constante para compararlas
 RESPUESTA = ("Porque entender lo que pasa en tu juicio no debería depender de saber Derecho. Escribimos siguiendo las "
              "pautas de lenguaje claro, inspirados en la tesis «El derecho a comprender», de María Emilia Miller Genta "
              "(Universidad de la República, 2025).")

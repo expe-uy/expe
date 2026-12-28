@@ -1,25 +1,11 @@
-"""LOS CINCO CASOS DE CALIBRACIÓN DE B316, CLASIFICADOS POR EL RESPONSABLE.
-
-El 07/10/2026 abrió los cinco decretos de la primera medición y los clasificó:
-172/2026 y 445/2026 **convocan con fecha y hora**, y 232/2026, 1167/2026 y
-1078/2026 **solo mencionan**. **Son el test de aceptación del detector**: tiene
-que acertar los cinco antes de medir los 33, y hasta que la tabla coincida con
-sus páginas el extractor no se construye.
-
-LOS TEXTOS SON INVENTADOS Y COPIAN LA FORMA, NO EL CONTENIDO (R2, R5): el texto
-de un decreto no se persiste, así que lo que entra al repo es la forma medida en
-el servidor —qué verbo, a cuántas palabras de «audiencia», con qué fecha y con
-qué hora— con nombres, números y materias inventados enteros.
-
-LO QUE ESTOS CINCO NO CUBREN, y se dice (14.8): ninguno es `SIN_FECHA`, porque
-ninguno de los cinco difiere la fecha. Esa clase la ejercita el sexto caso, que
-es inventado entero y no calibra nada: es la rama, no la medición.
+"""Cinco casos de calibración del detector de audiencias: dos convocan con fecha y hora y tres solo mencionan. Los textos son
+inventados y copian la forma (R2, R5). El caso sin fecha es un sexto, inventado.
 """
 import pytest
 
 from scripts import audiencias as a
 
-# --- las formas medidas el 07/10/2026 en el servidor, con datos inventados ---
+# --- Las formas medidas en el servidor, con datos inventados ---
 
 # 172/2026: cítase a 6 palabras de «audiencia», «día N de MES de N» a 3 y
 # «a las N horas» a 9. Veinticinco palabras.
@@ -111,7 +97,7 @@ def test_un_decreto_que_no_nombra_audiencia_no_entra_en_ninguna_clase():
     """`NO_NOMBRA` NO es una de las cuatro: queda fuera de la clasificación.
 
     Mezclarlo en `MENCIONA` infla esa clase y borra la pregunta que importa
-    —cuántos hablan de una audiencia sin convocarla—, que es la mitad del error
+    (cuántos hablan de una audiencia sin convocarla), que es la mitad del error
     de la primera medición (14.5: un contador para dos hechos distintos).
     """
     r = a.clasificar("Vistos. Téngase presente. Notifíquese.")
@@ -121,7 +107,7 @@ def test_un_decreto_que_no_nombra_audiencia_no_entra_en_ninguna_clase():
 
 def test_quince_y_treinta_ya_no_es_una_hora():
     """Punto 5 del responsable: se mantenía solo si 172 o 445 la usaran, y
-    **ninguno lo hace** —445 escribe la coma—. En los 33 de la primera medición
+    **ninguno lo hace** (445 escribe la coma). En los 33 de la primera medición
     marcó una vez y era una enumeración."""
     assert "15 y 30" not in str(a.HORAS)
     enumeracion = ("Vistos. Cítase a la audiencia para el día 3 de junio de "

@@ -1,8 +1,8 @@
-"""El verificador de derivados (B299, 02/10/2026).
+"""El verificador de derivados.
 
 EL INSTRUMENTO, NO EL PRODUCTO, y por eso lleva tests: es lo que decide si un
-despliegue sale, y un error acá no rompe ninguna pantalla —deja pasar un archivo
-que no se puede leer, que es exactamente lo que pasó en B297—.
+despliegue sale, y un error acá no rompe ninguna pantalla (deja pasar un archivo
+que no se puede leer, que es exactamente lo que pasó en B297).
 """
 from datetime import date
 
@@ -42,8 +42,8 @@ def test_un_precomputado_cortado_frena_con_su_fecha(tmp_path):
 
 def test_una_publicacion_que_se_lee_y_no_tiene_nada_tambien_frena(tmp_path):
     """SE LEE Y NO TIENE NADA es la misma falla con otra cara: del lado de la
-    persona, una publicación vacía y una ilegible dan el mismo resultado —no
-    encontramos— y ninguna de las dos es un hecho del Poder Judicial."""
+    persona, una publicación vacía y una ilegible dan el mismo resultado (no
+    encontramos) y ninguna de las dos es un hecho del Poder Judicial."""
     fecha = _publicacion(tmp_path)
     archivo.ruta_precomputado(tmp_path, fecha).write_bytes(b"")
     leidas, _entradas, rotas = revisar(tmp_path)

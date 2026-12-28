@@ -1,16 +1,5 @@
-"""Accesibilidad de los textos del bot para lector de pantalla (bandeja `7a65d0e`,
-20/10/2026; en desarrollo, no bloquea: `5eef071`).
-
-Telegram no declara conformidad con WCAG: lo que expe controla es el contenido de sus
-mensajes y sus botones. Las reglas, sobre TODAS las constantes de texto de usuario:
-
-- un botón dice qué hace: no «Ver», «Acá», «Más» ni un símbolo solo;
-- ningún emoji adentro de un botón, y ningún emoji decorativo antes de la información;
-- nada que solo se entienda por el formato (negrita, cursiva, monoespaciado);
-- los enlaces dicen adónde llevan: la dirección cruda no es el único nombre.
-
-Dos botones del mismo mensaje con el mismo texto es una regla que se arma sobre los
-mensajes reales (no sobre las constantes) y queda pendiente del recorrido de B347.
+"""Accesibilidad de los textos del bot (Telegram no declara WCAG): los botones dicen qué hacen, sin emojis en ellos ni decorativos,
+nada que se entienda solo por el formato y los enlaces dicen adónde llevan. Dos botones iguales en un mensaje queda pendiente.
 """
 import re
 
@@ -26,7 +15,7 @@ GENERICOS = {"ver", "acá", "aca", "aquí", "aqui", "más", "mas", "clic", "clic
 # mensaje de arriba dice sobre qué. Lo que se marca es lo que no dice nada (la lista de arriba).
 # Observación para B347: «Buscar» (BOTON_EDICTOS_SEGUIR_ACTIVAR) es el más corto de los
 # verbos; con lector de pantalla conviene oírlo en su mensaje antes de decidir si se alarga.
-# Un mismo rótulo para la misma acción en dos pantallas distintas es a propósito.
+# Un mismo rótulo para la misma acción en dos pantallas distintas es intencional.
 FORMATO = re.compile(r"\*\*|(?<!\w)__|`|<b>|<i>|<code>")
 DIRECCION_CRUDA = re.compile(r"^\s*https?://\S+\s*$")
 
@@ -70,7 +59,7 @@ def test_ningun_texto_depende_del_formato_ni_es_una_direccion_cruda():
         if n.isupper() and isinstance(v, str):
             if FORMATO.search(v):
                 sueltos.append((n, "formato"))
-            if DIRECCION_CRUDA.match(v) and n not in {"BOT_TELEGRAM_URL", "PJ_BUSCADOR", "PJ_DECRETO", "AYUDA_GRATUITA_URL", "EXPE_MAS_URL", "TESIS_URL", "EUPL_URL", "LICENCIA_URL", "TERMINOS_CAMBIOS_URL", "URCDP_RECLAMO_URL"}:
+            if DIRECCION_CRUDA.match(v) and n not in {"BOT_TELEGRAM_URL", "PJ_BUSCADOR", "PJ_DECRETO", "AYUDA_GRATUITA_URL", "EXPE_MAS_URL", "TESIS_URL", "EUPL_URL", "LICENCIA_URL", "TERMINOS_CAMBIOS_URL", "URCDP_RECLAMO_URL", "INSTAGRAM_URL"}:
                 sueltos.append((n, "dirección cruda como único texto"))
     assert not sueltos, sueltos
 

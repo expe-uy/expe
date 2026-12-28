@@ -1,4 +1,4 @@
-"""B447 (T4, 21/10/2026): tres textos cambian el día que se prende el alta por correo, atados al MISMO
+"""Tres textos cambian el día que se prende el alta por correo, atados al MISMO
 interruptor (`politicas.ALTA_WEB_ACTIVA`). Apagado se ven los de hoy; prendido, los nuevos."""
 import importlib
 
@@ -27,7 +27,7 @@ def _respuesta(mod, pregunta):
     return dict(mod._CON_EDICTOS_PLANA)[pregunta]
 
 
-from tests.test_web import fila, montar  # noqa: E402,F401  (fixtures)
+from tests.test_web import fila, montar  # noqa: E402,F401 (fixtures)
 
 
 @pytest.mark.usefixtures("llaves_apagadas")

@@ -1,23 +1,8 @@
-"""
-La prueba de trabajo de la búsqueda de edictos por nombre sin cuenta.
-
-QUÉ ES. El servidor entrega junto con el formulario un DESAFÍO firmado; antes de mandar la búsqueda el navegador busca un número `n` tal que
-SHA-256(`desafio:n`) empieza con `bits` ceros; el servidor lo verifica (un solo hash) y gasta el desafío. Cuesta uno o dos segundos a quien busca
-un nombre, y a quien quiere recorrer miles se los cobra uno por uno: es la misma idea de Hashcash y de ALTCHA, escrita acá en unas 60 líneas
-(servidor) y unas 40 (navegador) en vez de traer un componente de terceros. Lo que no hace: no impide la cosecha, la vuelve más cara (R8). Un
-atacante con más cómputo la paga con cómputo. Es una capa más junto con los topes de `topes.py`, no un reemplazo.
-
-Por qué así y no con un servicio: sin dependencias nuevas, sin cookies, sin servicio externo, y el estado de espera
-accesible lo controlamos nosotros.
-
-EL DESAFÍO: `v1.<emitido>.<azar>.<bits>.<mac>`, con `mac` = HMAC-SHA256 de los cuatro primeros. LA CLAVE es la de `firmas.py` (`EXPE_CLAVE_FIRMAS`), con una subclave propia de este uso (cambiarla invalida los desafíos en vuelo, que es
-inofensivo: la persona vuelve a enviar). No lleva nada de la persona ni de lo buscado: ni IP, ni nombre.
-
-Un solo uso, sin migración: el desafío se gasta en `topes_por_hora` con la clave `pow:<azar>` y la hora de SU EMISIÓN (no la de ahora), así dos usos
-caen siempre en la misma fila aunque crucen una hora. Las filas se barren con los demás contadores.
-
-Qué se verifica, y en este orden (lo barato primero; recién lo último toca la base): que venga, que tenga la forma, que la firma sea nuestra, que no
-haya vencido ni venga del futuro, que tenga al menos los bits de hoy, que la solución sea válida y que no se haya usado.
+"""La prueba de trabajo de la búsqueda por nombre sin cuenta: el navegador busca un `n` tal que SHA-256(`desafio:n`) empiece con
+`bits` ceros. Encarece recorrer miles de nombres sin impedirlo (R8), junto con `topes.py`. Propia, sin cookies ni servicios
+externos.
+Desafío: `v1.<emitido>.<azar>.<bits>.<mac>`, firmado con una subclave de `firmas.py`, sin nada de la persona. Un solo uso sin
+migración: se gasta en `topes_por_hora` con `pow:<azar>` y la hora de emisión. Se verifica lo barato primero y al final la base.
 """
 
 import hashlib
@@ -55,7 +40,7 @@ def empieza_con_ceros(desafio, solucion, bits):
 
 
 def resolver(desafio, limite=10_000_000):
-    """La solución, buscada en Python. Solo para probar y medir: quien la resuelve de verdad es el navegador."""
+    """La solución, buscada en Python. Solo para probar y medir: quien la resuelve es el navegador."""
     bits = int(desafio.split(".")[3])
     for n in range(limite):
         if empieza_con_ceros(desafio, n, bits):

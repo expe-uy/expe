@@ -1,11 +1,6 @@
-"""Una limpieza de comentarios no cambia el código (B666).
-
-Para cada módulo de producción se guarda el hash de su árbol sintáctico SIN docstrings (los comentarios con `#` no entran en el árbol).
-Si una pasada de comentarios toca una sola instrucción, este test lo dice. Cuando el código cambia a propósito (otra fila), se regenera:
-
+"""Una limpieza de comentarios no cambia el código: se compara el hash del árbol sin docstrings. Cuando el código cambia:
     .venv/bin/python tests/test_ast_sin_comentarios.py regenerar
-
-y el cambio del archivo `ast_sin_comentarios.txt` va en el mismo commit, a la vista.
+y el `.txt` va en el mismo commit.
 """
 import ast
 import hashlib
@@ -20,7 +15,7 @@ RAIZ = pathlib.Path(__file__).resolve().parents[1]
 GUARDADO = pathlib.Path(__file__).with_name("ast_sin_comentarios.txt")
 FUERA = {"tests", "scripts", "informes", "docs", ".venv", ".git", "local", "datos", "node_modules", "__pycache__", "migraciones", ".claude"}
 
-# B1000: corre solo al publicar (`scripts/exportar_publico.py` lo prende con EXPE_PUBLICANDO=1), no en CI ni en el cierre.
+# Corre solo al publicar (`scripts/exportar_publico.py` lo prende con EXPE_PUBLICANDO=1), no en CI ni en el cierre.
 solo_al_publicar = pytest.mark.skipif(not os.environ.get("EXPE_PUBLICANDO"), reason="corre al exportar el público (B1000)")
 
 

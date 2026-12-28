@@ -1,25 +1,7 @@
-"""Una publicación de edictos INVENTADA ENTERA, para forzar caminos.
-
-Por qué existe. Los caminos de edictos que nadie recorrió —los tres estados de
-error de la página y la lectura en vivo de una publicación que ya rotó— tienen
-test unitario, y lo que no se recorrió nunca es **el camino entero, con el
-archivo en disco y la base en el medio**. Para eso hace falta una publicación.
-
-Y la publicación se inventa, no se baja (R5). Tres motivos, en este orden:
-
-1. **Nada del Poder Judicial en el disco de una prueba.** Una publicación real
-   son los nombres de mil personas, y esto corre cada vez que alguien larga la
-   suite. R8 dice que lo guardado se lee en memoria y se descarta; un archivo
-   de prueba que se queda es exactamente lo que no queremos tener.
-2. **No se le pide nada a la fuente para probar lo nuestro.**
-3. **Repetible.** Una publicación real cambia de un día para otro y sus números
-   no se pueden fijar en un test.
-
-Se arma a mano y no con una biblioteca, para no agregar una dependencia: el
-extractor solo necesita texto. Lo único que tiene que ser fiel es **la forma de
-la entrada**, que es lo que el sistema lee: el cierre "Edicto Nro. N - Aviso
-Nro. M", que delimita las entradas, y la línea de lugar y fecha seguida de la
-firma, que es de donde sale el corte del nombre del actuario (R8).
+"""Una publicación de edictos inventada entera, para recorrer el camino completo con el archivo en disco y la base (R5).
+Se inventa y no se baja: una real son los nombres de mil personas (R8), no se le pide nada a la fuente y es repetible. Se arma a
+mano, sin dependencia: lo que tiene que ser fiel es la forma de la entrada (el cierre «Edicto Nro. N - Aviso Nro. M» y la línea
+de fecha con la firma).
 """
 
 import datetime

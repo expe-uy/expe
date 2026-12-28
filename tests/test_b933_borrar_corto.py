@@ -1,6 +1,6 @@
-"""B933 (26/11/2026, auditoría de Telegram con una usuaria externa): borrar todo es largo y asusta.
+"""Borrar todo es largo y asusta.
 
-Decidido por el chat de decisiones (bandeja 14:00): la confirmación queda en qué se borra (la lista, entera), «No se
+Decidido por el chat de decisiones: la confirmación queda en qué se borra (la lista, entera), «No se
 puede deshacer», «Tu juicio sigue igual: solo dejás de recibir avisos» y una sola línea «Tus derechos sobre tus datos»
 con el enlace a /privacidad, donde sigue el párrafo aprobado. «buscar» sale del texto. Lo esperado va escrito a mano.
 """
@@ -10,7 +10,7 @@ import re
 import marcado
 import textos
 from tests.test_bot import RepoFalso, responder, sus
-from tests.test_integracion import _borrar_hasta_el_correo, base  # noqa: F401  (fixture)
+from tests.test_integracion import _borrar_hasta_el_correo, base  # noqa: F401 (fixture)
 
 JUICIO = "No se puede deshacer. Tu juicio sigue igual: solo dejás de recibir avisos."
 ENLACE = "https://ejemplo.uy/privacidad"

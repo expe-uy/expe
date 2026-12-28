@@ -1,4 +1,4 @@
-"""Privacidad, términos y «Sobre expe» (bandeja 21/11/2026 16:54): dos frases que ya no se dicen, un solo texto de
+"""Privacidad, términos y «Sobre expe»: dos frases que ya no se dicen, un solo texto de
 cambios, y las tres con la misma forma de documento."""
 import pathlib
 import re
@@ -35,7 +35,7 @@ def test_las_tres_tienen_la_forma_de_documento(montar, ruta):
     assert re.search(r'<div class="[^"]*\bdocumento\b', html), ruta
 
 
-def test_las_otras_paginas_publicas_no_cambian(montar):
+def test_las_paginas_publicas_separan_los_titulos_igual_que_privacidad(montar):
     cliente, _ = montar()
     html = cliente.get("/como-ver-un-expediente").get_data(as_text=True)
-    assert 'class="documento"' not in html
+    assert 'class="documento"' in html

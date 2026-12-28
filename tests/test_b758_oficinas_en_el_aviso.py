@@ -15,7 +15,7 @@ def _plano(transp, canal="email"):
     if canal == "email":
         return " ".join(transp.enviados[0].get_content().split())
     _, cuerpo, _ = transp.enviados[0]
-    assert "<b>" in str(cuerpo)  # el bot marca el nombre; se compara sin las etiquetas
+    assert "<b>" in str(cuerpo)  # El bot marca el nombre; se compara sin las etiquetas
     return " ".join(re.sub(r"</?b>", "", str(cuerpo)).split())
 
 

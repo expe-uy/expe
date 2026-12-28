@@ -1,44 +1,17 @@
 #!/bin/sh
 # Despliega en el servidor lo que está en origin/main.
-#
-# sudo sh /opt/expe/despliegue/desplegar.sh [--con-textos] [--con-units]
-# [--migraciones-aplicadas] [--dependencias-instaladas] [--migrar] [--comprobar]
-# [--riesgo-bajo]
-#
-# SE CORRE EN EL SERVIDOR, con sudo (el usuario administrador del sistema, no un rol de Postgres). Hace los pasos
-# de despliegue/README.md y NO hace lo que ahí sigue siendo manual:
-#
-# - Si falta EXPE_CLAVE_FIRMAS en /etc/expe/env, frena antes de tocar nada;
-# - Si lo que llega trae MIGRACIONES, frena: se aplican antes, con pg_dump y
-# con el rol que corresponde a cada una (la base va primero, README) --
-# salvo --migrar, que hace ese procedimiento acá mismo, con respaldo;
-# - Si trae UNITS, frena salvo --con-units, que instala las nuevas y reinstala las
-# modificadas después del merge (los timers de edictos no se habilitan solos: es una
-# decisión); una unit BORRADA o RENOMBRADA frena siempre y se cambia a mano;
-# - Si toca TEXTOS DE USUARIO, frena salvo --con-textos: los textos se revisan
-# antes de llegarle a alguien;
-# - --comprobar evalúa solo el freno (el CI verde sobre lo que se despliega) y sale.
-#
-# Anota el commit anterior en /var/lib/expe/desplegado-anterior, que es a donde
-# vuelve volver.sh, y termina mirando /salud: un despliegue sin 200 no terminó.
+#   sudo sh /opt/expe/despliegue/desplegar.sh [--con-textos] [--con-units] [--migraciones-aplicadas]
+#   [--dependencias-instaladas] [--migrar] [--comprobar] [--riesgo-bajo]
+# Se corre en el servidor con sudo. Frena antes de tocar nada si falta EXPE_CLAVE_FIRMAS, si llegan migraciones (salvo
+# --migrar), units (salvo --con-units; una borrada o renombrada frena siempre) o textos de usuario (salvo --con-textos).
+# --comprobar evalúa solo el freno.
+# Anota el commit anterior para volver.sh y termina mirando /salud: sin 200 no terminó.
 set -eu
 REPO=/opt/expe
 ENV_EXPE=${EXPE_ENV:-/etc/expe/env}
-# SE COPIA Y SIGUE DESDE LA COPIA: este archivo vive en el mismo repo que
-# cambia, y `sh` lo lee de a partes. Sin la copia, el merge o el reset le
-# cambian el script por debajo y se ejecuta media versión de cada uno.
-#
-# LA COPIA NO VA A /tmp: sería una falla de seguridad. Esto corre como ROOT: con la copia en `/tmp` —que
-# cualquiera puede escribir— entre el `cp` y el `exec` hay una ventana para
-# cambiarle el contenido, y un nombre fijo se puede dejar preparado de
-# antemano. O sea escalada a root para cualquier usuario local, incluido
-# `expe`, que es la cuenta que tendría quien entre por la web.
-#
-# `/run` es de root y nada más (755 root:root) y es un tmpfs, así que la copia
-# no se acumula entre arranques. `mktemp` da un nombre que no se puede
-# adivinar y falla si no puede crearlo, que con `set -e` corta acá.
-#
-# `EXPE_COPIA_DIR` existe SOLO para los tests: en macOS no hay `/run`.
+# Se copia y sigue desde la copia, porque el merge cambia este archivo mientras `sh` lo lee.
+# La copia no va a /tmp: esto corre como root y cualquiera podría cambiarla antes del `exec`. Va a `/run` (solo root, tmpfs) con
+# `mktemp`. `EXPE_COPIA_DIR` existe solo para los tests.
 case "$0" in
     "$REPO"/*)
         COPIA=$(mktemp "${EXPE_COPIA_DIR:-/run}/expe-desplegar.XXXXXX")
@@ -67,13 +40,8 @@ ANTERIOR=/var/lib/expe/desplegado-anterior
 g() { sudo -u expe git -C "$REPO" -c safe.directory="$REPO" "$@"; }
 py_expe() { sudo -u expe "$REPO/.venv/bin/python" "$@"; }
 
-# ESTE SCRIPT SE RE-EJECUTA CON SU VERSIÓN NUEVA. El servidor corre el `desplegar.sh` que
-# está en /opt/expe, o sea el del despliegue ANTERIOR, y una opción que trae el despliegue nuevo (`--con-units`)
-# se rechazaría con «opción desconocida» antes de llegar a nada. Después del `fetch` se compara con
-# el de `origin/main`; si difieren, se copia a `/run` (root) y se corre ESA, con
-# los mismos argumentos, UNA sola vez: `EXPE_DESPLEGAR_REEJECUTADO` corta el bucle. Va ANTES de leer las
-# opciones, que es donde la versión vieja se caería. Si `origin/main` no tiene el script (o no se puede leer), sigue
-# con el que corre.
+# Se re-ejecuta con su versión nueva: el del servidor es el del despliegue anterior y no conoce opciones nuevas. Si difiere del
+# de `origin/main`, corre ese desde `/run`, una sola vez (`EXPE_DESPLEGAR_REEJECUTADO`), antes de leer las opciones.
 # REEJECUCION-INICIO
 if [ -z "${EXPE_DESPLEGAR_REEJECUTADO:-}" ]; then
     g fetch -q --prune origin   # Sin --prune el clon conserva ramas que el remoto ya borró
@@ -228,17 +196,11 @@ done
 g fetch -q --prune origin   # Ídem (ver arriba)
 antes=$(g rev-parse HEAD)
 nuevo=$(g rev-parse origin/main)
-# EL FRENO ES EL CI: un comando, sin el catálogo de mutaciones adelante. Lo que se despliega tiene que
-# ser lo que el CI ya pasó en verde (`origin/ci-verde`, que el CI publica al pasar sobre main), salvo documentos de
-# `informes/`. Las mutaciones corren una vez por semana sobre lo grave y no frenan un despliegue. Lo que no cambia: el
-# respaldo antes de tocar nada, `volver.sh` (que no pasa por acá) y la negativa a desplegar con el PJ inventado prendido.
+# El freno es el CI: se despliega lo que el CI pasó en verde (`origin/ci-verde`), salvo documentos de `informes/`. Las
+# mutaciones corren semanalmente y no frenan. Siguen el respaldo, `volver.sh` y la negativa a desplegar con el PJ inventado.
 # RIESGO-BAJO-INICIO
-# `--riesgo-bajo`: EN VEZ DEL CATÁLOGO, LA LISTA Y EL CI. Un cambio que no toca nada de `despliegue/riesgo_alto.txt`
-# (la base, el despliegue, las dependencias, las llaves y los topes, las firmas, los datos de personas, las
-# credenciales) sale con la suite y el CI en verde, sin esperar el catálogo, que corre igual después. Lo decide
-# `scripts/riesgo_bajo.py` de la versión que está corriendo, con la lista de esa versión: un cambio que toca la
-# lista toca `despliegue/` y se niega. El CI publica `ci-verde` en origin al pasar sobre main; un commit que el CI
-# no cubrió (salvo documentos de `informes/`, que no lo corren) se niega.
+# `--riesgo-bajo`: lo que no toca `despliegue/riesgo_alto.txt` (base, despliegue, dependencias, llaves y topes, firmas, datos de
+# personas, credenciales) sale con el CI en verde. Lo decide `scripts/riesgo_bajo.py` con la lista de la versión que corre.
 riesgo_bajo_frena() {
     if ! g cat-file -e "$1:scripts/riesgo_bajo.py" 2>/dev/null; then
         echo "NO: la versión que corre no tiene scripts/riesgo_bajo.py; este despliegue va sin --riesgo-bajo." >&2
@@ -322,22 +284,10 @@ if grep -q '^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}EXPE_PJ_INVENTADO' "$
     exit 11
 fi
 # PJ-INVENTADO-FIN
-# --migrar: EL RESPALDO, LAS MIGRACIONES QUE FALTAN, Y NADA MÁS.
-#
-# El procedimiento vive acá y en ningún otro lado, para que no haya dos respuestas:
-# - Las migraciones salen de `origin/main` EXTRAÍDO APARTE, porque la base va
-# primero y todavía no están en `/opt/expe`;
-# - Corren como `postgres` (una tabla creada por otro rol no le da nada al
-# servicio; la 029 otorga sus permisos a `expe`);
-# - ANTES DE TOCAR LA BASE se verifica todo lo que se puede verificar sin
-# tocarla: que a TODAS las que faltan les alcance su vuelta atrás
-# (`APLICADA` y `REVERTIR`), y recién entonces el respaldo;
-# - El respaldo se LEE antes de seguir (16 `CREATE TABLE` o más): un respaldo
-# que no se lee no es un respaldo;
-# - Si una migración falla, NO sigue con el código y dice dónde quedó el
-# respaldo y cómo se revierte. Ahí se detiene una persona: la vuelta atrás
-# de una base se decide con despliegue/MIGRACIONES.md.
-# El respaldo tiene una forma exacta (`pg_dump` como `postgres`, con `umask 077`).
+# --migrar: EL RESPALDO y las migraciones que faltan, en un solo lugar.
+# Las migraciones salen de `origin/main` extraído aparte y corren como `postgres`. Antes de tocar la base se verifica que todas
+# tengan vuelta atrás (`APLICADA` y `REVERTIR`); el respaldo (`pg_dump`, `umask 077`) se lee antes de seguir. Si una falla, no
+# sigue con el código y dice dónde quedó el respaldo (despliegue/MIGRACIONES.md).
 RESPALDOS=${EXPE_RESPALDOS:-/var/lib/postgresql/respaldos}
 BASE_MIGRAR=${EXPE_BASE:-expe}
 # ROOT NO EJECUTA EL ARCHIVO DE ENTORNO. `. "$ENV_EXPE"` lo correría como código
@@ -508,29 +458,14 @@ if ! g diff --quiet HEAD origin/main -- db/migraciones db/schema.sql \
         echo "   pregunta a la BASE si es cierto antes de seguir." >&2
         exit 3
     fi
-    # Y LA BANDERA NO ALCANZA: SE LE PREGUNTA A LA BASE.
-    #
-    # Sin esto, `--migraciones-aplicadas` sería una afirmación de quien corre el
-    # script, y una opción que saltea el chequeo sin comprobar nada sería el
-    # --no-verify del despliegue. Una migración que se creyó aplicada y no lo
-    # está deja el código nuevo pidiéndole a la base algo que no está, y el
-    # síntoma aparece lejos: un 500 en la página o un bot que no contesta
-    # (el esquema también es configuración).
-    #
-    # Se puede verificar porque cada migración declara la consulta que prueba que está aplicada, así que
-    # `esquema.py` contesta con la base delante y no con una promesa. Se corre
-    # contra EL CÓDIGO QUE VIENE, extraído aparte, porque las migraciones
-    # nuevas todavía no están en el árbol desplegado.
+    # La bandera no alcanza: se le pregunta a la base. Cada migración declara la consulta que prueba que está aplicada y
+    # `esquema.py` la corre contra el código que viene, extraído aparte. Si no, `--migraciones-aplicadas` sería una promesa sin
+    # comprobar.
     echo "verificando contra la base que las migraciones estén aplicadas..."
     TMPMIG=$(dir_lo_que_viene)
-    # (la limpieza de $TMPMIG la hace `limpiar_al_salir`: un segundo `trap... EXIT` pisaría al primero)
-    # EL ÁRBOL ENTERO DE LO QUE VIENE, Y NO UNA LISTA DE ARCHIVOS: para leer
-    # la declaración de una migración `esquema` la IMPORTA entera (la 001 hace
-    # `from worker import reglas` al tope), y una lista se queda corta con la
-    # próxima migración que importe otra cosa. Lo que se consulta es el código que se
-    # va a desplegar, y ese código es el árbol entero: extraerlo entero es
-    # exactamente lo que hay que verificar, y no depende de saber qué importa
-    # qué. Menos `informes/`, `docs/` y `tests/`, que no son código (`archivo_lo_que_viene`).
+    # (La limpieza de $TMPMIG la hace `limpiar_al_salir`: un segundo `trap ... EXIT` pisaría al primero.)
+    # Se extrae el árbol entero de lo que viene, porque `esquema` importa las migraciones y ellas importan otros módulos; salvo
+    # `informes/`, `docs/` y `tests/` (`archivo_lo_que_viene`).
     extraer_lo_que_viene "$TMPMIG" || exit 3
     # LEGIBLE POR `expe`, QUE ES QUIEN PREGUNTA. `mktemp -d` crea
     # el directorio con permisos 700 y dueño root, y el chequeo corre como
@@ -589,7 +524,7 @@ fi
 # cada publicación de edictos sin encontrar nada, que del lado de la
 # persona se ve igual que un día sin edictos suyos. Frena, como con las
 # migraciones y las units: instalarlas solo es un cambio de la máquina y eso se
-# hace a propósito.
+# hace.
 if ! g diff --quiet HEAD origin/main -- requirements.txt \
      && [ "$dependencias_instaladas" = no ]; then
     echo "NO: trae dependencias nuevas. Instalalas antes:" >&2
@@ -598,19 +533,8 @@ if ! g diff --quiet HEAD origin/main -- requirements.txt \
     exit 6
 fi
 
-# Y SI ALGUNA PUBLICACIÓN NO TIENE SU PRECOMPUTADO, FRENA. La búsqueda por
-# nombre (`tanda_edictos.leer_del_archivo`) lee el `.pre` **sin camino de
-# respaldo**: un `.pre` que falta revienta, en vez de volver en silencio a leer
-# el PDF entero, que tarda más de un minuto por publicación. La página del
-# edicto sí vuelve al PDF, pero la búsqueda no, así que el archivo tiene que
-# estar completo ANTES de servir búsquedas, igual que una migración va antes
-# del código que la necesita.
-#
-# LE PREGUNTA AL DISCO Y NO A UNA BANDERA, como el freno de
-# migraciones: una bandera es una afirmación de quien corre el
-# script, y el disco contesta. Por eso tampoco mira el diff: el chequeo cuesta un
-# listado, corre siempre, y de yapa agarra el caso que ningún diff agarraría
-# —que alguien borre un `.pre` a mano—.
+# Si alguna publicación no tiene su `.pre`, frena: la búsqueda por nombre no tiene camino de respaldo, así que el archivo tiene
+# que estar completo antes de servir búsquedas. Le pregunta al disco y corre siempre.
 ARCHIVO_EDICTOS=${EDICTOS_ARCHIVO:-/var/lib/expe/edictos}
 if [ -d "$ARCHIVO_EDICTOS" ]; then
     con_texto=$(find "$ARCHIVO_EDICTOS" -name '*.txt' | wc -l | tr -d ' ')
@@ -668,22 +592,15 @@ sleep 4
 # DE A UNO: `is-active` con dos units sale con 0 si CUALQUIERA está activa, y con la web arriba un bot caído pasaba por sano.
 systemctl is-active --quiet expe-web || fallo_tras_el_merge "el chequeo de que expe-web quedara activo"
 systemctl is-active --quiet expe-telegram || fallo_tras_el_merge "el chequeo de que expe-telegram (el bot) quedara activo"
-# UN 200 NO ALCANZA: `/salud` contesta por el worker que atienda, y gunicorn
-# corre con --workers 2. La puerta pide hasta ver EL COMMIT NUEVO EN DOS
-# PIDS DISTINTOS, con tope de 5 minutos, y los pids los aprende de las
-# respuestas: sin eso, un worker que quedó atrás pasa desapercibido la mitad de
-# las veces.
-#
-# La puerta es `puerta_salud.py`: más de un worker con el commit nuevo. Exigir
-# un 200 de cada pid del cgroup (`salud_workers.py`) daría por malos despliegues
-# sanos, y un instrumento que miente así hace deshacer un despliegue bueno.
+# Un 200 no alcanza: gunicorn corre con 2 workers. La puerta (`puerta_salud.py`) espera ver el commit nuevo en dos pids
+# distintos, con tope de 5 minutos. Exigir todos los pids del cgroup (`salud_workers.py`) daría por malos despliegues sanos.
 if ! "$REPO/.venv/bin/python" "$REPO/despliegue/puerta_salud.py" \
         --commit "$(g rev-parse --short HEAD)"; then
     echo "Volvé atrás: sudo sh $REPO/despliegue/volver.sh" >&2
     exit 5
 fi
 # `salud_workers.py` corre al lado como registro y no decide: deja pid, hora y
-# código de cada intento. Su código de salida se ignora a propósito (`|| true`).
+# código de cada intento. Su código de salida se ignora (`|| true`).
 "$REPO/.venv/bin/python" "$REPO/despliegue/salud_workers.py" \
     --commit "$(g rev-parse --short HEAD)" || true
 # LAS COPIAS DE LA BASE SE GUARDAN 15 DÍAS. Después de un despliegue

@@ -1,11 +1,4 @@
-"""El correo de edictos sale de constantes de `textos.py` y dice lo mismo que
-cuando se armaba con expresiones regulares sobre el texto de Telegram (B689).
-
-`_viejo` es la función de antes, copiada tal cual y congelada: es la referencia.
-El test recorre cada combinación que `procesar` puede armar (motivo, expediente
-seguido o nombre, alias, búsqueda de una sola vez, reenvío, días sin leer,
-cuántos edictos, con y sin dirección de la web) y exige el mismo primer párrafo.
-"""
+"""El correo de edictos dice lo mismo que la versión anterior, congelada en `_viejo`, en cada combinación."""
 import itertools
 import re
 
@@ -19,10 +12,11 @@ from sender import edictos
 def _viejo(plano):
     plano = plano.replace("🔎 ", "")
     esp = r"\s+"
-    m = re.fullmatch(r"Encontramos el nombre que buscabas en un edicto\." + esp + r"Buscamos en las publicaciones del Poder Judicial .*? confirmarlo\.(?:" + esp + r"(?:Es el nombre que buscás como «([^»]*)»|Es la búsqueda que pediste)\.)?", plano.strip(), re.S)
+    m = re.fullmatch(r"Encontramos el nombre que buscabas en un edicto\." + esp + r"Buscamos en las publicaciones del Poder Judicial .*? nombre similar\.(?:" + esp + r"(?:Es el nombre que buscás como «([^»]*)»|Es la búsqueda que pediste)\.)?", plano.strip(), re.S)
     if m:
-        return (f"Encontramos un edicto con el nombre {'que guardaste como «' + m.group(1) + '»' if m.group(1) else 'que nos diste'}." + "\n\n"
-                "Puede ser otra persona con el mismo nombre: buscamos por nombre, no por cédula.")
+        # Sin apodo, el hecho ya lo dice el asunto.
+        return ((f"Encontramos un edicto con el nombre que guardaste como «{m.group(1)}»." + "\n\n" if m.group(1) else "") +
+                "Podría ser de otra persona con un nombre similar.")
     m = re.fullmatch(r"No encontramos el nombre que buscabas en ningún edicto\." + esp + r"Buscamos en las publicaciones del Poder Judicial (.*?)\. Puede estar escrito" + esp
                      + r"de otra forma, o con otro apellido, como el de casada; si querés, probá también" + esp + r"con ese\." + esp + r"(Para probar con otro nombre, entrá acá:" + esp + r"\S+)" + esp
                      + r"Seguimos mirando las publicaciones nuevas\.(?:" + esp + r"(?:Es el nombre que buscás como «([^»]*)»|Es la búsqueda que pediste)\.)?", plano.strip())
@@ -30,7 +24,7 @@ def _viejo(plano):
         return (f"Buscamos {'el nombre que guardaste como «' + m.group(3) + '»' if m.group(3) else 'el nombre que nos diste'} en los edictos {m.group(1)} y no apareció." + "\n\n"
                 "Puede figurar escrito de otra forma o con otro apellido, por ejemplo el de casada. Seguimos mirando las publicaciones nuevas." + "\n\n"
                 + m.group(2).replace("Para probar con otro nombre, entrá acá:", textos.EDICTOS_CORREO_PROBAR_OTRO_NOMBRE))
-    # B909 (n.º 16): el bot cambió de forma (la ventana en la primera línea) y el correo sigue con la suya.
+    # El bot cambió de forma (la ventana en la primera línea) y el correo sigue con la suya.
     m = re.fullmatch(r"No encontramos edictos con ese nombre en (?:el|los) (.*?)\." + esp + r"Buscamos en las publicaciones del Poder Judicial\. Puede estar escrito" + esp
                      + r"de otra forma, o con otro apellido, como el de casada; si querés, probá también" + esp + r"con ese\." + esp + r"(Para probar con otro nombre, entrá acá:" + esp + r"\S+)" + esp
                      + r"Seguimos mirando las publicaciones nuevas\.(?:" + esp + r"(?:Es el nombre que buscás como «([^»]*)»|Es la búsqueda que pediste)\.)?", plano.strip())
@@ -42,11 +36,11 @@ def _viejo(plano):
     m = re.fullmatch(r"Encontramos un edicto de un expediente que seguís\." + esp + r"Es el que llamaste «([^»]*)»\.", plano.strip())
     if m:
         return f"Apareció un edicto en el expediente «{m.group(1)}», que seguís."
-    # B907 (11): el bot cambió de forma y el correo sigue con la suya; la correspondencia es la misma.
-    m = re.fullmatch(r"Apareció un edicto con un nombre que seguís\.\s+En los avisos aparece como «([^»]*)»\. Puede ser de otra persona "
-                     r"que se llama igual: con el botón de abajo ves de qué juicio es y qué juzgado lo publicó\.", plano.strip())
+    # El bot cambió de forma y el correo sigue con la suya; la correspondencia es la misma.
+    m = re.fullmatch(r"Apareció un edicto con un nombre que seguís\.\s+En los avisos aparece como «([^»]*)»\. Podría ser de otra persona "
+                     r"con un nombre similar\.", plano.strip())
     if m:
-        return f"Encontramos un edicto con el nombre que guardaste como «{m.group(1)}»."
+        return f"Encontramos un edicto con el nombre que guardaste como «{m.group(1)}»." + "\n\n" + "Podría ser de otra persona con un nombre similar."
     return plano
 
 
@@ -79,9 +73,9 @@ def test_el_correo_dice_lo_mismo_que_con_las_regex():
     for aviso, alias, solo, base in _casos():
         texto = _texto_del_bot(aviso, alias, solo)
         antes = _viejo(edictos._plano_del_bot(texto, base))
-        # B1124: un edicto nuevo de un nombre sin alias que mostrar dejó de salir con el texto del bot.
+        # Un edicto nuevo de un nombre sin alias que mostrar dejó de salir con el texto del bot.
         if (aviso["suscripcion_id"] is None and aviso["motivo"] == edictos.NUEVO and not alias and not aviso["reenvios"]):
-            antes = "Encontramos un edicto con el nombre que nos diste."
+            antes = "Podría ser de otra persona con un nombre similar."
         # Con varios edictos, la primera línea va en plural.
         if edictos._varios(aviso):
             antes = antes.replace("Encontramos un edicto con el nombre", "Encontramos edictos con el nombre")
@@ -100,7 +94,7 @@ def test_el_correo_dice_lo_mismo_que_con_las_regex():
     ({"suscripcion_id": None, "motivo": "rastreo", "publicaciones": ["p"], "dias_sin_leer": False},
      "Mamá", False, textos.EDICTOS_CORREO_ENCONTRADO_ALIAS.format(alias="Mamá")),
     ({"suscripcion_id": None, "motivo": "rastreo", "publicaciones": ["p"], "dias_sin_leer": False},
-     "Mamá", True, textos.EDICTOS_CORREO_ENCONTRADO),
+     "Mamá", True, textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO),
     ({"suscripcion_id": 7, "motivo": "nuevo", "publicaciones": ["p"], "dias_sin_leer": False, "huellas": ["a"]},
      "Mamá", False, textos.EDICTOS_CORREO_NUEVO_IUE.format(alias="Mamá")),
     ({"suscripcion_id": None, "motivo": "nuevo", "publicaciones": ["p"], "dias_sin_leer": True},

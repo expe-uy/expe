@@ -8,7 +8,7 @@
 # NO IMPRIME SECRETOS NI CONTENIDO DE NADIE: del journal salen CONTEOS y fechas, nunca líneas; del estado del vigía, tamaño y fecha. No usa `read`.
 #
 # QUÉ CONTESTA, por cada unit `expe-*`: ¿está cargada?, ¿cuándo corrió por última vez y con qué resultado?, ¿cuándo corre la próxima?, ¿tiene `OnFailure`?
-# y ¿cuántas veces avisó `expe-caido@` en 7 días? Lo que NO puede contestar un script de lectura —si una corrida «buena» hizo su trabajo— se anota
+# y ¿cuántas veces avisó `expe-caido@` en 7 días? Lo que NO puede contestar un script de lectura (si una corrida «buena» hizo su trabajo) se anota
 # como hueco en el informe de quien lo corre, no se adivina.
 
 titulo() { echo; echo "== $1"; }

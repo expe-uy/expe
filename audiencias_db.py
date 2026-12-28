@@ -1,6 +1,6 @@
 """Guardar, listar, borrar y exportar las audiencias que un decreto convoca.
 
-Se guarda el DATO —fecha y hora— y nunca el texto del decreto (R2). El `uid` es aleatorio: es lo que viaja al
+Se guarda el DATO (fecha y hora) y nunca el texto del decreto (R2). El `uid` es aleatorio: es lo que viaja al
 calendario de la persona y no puede llevar la IUE ni un nombre (R1).
 """
 import secrets
@@ -15,7 +15,7 @@ ANTES = {"semana": timedelta(days=7), "dia": timedelta(days=1), "hora": timedelt
 HORA_SIN_LEER = (9, 0)
 
 
-_COLS = ("id", "uid", "fecha", "hora", "anio_inferido", "decreto_fecha", "fecha_anterior", "hora_anterior")
+_COLS = ("id", "uid", "fecha", "hora", "anio_inferido", "decreto_fecha", "fecha_anterior", "hora_anterior", "de_edicto")
 _SELECT = "select " + ", ".join(_COLS) + " from audiencias"
 _MISMA = " where expediente_id = %s and fecha = %s and coalesce(hora, '00:00'::time) = coalesce(%s::time, '00:00'::time)"
 
@@ -25,14 +25,11 @@ def _fila(f):
 
 
 def guardar(conn, expediente_id, aud, decreto, decreto_fecha, hoy):
-    """Guarda `aud` (de `audiencia_decreto.extraer`) si no pasó. Devuelve su fila (con `nueva`: si esta llamada la creó o la cambió, y no la encontró ya guardada) o None.
-
-    TRES REGLAS:
-      1. **un decreto más viejo que otro ya registrado del mismo expediente no se ofrece.** Sin esto, volver a abrir el decreto viejo después de una prórroga
-         resucitaría la fecha que la prórroga reemplazó.
-      2. **una prórroga reemplaza** (`aud.reemplaza`) a la ÚNICA audiencia vigente de un decreto anterior: la misma fila y el mismo `uid` —el calendario de la
-         persona la actualiza en vez de duplicarla—, con la fecha vieja en `fecha_anterior` para decirlo, y se cancelan los recordatorios que todavía no salieron.
-      3. **nunca se cancela algo que un decreto no dice:** con dos o más vigentes no se sabe cuál se prorrogó, así que se mantienen todas y la nueva se suma aparte.
+    """Guarda `aud` si no pasó. Devuelve su fila (con `nueva` si esta llamada la creó o la cambió) o None.
+    1. Un decreto más viejo que otro ya registrado del expediente no se ofrece: reabrirlo resucitaría una fecha prorrogada.
+    2. Una prórroga (`aud.reemplaza`) reemplaza a la única audiencia vigente anterior, con la misma fila y `uid`, guarda
+    `fecha_anterior` y cancela los recordatorios pendientes.
+    3. Con dos o más vigentes no se sabe cuál se prorrogó: se mantienen todas y la nueva se suma aparte.
     """
     if aud is None or aud.fecha < hoy:
         return None
@@ -41,8 +38,13 @@ def guardar(conn, expediente_id, aud, decreto, decreto_fecha, hoy):
     decreto = None
     ya = conn.execute(_SELECT + _MISMA, (expediente_id, aud.fecha, aud.hora)).fetchone()
     if ya:
-        return {**_fila(ya), "nueva": False}
-    if conn.execute("select 1 from audiencias where expediente_id = %s and decreto_fecha > %s limit 1",
+        fila = _fila(ya)
+        if fila.get("de_edicto"):
+            # La resolución la dice también: es la mejor fuente, y desde acá los textos la nombran a ella.
+            conn.execute("update audiencias set de_edicto = false, decreto_fecha = %s where id = %s", (decreto_fecha, fila["id"]))
+            fila = {**fila, "de_edicto": False, "decreto_fecha": decreto_fecha}
+        return {**fila, "nueva": False}
+    if conn.execute("select 1 from audiencias where expediente_id = %s and decreto_fecha > %s and not de_edicto limit 1",
                     (expediente_id, decreto_fecha)).fetchone():
         return None
     if getattr(aud, "reemplaza", False):
@@ -52,7 +54,7 @@ def guardar(conn, expediente_id, aud, decreto, decreto_fecha, hoy):
             v = _fila(vigentes[0])
             conn.execute(
                 """update audiencias set fecha = %s, hora = %s, anio_inferido = %s, decreto = %s, decreto_fecha = %s,
-                          fecha_anterior = %s, hora_anterior = %s where id = %s""",
+                          fecha_anterior = %s, hora_anterior = %s, de_edicto = false where id = %s""",
                 (aud.fecha, aud.hora, aud.anio_inferido, decreto, decreto_fecha, v["fecha"], v["hora"], v["id"]))
             conn.execute("delete from recordatorios_audiencia where audiencia_id = %s and enviado_at is null", (v["id"],))
             return {**_fila(conn.execute(_SELECT + " where id = %s", (v["id"],)).fetchone()), "nueva": True}
@@ -62,6 +64,21 @@ def guardar(conn, expediente_id, aud, decreto, decreto_fecha, hoy):
            on conflict (expediente_id, fecha, coalesce(hora, '00:00')) do nothing""",
         (expediente_id, aud.fecha, aud.hora, aud.anio_inferido, decreto, decreto_fecha, secrets.token_urlsafe(32)))
     return {**_fila(conn.execute(_SELECT + _MISMA, (expediente_id, aud.fecha, aud.hora)).fetchone()), "nueva": puesta.rowcount == 1}
+
+
+def guardar_de_edicto(conn, expediente_id, aud, publicado, hoy):
+    """Guarda la audiencia a la que cita un edicto del expediente (`audiencia_decreto.de_edicto`). Devuelve si la creó.
+
+    Solo si el expediente no tiene ya una por venir: un edicto puede repetir una fecha que una resolución cambió, y ahí se calla."""
+    if aud is None or aud.fecha < hoy:
+        return False
+    if conn.execute("select 1 from audiencias where expediente_id = %s and fecha >= %s limit 1", (expediente_id, hoy)).fetchone():
+        return False
+    return conn.execute(
+        """insert into audiencias (expediente_id, fecha, hora, anio_inferido, decreto_fecha, uid, de_edicto)
+           values (%s, %s, %s, %s, %s, %s, true)
+           on conflict (expediente_id, fecha, coalesce(hora, '00:00')) do nothing""",
+        (expediente_id, aud.fecha, aud.hora, aud.anio_inferido, publicado, secrets.token_urlsafe(32))).rowcount == 1
 
 
 def instante(fecha, hora):
@@ -117,10 +134,19 @@ def avisos_pedidos(conn, audiencia_id, suscripcion_id):
     return [c for c in ANTES if c in hay]
 
 
+def avisos_enviados(conn, audiencia_id, suscripcion_id):
+    """Los avisos de esta audiencia que ya le salieron a esta suscripción, en el orden de `ANTES`."""
+    filas = conn.execute(
+        """select antes from recordatorios_audiencia where audiencia_id = %s and suscripcion_id = %s and enviado_at is not null""",
+        (audiencia_id, suscripcion_id)).fetchall()
+    hay = {f[0] for f in filas}
+    return [c for c in ANTES if c in hay]
+
+
 def de_la_suscripcion(conn, suscripcion_id, hoy):
     """Las audiencias que vienen del expediente seguido, de la más próxima a la más lejana."""
     filas = conn.execute(
-        """select a.id, a.uid, a.fecha, a.hora, a.anio_inferido, a.decreto_fecha, a.fecha_anterior, a.hora_anterior
+        """select a.id, a.uid, a.fecha, a.hora, a.anio_inferido, a.decreto_fecha, a.fecha_anterior, a.hora_anterior, a.de_edicto
              from audiencias a join suscripciones s on s.expediente_id = a.expediente_id
             where s.id = %s and a.fecha >= %s order by a.fecha, a.hora nulls last""", (suscripcion_id, hoy)).fetchall()
     return [_fila(f) for f in filas]
@@ -131,7 +157,7 @@ def de_las_resoluciones(conn, expediente_id, fechas_decreto, hoy):
     if not fechas_decreto:
         return []
     filas = conn.execute(
-        _SELECT + " where expediente_id = %s and decreto_fecha = any(%s) and fecha >= %s order by fecha, hora nulls last",
+        _SELECT + " where expediente_id = %s and not de_edicto and decreto_fecha = any(%s) and fecha >= %s order by fecha, hora nulls last",
         (expediente_id, list(fechas_decreto), hoy)).fetchall()
     return [_fila(f) for f in filas]
 
@@ -139,11 +165,11 @@ def de_las_resoluciones(conn, expediente_id, fechas_decreto, hoy):
 def del_usuario(conn, usuario_id, hoy):
     """Para `/audiencias`: alias, número, fecha, hora y resolución; sin carátula."""
     filas = conn.execute(
-        """select s.alias, x.iue, a.fecha, a.hora, a.anio_inferido, a.decreto_fecha
+        """select s.alias, x.iue, a.fecha, a.hora, a.anio_inferido, a.decreto_fecha, a.de_edicto
              from audiencias a join suscripciones s on s.expediente_id = a.expediente_id
              join expedientes x on x.id = a.expediente_id
             where s.usuario_id = %s and s.activa and a.fecha >= %s order by a.fecha, a.hora nulls last""", (usuario_id, hoy)).fetchall()
-    return [dict(zip(("alias", "iue", "fecha", "hora", "anio_inferido", "decreto_fecha"), f)) for f in filas]
+    return [dict(zip(("alias", "iue", "fecha", "hora", "anio_inferido", "decreto_fecha", "de_edicto"), f)) for f in filas]
 
 
 def borrar_pasadas(conn, hoy):
@@ -193,8 +219,12 @@ def titulo(iue):
 def descripcion(aud, enlace=None):
     """La descripción del evento en los tres calendarios: la fecha de la resolución, a dónde mirar y el enlace a
     esa resolución en Expe."""
-    desc = (f"Resolución del {fechas.corta(aud['decreto_fecha'])}.\n"
-            "Para mayor información, verificá la resolución en Expe.")
+    if aud.get("de_edicto"):
+        desc = (f"Edicto publicado el {fechas.corta(aud['decreto_fecha'])}.\n"
+                "Para mayor información, verificá el edicto en Expe.")
+    else:
+        desc = (f"Resolución del {fechas.corta(aud['decreto_fecha'])}.\n"
+                "Para mayor información, verificá la resolución en Expe.")
     return f"{desc}\n{enlace}" if enlace else desc
 
 

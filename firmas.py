@@ -1,18 +1,7 @@
-"""La clave con que se firman las fichas del antiabuso (la prueba de trabajo y la suma del formulario de contacto).
-
-Una ficha firmada viaja por el navegador, así que quien la fabrique sin la clave no pasa la verificación. Por eso la clave tiene que ser
-secreta de verdad: con el código público, cualquier clave derivada de algo que se pueda adivinar (una dirección de base de datos sin
-contraseña, por ejemplo) se adivina.
-
-DE DÓNDE SALE. De la variable de entorno `EXPE_CLAVE_FIRMAS`: al menos 64 caracteres al azar (`openssl rand -hex 32`), puesta en el
-archivo de entorno del servidor. Cada uso firma con una subclave propia (el nombre del uso entra en el HMAC), así que una ficha de un uso
-no sirve en el otro.
-
-SI FALTA. En producción —una base de datos que no es de pruebas— el proceso no arranca: un servidor sin clave aceptaría fichas
-fabricadas, y eso no se nota hasta que alguien lo aprovecha. Fuera de producción (los tests y el banco) se usa una clave al azar de
-cada proceso: las fichas dejan de valer al reiniciar, que es inofensivo.
-
-Cambiar la clave invalida las fichas en vuelo: la persona vuelve a enviar el formulario.
+"""La clave con que se firman las fichas del antiabuso (prueba de trabajo y suma del contacto), desde `EXPE_CLAVE_FIRMAS` (al menos
+64 caracteres al azar). Cada uso firma con su propia subclave.
+En producción sin clave no arranca, porque aceptaría fichas fabricadas. En tests y banco usa una al azar por proceso. Cambiarla
+invalida las fichas en vuelo.
 """
 
 import hashlib

@@ -1,21 +1,11 @@
-"""B952 (27/11/2026, reabre B337): la historia larga se recorre en el teléfono sin perderse.
-
-De la segunda página en adelante, arriba de los días, una línea dice qué tramo se está viendo (las fechas del día más
-viejo y del más nuevo de la página). En la primera página no sale: ahí lo más reciente es lo que se ve, y la tarjeta de
-estado ya dice dónde está.
-
-B1318 («Sacar el link de ir a movimientos más recientes (confunde)»; 20:38: «Hay un enlace más
-abajo que dice volver al anterior, al posterior, así que dejate de hacer el matón y sacarlo.»): antes, debajo de la
-línea del tramo salía el enlace «Ir a los movimientos más recientes» (`?desde=0`). Se fue; a lo reciente se vuelve con
-el paginador del final.
-
-Las flechas y el `//` de B337 NO entran: derogan B326 y B334 (2) y siguen esperando al responsable.
+"""Desde la segunda página de la historia una línea dice el tramo de fechas; no hay enlace a «lo más reciente», se vuelve con el
+paginador.
 """
 import re
 from datetime import date
 
 import textos
-from test_web import fila, montar, mov  # noqa: F401  (montar es un fixture)
+from test_web import fila, montar, mov  # noqa: F401 (montar es un fixture)
 
 
 def _historia(montar):
@@ -34,9 +24,9 @@ def test_la_pagina_del_medio_dice_su_tramo_sin_salto_a_lo_mas_reciente(montar):
     media = paginas[10]
     tramo = textos.tramo_historia("06/08/2026", "15/08/2026")
     assert tramo in media
-    # arriba de los días: antes del primer día de la página
+    # Arriba de los días: antes del primer día de la página
     assert media.index(tramo) < media.index("15/08/2026", media.index(tramo) + len(tramo))
-    # B1318: el bloque del tramo no lleva enlace; a lo reciente se vuelve con el paginador del final
+    # El bloque del tramo no lleva enlace; a lo reciente se vuelve con el paginador del final
     assert "<a " not in _bloque_tramo(media)
     assert "Ir a los movimientos más recientes" not in media
     assert textos.VER_DIAS_POSTERIORES in media[media.index('class="paginacion"'):]

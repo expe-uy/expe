@@ -1,9 +1,9 @@
-"""B520 (26/10/2026, hallazgo 5 de B360 parte 3): toda unit de systemd del repo lleva las tres directivas de endurecimiento que no restringen escritura.
+"""Toda unit de systemd del repo lleva las tres directivas de endurecimiento que no restringen escritura.
 
 `NoNewPrivileges=yes` (el servicio y sus hijos no ganan privilegios), `PrivateTmp=yes` (un `/tmp` propio) y `ProtectHome=yes` (sin ver
 `/home`, `/root` ni `/run/user`). Se mide que NINGUNA unit del código dependa de lo que cierran: sin `sudo`/`su` en el `ExecStart`, sin
 `$HOME` y sin compartir `/tmp` entre units. `ProtectSystem=strict` con `ReadWritePaths` solo lo llevan las units cuya escritura se MIDIÓ (`MEDIDAS` más abajo). NO SE PROBÓ CONTRA UN systemd REAL: se escribió en una Mac, y las units siguen arrancando en el
-banco de pruebas solo en el sentido de que launchd es otra cosa. Lo confirma el primer despliegue con `--con-units` (B520).
+banco de pruebas solo en el sentido de que launchd es otra cosa. Lo confirma el primer despliegue con `--con-units`.
 """
 from tests.taller_marca import solo_en_el_taller
 import pathlib
@@ -46,6 +46,8 @@ def test_ninguna_unit_usa_lo_que_esas_directivas_cierran(unit):
 MEDIDAS = {f"expe-{n}.service": ("/var/lib/expe",) for n in (
     "actividad", "caido@", "dump", "edictos", "edictos-noche", "edictos-pedidas", "inactividad", "mantenimiento",
     "recursos", "reintento-pj", "resumen", "sender", "telegram", "vigia", "web", "worker")}
+# `expe-podar` corre como `postgres` y lo único que escribe es borrar en la carpeta de las copias.
+MEDIDAS["expe-podar.service"] = ("/var/lib/postgresql/respaldos",)
 DOC_ESCRITURAS = RAIZ / "docs" / "13" / "escrituras-de-las-units-medidas-con-un-gancho-de-auditoria.md"
 
 

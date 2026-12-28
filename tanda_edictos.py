@@ -1,31 +1,9 @@
-"""
-La tanda de edictos: los rastreos pendientes y las publicaciones nuevas, leídos
-del archivo en disco (R8).
-
-La tanda entera una vez por día, la búsqueda al pedirla cada minuto. La
-búsqueda no le pide nada al Poder Judicial: lee lo que `archivo_edictos.py` ya
-bajó. La corrida de las 20:00 (`--con-bajada`) sí: antes baja la publicación del
-día y después reintenta el precálculo de la página del edicto. Lee una
-publicación por vez, y compara cada una contra los nombres de quienes la
-necesitan. Todos los rastreos
-se resuelven en la misma pasada: el costo no crece con la gente.
-
-Esta lectura no escribe nada de lo leído. De una coincidencia por nombre se guarda el número
-de publicación y nada más: ni el nombre, ni la IUE, ni qué entrada. Por el camino de la IUE
-se guarda además la línea y la huella (un hash) de la entrada, nunca un nombre. El log lleva
-cuentas, nunca un nombre ni un número de publicación de alguien. (Las publicaciones
-mismas ya están guardadas, enteras e iguales para todos, por `archivo_edictos.py`.)
-
-El rastreo siempre termina en un mensaje, aunque no haya coincidencias: sin él,
-el silencio se lee como "no hay edictos con tu nombre", que es lo que no podemos afirmar. El aviso sin coincidencias no lleva enlace.
-
-Cada día es uno de tres (sin publicación, leída, no pudimos leerla). Un día que
-no pudimos leer, o cuyo archivo falta, va a la lista de días por releer de cada
-persona, y cuando se lee se compara igual: si aparece, sale un aviso "nuevo".
-
-Toma el mismo candado que la bajada. No corre con la ventana sin fijar ni con el
-seguimiento apagado. Corre en dos timers: la tanda entera a las 20:00, después
-de la bajada, y solo los rastreos pendientes cada minuto (`--solo-rastreos`), para que la búsqueda arranque cuando se pide.
+"""La tanda de edictos: rastreos pendientes y publicaciones nuevas, leídos del archivo en disco (R8). Toda entera a las 20:00
+(`--con-bajada`) y los rastreos cada minuto (`--solo-rastreos`), con el mismo candado que la bajada. Todos se resuelven en una
+pasada.
+No escribe lo leído: por nombre, solo el número de publicación; por IUE, además línea y huella. El log lleva cuentas.
+El rastreo siempre termina en un mensaje, porque el silencio se leería como «no hay». Un día no leído va a releer. No corre con
+la ventana sin fijar ni el seguimiento apagado.
 """
 
 import argparse
@@ -38,6 +16,8 @@ from datetime import datetime, timedelta
 
 import alertas
 import archivo_edictos as archivo
+import audiencia_decreto
+import audiencias_db
 import edictos
 import errores
 import maquina
@@ -52,9 +32,8 @@ log = logging.getLogger("tanda_edictos")
 class ArchivoIlegible(Exception):
     """Un derivado que ESTÁ en el archivo y no se puede leer.
 
-    Clase propia y no un `ValueError`: lo que la distingue es que no es un día
-    que no pudimos bajar —ése vuelve como None y se cuenta para releer— sino un
-    archivo inconsistente nuestro, y el resumen lo cuenta aparte para que el
+    Clase propia y no un `ValueError`: es un archivo inconsistente
+    nuestro (un día que no pudimos bajar vuelve como None y se cuenta para releer), y el resumen lo cuenta aparte para que el
     número diga qué pasó.
     """
 
@@ -63,15 +42,8 @@ def leer_del_archivo(carpeta):
     """Las entradas de la publicación de un día, en memoria, o None si el archivo
     no está o no se puede leer."""
     def leer(fecha):
-        # El precomputado, sin camino de respaldo: volver al PDF tardaría mucho por
-        # publicación sin que nada lo diga, así que un `.pre` que falta revienta.
-        # Lo que lo hace posible es que el archivo esté siempre completo: la tanda
-        # escribe los tres archivos juntos, la rotación se los lleva juntos y el
-        # despliegue frena si falta alguno.
-        # Y la publicación que no está sigue dando None, que es otra cosa: es un
-        # día que no se pudo leer, se cuenta en `dias_por_releer` y lo alerta el
-        # resumen. Lo que no puede pasar en silencio es que ESTÉ y no tenga su
-        # precomputado, porque eso es un archivo inconsistente.
+        # El precomputado, sin respaldo en el PDF: un `.pre` que falta con la publicación en disco es un archivo inconsistente y
+        # lanza. Sin publicación da None, que se cuenta en `dias_por_releer`.
         pre = archivo.ruta_precomputado(carpeta, fecha)
         if not pre.exists():
             if not (archivo.ruta_texto(carpeta, fecha).exists()
@@ -84,31 +56,18 @@ def leer_del_archivo(carpeta):
         return _entradas_de(pre, fecha)
 
     def _entradas_de(pre, fecha):
-        """El stream de una publicación. Aparte de `leer` a propósito: si `leer`
+        """El stream de una publicación. Aparte de `leer`: si `leer`
         fuera una función generadora, su `return None` dejaría de ser None y el
-        día sin leer volvería como un stream vacío —o sea, como una publicación
-        sin ninguna coincidencia—."""
+        día sin leer volvería como un stream vacío (o sea, como una publicación
+        sin ninguna coincidencia)."""
         try:
             # EN BINARIO: el texto del servidor trae `\r`, y en modo
             # texto Python lo toma por fin de línea y parte las entradas.
             with archivo.lineas_de(pre) as lineas:
                 yield from edictos.leer_precomputado(lineas)
         except (ValueError, OSError) as e:
-            # Un derivado ilegible falla fuerte, igual que uno ausente. Devolver
-            # **lo que alcanzó a leer** haría que la búsqueda pareciera funcionar:
-            # el día contaría como LEÍDO con casi nada, y la persona recibiría «no
-            # encontramos el nombre que buscabas» sobre una publicación que no se leyó.
-            # Son el mismo hecho con dos tratamientos: un `.pre` que
-            # falta mientras la publicación está en el archivo revienta —diez
-            # líneas más arriba— porque es un archivo inconsistente, y uno que
-            # está y no se puede parsear es la misma inconsistencia. El día que
-            # NO se pudo bajar sigue siendo otra cosa y sigue dando None.
-            # Qué pasa cuando revienta, y es lo que lo hace aceptable: en la
-            # búsqueda al pedirla lo agarra `buscar_pedidas`, que cuenta la
-            # falla, NO marca el rastreo como hecho y lo deja para la noche; en
-            # la tanda de la noche muere la corrida, que es ruidoso —unit en
-            # `failed`, el vigía avisa y el resumen lo dice—. Las dos puntas
-            # terminan en «no pudimos buscar», nunca en «no encontramos».
+            # Un derivado ilegible falla, igual que uno ausente: devolver lo leído marcaría el día como leído y diría «no
+            # encontramos». En la búsqueda al pedirla queda para la noche; en la tanda, la unit falla y el vigía avisa.
             raise ArchivoIlegible(
                 f"el precomputado del {fecha} está en el archivo y no se pudo "
                 f"leer ({type(e).__name__}). La búsqueda se corta a propósito: "
@@ -121,20 +80,8 @@ def leer_del_archivo(carpeta):
 
 
 def cruzar_iues_del_archivo(carpeta, fecha, iues):
-    """{IUE pedida: [entradas]} de una publicación, por el camino del índice.
-
-    **Abre el `.pre` solo si hubo coincidencias, y solo en sus
-    líneas** (R8): el `.iue` no tiene ningún nombre y es mucho más chico que el
-    `.pre`, que los tiene todos, así que el día que una IUE no aparece —el caso normal,
-    porque la mayoría de los expedientes no tiene ningún edicto— **los nombres de terceros no se leen ni una
-    vez**. Es la propiedad por la que este índice existe, y por la que es de
-    otra clase que los otros dos derivados.
-
-    None si la publicación no está, igual que `leer_del_archivo`: es un día que
-    no se pudo leer, se cuenta y lo alerta el resumen. Y un `.iue` que falta
-    cuando la publicación SÍ está **revienta**, con el mismo motivo que el
-    `.pre`: un camino de respaldo acá sería recorrer el precomputado, o sea leer
-    los nombres que este camino existe para no leer, y hacerlo en silencio.
+    """{IUE: [entradas]} de una publicación por el índice `.iue`: abre el `.pre` solo si hubo coincidencias y solo en sus líneas
+    (R8). None si la publicación no está; un `.iue` ausente con la publicación presente lanza.
     """
     indice = archivo.ruta_indice_iue(carpeta, fecha)
     pre = archivo.ruta_precomputado(carpeta, fecha)
@@ -150,8 +97,8 @@ def cruzar_iues_del_archivo(carpeta, fecha, iues):
         # miles de terceros. Se empareja por número de línea y no por posición:
         # una línea ilegible no desalinea lo que viene detrás.
         por_linea = edictos.entradas_por_linea(lineas, todas)
-    # La línea viaja con la entrada: acá se conoce —es la clave del
-    # índice— y se devuelve.
+    # La línea viaja con la entrada: acá se conoce (es la clave del
+    # índice) y se devuelve.
     return {pedida: [replace(por_linea[n], linea=n) for n in ns if n in por_linea]
             for pedida, ns in posiciones.items()}
 
@@ -165,29 +112,20 @@ class _Hallado(dict):
     huellas = {}
 
 
-def _buscar_en(lista, pedidos, rastreos=frozenset(), descartadas=None):
-    """{índice del plan: (página desde, página hasta)} de los que coincidieron.
-    Lo único que sale de leer una publicación son números de página: ni el
-    texto, ni el nombre, ni qué entrada (R8).
-
-    **Solo coincidencias fuertes, salvo en una búsqueda hacia atrás**. Lo
-    que se AVISA —lo que llega solo, sin que la persona lo pida— es una persona,
-    no dos palabras cercanas: un aviso falso a quien busca su propio nombre es el
-    peor error del producto. `rastreos` son los índices de los planes que son una
-    búsqueda al pedirla, y esos conservan las débiles, porque
-    **no hay dónde plegarlas**: mostrarlas aparte pide guardar cuántas fueron
-y sacarlas sin eso convertiría un «aparece, pero no como una
-    persona» en un «no apareció», que es una afirmación negativa que no podemos
-    sostener."""
+def _buscar_en(lista, pedidos, rastreos=frozenset(), descartadas=None, precisiones=None):
+    """{índice del plan: (página desde, hasta)} de los que coincidieron; de la lectura salen solo números de página (R8). Solo
+    fuertes, salvo en las búsquedas hacia atrás (`rastreos`), que conservan las débiles para no convertirlas en «no apareció».
+    """
     # Una sola pasada, y hace falta: `lista` puede ser un stream del
     # precomputado, así que un recorrido por persona dejaría a la segunda con un
-    # iterador agotado. `buscar_varios` da vuelta los bucles —por entrada, y
-    # adentro por pedido— y sostiene las dos cosas: una pasada por publicación y
+    # iterador agotado. `buscar_varios` da vuelta los bucles (por entrada, y
+    # adentro por pedido) y sostiene las dos cosas: una pasada por publicación y
     # una sola entrada viva.
     hallado = edictos.buscar_varios(lista, pedidos, con_debiles=bool(rastreos))
     # `descartadas`: {índice: huellas} que esa persona marcó como «Edicto erróneo» para ese nombre. Se sacan ANTES
     # de armar el rango: si todas las del día están marcadas no hay coincidencia, y si queda alguna, el rango es solo el suyo.
-    descartadas = descartadas or {}
+    descartadas, precisiones = descartadas or {}, precisiones or {}
+    nombres_de = {i: (apellidos, nombres) for i, apellidos, nombres in pedidos}
     salida = _Hallado()
     salida.huellas = {}
     for i, encontradas in hallado.items():
@@ -196,6 +134,8 @@ y sacarlas sin eso convertiría un «aparece, pero no como una
         marcadas = descartadas.get(i)
         if marcadas:
             encontradas = [e for e in encontradas if edictos.huella_de(e) not in marcadas]
+        if i in precisiones:   # el nombre precisado deja afuera a quien dice otro segundo nombre o apellido
+            encontradas = [e for e in encontradas if not edictos.es_de_otro(e.texto, *nombres_de[i], *precisiones[i])]
         if encontradas:
             salida[i] = edictos.rango_de_paginas(encontradas)
             salida.huellas[i] = sorted({edictos.huella_de(e) for e in encontradas})
@@ -209,9 +149,9 @@ def _leer_y_buscar(tarea):
     El aviso al log lo escribe el proceso que lee, que puede no
     tener el log configurado: lo que no se pierde es la cuenta, que va en la fila.
     """
-    carpeta, fecha, pedidos, rastreos, descartadas = tarea
+    carpeta, fecha, pedidos, rastreos, descartadas, precisiones = tarea
     lista = leer_del_archivo(carpeta)(fecha)
-    return fecha, (None if lista is None else _buscar_en(lista, pedidos, rastreos, descartadas))
+    return fecha, (None if lista is None else _buscar_en(lista, pedidos, rastreos, descartadas, precisiones))
 
 
 def _leer_todas(leer, fechas, planes):
@@ -228,14 +168,15 @@ def _leer_todas(leer, fechas, planes):
                 for i, p in enumerate(planes) if f in p["a_leer"]],
                # La releída conserva las débiles, como la búsqueda que no pudo leer ese día.
                frozenset(i for i, p in enumerate(planes) if p["rastreo"] or p.get("releida")),
-               {i: p["descartadas"] for i, p in enumerate(planes) if p.get("descartadas")})
+               {i: p["descartadas"] for i, p in enumerate(planes) if p.get("descartadas")},
+               {i: p["precision"] for i, p in enumerate(planes) if any(p.get("precision") or ())})
               for f in fechas]
     en_paralelo = (tareas and tareas[0][0] is not None
                    and politicas.PROCESOS_EDICTOS > 1 and len(tareas) > 1)
     if not en_paralelo:
-        for _, fecha, pedidos, rastreos, descartadas in tareas:
+        for _, fecha, pedidos, rastreos, descartadas, precisiones in tareas:
             lista = leer(fecha)
-            yield fecha, (None if lista is None else _buscar_en(lista, pedidos, rastreos, descartadas))
+            yield fecha, (None if lista is None else _buscar_en(lista, pedidos, rastreos, descartadas, precisiones))
         return
     # "Spawn" y no "fork": la conexión a Postgres está abierta, y un proceso que
     # hereda su descriptor sin usarlo igual es una forma de romperla.
@@ -251,7 +192,7 @@ def seguimientos(conn):
         """
         select s.id, s.alias, s.usuario_id, s.apellidos, s.nombres, s.rastreo_pedido_at,
                s.rastreo_hecho_at, s.nombre_desde, s.ultima_publicacion_leida,
-               s.dias_por_releer, s.solo_busqueda,
+               s.dias_por_releer, s.solo_busqueda, s.segundo_nombre, s.segundo_apellido,
                -- LA MARCA DE LA DEMORA VIVE EN `usuarios`: es de
                -- la persona y no del nombre. Se trae como `demora_avisada_at`,
                -- que es el nombre que usa el resto de la tanda.
@@ -268,22 +209,11 @@ def seguimientos(conn):
 
 
 def iues_a_mirar(conn):
-    """Los expedientes cuyos edictos hay que mirar, con su IUE.
-
-    **La fuente es `suscripciones` y no una tabla propia:** el seguimiento de edictos llega prendido al dar de alta un
-    expediente, y `suscripciones.edictos_avisar` vive y muere con la suscripción: darla de baja se lo lleva sin que nadie
-    se acuerde de nada. Ningún comando lo apaga hoy. El tope es el de expedientes, porque la unidad es el expediente.
-
-    **Qué no hace, para que no se lea como el feature:** no mira el archivo, no
-    arma ningún aviso. Es la fuente; el aviso y su página son aparte.
-
-    **La IUE sale de `expedientes` y no se guarda en ningún lado nuevo:** ya
-    está ahí porque la persona la declaró al dar de alta, así que acá no se
-    crea ningún dato (R8: lo que esta regla no construye es un índice por
-    nombre, y una IUE que la propia persona declaró no es eso).
+    """Los expedientes cuyos edictos hay que mirar, desde `suscripciones.edictos_avisar` (seguir los incluye y la baja se lo
+    lleva). La IUE es la que la persona declaró.
     """
     cur = conn.execute("""
-        select s.id as suscripcion_id, s.usuario_id, s.alias, e.iue,
+        select s.id as suscripcion_id, s.usuario_id, s.alias, e.iue, e.id as expediente_id,
                (select d.id from destinos d
                  where d.usuario_id = s.usuario_id and d.tipo in ('telegram', 'email')
                    and d.verificado_at is not null and d.bloqueado_at is null
@@ -297,26 +227,8 @@ def iues_a_mirar(conn):
 
 
 def _avisar_si_se_acerca_al_tope(antes, ahora_hechos, postergados=0):
-    """Dos avisos a quien opera: al acercarse al tope del día y al alcanzarlo.
-
-    POR QUÉ: el resumen sale a las 08:00 y cuenta lo de ayer, así que por ahí
-    las búsquedas que quedaron afuera ya esperaron un día. Si el tope se toca
-    seguido hay uso real y hay que revisar el límite antes de que a alguien le
-    toque esperar.
-
-    **Es lo que sostiene la promesa** del aviso a la persona («en los próximos días»): con la alerta se
-    puede subir el tope a tiempo, y sin ella esa promesa no se podría escribir.
-
-    Se avisa al cruzar y no al estar encima, y es lo que lo hace usable: la
-    tanda de los rastreos corre **cada minuto**, así que «avisar mientras el día
-    esté sobre el umbral» serían cientos de mensajes. Cruzar pasa una vez por
-    día, y por eso no hace falta ninguna marca en disco.
-
-    Los postergados son los de esta corrida, no los del día: los del día los
-    cuenta el resumen. Se dicen porque son el número que convierte «se está
-    acercando» en «ya le tocó esperar a alguien».
-
-    No lleva nada de nadie: números y nada más.
+    """Dos avisos a quien opera, al acercarse al tope del día y al alcanzarlo, para subirlo antes de que alguien espere. Se avisa
+    al cruzar, una vez por día. Solo números.
     """
     despues = antes + ahora_hechos
     tope = politicas.MAX_RASTREOS_EDICTOS_DIA
@@ -361,17 +273,8 @@ def _plan_releida(seg, dias, desde):
 
 
 def _soltar_marcas_de_demora(conn):
-    """Pone en null la marca de «ya le dijimos que espera» de quien no tiene esperando la búsqueda que la puso.
-
-    La marca es de la persona (`usuarios.edictos_demora_avisada_at`) y dice que el aviso de demora o de tope ya salió.
-    Sirve mientras espera la búsqueda por la que salió; cuando esa búsqueda termina o se borra, la marca vieja callaría
-    a la siguiente. **Se suelta cuando no queda esperando ninguna búsqueda de la persona pedida hasta el momento del
-    aviso**: una pedida después es otra búsqueda, y no la frena.
-
-    Un solo lugar, al empezar cada tanda, y no uno por cada camino que termina o borra una búsqueda (la tanda que la
-    resuelve, apagar o cambiar desde el bot o la web, borrar todo): un camino nuevo que se olvidara de soltarla
-    volvería, sin que nada falle, al aviso una sola vez por persona. Ningún tope cambia: la marca solo decide si se
-    repite un mensaje.
+    """Suelta la marca de «ya le dijimos que espera» (`usuarios.edictos_demora_avisada_at`) cuando no queda ninguna búsqueda de la
+    persona pedida hasta ese momento, para que no calle a la siguiente. En un solo lugar, al empezar la tanda.
     """
     conn.execute(
         "update usuarios u set edictos_demora_avisada_at = null"
@@ -382,36 +285,16 @@ def _soltar_marcas_de_demora(conn):
 
 
 def _avisar_demora(conn, seg, ahora):
-    """El aviso de que todavía no pudimos buscar. Devuelve
-    1 si salió.
-
-    CUÁNDO: el rastreo lleva más de `politicas.HORAS_RASTREO_TRABADO` pendiente,
-    que es el mismo umbral con el que el resumen alerta al responsable. Antes de
-    eso no hay nada que avisar. Con el archivo completo la búsqueda de cada
-    minuto lo resuelve; con el archivo incompleto la búsqueda sale sin hacer
-    nada, y este aviso lo manda la tanda de la noche.
-
-    Una vez por búsqueda: `demora_avisada_at` lo marca, y `_soltar_marcas_de_demora` la vuelve a null cuando la
-    búsqueda que la puso termina o se borra, así que la siguiente puede avisar otra vez. Sin la marca el mismo mensaje
-    saldría en cada corrida mientras el archivo esté a medias, que es acoso y además enseña a ignorarlo.
-
-    Lo que no cubre: si la tanda no corre, este aviso tampoco sale. Del otro lado eso lo agarra la alerta de rastreos
-    trabados del resumen, que no depende de la tanda.
+    """El aviso de que todavía no pudimos buscar (1 si salió), cuando el rastreo lleva más de `politicas.HORAS_RASTREO_TRABADO`.
+    Una vez por búsqueda (`demora_avisada_at`). Si la tanda no corre, lo agarra la alerta del resumen.
     """
     if seg["demora_avisada_at"] is not None or not seg["rastreo_pedido_at"]:
         return 0
     if seg["rastreo_pedido_at"] >= ahora - timedelta(hours=politicas.HORAS_RASTREO_TRABADO):
         return 0
     with conn.transaction():
-        # Se vuelve a mirar con `for update`, igual que al guardar un aviso: entre
-        # la lectura y acá la persona pudo apagar el seguimiento.
-        # Dos pasos: la marca de «ya avisamos» vive en `usuarios` porque es un hecho de la persona y no
-        # del nombre (por nombre, tres nombres pendientes mandarían tres avisos iguales).
-        # Por `id`: con dos nombres buscados, por `usuario_id` esto
-        # contestaría «sigue pendiente» mirando una fila cualquiera, que puede
-        # ser la del otro nombre. La marca de «ya avisamos» sí es de la persona
-        # y se queda en `usuarios`, abajo: avisarle dos veces que espera es lo
-        # que esa marca existe para no hacer.
+        # Se vuelve a mirar con `for update`, porque la persona pudo apagarlo. Por `id` del nombre; la marca de «ya avisamos» es
+        # de la persona, para no avisarle dos veces.
         sigue = conn.execute(
             "select 1 from edictos_seguimientos"
             " where id = %s and rastreo_hecho_at is null for update",
@@ -433,30 +316,13 @@ def _avisar_demora(conn, seg, ahora):
 
 
 def _avisar_tope(conn, seg):
-    """El aviso de que hoy la búsqueda no entró en el día. Devuelve 1 si
-    salió.
-
-    La misma marca que la demora, `demora_avisada_at`, que significa
-    **ya le dijimos una vez que su búsqueda está esperando**. Una segunda
-    columna serían dos ideas de lo mismo, y decirle dos veces que espera
-    —una por cada motivo nuestro— es lo que esa marca existe para no hacer.
-
-    Sin la marca saldría uno por minuto: la tanda de los rastreos corre cada
-    minuto, y mientras el día esté sobre el tope este caso se repite en cada
-    corrida.
+    """El aviso de que hoy la búsqueda no entró en el día (1 si salió). Usa la misma marca que la demora, para decir una sola vez
+    que la búsqueda espera.
     """
     if seg["demora_avisada_at"] is not None or seg["destino_id"] is None:
         return 0
     with conn.transaction():
-        # Se vuelve a mirar con `for update`, igual que la demora: entre la
-        # lectura y acá la persona pudo apagar el seguimiento.
-        # Dos pasos: la marca de «ya avisamos» vive en `usuarios` porque es un hecho de la persona y no
-        # del nombre (por nombre, tres nombres pendientes mandarían tres avisos iguales).
-        # Por `id`: con dos nombres buscados, por `usuario_id` esto
-        # contestaría «sigue pendiente» mirando una fila cualquiera, que puede
-        # ser la del otro nombre. La marca de «ya avisamos» sí es de la persona
-        # y se queda en `usuarios`, abajo: avisarle dos veces que espera es lo
-        # que esa marca existe para no hacer.
+        # Se vuelve a mirar con `for update`, como en la demora.
         sigue = conn.execute(
             "select 1 from edictos_seguimientos"
             " where id = %s and rastreo_hecho_at is null for update",
@@ -500,23 +366,8 @@ def _coincidencia(fecha, entrada):
 
 
 def _columnas(coincidencias, dias):
-    """Las columnas paralelas del aviso, **una posición por coincidencia y no
-    por publicación**.
-
-    Por qué: una publicación puede traer dos entradas de la misma
-    IUE —**muchas publicaciones del archivo tienen alguna IUE repetida, hasta 16
-    entradas**— y
-    con una posición por publicación habría que elegir una línea y tirar las
-    otras. Tirarlas rompe las dos cosas que existen para dar: la
-    entrada que no quedó se lee por página, y el número de edictos del aviso
-    subcontaría.
-
-    `publicaciones` y `fechas` repiten el número y la fecha, que es lo que
-    mantiene todo uno a uno con el `check` de la tabla.
-
-    El orden es por número de publicación y, dentro, por línea: la página lo usa
-    para mostrar de la más nueva a la más vieja, y dentro de una publicación el
-    orden del documento es el de las líneas.
+    """Las columnas paralelas del aviso, una posición por coincidencia y no por publicación: una publicación puede traer varias
+    entradas de la misma IUE. Ordenadas por número de publicación y línea.
     """
     orden = sorted(coincidencias,
                    key=lambda c: (dias[c["fecha"]]["numero"],
@@ -629,35 +480,15 @@ def _pendiente(seg):
 
 
 def _rastreo_iue_hecho(conn, suscripcion_id):
-    """Si ya se hizo la búsqueda hacia atrás de ese expediente.
-
-    **La marca es el aviso, y no una columna nueva.** Un rastreo deja un aviso
-    siempre, con coincidencias o sin ellas (R8), así que preguntar si existe
-    contesta exactamente lo mismo que una columna `rastreo_hecho_at` por
-    expediente, **sin un segundo lugar donde viva el mismo hecho** y sin
-    una migración. Y se borra con la suscripción: darla de baja se lleva
-    sus avisos en cascada.
-    """
+    """Si ya se hizo la búsqueda hacia atrás: la marca es el aviso, que un rastreo deja siempre y se borra con la suscripción."""
     return conn.execute(
         "select 1 from edictos_avisos where suscripcion_id = %s and motivo = 'rastreo'",
         (suscripcion_id,)).fetchone() is not None
 
 
 def _reportadas(conn, suscripcion_id):
-    """Las publicaciones de ese expediente que ya se procesaron, por su número.
-
-    Es lo que evita mirar dos veces la misma publicación, y nada más. No es lo
-    que evita avisar dos veces el mismo edicto: un edicto se publica diez días
-    hábiles (artículo 89) y la publicación de mañana nunca salió en un aviso.
-    Eso lo hace `_avisadas_por_huella`; acá vive la idempotencia, que
-    hace falta porque la tanda recorre la ventana entera todas las noches.
-
-    Por qué así y no con una marca de «hasta dónde miré»: una noche sin
-    coincidencias no escribe ningún aviso, así que una marca que avanzara con
-    los avisos se quedaría quieta y habría que avanzarla aparte —o sea un
-    segundo estado del mismo hecho—. Recorrer el índice de la ventana entera
-    cuesta lo mismo con 3 IUE que con 300, así que preguntar
-    qué ya salió es más barato que recordar hasta dónde se llegó.
+    """Las publicaciones de ese expediente ya procesadas, por número: idempotencia, porque la tanda recorre la ventana entera cada
+    noche. No evita repetir un edicto (eso es `_avisadas_por_huella`).
     """
     filas = conn.execute(
         "select publicaciones from edictos_avisos where suscripcion_id = %s",
@@ -666,23 +497,8 @@ def _reportadas(conn, suscripcion_id):
 
 
 def _avisadas_por_huella(conn, suscripcion_id):
-    """Qué edicto de ese expediente ya tiene aviso, y en cuál. Huella -> aviso.
-
-    **Es lo que evita un mensaje por noche del mismo edicto**,
-    y es lo que `_reportadas` no puede hacer: un edicto se publica diez días
-    hábiles (artículo 89) y **cada día es otra publicación**, así que preguntar
-    por el NÚMERO siempre contesta que la de hoy no salió en ningún aviso. La
-    unidad del edicto es su huella, que es la misma en los diez días.
-
-    El test que lo cubre avisa una sola vez el mismo edicto en dos publicaciones.
-
-    Devuelve el aviso más nuevo que trae cada huella, que es donde se suman las
-    apariciones: la página muestra **un bloque por edicto con las fechas en que
-    salió** (R8, extensión), así que las diez apariciones de un
-    edicto tienen que vivir en una fila y no en diez.
-
-    Un aviso sin huellas no puede ser destino y queda afuera por el `where`: sin
-    huellas no hay con qué emparejar.
+    """{huella: aviso más nuevo que la trae}. Un edicto se publica diez días hábiles en publicaciones distintas, así que las
+    apariciones se suman a un solo aviso y no se manda uno por noche. Los avisos sin huellas quedan afuera.
     """
     filas = conn.execute(
         "select id, huellas from edictos_avisos where suscripcion_id = %s"
@@ -692,22 +508,8 @@ def _avisadas_por_huella(conn, suscripcion_id):
 
 
 def _sumar_apariciones(conn, aviso_id, coincidencias, dias):
-    """Suma apariciones de un edicto que ya tiene aviso, sin mandar nada.
-
-    **No toca `estado`**: el mensaje de ese aviso ya salió y no hay nada nuevo
-    que decirle a la persona —es el mismo edicto, publicándose—. Volverlo a
-    `pendiente` es lo que hace a propósito para reenviar el enlace, y acá
-    sería un aviso por noche.
-
-    **Las columnas se reescriben ordenadas y no se pegan al final:** el orden es
-    el de `_columnas` —por número de publicación y, dentro, por línea— y un día
-    que no se pudo leer y se lee más tarde trae una publicación más vieja que
-    las que ya están.
-
-    **`publicaciones_leidas` no se mueve:** describe la lectura del mensaje que
-    ya salió, y el sender lo usa solo para el del rastreo. El rango sí se
-    ensancha, porque el `check` lo exige y porque es cierto: esa publicación se
-    leyó.
+    """Suma apariciones a un aviso sin mandar nada: no toca `estado` ni `publicaciones_leidas`, reescribe las columnas ordenadas y
+    ensancha el rango de fechas.
     """
     pubs, fechas, p_desde, p_hasta, lineas, huellas = conn.execute(
         "select publicaciones, fechas, paginas_desde, paginas_hasta, lineas,"
@@ -807,6 +609,24 @@ def _guardar_iue(conn, p, dias, leidos, sin_leer):
         return escritos, sumadas
 
 
+def _guardar_audiencia(conn, p, hoy):
+    """La audiencia a la que cita un edicto de un expediente seguido (R7: fecha y hora, nada más). El texto se lee en memoria.
+
+    Del más nuevo al más viejo, y corre después de guardar el aviso en su propia transacción: nunca lo frena. Nunca lanza."""
+    try:
+        for publicado, texto in sorted(p["textos"], key=lambda t: t[0], reverse=True):
+            aud = audiencia_decreto.de_edicto(texto, publicado)
+            if aud is None:
+                continue
+            with conn.transaction():
+                if audiencias_db.guardar_de_edicto(conn, p["expediente_id"], aud, publicado, hoy):
+                    log.info("%s: audiencia leída de un edicto", p["iue"])
+            return
+    except Exception as e:
+        # Solo la clase: el mensaje puede traer el texto del edicto.
+        log.warning("%s: la audiencia del edicto no se leyó: %s", p["iue"], type(e).__name__)
+
+
 def _contar_iues(conn, hoy, cuenta):
     """Las cuentas del camino por IUE. Salen de los dos caminos de salida de
     `correr_iues`, porque si no, el día en que nadie esperaba nada se leería
@@ -819,26 +639,9 @@ def _contar_iues(conn, hoy, cuenta):
 
 
 def correr_iues(conn, hoy, carpeta, solo_rastreos=False):
-    """Los edictos de los expedientes que la persona sigue.
-
-    **La ventana es la del archivo y no la del nombre**, que es para lo que se
-    guardan doce meses: la IUE la declaró la propia persona al
-    dar de alta, así que mirar un año atrás no expone a nadie. Por nombre la
-    ventana es `DIAS_NOMBRE_EDICTOS` (otra constante, aunque hoy valga lo mismo), y lo que lo acota son los topes.
-
-    **No entra al tope del día ni al de la tabla de tramos**:
-    el tope de rastreos es el de R8 —hacer visible el barrido por nombre— y acá
-    no hay ningún nombre; y leer el archivo no le pide nada al Poder Judicial.
-
-    **Una pasada por publicación, con todas las IUE a la vez.** El costo es
-    recorrer los índices y no crece con la lista.
-
-    **Por el camino del índice**, que es el que no lee los nombres de miles de
-    terceros: el `.pre` se abre solo si el `.iue` coincidió, y solo en sus
-    líneas (R8).
-
-    Con `solo_rastreos` solo hace la búsqueda hacia atrás, igual que el camino
-    por nombre: mirar lo nuevo es de la tanda de la noche, una vez por día.
+    """Los edictos de los expedientes que se siguen, por el índice (R8), en una pasada con todas las IUE. La ventana es la del
+    archivo, porque la persona declaró la IUE, y no cuenta para los topes, que son del barrido por nombre. Con `solo_rastreos`,
+    solo la búsqueda hacia atrás.
     """
     cuenta = {"rastreos": 0, "avisos": 0, "sin_archivo": 0, "sin_destino": 0,
               "apariciones": 0}
@@ -867,7 +670,7 @@ def correr_iues(conn, hoy, carpeta, solo_rastreos=False):
             cuenta["sin_archivo"] += 1
             continue
         planes.append({
-            **it, "rastreo": not hecho, "coincidencias": [],
+            **it, "rastreo": not hecho, "coincidencias": [], "textos": [],
             "ya": set() if not hecho else _reportadas(conn, it["suscripcion_id"]),
             "huellas": {} if not hecho else _avisadas_por_huella(
                 conn, it["suscripcion_id"])})
@@ -893,6 +696,7 @@ def correr_iues(conn, hoy, carpeta, solo_rastreos=False):
                 # Una por entrada y no una por publicación: el rango que
                 # cubre todas juntas y no dice en qué línea está ninguna.
                 p["coincidencias"] += [_coincidencia(fecha, e) for e in halladas]
+                p["textos"] += [(fecha, e.texto) for e in halladas if "audiencia" in e.texto.lower()]
 
     for p in planes:
         if p["rastreo"] and not leidos:
@@ -907,33 +711,20 @@ def correr_iues(conn, hoy, carpeta, solo_rastreos=False):
         cuenta["apariciones"] += sumadas
         if p["rastreo"] and escritos:
             cuenta["rastreos"] += 1
+        _guardar_audiencia(conn, p, hoy)
     _contar_iues(conn, hoy, cuenta)
     return cuenta
 
 
-def correr(conn, hoy, leer, ahora=None, solo_rastreos=False):
-    """Una tanda. Devuelve las cuentas, sin nombres.
-
-    Con `solo_rastreos` es la búsqueda al pedirla: la corre un
-    timer cada minuto y resuelve solo los rastreos pendientes. No mira hacia
-    adelante —eso es de la tanda de la noche, una vez por día— y no cuenta nada
-    que se repetiría en cada minuto: ni que la tanda corrió, ni los postergados
-    por el tope o por el archivo, ni los seguimientos sin Telegram. De esas
-    cuentas se encarga la tanda de la noche. Lo único que cuenta es lo que pasa
-    una vez: el rastreo hecho, y el que falló.
+def correr(conn, hoy, leer, ahora=None, solo_rastreos=False, solo_nombre=None):
+    """Una tanda; devuelve cuentas sin nombres. Con `solo_rastreos` resuelve solo los rastreos pendientes y cuenta solo lo que pasa
+    una vez; `solo_nombre`, un único nombre.
     """
     ahora = ahora or datetime.now(politicas.TZ)
     cuenta = {"rastreos": 0, "avisos": 0, "tope": 0, "sin_archivo": 0, "sin_destino": 0,
               "demoras": 0, "fallidos": 0}
-    # Los edictos por IUE van primero y en su propio `try`: es
-    # otro camino, con otra ventana y otra fuente, y una falla suya no puede
-    # dejar sin búsqueda a quien pidió la de su nombre. Mismo criterio que el
-    # sender, que despacha los de edictos en su propio `try`.
-    # De dónde sale la carpeta: del propio lector, que la trae para poder leer
-    # varias a la vez. Un lector sin carpeta es un doble de un test, y
-    # entonces este camino no corre: **se dice en el log y queda en las cuentas**,
-    # porque saltearlo en silencio se vería igual que correrlo sin encontrar
-    # nada.
+    # Los edictos por IUE van primero y en su propio `try`, para que su falla no deje sin búsqueda a quien pidió un nombre. La
+    # carpeta sale del lector; sin ella (dobles de tests) este camino no corre y se cuenta.
     carpeta = getattr(leer, "carpeta", None)
     if carpeta is None:
         log.info("edictos: el lector no trae carpeta, así que el camino por IUE "
@@ -947,7 +738,7 @@ def correr(conn, hoy, leer, ahora=None, solo_rastreos=False):
             log.error("edictos: el camino por IUE falló (%s); el de nombre corre "
                       "igual", type(e).__name__)
             cuenta["iues"] = {"error": type(e).__name__}
-            # Una falla que nadie cuenta es un día que se ve igual que uno tranquilo. Las hermanas —la bajada y la búsqueda al pedirla— sí se cuentan.
+            # Una falla que nadie cuenta es un día que se ve igual que uno tranquilo. Las hermanas (la bajada y la búsqueda al pedirla) sí se cuentan.
             try:
                 metricas.contar(conn, hoy, metricas.EDICTOS_IUES_FALLIDOS)
             except Exception as e2:
@@ -956,7 +747,8 @@ def correr(conn, hoy, leer, ahora=None, solo_rastreos=False):
     _soltar_marcas_de_demora(conn)
     segs = seguimientos(conn)
     if solo_rastreos:
-        segs = [s for s in segs if _pendiente(s) and s["destino_id"] is not None]
+        segs = [s for s in segs if _pendiente(s) and s["destino_id"] is not None
+                and solo_nombre in (None, s["id"])]
         if not segs:
             # El caso de casi todos los minutos: nada pedido, nada que leer.
             return cuenta
@@ -1012,14 +804,15 @@ def correr(conn, hoy, leer, ahora=None, solo_rastreos=False):
             cuenta["rastreos"] += 1
         planes.append({"seg": seg, "rastreo": rastreo, "releida": releida, "a_leer": a_leer,
                        "sin_leer": set(sin_leer), "leidos": set(), "coincidencias": {},
-                       "descartadas": descartadas.get(seg["id"], set()), "huellas": {}})
+                       "descartadas": descartadas.get(seg["id"], set()), "huellas": {},
+                       "precision": (seg.get("segundo_nombre") or "", seg.get("segundo_apellido") or "")})
 
     # Cada publicación se lee UNA vez, y se compara contra todos los que la necesitan.
     fechas = sorted(set().union(*(p["a_leer"] for p in planes)))
     # Se cuenta y se vuelve a lanzar. La cuenta va acá
-    # porque acá está la conexión —el que lee puede ser otro proceso y
-    # no la tiene— y el relanzamiento, porque lo que corta la búsqueda es
-    # justamente lo que evita el falso negativo. Contar sin relanzar sería
+    # porque acá está la conexión (el que lee puede ser otro proceso y
+    # no la tiene) y el relanzamiento, porque lo que corta la búsqueda es
+    # lo que evita el falso negativo. Contar sin relanzar sería
     # cambiar un silencio por un número, con la persona igual de mal informada.
     try:
         for fecha, hallado in _leer_todas(leer, fechas, planes):
@@ -1071,23 +864,10 @@ def correr(conn, hoy, leer, ahora=None, solo_rastreos=False):
 
 
 def noche(conn, cliente, carpeta, hoy, leer):
-    """La corrida de la noche: baja y, en el mismo proceso y con el candado ya
-    tomado, corre la tanda.
-
-    El orden lo asegura la secuencia, no el horario. El candado no espera: con
-    un timer aparte, una bajada que se estira deja ese día sin tanda.
-
-    Si la bajada falla, la tanda corre igual, sobre lo que ya está en el
-    archivo. No hay riesgo de gastar un rastreo en menos de lo que dice: con el
-    archivo incompleto `correr` no da ninguno por hecho. Lo que no se bajó queda
-    para la corrida de la mañana, y la falla se cuenta.
-
-    Y al revés: con el seguimiento apagado la bajada corre igual, y la tanda no.
-    La bajada no depende del seguimiento: el archivo se llena y se mantiene antes
-    de prender, y tener la ventana completa es la condición para prender (R8). Si
-    esta corrida exigiera el interruptor, systemd la marcaría `failed` todas las
-    noches y el resumen no lo diría: la línea de bajadas fallidas se cuenta acá
-    adentro, así que una corrida que ni empieza no aparece.
+    """La corrida de la noche: baja y después, con el candado ya tomado, corre la tanda. El orden lo da la secuencia, no el
+    horario.
+    Si la bajada falla, la tanda corre igual sobre lo que hay (con el archivo incompleto no da ningún rastreo por hecho). Con el
+    seguimiento apagado la bajada corre igual, porque el archivo tiene que estar completo antes de prender (R8).
     """
     try:
         archivo.bajar(conn, cliente, carpeta, hoy)
@@ -1104,18 +884,8 @@ def noche(conn, cliente, carpeta, hoy, leer):
 
 
 def disparar_busqueda():
-    """Corre la búsqueda al pedirla en otro proceso, ahora.
-
-    POR QUÉ: el timer corre cada minuto y la búsqueda tarda segundos, así que
-    esperar al timer sería una parte importante de lo que espera la persona.
-
-    Otro proceso y no un hilo: el bot atiende de a un mensaje, así que
-    segundos adentro del bot son segundos sin atender a
-    nadie más.
-
-    No reemplaza al timer: si esto no sale —no se puede lanzar, el candado está
-    tomado, la máquina está ocupada—, el minuto siguiente lo hace igual. Por eso
-    no revienta nunca: devuelve si salió y quien llama sigue su camino.
+    """Corre la búsqueda al pedirla en otro proceso, para no esperar el timer ni frenar al bot. Si no sale, el timer la hace al
+    minuto; por eso nunca lanza y devuelve si salió.
     """
     import subprocess
     try:
@@ -1130,24 +900,9 @@ def disparar_busqueda():
 
 
 def buscar_pedidas(dsn, ahora=None):
-    """La búsqueda al pedirla: los rastreos pendientes, y nada más. La dispara un timer cada minuto.
-
-    Un timer y no un proceso vivo: un proceso vivo más es una cosa más que se
-    muere en silencio, y un timer que no dispara un minuto dispara el
-    siguiente.
-
-    No le pide nada al poder judicial, y por eso no mira el horario judicial:
-    esa guarda es de la bajada, que sí le pide. Lee del disco, igual que la tanda
-    de la noche, y no abre ninguna sesión de `requests`. Lo sostiene un test que
-    corre esto con `requests` reventando si se lo llama.
-
-    Dos a la vez no se pisan: la segunda no toma el candado y sale, y el rastreo
-    lo resuelve el minuto siguiente. Una falla a la mitad no gasta nada:
-    `rastreo_hecho_at` se escribe en la misma transacción que el aviso.
-
-    Una falla que se repite no se reintenta para siempre: pasadas
-    `politicas.MAX_FALLAS_RASTREOS_DIA` en el día, deja de intentar hasta el día
-    siguiente y el rastreo queda para la tanda de la noche. El resumen lo alerta.
+    """Los rastreos pendientes y nada más; la dispara un timer cada minuto. No le pide nada al Poder Judicial (lee del disco, con
+    test), así que no mira el horario judicial. Dos a la vez no se pisan (candado) y una falla a mitad no gasta nada. Pasadas
+    `MAX_FALLAS_RASTREOS_DIA` queda para la tanda de la noche y el resumen alerta.
     """
     import psycopg
     ahora = ahora or datetime.now(politicas.TZ)
@@ -1171,17 +926,9 @@ def buscar_pedidas(dsn, ahora=None):
                 return 1
             if cuenta["rastreos"] or cuenta["fallidos"] or cuenta.get("iues"):
                 log.info("búsqueda al pedirla: %s", cuenta)
-        # Y el aviso sale ahora, no en la próxima corrida del sender: resolver el
-        # rastreo tarda segundos y el sender corre cada quince minutos. El aviso de
-        # un expediente puede esperar; este lo está esperando una persona.
-        # Fuera del candado: despachar no lee el archivo, y el candado es para
-        # no leerlo dos veces a la vez. Un error antes de reclamar no pierde nada:
-        # el aviso queda en la cola y lo manda el sender. Uno después de reclamar lo
-        # deja en `enviando`, que no vuelve solo a la cola: ese lo ve el cuadre del
-        # vigía al día siguiente.
-        # Los de IUE también despachan acá: la búsqueda hacia
-        # atrás de un expediente recién dado de alta la está esperando una
-        # persona igual que la de un nombre, y el motivo es el mismo.
+        # El aviso sale ahora y no en la próxima corrida del sender, porque la persona lo espera. Fuera del candado, que solo
+        # evita leer el archivo dos veces. Si falla antes de reclamar queda en la cola; después, queda en `enviando` y lo ve el
+        # cuadre del vigía. Los de IUE también despachan acá.
         if cuenta["rastreos"] or (cuenta.get("iues") or {}).get("avisos"):
             try:
                 from sender import envio
@@ -1191,6 +938,26 @@ def buscar_pedidas(dsn, ahora=None):
                 log.warning("no se pudieron despachar los avisos ahora (%s); "
                             "los manda el sender en su corrida", type(e).__name__)
     return 0
+
+
+def buscar_en_el_momento(conn, seg_id, ahora=None):
+    """La búsqueda hacia atrás de un nombre, ya y sin mensaje, porque la persona está entrando a su cuenta. Va en la transacción
+    que guardó el nombre, así nadie la repite. Si no se puede, devuelve False y queda pendiente. Lee en este proceso, sin la
+    carpeta del lector.
+    """
+    from sender import edictos as envio_edictos
+    ahora = ahora or datetime.now(politicas.TZ)
+    leer = leer_del_archivo(archivo.directorio())
+    with conn.transaction():
+        cuenta = correr(conn, ahora.date(), lambda fecha: leer(fecha), ahora, solo_rastreos=True, solo_nombre=seg_id)
+        if not cuenta["rastreos"]:
+            return False
+        for aviso_id, usuario_id, hallado in conn.execute(
+                "update edictos_avisos set estado = 'enviado' where seguimiento_id = %s and motivo = 'rastreo'"
+                " and estado = 'pendiente' returning id, usuario_id, cardinality(publicaciones) > 0", (seg_id,)).fetchall():
+            if hallado:
+                envio_edictos.crear_token(conn, usuario_id, aviso_id)
+    return True
 
 
 def _reintentar_pj(conn, sesion, hoy):

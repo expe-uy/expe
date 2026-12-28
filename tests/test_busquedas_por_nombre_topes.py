@@ -1,15 +1,6 @@
-"""B521 (26/10/2026): EL INVARIANTE DEL RASTREO, con test.
-
-**Toda búsqueda por nombre que devuelve resultados en el request tiene un tope global por día que no depende de la cuenta ni de la IP, además
-de los de R8** (`topes.permitir_busqueda_nombre_dia`, en la base). La advertencia de la categoría 3 de B360 parte 3: la aceptabilidad de las
-evasiones por cuenta se apoya en que el rastreo sea batcheado; una búsqueda por nombre en el request («resultado primero», B497) se vuelve una
-cosecha sin techo si solo la acotan topes que se evaden con más cuentas o más IP.
-
-ESTE TEST RECORRE EL CÓDIGO DE LA WEB y falla si una ruta nueva busca por nombre sin pasar por los tres topes (el de la IP, el cupo propio y el del
-día). Busca llamadas a `edictos_sin_cuenta.buscar` (la lectura del archivo por nombre sin cuenta) y a `PorNombre(` / `edictos.buscar(`.
-LO QUE NO CUBRE: una búsqueda por nombre escrita con otro nombre de función que este test no conozca (por eso la lista de lo permitido es explícita);
-y la página del aviso (`web/app.py`, `_buscador_del_aviso`), que NO busca un nombre cualquiera: relee las coincidencias del aviso que ya hizo la tanda
-para el nombre de esa cuenta, ya contado en `MAX_RASTREOS_EDICTOS_DIA`.
+"""Toda búsqueda por nombre que muestra resultados en el request pasa por el tope global por día. El test recorre la web y falla si
+una ruta nueva busca sin los tres topes. No cubre un nombre de función desconocido ni la página del aviso, que relee lo ya
+contado.
 """
 import ast
 import pathlib

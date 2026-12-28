@@ -1,45 +1,9 @@
-"""El cruce de la guía de oficinas contra la tabla de sedes.
-
-Qué hace: **completa lo que
-falta, no reemplaza lo que hay.** Para una sede sin dirección, sin teléfono o
-sin correo busca su ficha en la guía y llena SOLO el campo vacío: eso no pisa
-nada y no necesita decidir qué fuente está al día. Lo que ya está y difiere sale
-en un reporte aparte y no se toca.
-
-**A ninguna de las dos fuentes la curó nadie a mano: las dos son del Poder
-Judicial** —el PDF de autoridades y la guía de oficinas—, así que no hay ningún
-motivo para preferir una sobre la otra. Acá decía lo contrario, y era falso.
-
-El emparejamiento era el problema, no la fuente. La guía titula en plural, junta
-varios turnos en una ficha y escribe los lugares distinto que el PDF. Las cuatro
-correcciones, cada una medida sobre las 384 sedes de la tabla:
-
-1. **Cada ficha se expande a un nombre por turno**, en singular. Sin eso, 376 de
-   384 sedes quedaban sin par.
-2. **La cabeza del título es lo que va antes del primer ordinal**, con un «de»
-   final opcional: la guía escribe «… de Rocha 1º, 2º y 6º Turnos» y también «…
-   de Pando de 3º, 4º y 6º Turnos». Cortar por « de <ordinal>» perdía la primera
-   forma, que es un caso real. Y los turnos no son
-   correlativos: 1, 2 y 6 en la misma ficha.
-3. **Los turnos se leen hasta la palabra «Turnos»**, con ordinal o sin él: la
-   guía escribe «de 15º y 16 Turnos». Lo del ordinal sí cambia el resultado (el
-   Juzgado Letrado de Familia 16 quedaba sin par); **cortar en «Turnos» es una
-   precaución y no cambia nada hoy**, medido sobre las 515 fichas: ninguna trae
-   detrás un número que no estuviera ya («(TAF 1 y 2)» repite los suyos). Queda
-   porque el día que un título traiga «(Ley 19.293)» el error no se vería.
-4. **La misma sede escrita de dos formas** se empareja igual: «Sección» contra
-   «Sec.», «Ciudad la Costa» contra «Ciudad de la Costa», «Paso los Toros»
-   contra «Paso de los Toros». La reescritura vive acá y no en `sedes_pj`:
-   cambiar la clasificación cambia lo que encuentra el producto cuando le llega
-   una sede del web service, y eso es una decisión de producto.
-
-Y el correo se reparte por turno: la ficha de Rocha trae `jrocha1@`, `jrocha2@`
-y `jrocha6@`, y el dígito dice de cuál es cada uno. Se asigna solo cuando un
-correo lleva ESE turno y ningún otro de la ficha: un correo compartido por dos
-turnos no se carga.
-
-Datos institucionales del Poder Judicial y ninguna persona, que es lo que
-dejó escrito. **No escribe en la base**: genera las cuatro planillas.
+"""El cruce de la guía de oficinas contra la tabla de sedes: llena solo los campos vacíos; lo que difiere va a un reporte y no se
+toca. Las dos fuentes son del Poder Judicial.
+Para emparejar: cada ficha se expande a un nombre por turno; la cabeza del título es lo anterior al primer ordinal; los turnos
+se leen hasta «Turnos» (con o sin ordinal); se igualan grafías («Sección» y «Sec.», «de la Costa»). La reescritura vive acá
+porque cambiarla en `sedes_pj` cambia lo que encuentra el producto.
+El correo se asigna por turno solo si es de ese turno y de ningún otro. Sin personas. No escribe en la base: genera planillas.
 """
 import json, pathlib, sys, collections, re
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
@@ -139,15 +103,7 @@ def aislado(n, texto):
 
 
 def correo_del_turno(f, turno):
-    """El correo de ESE turno, o ninguno.
-
-    Con una sola oficina en la ficha y un solo correo, es el suyo. Con varias,
-    se le asigna el correo que lleva su número y NO lleva el de ningún otro
-    turno de la ficha: `jespcrimenorg_1_2@` es de los dos, así que no es de
-    ninguno (un correo compartido no se carga). Y no se reparte por
-    orden: `jpaysandu2`, `jpaysandu8` y `jejecyvigpaysandu` para los turnos 2, 4
-    y 8 dejan al 4 sin correo, que es lo correcto.
-    """
+    """El correo de ese turno o ninguno: con varias oficinas, el que lleva su número y no el de otro. No se reparte por orden."""
     correos = [c.strip() for c in (f.get("correo_electronico") or []) if c.strip()]
     turnos = [t for _n, t in turnos_de(f["titulo"]) if t]
     if len(turnos) <= 1:

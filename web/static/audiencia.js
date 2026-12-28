@@ -22,10 +22,33 @@
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (!d.ok) { casilla.checked = !casilla.checked; }
+        var caja = form.closest(".audiencia");
+        var resumen = caja && caja.querySelector("[data-resumen]");
+        if (resumen && d.ok) { resumen.textContent = d.resumen || ""; }
         estado.textContent = d.texto;
       }, fallo)
       .then(function () { casilla.disabled = false; });
   });
+
+  // Que ya se abrió un calendario para una audiencia queda anotado solo en este dispositivo: nosotros no podemos saber si la guardó.
+  function marcarAgendadas() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-agendada]"), function (linea) {
+      try {
+        if (window.localStorage.getItem("agendada:" + linea.getAttribute("data-agendada"))) {
+          linea.textContent = linea.getAttribute("data-texto");
+          linea.hidden = false;
+        }
+      } catch (e) { /* sin almacenamiento: no se dice nada */ }
+    });
+  }
+  document.addEventListener("click", function (evento) {
+    var boton = evento.target.closest && evento.target.closest(".audiencia__calendarios a");
+    var linea = boton && boton.closest(".audiencia").querySelector("[data-agendada]");
+    if (!linea) { return; }
+    try { window.localStorage.setItem("agendada:" + linea.getAttribute("data-agendada"), "1"); } catch (e) { return; }
+    marcarAgendadas();
+  });
+  marcarAgendadas();
 
   function abrir(ancla) {
     var nodo = ancla === "#juzgado-datos" ? document.getElementById("juzgado-datos") : null;

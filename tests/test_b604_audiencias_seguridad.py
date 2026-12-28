@@ -1,4 +1,4 @@
-"""B604 (quinta pasada de seguridad sobre las audiencias, 31/10/2026): H1 a H4. Datos inventados (R5)."""
+"""H1 a H4. Datos inventados (R5)."""
 from datetime import date, datetime, time
 
 import pytest

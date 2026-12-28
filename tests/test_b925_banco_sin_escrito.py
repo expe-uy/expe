@@ -1,4 +1,4 @@
-"""B925 (1 a, bandeja 26/11/2026 13:45): el PJ inventado del banco muestra lo que ve una persona. «Escrito» no apareció
+"""El PJ inventado del banco muestra lo que ve una persona. «Escrito» no apareció
 nunca en datos reales, y en el banco hacía salir «Todavía no tenemos la explicación de esta oficina» en todo expediente
 de prueba. Cada movimiento de los escenarios es de un tipo que el diccionario explica."""
 import sys

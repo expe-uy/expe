@@ -26,7 +26,7 @@ Hay dos caminos y sirven para cosas distintas:
    `sudo -u expe git -C /opt/expe -c safe.directory=/opt/expe log -1 --format=%h` → *el commit de la instantánea*.
    `curl -s http://127.0.0.1:5000/salud` (desde adentro de la copia, directo a la app) → *tiene que dar* `"al_dia":true`.
 6. **Traer lo que cambió desde la instantánea:** `sudo sh /opt/expe/despliegue/desplegar.sh` (ver `despliegue/README.md`, «Desplegar»). *Tiene que decir* «desplegado: … -> …» o «nada que desplegar».
-7. **SOLO si esta copia reemplaza a producción de verdad: abrir el 443.** Una instancia nueva desde una instantánea trae el firewall con solo el 22 y el 80 abiertos, así que desde afuera el sitio no contesta por https. En la consola: la instancia → «Networking» → «IPv4 Firewall» → agregar HTTPS (TCP 443). O por CLI:
+7. **SOLO si esta copia reemplaza a producción: abrir el 443.** Una instancia nueva desde una instantánea trae el firewall con solo el 22 y el 80 abiertos, así que desde afuera el sitio no contesta por https. En la consola: la instancia → «Networking» → «IPv4 Firewall» → agregar HTTPS (TCP 443). O por CLI:
    `aws lightsail open-instance-public-ports --instance-name <NOMBRE> --port-info fromPort=443,toPort=443,protocol=TCP --region <REGION>`
    *Tiene que dar:* `aws lightsail get-instance-port-states --instance-name <NOMBRE> --region <REGION>` lista el 443 como `open`. En un ensayo **no se abre**: la copia tiene datos reales.
 8. **SOLO si reemplaza a producción: pasarle la IP fija.** Con la producción vieja apagada, en la consola: «Networking» → la IP estática → desasignarla de la instancia vieja y asignarla a la nueva. O por CLI:

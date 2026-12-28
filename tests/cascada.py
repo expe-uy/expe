@@ -1,50 +1,9 @@
-"""LA CASCADA DE UN PSEUDOELEMENTO, CALCULADA SOBRE EL HTML QUE SALE DE VERDAD (B310-b, 08/10/2026).
-
-EXISTE PORQUE UN «−» SUELTO SE VIO MIRANDO Y NO LEYENDO. Con «+ Info» abierto,
-el nombre del juzgado terminaba en un «−» que ponía `details.oficina[open]
-summary::before`: una regla general con la MISMA especificidad que la del
-juzgado y MÁS ABAJO en la hoja, o sea que ganaba por orden. Ninguna lectura del
-CSS lo mostraba, y el arreglo (`content: none` con más especificidad) lo
-sostenía solo el comentario que lo explicaba (14.3).
-
-LA PREGUNTA QUE CONTESTA ES LA DEL EFECTO, NO LA DE LA FORMA: no «¿está
-declarada la regla que lo apaga?», que se puede cumplir con una regla que no
-gana, sino **«¿qué `content` gana para ESTE elemento en la cascada?»**. Un test
-que mira cómo se declara algo puede dar falso verde; uno que calcula qué pasa,
-no (14.3).
-
-QUÉ HACE, en tres pasos:
-
-1. `arbol(html)` arma el árbol del HTML servido, con las clases y los atributos
-   reales. Los ancestros importan: `.ficha__juzgado details > summary` se
-   cumple o no según lo que la plantilla de verdad pone alrededor.
-2. `hoja(css)` lista las reglas EN EL ORDEN en que están escritas. Los `@media`,
-   `@container` y `@supports` se APLANAN y se tratan como si siempre
-   aplicaran: es el peor caso, y una regla que reintroduce el signo solo en
-   escritorio es un error igual.
-3. `ganador(hoja, nodo, pseudo)` filtra las reglas que declaran `content` sobre
-   ese pseudoelemento y se aplican al nodo, y elige la que gana: `!important`,
-   después especificidad, después orden. **No se aplicaron `ids` ni otras
-   propiedades: solo `content`**, que es lo que decide si se dibuja algo.
-
-LO QUE NO SABE, Y LO DICE EN VEZ DE CALLAR: un selector con sintaxis que este
-módulo no entiende (`:not()`, `:nth-child()`, `+`, `~`, `[a^=b]`…) que declare
-`content` sobre el pseudoelemento pedido **levanta `NoSoportado`**. Un resolvedor
-que ignora lo que no entiende da verde justo cuando alguien escribió algo
-nuevo, que es el caso que existe para atajar.
-
-LO QUE NO CUBRE (escrito porque es lo que pide la 14.8):
-- la hoja del NAVEGADOR (la del agente de usuario): ninguna regla suya pone
-  `content` en `::before` de un `summary`, pero no está verificado por código;
-- `::marker`, `list-style` y el triángulo nativo de `details`: es otro modo de
-  dibujar un signo, y la hoja ya lo apaga con `list-style: none` y
-  `::-webkit-details-marker`;
-- que `display` o el tamaño de un pseudoelemento con `content: none` importen:
-  sin contenido no se genera caja;
-- los estados dinámicos (`:hover`, `:focus`…): se tratan como si aplicaran.
-La verificación contra un navegador de verdad es de `scripts/capturar.sh` y se
-hizo a mano (B310-b): este módulo se contrastó con el `content` computado de
-Chrome en los estados abierto y cerrado.
+"""Qué `content` gana en la cascada para un pseudoelemento, sobre el HTML que sale: un test que mira cómo se declara algo puede dar
+falso verde.
+`arbol(html)` arma el árbol, `hoja(css)` lista las reglas en orden (los `@media` y `@supports` aplanados, el peor caso) y
+`ganador` elige por `!important`, especificidad y orden. Solo `content`.
+Un selector que no entiende levanta `NoSoportado`. No cubre la hoja del navegador, `::marker` ni los estados dinámicos (se
+asumen aplicando).
 """
 
 import re
@@ -53,8 +12,8 @@ from html.parser import HTMLParser
 
 
 # LAS AT-REGLAS QUE NO PUEDEN DECLARAR `content` DE UN PSEUDOELEMENTO, o sea las
-# que ignorarlas no cambia ninguna respuesta de este módulo (B331). **Es una
-# lista CERRADA a propósito**: lo que no está acá ni es un envoltorio conocido
+# que ignorarlas no cambia ninguna respuesta de este módulo. **Es una
+# lista CERRADA**: lo que no está acá ni es un envoltorio conocido
 # levanta, que es lo contrario de saltarse lo desconocido. `@keyframes` declara
 # fotogramas, `@font-face` y `@property` descriptores, y las demás no tienen
 # cuerpo de reglas de estilo.
@@ -66,7 +25,7 @@ class NoSoportado(Exception):
     """Un selector con sintaxis que este módulo no sabe evaluar."""
 
 
-# --- el árbol ---------------------------------------------------------------
+# --- El árbol ---------------------------------------------------------------
 
 VACIOS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
           "meta", "param", "source", "track", "wbr"}
@@ -122,7 +81,7 @@ def recorrer(nodo):
         yield from recorrer(hijo)
 
 
-# --- la hoja ----------------------------------------------------------------
+# --- La hoja ----------------------------------------------------------------
 
 def _bloques(css):
     """(cabecera, cuerpo) de cada bloque `{...}` de primer nivel."""
@@ -181,7 +140,7 @@ def hoja(css):
                 if re.match(r"@(media|container|supports|layer)\b", cabecera):
                     recorrer_bloques(cuerpo)
                 elif not re.match(SIN_REGLAS_PROPIAS, cabecera):
-                    # NI SE APLANA NI SE IGNORA: LEVANTA (B331, 14/10/2026).
+                    # NI SE APLANA NI SE IGNORA: LEVANTA.
                     # Saltarse en silencio todo lo que no se reconoce es lo que
                     # dejaba `@scope` en verde: sus reglas no entraban, el
                     # resolvedor contestaba «ninguna declara content» y el test
@@ -201,7 +160,7 @@ def hoja(css):
     return reglas
 
 
-# --- los selectores ---------------------------------------------------------
+# --- Los selectores ---------------------------------------------------------
 
 DINAMICAS = {"hover", "focus", "focus-visible", "focus-within", "active",
              "visited", "link", "any-link", "target"}
@@ -319,7 +278,7 @@ def _coincide(partes, i, nodo):
     raise NoSoportado(f"combinador «{comb}»")
 
 
-# --- la cascada -------------------------------------------------------------
+# --- La cascada -------------------------------------------------------------
 
 Ganador = namedtuple("Ganador", "valor selector especificidad importante orden candidatos")
 

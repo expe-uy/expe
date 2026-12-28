@@ -1,16 +1,5 @@
-"""
-Rebotes y quejas de SES por SNS (`web/ses.py`).
-
-Es un POST público que bloquea direcciones de mail, así que la mitad de estos
-tests son sobre lo que NO tiene que hacer: aceptar un tema ajeno, una firma
-falsa, un certificado de otro host, o visitar una URL que no sea de AWS.
-
-Las firmas se generan acá con una clave propia, y el certificado se inyecta.
-LO QUE ESO NO PRUEBA es que el texto firmado sea el que arma SNS de verdad: si
-los dos lados usaran la misma función, un error en ella pasaría igual. Por eso
-`test_el_texto_firmado_es_el_de_la_documentacion` lo compara contra el
-formato escrito a mano. La prueba real es la primera confirmación de
-suscripción que mande AWS.
+"""Rebotes y quejas por SNS (`web/ses.py`), sobre todo lo que no debe aceptar. El texto firmado se compara con el formato escrito a
+mano.
 """
 
 import base64
@@ -81,7 +70,7 @@ def montar(monkeypatch):
 
         monkeypatch.setattr(ses.sender_repo, "bloquear_por_direccion",
                             lambda conn, d: bloqueadas.append(d) or 1)
-        # La conexión de mentira no tiene `execute`: el conteo del resumen (B1292) lo prueba `test_b1292_destino_bloqueado`.
+        # La conexión de mentira no tiene `execute`: el conteo del resumen lo prueba `test_b1292_destino_bloqueado`.
         monkeypatch.setattr(ses.metricas, "contar", lambda *a, **k: None)
 
         def obtener(url):
@@ -103,7 +92,7 @@ def montar(monkeypatch):
 
 def test_el_texto_firmado_es_el_de_la_documentacion():
     """SI ESTO ESTÁ MAL, NINGÚN EVENTO REAL VERIFICA, y no se ve hasta el primer
-    rebote de verdad: todos contestan 403 y los rebotes se pierden igual que
+    rebote real: todos contestan 403 y los rebotes se pierden igual que
     antes. Se compara contra el formato de la documentación de SNS escrito a
     mano, no contra la función que firma los otros tests."""
     datos = {"Type": "Notification", "MessageId": "id", "TopicArn": "tema",

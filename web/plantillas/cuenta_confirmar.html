@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{# Antes de seguirlo desde la cuenta, la persona ve qué expediente es: un número mal escrito no queda seguido. La carátula
+   se trae en vivo y no se guarda. #}
+{% block titulo %}{{ textos.CUENTA_CONFIRMAR_TITULO }}{% endblock %}
+{% block contenido %}
+<div class="pantalla-paso">
+  <h1>{{ textos.CUENTA_CONFIRMAR_TITULO }}</h1>
+  <dl class="ficha-datos">
+    <dt>{{ textos.WEB_FICHA_NUMERO }}</dt><dd>{{ iue }}</dd>
+    {% if caratula %}<dt>{{ textos.WEB_FICHA_CARATULA }}</dt><dd>{{ caratula }}</dd>{% endif %}
+    {% if tipo_juicio %}<dt>{{ textos.WEB_FICHA_TIPO }}</dt><dd>{{ tipo_juicio }}</dd>{% endif %}
+    {% if juzgado %}<dt>{{ textos.WEB_FICHA_JUZGADO }}</dt><dd>{{ juzgado }}</dd>{% endif %}
+    {% if ultimo %}<dt>{{ textos.WEB_FICHA_ULTIMO }}</dt><dd>{{ ultimo }}</dd>{% endif %}
+  </dl>
+  <form method="post" action="/m/{{ cuenta }}/agregar" data-espera="{{ textos.CUENTA_AGREGAR_ESPERA }}">
+    <input type="hidden" name="iue" value="{{ iue }}">
+    <input type="hidden" name="confirmado" value="1">
+    <p class="tenue" id="estado-espera" role="status"></p>
+    <button type="submit" class="boton-accion">{{ textos.CUENTA_CONFIRMAR_SI }}</button>
+  </form>
+  <p class="volver volver--sin-flecha"><a class="boton secundario boton-accion" href="/m/{{ cuenta }}/agregar">{{ textos.WEB_ENCONTRADO_NO_ES }}</a></p>
+  {% import "_barra_abajo.html" as abajo with context %}
+  {{ abajo.barra(atras="/m/" ~ cuenta ~ "/agregar", inicio="/m/" ~ cuenta) }}
+  <script src="{{ estatico('espera.js') }}" defer></script>
+</div>
+{% endblock %}

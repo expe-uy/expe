@@ -1,28 +1,8 @@
-"""Datos SINTÉTICOS para el banco de pruebas de seguridad.
-
-    DATABASE_URL=postgresql:///expe_banco_prueba python3 scripts/sembrar_banco.py [--cuentas 20] [--semilla 7]
-    DATABASE_URL=postgresql:///expe_banco_prueba python3 scripts/sembrar_banco.py --limpiar
-
-PARA QUÉ. Los bloques 2 y 3 del programa de pruebas de seguridad (aislamiento entre cuentas, R8 bajo
-entrada hostil, carga) necesitan VARIAS cuentas, expedientes y nombres buscados contra los que
-correr, y tienen que correr sin tocar producción ni datos reales (R6). Esto los
-genera.
-
-Todo es inventado entero (R5), y se prueba:
-- Las IUE son de la familia inventada (sede `9NN`, año 2099), así que `verificar.inventada` las
-  reconoce y el escaneo R5 nunca las toma por un expediente real;
-- Los apellidos y nombres salen de sílabas sueltas que no forman nombres de nadie (`Zarbulo`,
-  `Quenfi`): ni uno solo se saca de una lista de nombres reales;
-- Los chat_id de Telegram son de un rango alto (>= 9.000.000.000) y los mails no existen. NO se
-  afirma que Telegram no asigne nunca ese rango (sus ids crecen y no está verificado): por eso lo
-  que reconoce lo sembrado NO es el rango sino la marca `optin_texto` (ver `OPTIN`).
-
-Solo en una base de prueba. Se niega a correr si el nombre de la base no termina en `_test`,
-`_integracion` o `_prueba` (`bases.es_base_de_prueba`): la base local de desarrollo tiene
-expedientes de personas reales (R6) y producción tiene más. Lo que siembra se reconoce y se borra
-con `--limpiar` por su marca `optin_texto`, sin tocar nada más.
-
-DETERMINISTA: la misma semilla da las mismas cuentas, para que un hallazgo se pueda reproducir.
+"""Datos sintéticos para el banco de pruebas de seguridad, sin tocar producción ni datos reales (R6):
+  DATABASE_URL=postgresql:///expe_banco_prueba python3 scripts/sembrar_banco.py [--cuentas 20] [--semilla 7]
+  DATABASE_URL=postgresql:///expe_banco_prueba python3 scripts/sembrar_banco.py --limpiar
+Todo es inventado (R5): IUE de la familia 9NN/2099, nombres de sílabas sueltas, chat_id altos y correos inexistentes. Solo corre
+en una base de prueba, borra por la marca `optin_texto` y es determinista por semilla.
 """
 import argparse
 import os

@@ -1,12 +1,9 @@
 {% extends "base.html" %}
 {# Preguntas frecuentes en la cabecera, igual que en la portada: al pie sería
    lo último que se lee. #}
-{% block faqs_href %}/v/{{ sus.token }}/faqs{% endblock %}
+{% block faqs_href %}{% if lectura %}/faqs{% else %}/v/{{ sus.token }}/faqs{% endif %}{% endblock %}
 {% block titulo %}{{ textos.TITULO_DECRETOS }}{% endblock %}
 {% block contenido %}
-  <p class="volver-arriba">
-    <a href="/v/{{ token }}">{{ volver }}</a></p>
-
   {# La misma cabecera que la página del expediente. #}
   {% set sin_estado = true %}{% include "_ficha.html" %}
 
@@ -19,7 +16,7 @@
     <ul class="decretos">
       {% for d in decretos %}
         <li>
-          <a href="/v/{{ token }}/decreto/{{ d.decreto }}">
+          <a href="{{ lectura.base ~ '/' if lectura else '/v/' ~ token ~ '/decreto/' }}{{ d.decreto }}">
             {{ textos.DECRETOS_LISTA_ITEM.format(fecha=(d.fecha | fecha_corta), numero=d.decreto) }}</a>
         </li>
       {% endfor %}
@@ -28,8 +25,11 @@
     <p>{{ textos.DECRETOS_VACIO }}</p>
   {% endif %}
 
-  {% include "_glosario.html" %}
   {% include "_preguntas_finales.html" %}
+  {% include "_glosario.html" %}
+  {% import "_barra_abajo.html" as abajo with context %}
+  {{ abajo.barra(atras=lectura.base if lectura else '/v/' ~ token, atras_texto=volver,
+                 inicio=volver_cuenta.removesuffix("/edictos") if volver_cuenta else none) }}
   <script src="{{ estatico('copiar.js') }}" defer></script>
 {% endblock %}
 {% block pie_sitio %}{% if consultado %}<footer class="pie-sitio">

@@ -1,4 +1,4 @@
-"""B618 (1): el botón «Pedir un enlace nuevo» del detalle no puede llevar `consulta--boton`, que es la clase del FORM (deja el fondo y el borde en `none`: el botón quedaba invisible)."""
+"""El botón «Pedir un enlace nuevo» del detalle no puede llevar `consulta--boton`, que es la clase del FORM (deja el fondo y el borde en `none`: el botón quedaba invisible)."""
 import pathlib
 import re
 

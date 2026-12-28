@@ -1,9 +1,7 @@
-"""
-El núcleo del seguimiento de edictos, con una publicación inventada.
+"""El núcleo del seguimiento de edictos, con una publicación inventada.
 
-Los nombres y los números son inventados enteros (R5). La forma sigue la
-medición del 14/09/2026: "APELLIDOS, NOMBRE" y el cierre "Edicto Nro. - Aviso Nro.".
-"""
+Los nombres y los números son inventados enteros (R5). La forma sigue la medición: "APELLIDOS, NOMBRE" y el
+cierre "Edicto Nro. - Aviso Nro."."""
 
 import pytest
 
@@ -67,7 +65,7 @@ def test_la_advertencia_de_un_apellido_no_cuenta_particulas():
 
 
 def _una(texto):
-    # CON PUNTO ANTES DEL CIERRE (B366): la coincidencia fuerte mira el grupo del
+    # CON PUNTO ANTES DEL CIERRE: la coincidencia fuerte mira el grupo del
     # cuerpo entre barreras, y sin el punto «Edicto Nro» se le pegaba a la frase
     # y la volvía una parte de más de cinco palabras, como no pasa en un edicto.
     return edictos.entradas(texto + ". Edicto Nro. 900 - Aviso Nro. 9900")
@@ -85,7 +83,7 @@ def test_una_particula_que_la_persona_omite_tampoco():
 
 
 def test_la_particula_no_alcanza_para_coincidir():
-    """Opcional no es ignorada: sin el apellido de verdad no hay coincidencia."""
+    """Opcional no es ignorada: sin el apellido no hay coincidencia."""
     assert edictos.buscar(_una("Emplázase a DE LA SILVA, JUAN"), "de la Fuente", "Juan") == []
 
 
@@ -103,7 +101,7 @@ def test_una_letra_con_apostrofo_vale_junta_o_separada():
     assert edictos.buscar(_una("Emplázase a D'ALESSANDRO, PABLO"), "Dalessandro", "Pablo")
 
 
-# --- el corte de la firma --------------------------------------------------------
+# --- El corte de la firma --------------------------------------------------------
 
 def _entrada(texto):
     return edictos.entradas(texto + "\nEdicto Nro. 900 - Aviso Nro. 9900")[0]
@@ -182,7 +180,7 @@ def test_se_corta_en_la_ultima_fecha_y_no_en_una_del_cuerpo():
 def test_buscar_no_vuelve_a_normalizar_las_entradas(monkeypatch):
     """Las palabras de cada entrada se calculan una vez, al armarla. Volver a
     calcularlas por cada nombre costaba 50 ms por nombre por publicación
-    (15/09/2026), y ese costo crece con publicaciones por personas."""
+    , y ese costo crece con publicaciones por personas."""
     lista = edictos.entradas("Emplázase a RODRIGUEZ SILVA, MARIA. Edicto Nro. 1 - Aviso Nro. 2")
 
     def prohibido(texto):
@@ -192,16 +190,15 @@ def test_buscar_no_vuelve_a_normalizar_las_entradas(monkeypatch):
     # cien mil entradas que no son de nadie.
     for _ in range(3):
         assert edictos.buscar(lista, "Otro Apellido", "María") == []
-    # Y UNA COINCIDENCIA SÍ NORMALIZA SUS PARTES (B366): decidir si las palabras
-    # son una persona obliga a mirar de a una parte, y solo las de quien ya
-    # coincidió —decenas sobre cien mil—, así que el costo no crece con las
-    # entradas. El resultado, sin tocar las entradas armadas:
+    # Y UNA COINCIDENCIA SÍ NORMALIZA SUS PARTES: decidir si las palabras son una persona obliga a mirar de a una
+    # parte, y solo las de quien ya coincidió (decenas sobre cien mil), así que el costo no crece con las entradas. El
+    # resultado, sin tocar las entradas armadas
     monkeypatch.undo()
     for _ in range(3):
         assert edictos.buscar(lista, "Rodríguez Silva", "María") == lista
 
 
-# --- el texto de la entrada, sin los cortes de la maquetación del PDF --------
+# --- El texto de la entrada, sin los cortes de la maquetación del PDF --------
 
 ENTRADA_CORTADA = """JUZGADO LETRADO DE EJEMPLO DE 9º TURNO
 EDICTO
@@ -214,11 +211,11 @@ Ejemplo, 2 de enero de 2099."""
 
 
 def test_el_texto_de_la_entrada_une_lo_que_corto_el_pdf():
-    """18/09/2026, captura del responsable: la página mostraba el texto con los
+    """Captura del responsable: la página mostraba el texto con los
     saltos del PDF y el navegador además envolvía cada línea, así que quedaban
     renglones partidos a la mitad ("dictada en" / "autos:"). Esos saltos son de
     la MAQUETACIÓN, no del documento: se unen. Los cortos (el juzgado, EDICTO,
-    la línea de fecha) son cortes de verdad y quedan."""
+    la línea de fecha) son cortes y quedan."""
     t = edictos.reflujo(ENTRADA_CORTADA)
     lineas = t.split("\n")
     assert lineas[0] == "JUZGADO LETRADO DE EJEMPLO DE 9º TURNO"
@@ -229,7 +226,7 @@ def test_el_texto_de_la_entrada_une_lo_que_corto_el_pdf():
     assert edictos.reflujo(None) is None
 
 
-# --- las entradas sin el encabezado ni el pie de página del PDF ---------------
+# --- Las entradas sin el encabezado ni el pie de página del PDF ---------------
 
 PUBLICACION_CON_PIES = """Edictos en la
 Red Informática del Poder Judicial
@@ -252,7 +249,7 @@ Edicto Nro. 333 - Aviso Nro. 444"""
 
 
 def test_las_entradas_no_arrastran_el_preambulo_ni_el_pie_de_pagina():
-    """18/09/2026, en la página que miró el responsable: el texto del edicto
+    """En la página que miró el responsable: el texto del edicto
     traía el preámbulo de la publicación y el pie de página ("N° 1133 | 14 de
     Septiembre de 2026", "213página de1"). Las entradas se cortan entre cierres,
     así que lo que caía en un salto de página entraba. Medido sobre 21
@@ -267,7 +264,7 @@ def test_las_entradas_no_arrastran_el_preambulo_ni_el_pie_de_pagina():
     assert (primera.edicto, segunda.edicto) == (111, 333)
 
 
-# LAS DOS ZONAS DE LA BÚSQUEDA (B229 y B237, 21/09/2026). Nombres inventados.
+# LAS DOS ZONAS DE LA BÚSQUEDA. Nombres inventados.
 def _entrada(texto):
     return edictos.entradas(texto + "\nEdicto Nro. 700 - Aviso Nro. 7700")[0]
 
@@ -314,7 +311,7 @@ def test_en_la_caratula_vale_aunque_esten_lejos_y_va_primero():
                            + " ANA IUE 999-99999/2099")
     mencionado = _entrada("Cítase a INVENTADO ANA.")
     assert edictos.zona(en_caratula, "Inventado", "Ana") == edictos.CARATULA
-    # LEJOS Y EN PARTES DISTINTAS (B366): el apellido de una parte y el nombre de
+    # LEJOS Y EN PARTES DISTINTAS: el apellido de una parte y el nombre de
     # otra son palabras cercanas, no una persona. Sigue siendo carátula, pero
     # DÉBIL: no se avisa y, si se muestra, va después de la fuerte.
     assert edictos.buscar([mencionado, en_caratula], "Inventado", "Ana") == [mencionado]
@@ -324,9 +321,9 @@ def test_en_la_caratula_vale_aunque_esten_lejos_y_va_primero():
 
 
 def test_entre_dos_fuertes_la_de_la_caratula_va_primero():
-    """B237 (4), que B366 dejó sin ejercer (19/10/2026): al ordenar «fuerte primero», el test de arriba pasó a
-    tener una carátula DÉBIL y ya no probaba el orden por zona (la mutación que invierte las zonas dejó de
-    ponerlo en rojo). Acá las dos son fuertes, y entonces manda la zona: la carátula antes que la mención."""
+    """Que B366 dejó sin ejercer: al ordenar «fuerte primero», el test de arriba pasó a tener una carátula DÉBIL y ya
+    no probaba el orden por zona (la mutación que invierte las zonas dejó de ponerlo en rojo). Acá las dos son
+    fuertes, y entonces manda la zona: la carátula antes que la mención."""
     en_caratula = _entrada("en autos caratulados: INVENTADO ANA c/ OTRO EJEMPLO IUE 999-99999/2099")
     mencionado = _entrada("Cítase a INVENTADO ANA.")
     assert edictos.zona(en_caratula, "Inventado", "Ana") == edictos.CARATULA
@@ -349,7 +346,7 @@ def test_palabras_entre_cuenta_el_tramo_mas_corto_en_cualquier_orden():
     assert edictos.palabras_entre(["PEREZ"], pedidas) is None
 
 
-# EL TIPO DE EDICTO, DEL TÍTULO DE SU GRUPO (B237 (4) y (5), 21/09/2026).
+# EL TIPO DE EDICTO, DEL TÍTULO DE SU GRUPO.
 DIVORCIOS = next(h for h, n in edictos.TIPOS_DE_EDICTO.items() if n == "DIVORCIOS")
 VARIOS = next(h for h, n in edictos.TIPOS_DE_EDICTO.items() if n == "VARIOS")
 
@@ -382,8 +379,7 @@ class _Pagina:
 
 
 def test_leyendo_pocas_paginas_se_sabe_el_tipo_que_venia_de_antes(monkeypatch):
-    """B128 lee una o dos páginas: la primera entrada es del grupo cuyo título
-    se dibujó páginas atrás."""
+    """Lee una o dos páginas: la primera entrada es del grupo cuyo título se dibujó páginas atrás."""
     paginas = [_Pagina({"/I": DIVORCIOS}, _con_titulos(DIVORCIOS, "x")),
                _Pagina({}, "y"), _Pagina({}, "z")]
     monkeypatch.setattr(edictos, "_titulos", lambda p: p.titulos)
@@ -396,7 +392,7 @@ def test_leyendo_pocas_paginas_se_sabe_el_tipo_que_venia_de_antes(monkeypatch):
 
 
 # LA TERCERA ZONA: EL TRAMO DONDE EL JUZGADO NOMBRA A LAS PERSONAS DEL CASO
-# (B245, 22/09/2026, decisión del responsable). Nombres inventados.
+# . Nombres inventados.
 INCAPACIDADES = next(h for h, n in edictos.TIPOS_DE_EDICTO.items()
                      if n == "INCAPACIDADES")
 
@@ -452,8 +448,7 @@ def test_cada_tramo_es_de_un_tipo_que_existe():
     assert set(edictos.TRAMOS) <= set(edictos.TIPOS_DE_EDICTO.values())
 
 
-# LA FIRMA NO SE BUSCA (B250, 22/09/2026, lo encontró el responsable buscando el
-# nombre de una actuaria). Nombres inventados.
+# LA FIRMA NO SE BUSCA. Nombres inventados.
 FIRMA = ("Montevideo, 23 de abril de 2099.\n"
          "ANA INVENTADO EJEMPLO, Actuario Adjunto.\n")
 
@@ -487,17 +482,7 @@ def _precomputado_de_juguete(cuantas):
 
 
 def test_el_lector_del_precomputado_va_de_a_una_y_no_materializa():
-    """EL STREAM ES UNA GARANTÍA, NO UN DETALLE (26/09/2026, decisión del
-    responsable): de él dependen que el paginado no vuelva —la nano tiene 442 MB
-    y materializar las 105 mil entradas de la ventana empuja a swap— y que la
-    ventana de doce meses no cueste memoria.
-
-    SE EJERCE EL EFECTO Y NO LA DECLARACIÓN (14.3): preguntar
-    `inspect.isgenerator` diría cómo está escrito, y alguien puede devolver un
-    generador que por dentro ya construyó la lista. Lo que se mide es que leer
-    tres entradas haya consumido tres líneas, y que una fuente que revienta más
-    adelante no moleste a quien no llegó hasta ahí.
-    """
+    """El lector del precomputado va de a una línea sin materializar (servidor de 442 MB): leer tres entradas consume tres líneas."""
     lineas = _precomputado_de_juguete(50)
     leidas = []
 
@@ -548,15 +533,15 @@ def test_una_linea_del_precomputado_con_otra_forma_revienta():
         list(edictos.leer_precomputado(["1\t2\tde menos"]))
 
 
-# ------------------------------------------------------------ el índice por IUE
+# ------------------------------------------------------------ El índice por IUE
 
 _CON_IUE = ("Juzgado de ejemplo, en autos caratulados: INVENTADO EJEMPLO, MARIA "
             "C/ OTRO EJEMPLO I.U.E. 999-99999/2099, se llama y emplaza.")
 
 
 def test_la_iue_sale_del_marcador_y_no_del_primer_numero_del_texto():
-    """1.079 de 106.181 entradas traen más de un número con forma de IUE —un
-    edicto que nombra otro expediente—, y el marcador es lo que dice cuál es la
+    """1.079 de 106.181 entradas traen más de un número con forma de IUE (un
+    edicto que nombra otro expediente), y el marcador es lo que dice cuál es la
     del edicto. Tomar el primero del texto devolvería la ajena, y **nada
     fallaría**: la página mostraría otro expediente (14.1)."""
     otra = ("Vistos los autos 02-88888/2088 que se acumulan, en autos "
@@ -575,14 +560,7 @@ def test_sin_marcador_o_con_el_numero_lejos_no_se_inventa_ninguna():
 
 
 def test_el_indice_apunta_a_la_linea_del_precomputado():
-    """El número del índice es la posición en el `.pre`, así que encontrar una
-    IUE cuesta leer UNA entrada y no la publicación entera.
-
-    CON DOS ENTRADAS CON IUE Y NO UNA, a propósito: con una sola, el separador
-    de líneas nunca se usa y el archivo sale igual escribiéndolo mal. Es el caso
-    simétrico de 14.3, y este test pasó en verde con `"\\n"` literal hasta que
-    el índice se generó sobre el archivo de verdad.
-    """
+    """El índice es la línea del `.pre`, probado con dos entradas para que el separador se use."""
     entradas = [edictos.Entrada(texto=f"Sin número, entrada {i}.", edicto=i,
                                 aviso=i, ultima=False) for i in range(5)]
     entradas[1] = edictos.Entrada(texto=_CON_IUE, edicto=1, aviso=1, ultima=False)
@@ -599,7 +577,7 @@ def test_el_indice_apunta_a_la_linea_del_precomputado():
 
 
 def test_el_indice_por_iue_no_lleva_ningun_nombre():
-    """LO QUE JUSTIFICA QUE EXISTA (B280): el camino por número de expediente no
+    """LO QUE JUSTIFICA QUE EXISTA: el camino por número de expediente no
     tiene por qué leer los nombres de miles de terceros. Si el índice los
     llevara, sería el `.pre` con otro nombre y no habría ganado nada."""
     entradas = [edictos.Entrada(texto=_CON_IUE, edicto=1, aviso=1, ultima=False)]
@@ -624,7 +602,7 @@ def test_leer_una_linea_corta_cuando_ya_la_tiene():
     assert edictos.entradas_por_linea(contando(), [2])[2].edicto == 2
     assert len(leidas) == 3, f"leyó {len(leidas)} líneas para dar la tercera"
     assert edictos.entradas_por_linea(lineas, []) == {}
-# --- el cruce por IUE (B269, etapa 1) --------------------------------------
+# --- El cruce por IUE --------------------------------------
 
 @pytest.mark.parametrize("escrita, clave", [
     ("999-99999/2099", "999-99999/2099"),
@@ -692,7 +670,7 @@ def test_sin_ninguna_iue_pedida_no_se_recorre_nada():
     assert edictos.buscar_iues(revienta(), ["hola", ""]) == {}
 
 
-# --- LOS DOS BUSCADORES (ETAPA 3 DE B269) --------------------------------------
+# --- LOS DOS BUSCADORES --------------------------------------
 
 def test_el_buscador_por_nombre_es_la_misma_definicion_que_buscar_y_zona():
     """No una copia (14.4): lo que la página usa y lo que usa la tanda tienen que
@@ -746,7 +724,7 @@ def test_el_buscador_por_iue_encuentra_LO_QUE_EL_INDICE_SENALA():
         assert len(edictos.PorIue(iue).buscar(lista)) == len(lineas)
 
 
-# --- B307: LA LÍNEA DE LA COINCIDENCIA Y SU HUELLA -----------------------------
+# --- LA LÍNEA DE LA COINCIDENCIA Y SU HUELLA -----------------------------
 
 
 def _pre_con(entradas):
@@ -762,7 +740,7 @@ def _con_iue(edicto, iue, cola=""):
 
 def test_dos_apariciones_del_mismo_edicto_tienen_la_misma_huella():
     """ES LO QUE HACE QUE B308 CUENTE EDICTOS Y NO APARICIONES, sin ninguna
-    columna para contar (decisión del responsable, 03/10/2026): un edicto se
+    columna para contar: un edicto se
     publica diez días hábiles, así que un aviso de rastreo puede traer diez
     coincidencias de UN edicto, y el texto afirma cuántos edictos hay.
     """
@@ -802,18 +780,9 @@ def test_sin_iue_legible_la_huella_sale_igual_y_distingue_el_edicto():
 
 
 def test_leer_una_linea_no_parsea_las_anteriores():
-    """B307, VARIANTE (c) DEL RESPONSABLE, Y EL MOTIVO NO ES LA VELOCIDAD:
-    Lo que había antes armaba una `Entrada` por cada línea hasta la pedida, o
-    sea que leer la del medio de una publicación **parseaba unas 480 entradas
-    de terceros**; esto cuenta líneas y parsea una. Medido en el servidor con
-    el archivo real: 0,185 s contra 0,018 para 50 coincidencias.
-
-    SE EJERCE EL EFECTO (14.3): se cuenta cuántas veces se parseó, con un
-    precomputado cuyas líneas anteriores REVIENTAN al parsearse. Preguntar por
-    el tipo del retorno diría cómo está escrito y no qué hace.
-    """
+    """Leer una línea no parsea las anteriores (serían cientos de entradas de terceros)."""
     buenas = _pre_con([_con_iue(i, "999-99999/2099") for i in range(40)])
-    # La línea 20 es la que se pide; las demás se vuelven impares a propósito:
+    # La línea 20 es la que se pide; las demás se vuelven impares:
     # si algo las parsea, revienta.
     rotas = [l if i == 20 else "no-son-doce-campos" for i, l in enumerate(buenas)]
 
@@ -848,7 +817,7 @@ def test_la_linea_se_cuenta_como_la_cuenta_el_lector_del_precomputado():
 def test_una_linea_que_no_llega_devuelve_None_y_no_revienta():
     """Es el caso del archivo regenerado con menos entradas: la línea guardada
     puede quedar fuera. Devuelve None y quien llama cae a la lectura por página,
-    que es la de hoy (B307)."""
+    que es la de hoy."""
     pre = _pre_con([_con_iue(1, "999-99999/2099")])
     assert edictos.entradas_por_linea(iter(pre), [5]).get(5) is None
     assert edictos.entradas_por_linea(iter(pre), [-1]).get(-1) is None

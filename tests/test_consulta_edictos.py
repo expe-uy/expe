@@ -1,7 +1,7 @@
 """
 La consulta de edictos por IUE: la tabla por medio, el rubro, la sede y el PDF,
 y nada más de la respuesta. Todos los datos son inventados (R5); la respuesta de
-ejemplo trae claves, RUT, razón social y auditoría justamente para verificar que
+ejemplo trae claves, RUT, razón social y auditoría para verificar que
 no salen.
 """
 
@@ -40,8 +40,7 @@ EDICTO = {
     "EdictoSedeOficinaDeptoNombre": "Departamento Inventado",
     "Historial": [{"AuditoriaEvento": "USUARIO-AUDITORIA-INVENTADO"}],
 }
-# La forma capturada el 15/09/2026 con la IUE inventada: la lista vacía, la
-# tabla con sus campos en cero, sin error y sin PDF.
+# La forma capturada con la IUE inventada: la lista vacía, la tabla con sus campos en cero, sin error y sin PDF.
 TABLA_VACIA = {"EdiPubId": 0, "EdiPubPJFchPubInicio": "0000-00-00", "EdiPubPJNroPubInicio": 0,
                "EdiPubDIARIONomFantasia": "", "EdiPubEdictoIUE": ""}
 
@@ -180,29 +179,10 @@ def test_un_numero_mal_formado_no_pide_nada():
     assert s.pedidos == []
 
 
-# --- el contrato del que depende la página ----------------------------------
+# --- El contrato del que depende la página ----------------------------------
 
 def test_consultar_NUNCA_LANZA_aunque_la_sesion_reviente():
-    """"Nunca lanza" estaba afirmado en el docstring y NO LO EJERCÍA NADIE
-    (16/09/2026), y de ese contrato depende la página entera.
-
-    `resultado_edictos.armar` no atrapa nada: llama a `consultar` y sigue. Si
-    algún día un `except Exception` se "simplifica" para ver mejor un error, lo
-    que se cae no es la consulta, **es la página**, y justo cuando el Poder
-    Judicial ya falló: el camino de "no pudimos consultar" reventando
-    exactamente cuando hace falta.
-
-    Apareció forzando el estado 3 contra la base de prueba, por el camino
-    opuesto: el arnés usó un doble que LANZABA, o sea un comportamiento que la
-    función real no tiene (14.3, el doble que inventa una conducta). El sistema
-    estaba bien; lo que faltaba era esto.
-
-    Y EL OTRO BORDE YA LO TENÍA: `ventanilla` cubre el mismo contrato en
-    `test_una_falla_de_red_no_lanza_ni_loggea_lo_pedido`. La búsqueda que dijo
-    que no lo tenía ninguno fue un falso negativo propio —buscaba "no lanza" y
-    el nombre dice "no_lanza"— y lo destapó mutar el `except`, no leer. Es la
-    herramienta que no encuentra diciendo algo sobre la herramienta (14.3).
-    """
+    """`consultar` nunca lanza, porque `armar` no atrapa nada y la página se caería justo cuando el PJ falla."""
     class SesionQueRevienta:
         def get(self, *a, **k):
             raise TimeoutError("el Poder Judicial no contestó")

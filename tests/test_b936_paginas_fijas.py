@@ -1,15 +1,5 @@
-"""B936 (26/11/2026, auditoría de la web con una usuaria externa, bandeja 14:50): textos sueltos de las páginas fijas.
-
-Qué se afirma, contra la página que sale cuando se puede:
-  - el menú de arriba tiene cómo empezar («Seguir un expediente»), con la misma llave que `/alta`;
-  - en las preguntas frecuentes ningún comando aparece como si se escribiera en la web: cada oración que lo nombra
-    dice «Telegram», y donde hay camino web (con el correo prendido) se da; «Volver a plegarlas» pasa a «Cerrar todas»;
-  - «Sobre expe» no lleva la nota interna «para que haya un texto y no dos»;
-  - privacidad dice de quién son la identidad y el domicilio («no los tuyos») y no nombra a nadie (el responsable, 18:03, «Sin
-    nombre»);
-  - la ayuda gratuita lo dice como instrucción, sin «Nadie de expe los comprobó todavía»;
-  - el celular del contacto dice para qué es, leído con el campo, y los recuadros de los campos tienen más contraste.
-LOS TEXTOS SE ESCRIBEN ACÁ y no se leen de `textos` (14.3).
+"""Páginas fijas: menú con cómo empezar, preguntas sin comandos sueltos en la web, «Sobre expe» sin nota interna, privacidad sin
+nombrar a nadie, ayuda gratuita como instrucción y contacto con contraste. Textos escritos acá.
 """
 import importlib
 import re
@@ -19,7 +9,7 @@ import pytest
 import politicas
 import textos
 from tests.test_contraste import _tokens, ratio
-from tests.test_web import fila, montar  # noqa: F401  (fixture)
+from tests.test_web import fila, montar  # noqa: F401 (fixture)
 
 COMANDOS = ("/buscar_edictos", "/buscar", "/borrar_todo", "/borrar_nombre")
 P_BAJA = "¿Cómo me doy de baja y borro todos mis datos?"
@@ -56,7 +46,7 @@ def sin_correo(monkeypatch):
         importlib.reload(textos)
 
 
-# --- el menú -------------------------------------------------------------------
+# --- El menú -------------------------------------------------------------------
 
 @pytest.mark.parametrize("ruta", ["/sobre-expe", "/faqs", "/privacidad", "/contacto", "/"])
 def test_el_menu_tiene_como_empezar(montar, monkeypatch, ruta):
@@ -80,7 +70,7 @@ def test_sin_ninguna_forma_de_anotarse_el_menu_no_ofrece_empezar(montar, monkeyp
     assert cliente.get("/alta").status_code == 303
 
 
-# --- las preguntas frecuentes --------------------------------------------------
+# --- Las preguntas frecuentes --------------------------------------------------
 
 def _oraciones_con_comando(pares):
     """Cada oración (o línea de lista) que nombra un comando, con los espacios normalizados."""
@@ -121,7 +111,7 @@ def test_abiertas_dice_cerrar_todas(montar):
 # --- Sobre expe, privacidad, ayuda gratuita -----------------------------------
 
 
-# --- contacto ------------------------------------------------------------------
+# --- Contacto ------------------------------------------------------------------
 
 def test_el_celular_dice_para_que_es_y_se_lee_con_el_campo(montar):
     cliente, _ = montar(fila())

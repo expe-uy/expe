@@ -1,4 +1,4 @@
-"""B580: la fecha y la hora que un decreto convoca. Decretos inventados enteros (R5, R2)."""
+"""La fecha y la hora que un decreto convoca. Decretos inventados enteros (R5, R2)."""
 from datetime import date, time
 
 import pytest
@@ -21,8 +21,8 @@ def test_hora_con_coma_y_hora_entera():
 
 
 @pytest.mark.parametrize("texto,esperada", [
-    ("Señálase audiencia para el día 27 de octubre a la hora 15.30.", date(2099, 10, 27)),  # mismo año
-    ("Señálase audiencia para el día 3 de marzo a la hora 15.30.", date(2100, 3, 3)),       # año siguiente
+    ("Señálase audiencia para el día 27 de octubre a la hora 15.30.", date(2099, 10, 27)),  # Mismo año
+    ("Señálase audiencia para el día 3 de marzo a la hora 15.30.", date(2100, 3, 3)),       # Año siguiente
 ])
 def test_el_anio_se_infiere_posterior_al_decreto_y_se_dice(texto, esperada):
     r = ad.extraer(texto, DEC)
@@ -63,12 +63,12 @@ def test_un_decreto_que_solo_menciona_o_difiere_no_ofrece_nada():
 
 def test_no_devuelve_texto():
     r = ad.extraer("Señálase audiencia para el día 3 de noviembre de 2099 a la hora 10.00.", DEC)
-    # `reemplaza` es un booleano (B316 punto 8): no tiene dónde traer un texto, que es lo que este test existe para garantizar.
+    # `reemplaza` es un booleano: no tiene dónde traer un texto, que es lo que este test existe para garantizar.
     assert set(vars(r)) == {"fecha", "hora", "anio_inferido", "reemplaza"}
     assert type(r.reemplaza) is bool
 
 
-# --- B316 punto 8: PRÓRROGA ---------------------------------------------------------------------------------
+# --- PRÓRROGA ---------------------------------------------------------------------------------
 
 def test_una_prorroga_marca_que_reemplaza_y_una_convocatoria_comun_no():
     prorroga = ad.extraer("Prorrógase la audiencia señalada y señálase para el día 12 de marzo de 2099 a la hora 10.30, notifíquese.", date(2099, 2, 1))
@@ -82,7 +82,7 @@ def test_nueva_fecha_tambien_marca_reemplazo():
     assert a is not None and a.reemplaza is True
 
 
-# --- EL ENCABEZADO «LUGAR, FECHA» y las fechas que no son de la audiencia (B580, 30/10/2026) -----------------
+# --- EL ENCABEZADO «LUGAR, FECHA» y las fechas que no son de la audiencia -----------------
 
 ENCABEZADO = "Montevideo, 3 de setiembre de 2099. "
 

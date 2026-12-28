@@ -1,16 +1,5 @@
-"""La puerta que decide si un despliegue quedó bien (B371, 16/10/2026).
-
-EL CASO: `salud_workers.py` mandó a `volver.sh` **dos veces seguidas sobre
-despliegues sanos** —los dos workers corriendo el commit nuevo, medido desde
-afuera en el momento— y las dos veces se anuló a mano. Con B368 la vuelta atrás
-es automática y sin humano, así que un instrumento que miente así **deshace un
-despliegue bueno solo**.
-
-LO QUE ESTOS TESTS SOSTIENEN son los tres casos que pidió el responsable: dos
-pids con el commit nuevo dentro del tope pasa; un solo pid en todo el tope
-falla; un pid con el commit viejo pasado el tope falla. **El reloj y los pedidos
-se inyectan**, así que ninguno depende de la hora ni tarda cinco minutos (14.3:
-un test que depende del reloj pasa o falla según la hora).
+"""La puerta de despliegue: dos pid con el commit nuevo pasan; un solo pid o un commit viejo pasado el tope fallan. Reloj y pedidos
+inyectados.
 """
 import pathlib
 import sys
@@ -90,15 +79,15 @@ def test_una_web_que_no_contesta_falla_y_lo_dice():
 
 
 def test_el_tope_son_cinco_minutos_y_no_una_cuenta_de_intentos():
-    """De dónde sale el número: es el criterio escrito antes de desplegar —los
-    dos workers con el commit nuevo dentro de 5 minutos— que acertó las dos
+    """De dónde sale el número: es el criterio escrito antes de desplegar (los
+    dos workers con el commit nuevo dentro de 5 minutos) que acertó las dos
     veces que el viejo falló."""
     assert puerta_salud.TOPE_SEGUNDOS == 300
     assert puerta_salud.PIDS_MINIMOS == 2
 
 
 def test_el_registro_anota_pid_hora_y_codigo_por_intento(tmp_path):
-    """Lo que deja datos para arreglar el chequeo viejo (B371): sin esto, lo
+    """Lo que deja datos para arreglar el chequeo viejo: sin esto, lo
     único que hay es la hipótesis del arranque lento."""
     destino = tmp_path / "sub" / "salud.log"
     anotar = salud_workers.anotar_en(str(destino))

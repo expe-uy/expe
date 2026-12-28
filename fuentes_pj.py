@@ -1,17 +1,7 @@
-"""El estado de cada fuente del Poder Judicial y sus episodios de caída.
-
-Por qué existe. Las unidades de expe pueden estar todas sanas con la consulta pública
-del Poder Judicial caída o en mantenimiento, y eso no lo ve nadie mirando las unidades. Esto es lo que se entera.
-
-QUÉ HACE: cada consulta real que expe ya hace (la vuelta del worker, la bajada de edictos) llama a
-`registrar(conn, fuente, tipo)` con lo que pasó, y de ahí salen dos tablas: `pj_fuentes` (cuántas
-fallas seguidas lleva cada fuente y desde cuándo) y `pj_episodios` (cuándo empezó y terminó cada
-caída). El vigía lee los episodios y avisa. **No le pide nada más al Poder Judicial.**
-
-No guarda nada de nadie: ni IUE, ni nombre, ni el texto de la respuesta. Una fuente, un tipo y una hora.
-
-Lo que no cubre: el decreto en vivo y las consultas de la persona (alta, bot) no registran. Una
-fuente caída se vuelve a probar cada `MINUTOS_REINTENTO_PJ` aunque no haya consultas (`reclamar_prueba`).
+"""El estado de cada fuente del Poder Judicial y sus caídas, porque las unidades pueden estar sanas con la consulta pública caída.
+Cada consulta real que ya se hace llama a `registrar(conn, fuente, tipo)`, que llena `pj_fuentes` y `pj_episodios`; el vigía
+avisa. No guarda nada de nadie. El decreto en vivo, el alta y el bot no registran. Una fuente caída se reprueba cada
+`MINUTOS_REINTENTO_PJ` (`reclamar_prueba`).
 """
 
 from datetime import datetime, timedelta

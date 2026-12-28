@@ -1,16 +1,5 @@
-"""
-El diff del directorio de defensorías: la clave estable y sus dos casos (B42).
-
-POR QUÉ ESTO LLEVA TESTS aunque no corra en producción: **un error en el producto
-rompe una pantalla; uno en el instrumento produce un informe creíble y falso**
-(14.3), y este informe es con el que alguien decide qué se publica en la ficha de
-una defensoría.
-
-LO QUE CUIDAN: que el diff sea legible, que era el objetivo de la pieza. Un
-cambio de correo leído como una baja y un alta convierte el refresco en algo que
-nadie mira.
-
-Datos inventados enteros (R5).
+"""El diff del directorio de defensorías con su clave estable: un cambio de correo no puede leerse como baja y alta. Datos
+inventados (R5).
 """
 
 import pytest
@@ -25,7 +14,7 @@ def oficina(nombre, lugar="Montevideo", correo=None, **cambios):
     return {**base, **cambios}
 
 
-# --- la clave -------------------------------------------------------------------
+# --- La clave -------------------------------------------------------------------
 
 def test_la_clave_es_el_correo_cuando_lo_hay():
     """ES ÚNICO Y NO CAMBIA CON LA REDACCIÓN, que es lo que el nombre no
@@ -53,7 +42,7 @@ def test_la_clave_no_distingue_por_mayusculas_del_correo():
     assert a == b
 
 
-# --- el diff --------------------------------------------------------------------
+# --- El diff --------------------------------------------------------------------
 
 def test_sin_cambios_no_dice_nada():
     uno = [oficina("Defensoría Inventada", correo="a@poderjudicial.gub.uy")]
@@ -112,45 +101,36 @@ def test_un_cambio_de_dato_sale_con_el_antes_y_el_despues(campo, valor):
     assert distinto[campo][1] == valor and distinto[campo][0] == antes[0][campo]
 
 
-# --- B42: el lugar y el nombre de la oficina (02/10/2026) ---------------------
+# --- B42: el lugar y el nombre de la oficina ---------------------
 
 def test_solo_un_encabezado_que_nombra_un_departamento_cambia_el_lugar():
-    """EL FILTRO DESCRIBÍA LA FORMA Y NO EL HECHO (14.6, otra vez).
-
-    `ENCABEZADO` reconoce cualquier línea en mayúsculas, y la página de ADEPU
-    tiene 26 de ésas pero **solo 20 nombran un departamento**. Una de las otras,
-    «DIVISIÓN RECURSOS HUMANOS», viene DESPUÉS del encabezado de Montevideo, así
-    que pisaba el lugar: medido sobre la extracción del 27/09, **las diez
-    oficinas de la capital quedaban con «División Recursos Humanos» como lugar**,
-    y de ahí pasaban al directorio que una persona iba a leer para saber a dónde
-    ir.
-    """
+    """Solo un encabezado que nombra un departamento cambia el lugar («DIVISIÓN RECURSOS HUMANOS» lo pisaba)."""
     from scripts.extraer_defensorias import departamento_de
     assert departamento_de("DEPARTAMENTO DE CANELONES") == "Canelones"
     assert departamento_de("MONTEVIDEO") == "Montevideo"
-    # las dos formas que trae la página, y la segunda es la que dejaba
-    # «Departamento Treinta Y Tres» como nombre de lugar
+    # Las dos formas que trae la página, y la segunda es la que dejaba «Departamento Treinta Y Tres» como nombre de
+    # lugar
     assert departamento_de("DEPARTAMENTO TREINTA Y TRES") == "Treinta Y Tres"
-    # y una sección no es un lugar
+    # Y una sección no es un lugar
     assert departamento_de("DIVISIÓN RECURSOS HUMANOS") is None
     assert departamento_de("CONSULTORIOS JURÍDICOS") is None
 
 
 def test_el_nombre_de_la_oficina_no_se_lleva_el_correo_pegado():
-    """Cinco títulos de la página traían el correo adentro —uno dos veces— y así
+    """Cinco títulos de la página traían el correo adentro (uno dos veces) y así
     entraban al directorio. El nombre termina donde empieza el correo."""
     from scripts.extraer_defensorias import extraer
     lineas = ["DEPARTAMENTO DE CANELONES",
               "Defensoria de Oficio Criminal: defcriminal@poderjudicial.gub.uy",
               "Tel.: 1907 Int. 1234"]
-    ofs, _sueltas = extraer(lineas)   # devuelve (oficinas, líneas que no entraron)
+    ofs, _sueltas = extraer(lineas)   # Devuelve (oficinas, líneas que no entraron)
     assert len(ofs) == 1
     assert ofs[0]["oficina"] == "Defensoria de Oficio Criminal", ofs[0]["oficina"]
     assert ofs[0]["lugar"] == "Canelones"
 
 
 def test_la_extraccion_publicada_no_tiene_ningun_lugar_que_no_sea_un_departamento():
-    """LA DIRECCIÓN QUE IMPORTA, sobre el archivo de verdad: lo que este test
+    """LA DIRECCIÓN QUE IMPORTA, sobre el archivo: lo que este test
     sostiene no es el patrón sino **lo que quedó en disco**, que es lo que va a
     alimentar el directorio. Se saltea si la extracción no está, porque vive
     fuera del repo.
@@ -177,20 +157,7 @@ def test_la_extraccion_publicada_no_tiene_ningun_lugar_que_no_sea_un_departament
 
 
 def test_una_linea_de_persona_no_se_publica_como_la_direccion():
-    """UNA DIRECCIÓN ES UNA CALLE, NO UNA PERSONA (B42, 02/10/2026).
-
-    `DIRECCION` acepta cualquier línea que empiece con mayúscula o número, o sea
-    que es el cajón donde cae lo que no matcheó nada. **Una línea de persona
-    cuyo cargo tiene un punto adentro —«… de Def. Públicas Dr/a. …»— rompía el
-    patrón de persona y se publicaba como la dirección de una defensoría**, y así
-    llegó al directorio que se publicó el 02/10. Es la 14.6 en el campo donde más
-    caro sale: el nombre de alguien impreso como un domicilio.
-
-    LAS DOS DIRECCIONES: la línea de persona entra como persona —el cargo con
-    punto ya no la rompe— y no como dirección; y una calle con «Dr.» adentro
-    sigue siendo una dirección, que es el caso que la 14.2 tiene catalogado con
-    los juzgados de Las Piedras.
-    """
+    """Una línea de persona no se publica como dirección, y una calle con «Dr.» sigue siendo dirección."""
     from scripts.extraer_defensorias import extraer
     ofs, _ = extraer([
         "DEPARTAMENTO DE CANELONES",
@@ -204,10 +171,10 @@ def test_una_linea_de_persona_no_se_publica_como_la_direccion():
     assert [p["nombre"] for p in ofs[0]["personas"]] == ["INVENTADO SINTETICO, Mario"]
 
     # Y LA GUARDA DE ATRÁS, QUE ES LA QUE IMPORTA: una línea de persona que el
-    # patrón de persona NO reconoce —acá, porque sigue texto después del
-    # paréntesis— **tampoco puede caer en la dirección**. Arreglar el patrón de
+    # patrón de persona NO reconoce (acá, porque sigue texto después del
+    # paréntesis) **tampoco puede caer en la dirección**. Arreglar el patrón de
     # persona cubre el caso que apareció; esto cubre el siguiente, que es la
-    # misma falla con otra redacción. Sin dirección de verdad en la lista, para
+    # misma falla con otra redacción. Sin dirección en la lista, para
     # que el campo esté libre y el error pueda ocurrir.
     ofs2, _ = extraer([
         "DEPARTAMENTO DE CANELONES",

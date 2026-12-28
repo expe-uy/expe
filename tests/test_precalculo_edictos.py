@@ -1,9 +1,8 @@
-"""B383-d: lo que dice el Poder Judicial de cada edicto, precalculado por edicto.
+"""-d: lo que dice el Poder Judicial de cada edicto, precalculado por edicto.
 
 Lo de la ruta (la página no espera, no se vuelve a consultar) está en
 `tests/test_web.py`. Acá, lo que no se puede ver con un repositorio de mentira:
-el esquema real, el SQL real, el tope de tiempo y el reintento nocturno.
-"""
+el esquema real, el SQL real, el tope de tiempo y el reintento nocturno."""
 
 import threading
 import time
@@ -15,7 +14,7 @@ import politicas
 import precalculo_edictos as pre
 import resultado_edictos
 import ventanilla
-from test_integracion import base  # noqa: F401  (el fixture)
+from test_integracion import base  # noqa: F401 (el fixture)
 from web import repositorio as repo
 
 HOY = __import__("datetime").date(2099, 1, 20)
@@ -23,7 +22,7 @@ IUE = "999-99999/2099"
 SIN_PAUSA = lambda s: None  # noqa: E731
 
 
-# --- R8 y R2, sobre el esquema de verdad --------------------------------------
+# --- R8 y R2, sobre el esquema --------------------------------------
 
 def test_la_tabla_no_tiene_ninguna_columna_ni_clave_que_apunte_a_una_persona(base):
     columnas = {f[0] for f in base.execute(
@@ -61,7 +60,7 @@ def test_lo_guardado_no_lleva_la_direccion_del_pdf_ni_texto_de_decreto():
                         pre.a_datos(resultado_edictos.JUZGADO, sede)) == sede
 
 
-# --- el SQL de verdad -----------------------------------------------------------
+# --- El SQL -----------------------------------------------------------
 
 def _reservar(conn, pregunta="juzgado", tras_error=60, tras_abandono=60, dias=7):
     return repo.pj_reservar(conn, 5, 10, pregunta, IUE, tras_error, tras_abandono, dias)
@@ -107,7 +106,7 @@ def test_soltar_borra_solo_la_reserva_sin_consultar(base):
     assert repo.pj_leer(base, 5, 10, "juzgado")["estado"] == "ok"
 
 
-# --- el tope total y el reintento -----------------------------------------------
+# --- El tope total y el reintento -----------------------------------------------
 
 def test_un_poder_judicial_que_tarda_60_s_se_da_por_perdido_a_los_10(monkeypatch):
     """Con el tope achicado a la décima parte, el que tarda «60» se corta y se
@@ -153,14 +152,14 @@ def test_cada_intento_deja_una_linea_sin_nombres_ni_iue(monkeypatch, caplog):
     assert IUE not in linea
 
 
-# --- la corrida nocturna ----------------------------------------------------------
+# --- La corrida nocturna ----------------------------------------------------------
 
 def test_la_noche_reintenta_los_caidos_hasta_tres_veces_y_borra_lo_vencido(base, monkeypatch):
     monkeypatch.setattr(consulta_edictos, "consultar",
                         lambda *a, **k: consulta_edictos.Consulta(consulta_edictos.NO_DISPONIBLE))
     _reservar(base, "medios")
     repo.pj_guardar(base, 5, 10, "medios", "error", None)
-    # una vencida, que se va
+    # Una vencida, que se va
     repo.pj_reservar(base, 6, 11, "juzgado", IUE, 0, 0, 7)
     repo.pj_guardar(base, 6, 11, "juzgado", "ok", {"estado": "ok"})
     base.execute("update edictos_pj set actualizado_at = now() - interval '30 days' "

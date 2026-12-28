@@ -1,6 +1,6 @@
-"""El freno de riesgo bajo (bandeja 21/11/2026 15:38): un cambio que no toca nada de `despliegue/riesgo_alto.txt`
+"""El freno de riesgo bajo: un cambio que no toca nada de `despliegue/riesgo_alto.txt`
 se despliega con la suite y el CI en verde, sin esperar el catálogo. Se corre el bloque REAL de `desplegar.sh`
-con git de verdad, como `test_catalogo_aparte.py`, y el `riesgo_bajo.py` real copiado al servidor de juguete."""
+con git, como `test_catalogo_aparte.py`, y el `riesgo_bajo.py` real copiado al servidor de juguete."""
 import pathlib
 import re
 import shutil
@@ -128,7 +128,8 @@ def test_sin_el_guion_en_la_version_que_corre_se_niega(tmp_path):
 
 
 def test_sin_la_bandera_el_freno_es_el_ci_y_no_el_catalogo():
-    """B904 paso 7 (el responsable): desplegar es un comando, sin el catálogo de mutaciones adelante; el freno es el CI verde."""
+    """Paso 7 (el responsable): desplegar es un comando, sin el catálogo de mutaciones adelante; el freno es el CI
+    verde."""
     m = re.search(r"freno_del_despliegue\(\) \{\n(.*?)\n\}", DESPLEGAR, re.S)
     assert m and 'if [ "$riesgo_bajo" = si ]' in m.group(1) and 'ci_frena "$nuevo"' in m.group(1)
     assert 'riesgo_bajo_frena "$antes" "$nuevo"' in m.group(1)
@@ -158,7 +159,7 @@ def test_el_freno_del_ci_deja_pasar_la_base_si_el_ci_paso_y_frena_si_no(tmp_path
 
 
 def test_con_el_pj_inventado_en_el_env_de_produccion_no_despliega(tmp_path):
-    """B904: el PJ inventado avisaría movimientos falsos a personas reales. Se frena antes del respaldo y del código."""
+    """El PJ inventado avisaría movimientos falsos a personas reales. Se frena antes del respaldo y del código."""
     m = re.search(r"# PJ-INVENTADO-INICIO\n(.*?)# PJ-INVENTADO-FIN", DESPLEGAR, re.S)
     assert m and DESPLEGAR.index("# PJ-INVENTADO-INICIO") < DESPLEGAR.index("# --migrar: EL RESPALDO")
     env = tmp_path / "expe.env"

@@ -1,12 +1,5 @@
-"""La web y el bot no arrancan contra una base de prueba sin migrar (B143).
-
-ES EL CONTROL, NO LA FUNCIÓN. `tests/test_esquema.py` verifica qué contesta
-`esquema.revisar`; esto verifica que los dos procesos efectivamente lo llamen
-al arrancar. Sin esto, la función puede estar perfecta y no llamarla nadie, que
-es el caso sin productor de la 14.3.
-
-CORRE EL PROCESO DE VERDAD, en otro intérprete, contra una base de prueba real
-a la que le falta exactamente lo que deja la 009: el caso del 19/09/2026.
+"""Web y bot no arrancan contra una base de prueba sin migrar: se corre el proceso real contra una base a la que le falta lo que
+agrega la 009.
 """
 
 import bases
@@ -88,7 +81,7 @@ def test_con_el_esquema_al_dia_el_control_no_dice_nada():
 
 
 def test_la_base_de_pruebas_se_migra_sola_y_solo_si_termina_en_test():
-    """B1030: una migración nueva no frena el cierre por la base local atrasada; con otra base, no migra nada."""
+    """Una migración nueva no frena el cierre por la base local atrasada; con otra base, no migra nada."""
     propia = bases.dsn_de_prueba(pathlib.Path(__file__).resolve().parents[1])
     # En el CI la base es `expe_integracion` (DATABASE_URL_TEST): no termina en _test y no se migra.
     sufijo = next((x for x in bases.SUFIJOS_DE_PRUEBA if bases.nombre_de_base(propia).endswith(x)), None)

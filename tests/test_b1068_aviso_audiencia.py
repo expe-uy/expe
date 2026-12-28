@@ -1,4 +1,4 @@
-"""B1068 (el responsable, 02/12/2026): el aviso de audiencia con la forma que escribió el responsable. Los textos van letra por letra (14.3).
+"""El aviso de audiencia con la forma que escribió el responsable. Los textos van letra por letra (14.3).
 
 Primera línea con el alias y sin el número (R1); el número en la segunda; día y hora; el juzgado con dirección; el teléfono. El mapa,
 agendar (el `.ics`) y la resolución, como botones en Telegram y como enlaces en el correo. Sin ninguna frase de la versión de antes.

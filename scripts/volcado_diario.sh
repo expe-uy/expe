@@ -1,28 +1,11 @@
 #!/bin/sh
-# Copia diaria de la base de producción FUERA de la máquina.
-#
-# sh scripts/volcado_diario.sh
-#
-# Corre en el servidor, como `expe`, desde la unit `expe-dump` (timer diario). Hace `pg_dump -Fc` de la base, lo sube cifrado con
-# `rclone` (remoto `crypt`, el mismo tipo que usa el respaldo de la máquina de trabajo) y borra del remoto lo que tiene más de 15 días (D1 del
-# borrador de privacidad). Sale distinto de 0 si el volcado, la subida, la verificación del tamaño o el borrado fallan: la unit
-# lleva `OnFailure=expe-caido@%n.service`, y el éxito lo pega `latido` al chequeo `expe-dump` de Healthchecks.io.
-#
-# LA CREDENCIAL DEL REMOTO NO ESTÁ EN EL REPO: vive en `RCLONE_CONFIG` (por defecto `/etc/expe/rclone.conf`, de `expe`, modo 600),
-# puesta a mano. LA BASE ES LA DE `DATABASE_URL` (de `/etc/expe/env`); este script no la imprime.
-# QUÉ SE ESCRIBE EN EL LOG: solo el nombre del archivo (`expe-AAAAMMDD-HHMMSS.dump`, una fecha), tamaños y conteos. Nunca el
-# contenido ni la cadena de conexión (R6).
-#
-# Variables, para los tests: VOLCADO_REMOTO (expe-cifrado:), VOLCADO_CARPETA (volcados-servidor), VOLCADO_DIAS (15),
-# VOLCADO_AHORA (AAAAMMDD-HHMMSS, para fijar la hora), VOLCADO_TMP (carpeta de trabajo), VOLCADO_PG_DUMP (pg_dump),
-# VOLCADO_RCLONE_MIN (la versión mínima de rclone, 1.75).
-#
-# DOS COSAS QUE LA PRIMERA PRUEBA REAL MOSTRÓ.
-# 1. Con la `rclone` de `apt` (1.60.1) el servidor listaba pero ESCRIBÍA con `403 Forbidden`, y el journal decía solo «la subida falló»: sin el código
-# ni la clase del error no había forma de saber si era la credencial, el reloj o la versión. Ahora se escribe la CAUSA, y solo eso.
-# 2. La versión que anduvo es la 1.75 (la del `.deb` oficial). Una menor sale con 2 y un mensaje claro ANTES de tocar la base o el remoto.
-# LA CAUSA NO LLEVA NOMBRES: del último renglón de `rclone.err` salen el código HTTP y UNA clase de una lista cerrada (`causa`). Un nombre de archivo, una
-# ruta o una clave del mensaje original no pasan, porque lo que no está en la lista no se copia (R6).
+# Copia diaria de la base fuera de la máquina: `sh scripts/volcado_diario.sh`, como `expe` desde la unit `expe-dump`. Hace
+# `pg_dump -Fc`, lo sube cifrado con `rclone` (remoto `crypt`), borra lo de más de 15 días y sale distinto de 0 si algo falla.
+# La credencial vive en `RCLONE_CONFIG` (`/etc/expe/rclone.conf`, 600) y la base en `DATABASE_URL`; nada de eso se imprime. El
+# log lleva nombres de archivo, tamaños y, de un error, el código HTTP y una clase de lista cerrada (R6). Necesita rclone 1.75 o
+# mayor (la de apt da 403).
+# Variables para tests: VOLCADO_REMOTO, VOLCADO_CARPETA, VOLCADO_DIAS, VOLCADO_AHORA, VOLCADO_TMP, VOLCADO_PG_DUMP,
+# VOLCADO_RCLONE_MIN.
 causa() {
     ultima=$(grep -v '^[[:space:]]*$' "$1" 2>/dev/null | tail -n 1)
     codigo=$(printf '%s' "$ultima" | grep -oiE '(status ?code|http)[: ]*[0-9]{3}' | grep -oE '[0-9]{3}' | head -n 1)

@@ -13,16 +13,16 @@ import audiencias_db
 import textos
 from bot import sesion
 from tests.test_bot import RepoFalso, responder, sus
-from tests.test_integracion import IUE, _borrar_hasta_el_correo, base  # noqa: F401  (fixture)
+from tests.test_integracion import IUE, _borrar_hasta_el_correo, base  # noqa: F401 (fixture)
 
 JUICIO = "No se puede deshacer. Tu juicio sigue igual: solo dejás de recibir avisos."  # B933
 PIE = ("Anotalas: después de borrar no te las recordamos, y si alguna cambia no te avisamos. Confirmalas con tu "
        "abogado o en el juzgado.")
 AUDIENCIA = {"alias": "divorcio", "iue": IUE, "fecha": date(2099, 12, 1), "hora": time(10, 30), "anio_inferido": False,
              "decreto_fecha": date(2099, 10, 1)}
-# Desde B933, los derechos van en una línea con el enlace a /privacidad, después de las salidas.
+# Los derechos van en una línea con el enlace a /privacidad, después de las salidas.
 DERECHOS = "Tus derechos sobre tus datos"
-# Con el número desde B901: es con lo que la persona pregunta por la audiencia después de borrar.
+# Con el número : es con lo que la persona pregunta por la audiencia después de borrar.
 LINEA = f"divorcio ({IUE}): martes 1 de diciembre de 2099 a las 10:30 (según la resolución del 01/10/2099)"
 
 
@@ -68,7 +68,7 @@ def test_no_afirma_las_notificaciones_ni_los_plazos():
         assert "notifica" not in bajo and "plazo" not in bajo
 
 
-# ------------------------------------------------- la página del correo, contra Postgres real
+# ------------------------------------------------- La página del correo, contra Postgres real
 
 def _pagina(base, monkeypatch, con_audiencia):
     cliente, usuario, _, enlace = _borrar_hasta_el_correo(base, monkeypatch)

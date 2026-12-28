@@ -33,7 +33,7 @@ Con esto `admin` entra con `sudo`, `root` con la misma llave da
 
 **La llave de root está vacía; el archivo no se borra.** Un `authorized_keys` que
 falta lo recrea cualquier `ssh-copy-id` sin que nadie lo note; uno vacío de 0
-bytes y en 600 se ve a propósito. Copia con fecha en
+bytes y en 600 se ve así. Copia con fecha en
 `/var/backups/expe-ssh-<fecha>/`.
 
 ## El firewall
@@ -70,8 +70,8 @@ máquina, y no depende de poder leer aquel.
 compara al arrancar. Se declara en producción.
 
 **Antes de declararla hay que verificar que IMDSv2 contesta**, porque
-`instancia_de_la_metadata()` usa IMDSv2 —un PUT que da un token y un GET con
-él— y **si no contesta, la guarda trata eso como «no es la instancia» y no
+`instancia_de_la_metadata()` usa IMDSv2 (un PUT que da un token y un GET con
+él) y **si no contesta, la guarda trata eso como «no es la instancia» y no
 corre nada de lo que manda**. O sea que declarar la variable con la metadata
 muda apaga el bot, el sender y la tanda. Se verifica llamando a la función real,
 en la máquina, con el id real:

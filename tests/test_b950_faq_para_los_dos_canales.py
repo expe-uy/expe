@@ -1,4 +1,4 @@
-"""B950 (reabre B704): las preguntas frecuentes son una sola página web (`/faqs`; el bot no las repite, enlaza ahí), y
+"""Las preguntas frecuentes son una sola página web (`/faqs`; el bot no las repite, enlaza ahí), y
 las lee quien usa expe por Telegram. Una respuesta que dice «en el chat escribís MENOS» no le dice a quien la lee en la
 web de qué chat se habla. Cada comando y cada palabra que se escribe en el bot va en una oración que nombra Telegram, y
 con el bot sin anunciar no se publica ninguna (no hay dónde escribirlas).
@@ -10,7 +10,7 @@ from html.parser import HTMLParser
 import pytest
 
 import textos
-from tests.test_web import fila, montar  # noqa: F401  (fixture)
+from tests.test_web import fila, montar  # noqa: F401 (fixture)
 
 # Lo que se escribe en el bot: un comando (sin confundirlo con el pedazo de una dirección web) o las palabras sueltas.
 _SE_ESCRIBE_EN_EL_BOT = re.compile(r"(?<![\w./])/[a-z_]+\b|\bMENOS\b|\bMAS\b")

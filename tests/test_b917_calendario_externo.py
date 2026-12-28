@@ -1,7 +1,7 @@
-"""B917 (el responsable, 25/11/2026 16:55): «Agregar a mi calendario» solo descargaba el `.ics`, y Google Calendar web no lo toma.
-La caja de la audiencia ofrece tres caminos: Google Calendar, Outlook y el `.ics` para Apple y los demás.
+"""«Agregar a mi calendario» solo descargaba el `.ics`, y Google Calendar web no lo toma. La caja de la audiencia
+ofrece tres caminos: Google Calendar, Outlook y el `.ics` para Apple y los demás.
 
-B923 (el responsable, 26/11/2026 11:26 y 11:29, «su google es privado»): lo que va en la URL hacia Google o Microsoft es lo mismo que
+Lo que va en la URL hacia Google o Microsoft es lo mismo que
 el `.ics`: el título «Audiencia · <número>», el juzgado y su dirección, la fecha y la hora, y en la descripción el enlace a
 ESA resolución con el token de esta vista y ningún otro. Nunca el alias, la carátula ni un nombre de la resolución (R1).
 Datos inventados enteros (R5)."""
@@ -14,8 +14,8 @@ import pytest
 
 import audiencias_db
 import textos
-from tests.test_audiencias_web import CON_HORA, IUE, SIN_HORA, UID, falsas  # noqa: F401  (fixture)
-from tests.test_web import DECRETOS, fila, mod_app, montar, mov  # noqa: F401  (fixtures)
+from tests.test_audiencias_web import CON_HORA, IUE, SIN_HORA, UID, falsas  # noqa: F401 (fixture)
+from tests.test_web import DECRETOS, fila, mod_app, montar, mov  # noqa: F401 (fixtures)
 
 TOKEN = "tokSecreto917xyz"
 AUD = {"uid": UID, "fecha": date(2099, 11, 3), "hora": time(10, 30), "decreto_fecha": date(2026, 9, 8)}
@@ -101,7 +101,7 @@ def test_la_url_de_outlook_lleva_titulo_inicio_y_fin_con_su_desfase(montar, fals
 
 @pytest.mark.parametrize("ruta", [f"/v/{TOKEN}/decreto/3031/2026", f"/v/{TOKEN}"])
 def test_con_una_sede_con_direccion_el_lugar_lleva_juzgado_y_direccion(montar, falsas, monkeypatch, ruta):
-    """B923: en el banco el juzgado inventado no tenía dirección y salió solo el nombre; con la ficha de una sede que la
+    """En el banco el juzgado inventado no tenía dirección y salió solo el nombre; con la ficha de una sede que la
     tiene, el lugar de Google, de Outlook y del `.ics` es «<juzgado>, <dirección>»."""
     import juzgados
     monkeypatch.setattr(juzgados.sedes, "datos_de", lambda conn, sede: {
@@ -162,7 +162,7 @@ def test_el_enlace_va_al_sitio_aunque_base_url_traiga_un_camino(montar, falsas):
 
 
 def test_el_ics_con_dos_resoluciones_ese_dia_enlaza_la_lista_y_no_adivina(montar, falsas):
-    """B923: la base no guarda el número de la resolución (R2); el `.ics` lo busca por la fecha y, si ese día hay dos, no
+    """La base no guarda el número de la resolución (R2); el `.ics` lo busca por la fecha y, si ese día hay dos, no
     elige una: enlaza la lista de resoluciones del mismo expediente, con el mismo token."""
     dos = DECRETOS + [{"fecha": date(2026, 9, 8), "decreto": "3032/2026"}]
     cliente, _ = montar(fila(nivel="MAS", token=TOKEN), [mov("Decreto", "3031/2026")], decretos=dos,

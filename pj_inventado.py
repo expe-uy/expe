@@ -1,29 +1,9 @@
-"""Un Poder Judicial INVENTADO ENTERO para el banco, para recorrer todo con datos no reales.
-
-Por qué existe. El banco consulta al Poder Judicial de verdad, y el texto de una resolución se trae en vivo y no se
-guarda (R2): no hay forma de tener, cuando uno quiere, una resolución que cite una audiencia.
-
-CÓMO SE PRENDE, Y POR QUÉ NO PUEDE PRENDERSE EN PRODUCCIÓN. Con `EXPE_PJ_INVENTADO=1`, `post_soap`
-(`scripts/consulta_expedientes.py`) no sale a la red: contesta este módulo, desde los escenarios de `escenarios_pj.py`. Sin la
-variable este módulo NO SE IMPORTA (lo sostiene un test en un proceso aparte). Con la variable, antes de contestar nada se
-exige (`exigir`), y se niega y lo dice:
-  - Si `DATABASE_URL` no es una base de prueba (`bases.es_base_de_prueba`: el mismo criterio que el banco y la suite);
-  - Si `BASE_URL` no apunta a esta máquina o a una red privada (127.x, 10.x, 172.16-31.x, 192.168.x, `localhost`, un nombre
-    `.local`): el de
-    producción es un dominio, y un aviso con un enlace a un dominio saldría a una persona.
-Falla cerrado: negado, tampoco sale al Poder Judicial de verdad. Los procesos que arrancan con la variable lo comprueban al
-arrancar (`worker.chequeo.identificar_user_agent`), así que un servicio mal configurado no arranca en vez de fallar callado.
-
-QUÉ CONTESTA. Cada escenario (en `escenarios_pj.py`; no en `.json`, que el escaneo de R5 frena) lleva una IUE inventada entera (R5), su carátula, su sede, sus PASOS (el paso 0 es el
-estado inicial; cada paso siguiente suma movimientos) y los textos de sus resoluciones. El paso en que está cada escenario y
-el momento en que llegó ahí viven en `local/pj_inventado/estado.json`, compartido por el worker, el sender, la web y el bot
-del banco. `python3 pj_inventado.py avanzar <escenario>` suma el paso siguiente: el worker del banco lo ve en su
-próxima corrida y el sender lo manda.
-
-LAS FECHAS SON RELATIVAS AL MOMENTO DEL PASO, no a hoy: «{larga+8d}» es la fecha de ocho días después de que el escenario llegó
-a ese paso, escrita como la escribe un juzgado («3 de noviembre de 2099»). Relativas a hoy, la fecha de un movimiento cambiaría
-de un día al otro y el worker lo leería como un movimiento nuevo cada día. Las marcas: {barra±Nd} (dd/mm/aaaa), {larga±Nd}
-(«3 de noviembre de 2099»), y con minutos ({larga+65m}, {hora+65m}, «10.30») para el recordatorio sin esperar una semana.
+"""Un Poder Judicial inventado para el banco, porque el texto real se trae en vivo (R2) y no se puede elegir qué dice.
+Con `EXPE_PJ_INVENTADO=1`, `post_soap` contesta desde `escenarios_pj.py` sin salir a la red; sin la variable el módulo no se
+importa. Se niega, sin caer al PJ real, si la base no es de prueba o `BASE_URL` no es local o de red privada.
+Cada escenario tiene pasos; el estado vive en `local/pj_inventado/estado.json` y `python3 pj_inventado.py avanzar <escenario>`
+suma el siguiente. Las fechas ({barra±Nd}, {larga±Nd}, {hora+65m}) son relativas al momento del paso y no a hoy, para que no
+parezcan movimientos nuevos cada día.
 """
 import datetime
 import ipaddress

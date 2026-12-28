@@ -1,4 +1,4 @@
-"""scripts/recalcular_estructuras.py: el puente hasta la próxima carga (B230)."""
+"""scripts/recalcular_estructuras.py: el puente hasta la próxima carga."""
 
 from scripts import recalcular_estructuras as R
 

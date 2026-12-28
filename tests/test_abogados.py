@@ -1,11 +1,4 @@
-"""Los abogados del cabezal (B84).
-
-Los nombres de estos casos son inventados enteros (R5): el campo real trae
-nombres de terceros y no entra al repo ni en un test. Lo que se copia de lo
-medido es la FORMA —el prefijo, la coma separadora, la coma final colgando y
-las tres maneras de escribir las mayúsculas—, que es lo único que el parseo
-tiene que aguantar.
-"""
+"""Los abogados del cabezal. Los nombres son inventados (R5); solo se copia la forma del campo (prefijo, comas y mayúsculas)."""
 
 import abogados
 
@@ -43,7 +36,7 @@ def test_sin_prefijo_se_parte_por_coma():
 def test_el_prefijo_manda_sobre_la_coma():
     """Un nombre en la forma «APELLIDO, Nombre» partido por coma daría DOS
     abogados donde hay uno, y con el rótulo al lado eso le atribuye a una parte
-    un abogado que no tiene. El prefijo es la marca que separa de verdad."""
+    un abogado que no tiene. El prefijo es la marca que separa."""
     assert abogados.leer("Dr/Dra. ARAMBURU, NIEVES,") == ("Aramburu, Nieves",)
 
 

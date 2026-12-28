@@ -1,4 +1,4 @@
-"""B596, la parte de calidad (hallazgos H de un informe interno, no publicado): un test por hallazgo arreglado."""
+"""La parte de calidad (hallazgos H de un informe interno, no publicado): un test por hallazgo arreglado."""
 import politicas
 import http.server
 import pathlib
@@ -10,7 +10,7 @@ import pytest
 
 import calendario
 import prueba_de_trabajo as pt
-from tests.test_integracion import base  # noqa: F401  (fixture)
+from tests.test_integracion import base  # noqa: F401 (fixture)
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 
@@ -290,7 +290,7 @@ def test_H19_los_topes_por_defecto_salen_de_politicas_y_no_son_copias_de_un_nume
     from worker import repositorio as worker_repo
     for f in (repositorio.reclamar, edictos.reclamar, edictos.correr, recordatorios.correr):
         assert inspect.signature(f).parameters["limite"].default == politicas.MAX_ENVIOS_POR_CORRIDA, f.__module__ + "." + f.__name__
-        # y que NO sea un número escrito que hoy coincide por casualidad: se mira la firma en el fuente
+        # Y que NO sea un número escrito que hoy coincide por casualidad: se mira la firma en el fuente
         firma = inspect.getsource(f).split("):")[0] if f.__name__ != "correr" else inspect.getsource(f).split("\n    ")[0]
         assert not re.search(r"limite=\d", firma), f.__module__ + "." + f.__name__
     assert inspect.signature(worker_repo.expedientes_a_chequear).parameters["limite"].default == politicas.MAX_EXPEDIENTES_POR_CORRIDA

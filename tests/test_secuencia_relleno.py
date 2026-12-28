@@ -1,15 +1,4 @@
-"""La secuencia desatendida del relleno y el despliegue (27/09/2026).
-
-CORRE CONTRA UN DOBLE Y NO CONTRA EL SERVIDOR, así que lo que verifica es lo
-único que se puede verificar sin producción: **el orden de los pasos y qué pasa
-en un aborto**. Es lo que pidió el responsable antes de lanzarla —«sin test no se
-lanza»— y lo que no cubre está escrito en cada docstring.
-
-POR QUÉ ESTE ES EL TEST QUE IMPORTA: la secuencia corre sin nadie mirando, así
-que un paso en el orden equivocado no lo ve nadie hasta que el archivo quedó a
-medias y la bajada de las 23:00 lo podó. El aborto antes del código tiene que
-dejar el archivo **como estaba**, y eso es un efecto y no una declaración (14.3).
-"""
+"""La secuencia del relleno y despliegue contra un doble: orden de pasos y qué pasa en un aborto (el archivo queda como estaba)."""
 from tests.taller_marca import solo_en_el_taller
 import pathlib
 import sys
@@ -71,7 +60,7 @@ def test_sin_DATABASE_URL_no_arranca(monkeypatch):
     """Es una falla de configuración, así que muere al arrancar (14.7).
 
     Sin esto, la unidad lanzada sin su `EnvironmentFile` llega hasta el paso 4
-    —con el relleno ya hecho— y ahí falla: el peor momento posible."""
+    (con el relleno ya hecho) y ahí falla: el peor momento posible."""
     monkeypatch.delenv("DATABASE_URL")
     c = CorridaFalsa(huecos=[183])
     llego, falla = _correr(c)
@@ -200,7 +189,7 @@ def test_sin_huecos_no_se_le_pide_nada_al_poder_judicial():
 
 
 def test_ningun_comando_parte_el_archivo_de_entorno():
-    """La forma prohibida, verificada sobre lo que la secuencia ejecuta de verdad
+    """La forma prohibida, verificada sobre lo que la secuencia ejecuta
     y no sobre el fuente: lo que corre como `expe` va por `systemd-run` con su
     `EnvironmentFile`, porque el User-Agent hacia el Poder Judicial tiene
     espacios (14.7)."""
@@ -216,7 +205,7 @@ def test_ningun_comando_parte_el_archivo_de_entorno():
         assert "--property=EnvironmentFile=/etc/expe/env" in o, o
 
 
-# EL LANZADOR (B283). Corre desde la Mac y lo único que hace es dejar la
+# EL LANZADOR. Corre desde la Mac y lo único que hace es dejar la
 # secuencia andando en el servidor: lo que se puede verificar sin servidor es
 # QUÉ COMANDOS ARMA, que es donde estuvo el defecto del archivo de entorno.
 LANZADOR = pathlib.Path(__file__).resolve().parent.parent / "despliegue/lanzar_secuencia.sh"
@@ -229,7 +218,7 @@ def test_el_lanzador_no_parte_el_archivo_de_entorno():
     texto = LANZADOR.read_text(encoding="utf-8")
     for linea in texto.splitlines():
         if linea.lstrip().startswith("#"):
-            continue          # la prosa puede nombrar la forma mala para explicarla
+            continue          # La prosa puede nombrar la forma mala para explicarla
         assert "xargs" not in linea, linea
         assert "cat /etc/expe/env" not in linea, linea
     assert "--property=EnvironmentFile=/etc/expe/env" in texto

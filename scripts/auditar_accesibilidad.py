@@ -1,25 +1,8 @@
-"""Relevamiento y auditoría de nuestras páginas (BACKLOG, primera parte).
-
-Sin tocar CSS, que es lo que pide el ítem: esto MIDE y no arregla. Qué páginas
-hay, qué ancho tienen, dónde vive el estilo, y qué cumple y qué no de WCAG 2.2
-nivel AA, **con la norma al lado**.
-
-Por qué es criterio de aceptación y no aspiración. Para alguien sin abogado,
-con poca vista o con lector de pantalla, este producto es la única forma de
-entender su juicio: la consulta del Poder Judicial no es accesible (verificado
-sobre su HTML). Si nuestra página tampoco lo es, no llega justo a
-quien más lo necesita.
-
-Lo que esto no puede ver, y hay que decirlo cada vez que se reporta:
-- **El contraste real**, que depende de los colores resueltos y del tema;
-- **El orden de foco**, que depende del render;
-- **Si un texto alternativo DESCRIBE bien** la imagen: solo se ve si está;
-- **Si el encabezado dice lo que la sección contiene.**
-Eso queda para una revisión con la pantalla delante y con un lector de
-pantalla, y el ítem lo pide así.
-
-Uso:
-.venv/bin/python -m scripts.auditar_accesibilidad
+"""Auditoría de WCAG 2.2 AA sobre nuestras páginas: mide y no arregla. La consulta del Poder Judicial no es accesible, así que si
+la nuestra tampoco lo es, no llega a quien más la necesita.
+No ve el contraste real, el orden de foco, la calidad de los textos alternativos ni de los encabezados: eso se revisa a mano y
+con lector de pantalla.
+  .venv/bin/python -m scripts.auditar_accesibilidad
 """
 
 import pathlib
@@ -38,9 +21,9 @@ PAGINAS = {
     "decretos.html": "la lista de resoluciones",
     "que_es.html": "las preguntas frecuentes",
     "alta.html": "el alta (se pierde en pantalla grande)",
-    "alta_reconocer.html": "el alta, paso 1",
-    "alta_confirmar.html": "el alta, paso 3",
-    "alta_no_reconoce.html": "el alta, no reconoce",
+    "alta_confirmar.html": "el alta, revisá tu correo",
+    "alta_entrar.html": "el enlace del correo del alta",
+    "cuenta_agregar.html": "sumar un expediente o un nombre desde la cuenta",
     "confirmar.html": "confirmar una acción",
     "mensaje.html": "un mensaje suelto",
 }
@@ -54,8 +37,7 @@ PAGINAS_DE_ESTADO = {
     "confirmar.html": "pide confirmar una acción que no se puede deshacer",
     "edicto.html": "los cuatro estados de la consulta por IUE (R8)",
     "alta.html": "el formulario rebota con su motivo",
-    "alta_no_reconoce.html": "no encontramos el expediente",
-    "alta_confirmar.html": "el alta quedó hecha",
+    "alta_confirmar.html": "el correo quedó mandado",
 }
 # `que_es.html` NO entra, aunque nombre los errores en sus respuestas: los
 # nombra explicándolos, no los ANUNCIA. Una lista declarada con un caso puesto
@@ -78,7 +60,7 @@ def revisar(nombre, html, base):
     hs = encabezados(html)
     salida = []
 
-    # 1.3.1 Información y relaciones — un solo h1 y sin saltos de nivel.
+    # 1.3.1 Información y relaciones: un solo h1 y sin saltos de nivel.
     niveles = [n for n, _ in hs]
     saltos = [(a, b) for a, b in zip(niveles, niveles[1:]) if b > a + 1]
     salida.append(("1.3.1 A · un h1 por página", niveles.count(1) <= 1,
@@ -86,18 +68,18 @@ def revisar(nombre, html, base):
     salida.append(("1.3.1 A · sin saltos de nivel", not saltos,
                    "saltos: %s" % (saltos or "-")))
 
-    # 1.3.1 — una lista de cosas es <ul>/<ol>, no párrafos con guiones.
+    # 1.3.1: una lista de cosas es <ul>/<ol>, no párrafos con guiones.
     salida.append(("1.3.1 A · listas marcadas como listas",
                    "<ul" in html or "<ol" in html or "<li" not in html,
                    "-"))
 
-    # 1.1.1 Contenido no textual — toda imagen con alt (vacío si es decorativa).
+    # 1.1.1 Contenido no textual: toda imagen con alt (vacío si es decorativa).
     imgs = re.findall(r"<img\b[^>]*>", completo)
     sin_alt = [i for i in imgs if "alt=" not in i]
     salida.append(("1.1.1 A · toda imagen con alt", not sin_alt,
                    "imágenes: %d, sin alt: %d" % (len(imgs), len(sin_alt))))
 
-    # 2.4.4 Propósito del enlace — nada de "acá", "aquí", "click".
+    # 2.4.4 Propósito del enlace: nada de "acá", "aquí", "click".
     textos_enlace = re.findall(r"<a\b[^>]*>(.*?)</a>", html, re.S)
     vagos = [re.sub(r"\s+", " ", x).strip() for x in textos_enlace
              if re.sub(r"<[^>]+>", "", x).strip().lower() in
@@ -108,7 +90,7 @@ def revisar(nombre, html, base):
     salida.append(("2.4.4 A · ningún enlace vacío", not vacios,
                    "vacíos: %d" % len(vacios)))
 
-    # 3.3.2 Etiquetas o instrucciones — todo input con label o aria-label.
+    # 3.3.2 Etiquetas o instrucciones: todo input con label o aria-label.
     inputs = re.findall(r"<input\b[^>]*>", html)
     visibles = [i for i in inputs if 'type="hidden"' not in i]
     ids = set(re.findall(r'<label[^>]*for="([^"]+)"', html))
@@ -119,48 +101,21 @@ def revisar(nombre, html, base):
     salida.append(("3.3.2 A · todo campo con etiqueta", not sin_etiqueta,
                    "campos: %d, sin etiqueta: %d" % (len(visibles), len(sin_etiqueta))))
 
-    # 1.3.1 — tablas de datos con th. (Es el peor incumplimiento del PJ.)
+    # 1.3.1: tablas de datos con th. (Es el peor incumplimiento del PJ.)
     tablas = re.findall(r"<table\b.*?</table>", html, re.S)
     sin_th = [t for t in tablas if "<th" not in t]
     salida.append(("1.3.1 A · tabla de datos con th", not sin_th,
                    "tablas: %d, sin th: %d" % (len(tablas), len(sin_th))))
 
-    # 2.4.2 Título de página (nivel A) — el título describe la página.
-    # Este criterio no estaba en la lista, y es el único rojo real
-    # `base.html` declaraba el mismo `<title>` y **ninguna
-    # plantilla lo cambia**: las once páginas tienen el mismo título.
-    # Por qué importa más que cualquier otro de la lista: al cargar una página,
-    # **lo primero que anuncia un lector de pantalla es el título**. Con uno
-    # solo para todas, quien no ve la pantalla se entera de que llegó a expe
-    # y no de si el enlace venció, si el alta quedó hecha o si no encontramos el
-    # expediente. Lo mismo con varias pestañas abiertas y en el historial.
-    # Y tiene una tensión con R1 que no se resuelve acá: el título fijo es una
-    # decisión, justamente para que la pestaña no revele de qué se
-    # trata. En las páginas de estado no hay nada de nadie que revelar; en la
-    # del expediente, sí. La auditoría lo mide y no lo arregla.
+    # 2.4.2 Título de página (A). Es lo primero que anuncia un lector de pantalla. Choca con R1 en la página del expediente,
+    # donde el título no puede revelar de qué se trata: la auditoría lo mide y no lo arregla.
     titulo = re.search(r"<title>(.*?)</title>", completo, re.S)
     propio = "{% block titulo %}" in html or "{%- block titulo" in html
     salida.append(("2.4.2 A · el título describe la página", propio,
                    "título: %s" % (titulo.group(1).strip() if titulo else "sin <title>")))
 
-    # 4.1.3 Mensajes de estado — no aplica a estas páginas. Buscar el texto del error en la plantilla
-    # no sirve: en las páginas de estado el texto llega por variable.
-    # Por qué no aplica, verificado sobre el repo y no deducido: **no hay una
-    # sola línea de JavaScript que cambie contenido** (el único `<script>` es
-    # `application/ld+json`, que no se ejecuta; cero `fetch`, cero listeners).
-    # Todas estas páginas llegan por una navegación completa. El criterio cubre
-    # un mensaje que aparece SIN cambio de contexto, y una carga de página es un
-    # cambio de contexto: ahí el mensaje es contenido de la página nueva.
-    # Y el arreglo obvio no haría que nadie lo escuche: una live region
-    # (`role="status"`, `aria-live`) anuncia los cambios POSTERIORES a que la
-    # región exista. Una que ya está en el DOM cuando la página carga no
-    # dispara ningún anuncio. Poner el atributo sería código que parece una
-    # mejora de accesibilidad y no cambia nada de lo que oye una persona: el
-    # falso verde, ahora del lado del arreglo.
-    # Lo que sí decide si esa persona se entera es el TÍTULO, que es el criterio
-    # de arriba y hoy está en rojo.
-    # El día que una de estas páginas actualice algo sin recargar, este criterio
-    # vuelve y hay que medirlo de nuevo. Por eso queda escrito y no borrado.
+    # 4.1.3 Mensajes de estado: no aplica, porque ninguna página cambia contenido sin recargar. Agregar `aria-live` a algo que
+    # ya está al cargar no anuncia nada. Si una página pasa a actualizarse sola, hay que medirlo de nuevo.
     es_estado = nombre in PAGINAS_DE_ESTADO
     salida.append(("4.1.3 AA · el estado se anuncia", True,
                    "no aplica: la página se carga entera, sin JS"

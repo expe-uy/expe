@@ -1,13 +1,4 @@
-"""La lista de textos PENDIENTE DE REVISIÓN (B2, 02/10/2026).
-
-POR QUÉ LLEVA TESTS SI NO ES CÓDIGO DE PRODUCTO: **decide qué textos revisa el
-responsable.** Un error acá no rompe ninguna pantalla, produce una lista creíble
-y falsa —textos finales puestos a revisar, o un pendiente que no aparece— y es
-con esa lista que se decide (14.3, el instrumento).
-
-Y EL ERROR YA PASÓ, en la primera versión: agrupar por «no hay comentario en el
-medio» metió cinco constantes ajenas adentro de la marca de `BOT_ALTA_ULTIMOS`.
-"""
+"""La lista de textos PENDIENTE DE REVISIÓN decide qué se revisa, así que se prueba."""
 import subprocess
 import sys
 
@@ -19,7 +10,7 @@ def _lista(ruta=None):
     return r.stdout
 
 
-# B528 (26/10/2026): el responsable aprobó los 89 textos y el `textos.py` real quedó sin marcas, así que la
+# El responsable aprobó los 89 textos y el `textos.py` real quedó sin marcas, así que la
 # agrupación se prueba sobre un archivo inventado con la forma que tenían los casos reales.
 INVENTADO = """\
 # PENDIENTE DE REVISIÓN.
@@ -69,8 +60,8 @@ def test_el_mismo_texto_en_dos_constantes_entra_entero(tmp_path):
 
 
 def test_sobre_el_repo_la_lista_esta_vacia_desde_b528():
-    """El responsable aprobó los 89 el 26/10/2026. Si alguien vuelve a marcar un texto, esto lo dice:
-    una marca nueva es trabajo para el responsable, no decoración."""
+    """El responsable aprobó los 89. Si alguien vuelve a marcar un texto, esto lo dice: una marca nueva es trabajo para
+    el responsable, no decoración."""
     salida = _lista()
     assert _constantes(salida) == [], _constantes(salida)
     assert "<!-- 0 constantes en" in salida
@@ -89,24 +80,9 @@ def test_cada_uno_dice_donde_se_ve_y_trae_su_texto_literal():
 
 
 def test_el_encabezado_no_vuelve_a_decir_que_los_de_edictos_no_los_lee_nadie():
-    """EL ENCABEZADO DECIDE EL ORDEN DE LA REVISIÓN, así que una afirmación vieja
-    ahí manda a dejar para después textos que ya le llegan a una persona.
-
-    LO QUE PASÓ (12/10/2026): decía «`EDICTOS_ACTIVO` está en False en producción
-    —verificado el 02/10/2026—, así que los 16 de edictos … hoy no los lee nadie».
-    **Edictos está prendido en producción desde el 21/09/2026**, o sea que era
-    falso cuando se escribió. Es la afirmación negativa que envejece (14.3): la
-    escribió quien miró el interruptor, dejó de valer el día que alguien lo
-    prendió, y nadie vuelve a la línea que dice que algo está apagado.
-
-    LA DIRECCIÓN ES LA QUE SE PUEDE VERIFICAR, y conviene decir cuál no: que el
-    interruptor esté prendido **no se puede testear** —vive en `/etc/expe/env` del
-    servidor—, así que lo que se exige es que no vuelva la afirmación contraria,
-    que es la única de las dos que un test puede ver.
-
-    Y EL NÚMERO VA EN LA MISMA DIRECCIÓN: «los 16 de edictos» era de cuando la
-    lista tenía 18 constantes y hoy tiene 60, o sea un número escrito a mano sobre
-    un total que se mueve (14.4)."""
+    """El encabezado no vuelve a decir que los textos de edictos no los lee nadie (están prendidos en producción) ni fija su
+    cantidad.
+    """
     salida = _lista()
     cabeza = salida.split("## ")[0]
     for frase in ("está en False", "no los lee nadie", "no le llega a nadie",

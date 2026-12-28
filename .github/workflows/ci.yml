@@ -4,8 +4,8 @@ name: ci
 
 on:
   push:
-    # `siguiente-*` también: desde B904 el cierre corre solo los tests afectados, y la suite entera es esta.
-    branches: [main, "siguiente-*"]
+    # Solo `main`: la rama de trabajo sube el mismo commit, y correrlo en las dos cobra los minutos dos veces.
+    branches: [main]
   pull_request:
     branches: [main]
 
@@ -17,7 +17,7 @@ jobs:
   suite:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # B1058: la suite en dos máquinas, por archivo (`tests/conftest.py`, `CI_PARTE` y `CI_PARTES`). `ci-verde` espera a la matriz entera.
+    # La suite en dos máquinas, por archivo (`tests/conftest.py`, `CI_PARTE` y `CI_PARTES`). `ci-verde` espera a la matriz entera.
     strategy:
       fail-fast: false
       matrix:
@@ -86,7 +86,7 @@ jobs:
           python scripts/resumen_pytest.py pytest-salida.txt --anotaciones
           exit $codigo
 
-      # B1076: la duración por archivo de cada parte, para `scripts/duraciones_ci.py` (reparte las dos partes por tiempo).
+      # La duración por archivo de cada parte, para `scripts/duraciones_ci.py` (reparte las dos partes por tiempo).
       - name: Duraciones por archivo (junit)
         if: ${{ always() }}
         uses: actions/upload-artifact@v4.6.2
@@ -95,7 +95,7 @@ jobs:
           path: junit.xml
           retention-days: 14
 
-  # B1117 y B1245 (la posición de los botones): los tests de navegador, que en `suite` se saltean por falta de Chromium. Trabajo aparte: nadie lo espera.
+  # Los tests de navegador, que en `suite` se saltean por falta de Chromium. Trabajo aparte: nadie lo espera.
   navegador:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -118,7 +118,12 @@ jobs:
       - name: Los tests de navegador
         shell: bash
         run: |
-          python -m pytest -q --no-header -p no:cacheprovider -rs tests/test_botones_todo_el_sitio.py tests/test_axe_paginas.py tests/test_portada_navegador.py tests/test_b1223_donde_se_toca.py tests/test_b1231_botones_a_la_derecha.py | tee navegador.txt
+          archivos="tests/test_botones_todo_el_sitio.py tests/test_axe_paginas.py tests/test_portada_navegador.py"
+          # Estos dos usan material que no está en la copia pública: se corren donde están.
+          for f in tests/test_b1223_donde_se_toca.py tests/test_b1231_botones_a_la_derecha.py; do
+            if [ -f "$f" ]; then archivos="$archivos $f"; fi
+          done
+          python -m pytest -q --no-header -p no:cacheprovider -rs $archivos | tee navegador.txt
           ! grep -q '^SKIPPED' navegador.txt
 
   # El último commit de main en el que la suite pasó, como la rama `ci-verde` de origin: lo lee el freno de riesgo

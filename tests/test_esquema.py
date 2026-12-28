@@ -1,6 +1,6 @@
 """Qué migraciones tiene la base, y qué hace el arranque cuando falta alguna.
 
-B143, 20/09/2026. Los tres que pide el ítem: que toda migración del directorio
+Los tres que pide el ítem: que toda migración del directorio
 tenga su consulta, que con una base a la que le falta una el arranque de prueba
 no arranque y diga cuál, y que con todas arranque.
 """
@@ -45,7 +45,7 @@ def test_la_001_dice_por_que_no_se_puede_verificar():
     assert "función pura" in esquema.sin_verificacion("001_hash_normalizado")
 
 
-# --- contra Postgres ------------------------------------------------------
+# --- Contra Postgres ------------------------------------------------------
 
 BASE = bases.propia_de_la_carpeta("esquema")
 DSN = f"postgresql:///{BASE}"
@@ -85,11 +85,10 @@ def test_con_todas_las_migraciones_arranca(base):
 
 
 def test_sin_la_columna_de_la_009_el_arranque_de_prueba_no_arranca_y_dice_cual(base):
-    """El caso del 19/09/2026: el bot dejó de contestar y el síntoma era el bot.
+    """El caso: el bot dejó de contestar y el síntoma era el bot.
 
     Se saca del esquema exactamente lo que deja la 009, que es lo que faltaba
-    ese día, y el motivo tiene que nombrarla.
-    """
+    ese día, y el motivo tiene que nombrarla."""
     base.execute("alter table expedientes drop column ultimo_fallo_at")
     base.commit()
 
@@ -157,44 +156,31 @@ def test_cada_consulta_mira_lo_que_su_migracion_deja(base):
         # La 024 deja dos columnas y su check, y `APLICADA` pide las tres:
         # LA 022 ES LA ÚNICA QUE BORRA: su `APLICADA` pregunta si la tabla NO
         # está, así que su caso negativo es volver a crearla, que es exactamente
-        # lo que hace la 018 —por eso no se borró del repo sino del directorio
-        # que el guardia mira—.
+        # lo que hace la 018 (por eso no se borró del repo sino del directorio
+        # que el guardia mira).
         "022_descartar_edictos_iues":
             "create table if not exists edictos_iues (id bigserial primary key, usuario_id bigint not null references usuarios(id) on delete cascade, iue text not null, iue_original text not null)",
         # La 025 deja DOS cosas y `APLICADA` exige las dos: alcanza con
         # devolver el índice sin el motivo nuevo.
         "025_el_mensaje_a_quien_ya_estaba":
             "drop index envios_uno_por_dia_idx; create unique index envios_uno_por_dia_idx on envios (suscripcion_id, destino_id, fecha_lote) where motivo not in ('renovacion', 'bienvenida', 'borrar')",
-        # alcanza con sacar una columna, que el `cascade` del check se lleva.
+        # Alcanza con sacar una columna, que el `cascade` del check se lleva.
         "024_lineas_de_la_coincidencia":
             "alter table edictos_avisos drop column lineas",
-        # LA 027 DEJA CUATRO COSAS Y `APLICADA` LAS EXIGE LAS CUATRO: alcanza
-        # con sacar el alias, que se lleva su unique por el `cascade` implícito
-        # de la columna. **Son las mismas sentencias con que se revierte en
-        # producción**, probadas el 13/10/2026 sobre una copia restaurada de
-        # producción con sus datos: las cuatro corren sin perder una fila, que
-        # es lo que hace que esta migración no sea irreversible.
+        # LA 027 DEJA CUATRO COSAS Y `APLICADA` LAS EXIGE LAS CUATRO: alcanza con sacar el alias, que se lleva su unique
+        # por el `cascade` implícito de la columna. **Son las mismas sentencias con que se revierte en producción**,
+        # probadas sobre una copia restaurada de producción con sus datos: las cuatro corren sin perder una fila, que es
+        # lo que hace que esta migración no sea irreversible.
         "027_alias_de_cada_nombre_vigilado":
             "alter table edictos_seguimientos drop column alias",
-        # LA 028 DEJA CUATRO COSAS —dos funciones calificadas y sus dos
+        # LA 028 DEJA CUATRO COSAS: dos funciones calificadas y sus dos
         # `search_path`— y `APLICADA` exige las cuatro: alcanza con sacarle el
         # search_path a una, que es además **la mitad que no se ve leyendo** la
         # función. `reset` y no `set ... to default`: lo deja sin configuración,
         # que es el estado de antes de la migración.
         "028_calificar_el_esquema_en_los_triggers":
             "alter function chequear_tope_suscripciones() reset search_path",
-        # LA 026 ES LA SEGUNDA QUE BORRA, como la 022: su `APLICADA` pregunta si
-        # la tabla NO está, así que el caso negativo es volver a crearla —que es
-        # exactamente la vuelta atrás escrita en su cabecera, la 006 más la 015—.
-        # **Y LA 015 SALIÓ DE ESTA LISTA EL 16/10/2026**: su `APLICADA`
-        # preguntaba por la columna `intentos` DE ESTA TABLA, así que con la 026
-        # aplicada figuraría eternamente como faltante. Se fue a
-        # `db/migraciones/espera/`, que es de donde `esquema.nombres()` no la
-        # toma, y el repo la conserva porque ahí se lee la regla vieja.
-        # Y LA SENTENCIA SALE DE LA MIGRACIÓN, NO DE UNA COPIA ACÁ (14.4): es
-        # su `REVERTIR`, la misma que se corre para volver atrás en producción,
-        # así que este test ejercita el camino de vuelta de verdad.
-        # La 029 deja una tabla: borrarla es lo que su `APLICADA` mira.
+        # El caso negativo de la 026 es volver a crear la tabla con su `REVERTIR`, la misma de la vuelta atrás.
         "029_precalculo_pj_de_edictos": "drop table edictos_pj",
         "030_estado_de_las_fuentes_del_pj":
             "drop table pj_episodios; drop table pj_fuentes",
@@ -208,7 +194,11 @@ def test_cada_consulta_mira_lo_que_su_migracion_deja(base):
         "039_actividad_del_dia": esquema._modulo("039_actividad_del_dia").REVERTIR,
         "041_codigos_inicio": esquema._modulo("041_codigos_inicio").REVERTIR,
         "045_confirmar_nombre_cada_anio": esquema._modulo("045_confirmar_nombre_cada_anio").REVERTIR,
+        "047_vez_anterior_de_la_cuenta": esquema._modulo("047_vez_anterior_de_la_cuenta").REVERTIR,
         "046_ultima_busqueda_de_un_nombre": esquema._modulo("046_ultima_busqueda_de_un_nombre").REVERTIR,
+        "048_precisar_nombre": esquema._modulo("048_precisar_nombre").REVERTIR,
+        "049_audiencias_de_edictos": esquema._modulo("049_audiencias_de_edictos").REVERTIR,
+        "050_compartir": esquema._modulo("050_compartir").REVERTIR,
         "042_edictos_erroneos": esquema._modulo("042_edictos_erroneos").REVERTIR,
         "043_hora_de_los_envios": esquema._modulo("043_hora_de_los_envios").REVERTIR,
         "044_recordatorio_por_destino": esquema._modulo("044_recordatorio_por_destino").REVERTIR,
@@ -220,7 +210,7 @@ def test_cada_consulta_mira_lo_que_su_migracion_deja(base):
         "hay una migración verificable sin su caso negativo acá")
 
     # El `check` de motivos lo reescribieron la 007 y la 014, y las dos lo
-    # miran: sin él faltan las dos, que es cierto (B148).
+    # miran: sin él faltan las dos, que es cierto.
     ARRASTRA = {"003_sedes": ["003_sedes", "010_sedes_suprimidas"],
                 # LAS TRES TOCAN EL MISMO `check` de `envios.motivo`, así que
                 # devolver el de la 007 se lleva puestas a las dos que vinieron
@@ -228,10 +218,14 @@ def test_cada_consulta_mira_lo_que_su_migracion_deja(base):
                 # enumera valores, y el mapa existe para decirlo.
                 "007_bienvenida": ["007_bienvenida", "014_borrar_desde_el_correo",
                                    "025_el_mensaje_a_quien_ya_estaba"],
+                # La 047 le suma una columna a la tabla que deja la 031.
+                "031_tokens_de_cuenta": ["031_tokens_de_cuenta",
+                                         "047_vez_anterior_de_la_cuenta"],
                 # La 044 le suma una columna a la tabla que deja la 032: sin la
-                # tabla falta también la columna (B1291).
+                # tabla falta también la columna.
                 "032_audiencias_del_decreto": ["032_audiencias_del_decreto",
-                                               "044_recordatorio_por_destino"]}
+                                               "044_recordatorio_por_destino",
+                                               "049_audiencias_de_edictos"]}
 
     for nombre, sentencia in borrados.items():
         with base.transaction(force_rollback=True):
@@ -242,17 +236,8 @@ def test_cada_consulta_mira_lo_que_su_migracion_deja(base):
 
 
 def test_el_guardia_no_exige_las_migraciones_que_esperan_una_decision():
-    """B269 etapa 2, 01/10/2026, y sale de medirlo.
-
-    `esquema.nombres()` sale del `glob` del directorio, que es lo correcto (14.5:
-    una lista a mano deja una afuera). La consecuencia, medida: **una migración
-    escrita y SIN APLICAR hace que el banco no arranque** —contra una base de
-    prueba `revisar` devuelve motivo— **y que el despliegue siguiente frene**.
-
-    Por eso las que esperan una decisión del responsable viven en
-    `db/migraciones/espera/`, que el `glob` no alcanza porque no es recursivo.
-    Este test lo sostiene en las dos direcciones: que el subdirectorio no se
-    cuele, y que lo que SÍ está en el directorio se siga exigiendo.
+    """Las migraciones en `db/migraciones/espera/` no se exigen (una sin aplicar frenaría banco y despliegue); las del directorio,
+    sí.
     """
     import pathlib
     import esquema
@@ -265,17 +250,14 @@ def test_el_guardia_no_exige_las_migraciones_que_esperan_una_decision():
         assert g not in nombres, (
             f"{g} está en `espera/` y el guardia la exige igual: el banco no "
             f"va a arrancar hasta que alguien la aplique, y nadie decidió eso")
-    # y lo que está en el directorio sí se exige, para que esto no sea una
-    # puerta para esconder migraciones
+    # Y lo que está en el directorio sí se exige, para que esto no sea una puerta para esconder migraciones
     assert len(nombres) >= 21 and nombres[0].startswith("001_")
 
 
-# LAS EXENTAS, CON SU MOTIVO, Y UN TEST QUE CIERRA LA LISTA (07/10/2026). Las dos
-# declaran una restricción adentro de un `add column if not exists`, y las dos
-# YA ESTÁN APLICADAS en producción (el esquema de allá coincide con
-# el de `db/schema.sql`, medido el 07/10/2026 con 71 restricciones de cada lado). El daño
-# del patrón es sobre una base que ya tiene la columna, y eso no le pasa a una
-# migración que corrió una sola vez sobre una base que no la tenía.
+# LAS EXENTAS, CON SU MOTIVO, Y UN TEST QUE CIERRA LA LISTA. Las dos declaran una restricción adentro de un `add
+# column if not exists`, y las dos YA ESTÁN APLICADAS en producción (el esquema de allá coincide con el de
+# `db/schema.sql`, medido con 71 restricciones de cada lado). El daño del patrón es sobre una base que ya tiene la
+# columna, y eso no le pasa a una migración que corrió una sola vez sobre una base que no la tenía.
 EXENTAS_DEL_PATRON = {
     "019_edictos_por_expediente.py":
         "aplicada en producción: la columna no existía y la sentencia corrió entera",
@@ -286,26 +268,8 @@ EXENTAS_DEL_PATRON = {
 
 
 def test_ninguna_migracion_declara_una_restriccion_adentro_de_un_add_column():
-    """B269 etapa 5, 07/10/2026, y sale de un bug que estuvo vivo once días.
-
-    **`alter table T add column if not exists C ... primary key` no agrega la
-    clave cuando la columna ya está: el `if not exists` saltea la sentencia
-    ENTERA.** Y no falla: la columna queda bien, nada la necesita, y `APLICADA`
-    —que pregunta por otra cosa— dice que la migración está aplicada (14.1).
-
-    LO QUE PASÓ, medido el 07/10/2026: la 020 hacía
-    `drop constraint if exists ..._pkey` y después ese `add column`, así que
-    **sobre una base creada desde `db/schema.sql` dejaba `edictos_seguimientos`
-    sin clave primaria en su PRIMERA corrida**. El banco quedó así; producción
-    no, porque allá la columna no existía y la sentencia sí corrió. Lo destapó
-    una `references` nueva, que pide un unique del otro lado.
-
-    POR QUÉ ESTO Y NO «CORRÉ LAS MIGRACIONES DOS VECES EN UN TEST»: correrlas
-    todas contra una base de verdad cuesta y hay que tener Postgres; esto es una
-    propiedad del TEXTO de la migración, se lee en milisegundos y vale para la
-    que alguien escriba mañana. **Lo que no cubre, y se dice** (14.3): una
-    restricción que se saltea por otro camino —un `do $$` con la guarda mal
-    escrita, o un `create index if not exists` sobre una definición que cambió—.
+    """Ninguna migración declara una restricción dentro de un `add column if not exists`: si la columna existe, se saltea entera
+    sin fallar.
     """
     import ast
     import pathlib
@@ -316,8 +280,7 @@ def test_ninguna_migracion_declara_una_restriccion_adentro_de_un_add_column():
     miradas = sentencias = 0
     for ruta in sorted(pathlib.Path("db/migraciones").rglob("[0-9][0-9][0-9]_*.py")):
         miradas += 1
-        # LAS DOS YA APLICADAS SE EXIMEN POR NOMBRE Y NO SE REESCRIBEN (decisión
-        # del responsable, 07/10/2026): una migración que ya corrió en
+        # LAS DOS YA APLICADAS SE EXIMEN POR NOMBRE Y NO SE REESCRIBEN: una migración que ya corrió en
         # producción es historia, y tocarla no cambia nada allá y sí agrega una
         # versión del texto que nunca se probó contra una base real.
         if ruta.name in EXENTAS_DEL_PATRON:
@@ -343,7 +306,7 @@ def test_ninguna_migracion_declara_una_restriccion_adentro_de_un_add_column():
                     f"la columna ya puesta, el `if not exists` saltea la restricción "
                     f"y nada lo dice. Van en dos sentencias, con la guarda en SQL")
     # El recorrido incluye `espera/`: una migración que todavía no se aplicó es
-    # justamente donde el bug sobrevive sin que nadie lo vea.
+    # donde el bug sobrevive sin que nadie lo vea.
     assert miradas >= 25, f"el recorrido encontró solo {miradas} migraciones"
     # Y QUE DE VERDAD HAYA LEÍDO SENTENCIAS: si el nombre de la lista cambiara,
     # el recorrido de arriba no encontraría ninguna y el test pasaría en verde
@@ -352,17 +315,7 @@ def test_ninguna_migracion_declara_una_restriccion_adentro_de_un_add_column():
 
 
 def test_la_lista_de_exentas_del_patron_no_crece_sola():
-    """Una lista de permitidos sobre una regla de seguridad la desactiva si crece.
-
-    LA LISTA ESTÁ CERRADA EN ESTAS DOS, y agregarle un nombre pone esto en rojo:
-    la regla vale para toda migración que alguien escriba de acá en adelante, y
-    la única forma legítima de eximir es que ya esté aplicada en producción, que
-    es un hecho que se verifica contra el despliegue y no contra el apuro.
-
-    Y CADA EXENTA TIENE QUE SEGUIR TENIENDO EL PATRÓN: una exención sobre un
-    archivo que ya no lo tiene es una excepción muerta, y esconde que el
-    arreglo ya se hizo.
-    """
+    """Las exentas son dos, ya aplicadas en producción, y cada una tiene que seguir teniendo el patrón."""
     import pathlib
     import re
     assert sorted(EXENTAS_DEL_PATRON) == [
@@ -380,27 +333,7 @@ def test_la_lista_de_exentas_del_patron_no_crece_sola():
 
 
 def test_el_esquema_califica_su_tabla_en_las_funciones():
-    """B358, 14/10/2026: una función que referencia su tabla sin calificar
-    **impide restaurar un `pg_dump`**, porque `pg_dump` fija `search_path = \'\'`
-    desde PG 10. El INSERT de `suscripciones` falla y arrastra a las cuatro
-    tablas que la referencian: 6 errores, medido.
-
-    **ERAN DOS Y UNA NUNCA DIO SÍNTOMA**: la de renovaciones solo corre con un
-    envío de motivo `renovacion`, y la restauración moría antes de llegar ahí.
-    Por eso esto recorre **todas** las funciones del esquema y no las dos que
-    hay hoy: la próxima entra con la misma trampa.
-
-    BUSCA EL HECHO Y NO UNA FORMA (14.4): los nombres de tabla **del propio
-    esquema** mencionados sin `public.`, en vez de parsear el SQL buscando
-    `from`. La primera versión hacía eso y marcó `is distinct from new.id`,
-    que es un operador: una verificación que grita por nada se deja de escuchar
-    (14.3), y taparlo con una lista de operadores habría sido una lista de lo
-    que se oculta en vez de la de lo que pasa (14.6).
-
-    Y MIRA LAS DOS COSAS, porque cada una cubre lo que la otra no (migración
-    028): la calificación, y que la función fije su `search_path`, que es lo que
-    ataja la referencia nueva que alguien agregue sin calificar.
-    """
+    """Las funciones del esquema califican su tabla con `public.` y fijan `search_path`, o no se puede restaurar un `pg_dump`."""
     texto = (pathlib.Path("db") / "schema.sql").read_text(encoding="utf-8")
     tablas = set(re.findall(r"create table (?:if not exists )?(\w+)", texto))
     assert len(tablas) > 20, f"se encontraron pocas tablas: {len(tablas)}"
@@ -435,23 +368,8 @@ def test_el_esquema_califica_su_tabla_en_las_funciones():
 
 
 def test_la_027_trae_una_base_sin_clave_al_esquema_de_hoy_y_se_puede_repetir(base):
-    """B269 etapa 5, 07/10/2026. **PASÓ A `db/migraciones/` EL 13/10/2026**, con
-    el código que la necesita y en el mismo commit, así que ahora el guardia la
-    ve y el diccionario de más arriba le exige su reversión. Este sigue siendo
-    el único lugar donde algo la ejecuta de verdad contra una base.
-
-    SE ARMA LA BASE «DE ANTES» sacándole al esquema exactamente lo que la 027
-    pone —el alias, `seguimiento_id`— **y la clave primaria de
-    `edictos_seguimientos`**, que es el estado en que la 020 dejó al banco
-    sobre una base creada desde `db/schema.sql`. Sin esa tercera pieza el test
-    pasaría con la 027 sin su primera sentencia, y es justo la que hace falta:
-    la `references` de `edictos_avisos` pide un unique del otro lado.
-
-    QUÉ EXIGE, en cuatro cosas: que `APLICADA` dé verdadero; que la clave
-    vuelva a estar; que el relleno ponga `nombre N` en orden de `id` por cuenta
-    y le asigne el nombre a un aviso SOLO donde la cuenta tiene exactamente un
-    nombre (con dos, queda nulo, que es inventar menos); y que una segunda
-    corrida no cambie nada, que es lo que la hace repetible.
+    """La 027 sobre una base «de antes» (sin lo que pone ni la clave primaria): `APLICADA` verdadero, clave repuesta, alias
+    rellenos en orden y sin adivinar con dos nombres, y repetible.
     """
     import importlib.util
     import pathlib
@@ -468,7 +386,7 @@ def test_la_027_trae_una_base_sin_clave_al_esquema_de_hoy_y_se_puede_repetir(bas
             "select count(*) from pg_constraint where contype = 'p' "
             "and conrelid = 'edictos_seguimientos'::regclass").fetchone()[0]
 
-    # Las dos de la 042 (B1055) cuelgan de esta clave y no existían en la base de antes de la 027.
+    # Las dos de la 042 cuelgan de esta clave y no existían en la base de antes de la 027.
     base.execute("drop table edictos_descartados")
     base.execute("alter table edictos_avisos drop column seguimiento_id")
     base.execute("alter table edictos_seguimientos drop column alias")

@@ -1,4 +1,4 @@
-"""B676, punto 5: el log del chequeo lleva el mensaje de la excepción de la consulta al PJ, y ese mensaje nunca trae
+"""El log del chequeo lleva el mensaje de la excepción de la consulta al PJ, y ese mensaje nunca trae
 el contenido de la respuesta (la sección 3 no deja loguear carátula ni decreto). Fija la forma de cada mensaje."""
 import xml.etree.ElementTree as ET
 
@@ -24,7 +24,7 @@ class _Sesion:
     (f"<a>{CARATULA} <b", 200),                                  # XML roto: ParseError con la posición
     (f"<html>{CARATULA}</html>", 500),                           # HTTPError: código y dirección
     (f"<html>{CARATULA} temporalmente no disponible</html>", 200),  # mantenimiento: texto fijo
-    ("<Envelope><Body></Body></Envelope>", 200),                 # sin resultado: texto fijo
+    ("<Envelope><Body></Body></Envelope>", 200),                 # Sin resultado: texto fijo
 ])
 def test_el_mensaje_de_la_excepcion_no_trae_el_cuerpo_de_la_respuesta(monkeypatch, cuerpo, estado):
     monkeypatch.setattr(pj, "PAUSA", 0)

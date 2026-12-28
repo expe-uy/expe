@@ -11,22 +11,9 @@ import shutil
 import socket
 import sys
 
-# ---------------------------------------------------------------------------
-# 1. El .pyc viejo que se da por bueno
-# ---------------------------------------------------------------------------
-# CÓMO FALLA. Python decide si un `.pyc` sirve comparando el mtime y el tamaño
-# del fuente contra los que guardó en la cabecera del bytecode. Si un archivo
-# se edita dejándolo del MISMO LARGO y dentro del MISMO SEGUNDO, los dos
-# coinciden y Python corre el bytecode viejo.
-# No es hipotético y no es raro: es exactamente lo que pasa al cambiar un
-# dígito por otro, que es la edición más común cuando uno prueba si un test
-# agarra algo. `MINUTOS_MARGEN_CHEQUEO = 5` -> `= 0` tiene el mismo largo.
-# Lo peor es la forma del síntoma: el test pasa. No hay error ni aviso, y la conclusión que uno saca («el test no lo
-# agarra» o «el arreglo anduvo») es la contraria de la verdad.
-# El arreglo es no tener bytecode. `dont_write_bytecode` corta la mitad que
-# crea; el barrido de abajo corta la mitad que queda de corridas anteriores.
-# Cuesta recompilar en cada corrida, que en este proyecto es menos de un
-# segundo, y no se paga en producción: los procesos no pasan por acá.
+# --- 1. El .pyc viejo que se da por bueno ---
+# Python valida un `.pyc` por mtime y tamaño: una edición del mismo largo en el mismo segundo (`= 5` por `= 0`) deja corriendo
+# el bytecode viejo y el test pasa sin avisar. Por eso no se escribe bytecode y se barre el de corridas anteriores.
 sys.dont_write_bytecode = True
 
 RAIZ = pathlib.Path(__file__).resolve().parent
@@ -41,14 +28,10 @@ def _barrer_bytecode():
 _barrer_bytecode()
 
 
-# ---------------------------------------------------------------------------
-# La suite no sale a la red
-# ---------------------------------------------------------------------------
-# Una prueba que se olvida de poner el doble no puede mandar un aviso real, ni
-# llamar a SES, a GitHub o al Poder Judicial. Dos cortes: el `connect` de este
-# proceso, y para los subprocesos un proxy que no existe y ninguna credencial.
-# La única que sale es la del contrato con el PJ, que se pide con
-# `EXPE_CONTRATO_PJ=si`. `ssh` no pasa por ninguno de los dos.
+# --- La suite no sale a la red ---
+# Un test sin su doble no puede mandar avisos ni llamar a SES, GitHub o el Poder Judicial: se corta el `connect` y los
+# subprocesos usan un proxy inexistente sin credenciales. Solo sale el contrato con el PJ (`EXPE_CONTRATO_PJ=si`); `ssh` no pasa
+# por ninguno de los dos cortes.
 
 class RedCortada(OSError):
     pass
@@ -82,23 +65,15 @@ if os.environ.get("EXPE_CONTRATO_PJ") != "si":
     _cortar_la_red()
 
 
-# ---------------------------------------------------------------------------
-# 2. Los salteos no pueden ser silenciosos
-# ---------------------------------------------------------------------------
-# `tests/test_integracion.py` se saltea entero si no hay Postgres, y es el que
-# sostiene las reglas que los dobles no pueden cubrir: un `ON CONFLICT` que no
-# encuentra su índice, una función que parsea y no existe, el lote contaminado.
-# En una máquina sin base esas reglas no están sostenidas y la corrida termina
-# diciendo «N passed, M skipped», con el número de salteados perdido entre
-# miles. Del lado de quien lee, verde es verde.
-# Acá se dice con todas las letras al final, con el motivo y con qué quedó sin
-# verificar.
+# --- 2. Los salteos no pueden ser silenciosos ---
+# Sin Postgres, `tests/test_integracion.py` se saltea entero y con él reglas que los dobles no cubren. Se dice al final de la
+# corrida, con el motivo y qué quedó sin verificar.
 
 _SALTEOS = []
 
 
 def pytest_runtest_logreport(report):
-    # `setup` es el salteo por módulo o por fixture —el caso de Postgres— y
+    # `setup` es el salteo por módulo o por fixture (el caso de Postgres) y
     # `call` el `pytest.skip` de adentro del test. Los dos cuentan: los dos
     # dejan una regla sin verificar.
     if report.skipped and report.when in ("setup", "call"):
@@ -134,7 +109,7 @@ import pytest as _pytest
 
 @_pytest.fixture(autouse=True)
 def _sin_canal_de_alertas(monkeypatch):
-    """Ningún test avisa de verdad: sin esto, un bot de prueba corrido con las
+    """Ningún test avisa: sin esto, un bot de prueba corrido con las
     credenciales del entorno le mandaría un mensaje real a quien opera."""
     monkeypatch.delenv("ALERTAS_TELEGRAM_TOKEN", raising=False)
     monkeypatch.delenv("ALERTAS_CHAT_ID", raising=False)
@@ -186,7 +161,7 @@ def llaves_apagadas(monkeypatch):
 
     Un test que describe el estado apagado leyendo la constante del módulo se pondría rojo el día que el commit del
     lanzamiento las prende, sin que nada esté mal. Con esto dicen «apagado» porque lo apagaron ellos. Los tests que guardan el valor de producción (`... Is False`) NO la usan: esos sí
-    tienen que mirar la constante, y el commit del lanzamiento los cambia a propósito."""
+    tienen que mirar la constante, y el commit del lanzamiento los cambia."""
     import politicas
     monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", False)
     monkeypatch.setattr(politicas, "BOT_PUBLICO", False)

@@ -1,4 +1,4 @@
-"""B580: guardar, recordar, listar, borrar y exportar audiencias. Contra Postgres real."""
+"""Guardar, recordar, listar, borrar y exportar audiencias. Contra Postgres real."""
 from datetime import date, datetime, time, timedelta
 
 import audiencia_decreto as ad
@@ -52,18 +52,18 @@ def test_los_recordatorios_ya_vencidos_no_se_crean_y_son_a_la_hora_de_montevideo
     _, sid, exp = _sus(base)
     x = adb.guardar(base, exp, ad.Audiencia(date(2099, 10, 16), time(10, 0), False), "12", HOY, HOY)
     ahora = datetime(2099, 10, 15, 12, 0, tzinfo=politicas.TZ)
-    assert adb.recordar(base, x["id"], sid, ["semana", "dia", "hora"], ahora) == 1  # la semana y el día antes ya pasaron
+    assert adb.recordar(base, x["id"], sid, ["semana", "dia", "hora"], ahora) == 1  # La semana y el día antes ya pasaron
     cuando = base.execute("select enviar_at from recordatorios_audiencia where antes = 'hora'").fetchone()[0]
     assert cuando == datetime(2099, 10, 16, 9, 0, tzinfo=politicas.TZ)
 
 
 def test_lo_que_lista_el_usuario_trae_el_numero_y_no_la_caratula(base):
-    """B901: el número va en `/audiencias` y en la página de la cuenta; la carátula no está en la base."""
+    """El número va en `/audiencias` y en la página de la cuenta; la carátula no está en la base."""
     uid, _, exp = _sus(base)
     adb.guardar(base, exp, ad.Audiencia(date(2099, 11, 3), None, True), "12", HOY, HOY)
     f = adb.del_usuario(base, uid, HOY)
     assert f[0]["alias"] == "mi juicio" and f[0]["hora"] is None and f[0]["anio_inferido"]
-    assert set(f[0]) == {"alias", "iue", "fecha", "hora", "anio_inferido", "decreto_fecha"} and f[0]["iue"] == IUE
+    assert set(f[0]) == {"alias", "iue", "fecha", "hora", "anio_inferido", "decreto_fecha", "de_edicto"} and f[0]["iue"] == IUE
 
 
 def test_el_ics_no_lleva_iue_ni_nombres_y_usa_el_uid():
@@ -85,9 +85,9 @@ def test_la_corrida_de_mantenimiento_borra_las_audiencias_pasadas(base):
     assert base.execute("select count(*) from audiencias").fetchone()[0] == 0
 
 
-# --- B316 puntos 8 y 9: PRÓRROGA Y REEMPLAZO ---------------------------------------------------------------
+# --- Puntos 8 y 9: PRÓRROGA Y REEMPLAZO ---------------------------------------------------------------
 
-D1, D2 = date(2099, 10, 1), date(2099, 10, 10)     # el decreto que convoca y el que prorroga
+D1, D2 = date(2099, 10, 1), date(2099, 10, 10)     # El decreto que convoca y el que prorroga
 
 
 def _convocada(base, hora=time(10, 0)):

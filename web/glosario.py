@@ -1,39 +1,7 @@
-"""
-Glosario estático de términos jurídicos.
-
-Explica qué significa una palabra del castellano jurídico, no qué pasa en el
-caso concreto. Cero llamadas a un modelo, cero datos saliendo.
-
-El riesgo está en el matching, no en el diccionario. El texto del decreto trae
-nombres propios de terceros que nunca dieron consentimiento, y un término que
-matchea un apellido termina resaltando el nombre de una persona y colgándole
-una definición jurídica. Por eso:
-
-  - Palabra completa, nunca subcadena. "vista" no matchea dentro de "revista".
-  - Sensible a mayúsculas. Los términos van en minúscula y solo matchean en
-    minúscula, así que "VISTA" o "Vista", que es como aparecen los apellidos
-    en estos documentos, no matchean.
-
-Por qué funciona y hasta dónde. Hoy los decretos escriben los nombres en
-mayúsculas y los términos jurídicos en minúscula, así que la sensibilidad a
-mayúsculas separa bien las dos cosas. Eso NO está garantizado: un decreto
-puede abrir una frase con "Vista" o escribir un apellido en Title Case. En
-esos casos el término no se resalta, y está bien.
-
-La decisión es aceptar falsos negativos. El costo de no explicar una palabra
-es que la persona no la entiende, que es exactamente donde ya estaba. El costo
-de resaltar un apellido es tratar el nombre de un tercero como si fuera
-vocabulario jurídico, y ese tercero nunca dio consentimiento para nada.
-
-NO AGREGAR `re.IGNORECASE`. Parece un arreglo, porque resalta más términos, y
-es justamente la regresión: con IGNORECASE, `VISTA` adentro de un nombre
-propio vuelve a matchear.
-
-Las definiciones son borradores para validar con un abogado, igual que las de
-`scripts/movimientos.py`. Están redactadas como información, no como
-asesoramiento: ninguna dice qué hacer.
-
-Agregar un término es agregar una línea a TERMINOS.
+"""Glosario estático de términos jurídicos: explica la palabra, no el caso, sin modelos ni datos que salgan.
+El riesgo es resaltar el apellido de un tercero, así que solo palabra completa y sensible a mayúsculas (los términos en
+minúscula no matchean `VISTA`). Se aceptan falsos negativos. NO agregar `re.IGNORECASE`.
+Las definiciones son borradores para un abogado. Agregar un término es una línea en TERMINOS.
 """
 
 import re
@@ -55,21 +23,8 @@ for _grupo in ("aá", "eé", "ií", "oó", "uúü"):
 
 
 def tolerar_tildes(patron):
-    """Hace que `téngase` matchee también `tengase`, y al revés.
-
-    La protección de los nombres propios es la sensibilidad a mayúsculas, no
-    la tilde. Un apellido en estos documentos aparece como `VISTA` o `Vista`,
-    y con estas clases de caracteres, que son todas minúsculas, sigue sin
-    matchear. Por eso esto no es la puerta de atrás del `IGNORECASE` que el
-    encabezado prohíbe: es ortogonal.
-
-    Hace falta porque el PJ escribe sin tildes: un decreto dice "Tengase
-    presente" y el término del glosario es "téngase presente". Sin esto no
-    falla nada: la página sale igual, con un término menos resaltado, y nadie
-    tiene cómo notarlo.
-
-    La `ñ` queda afuera a propósito: fundir `ñ` con `n` haría que `ano` y
-    `año` sean lo mismo, y no vale la pena por un caso que todavía no vimos.
+    """Hace que `téngase` matchee también `tengase`, porque el PJ escribe sin tildes. No afloja la protección de los apellidos
+    (solo minúsculas). La ñ queda afuera.
     """
     salida = []
     for c in patron:
@@ -107,21 +62,25 @@ class Termino:
             return re.compile(rf"\b{self.patron}\b")
         cuerpo = tolerar_tildes(re.escape(self.frase))
         if self.es_frase():
-            # Mayúscula inicial, solo en frases de varias palabras.
-            # El argumento es verificable y por eso se acepta: un apellido es
-            # UNA palabra. `VISTA` y `Vista` pueden ser el nombre de un
-            # tercero; "vista personal a la defensa" no puede serlo ninguna
-            # frase de cuatro palabras. Entonces permitir la mayúscula inicial
-            # acá no expone a nadie.
-            # Hace falta porque los decretos abren la frase con el término
-            # ("Tengase presente" al principio de la oración), y con la regla
-            # estricta no se resaltaría.
-            # Los términos de UNA palabra siguen con la regla estricta, que es
-            # donde está el riesgo entero.
+            # Mayúscula inicial solo en frases de varias palabras, que no pueden ser un apellido; los decretos abren oraciones
+            # con ellas.
             cuerpo = _inicial_con_mayuscula(self.frase) + cuerpo[len(
                 tolerar_tildes(re.escape(self.frase[0]))):]
-        # Sin IGNORECASE, a propósito: ver el encabezado del módulo
+        # Sin IGNORECASE: ver el encabezado del módulo
         return re.compile(rf"\b{cuerpo}\b")
+
+
+def _formas(*formas, antes="", despues=""):
+    """El patrón de un término con variantes («comparecer», «comparezca»), con las mismas reglas que `Termino.regex`: sin
+    tildes también vale, y la mayúscula inicial solo en las de varias palabras. `antes` y `despues` dejan afuera lo que se
+    escribe igual y no es la palabra jurídica, como «sin embargo»."""
+    partes = []
+    for forma in sorted(formas, key=len, reverse=True):
+        cuerpo = tolerar_tildes(re.escape(forma))
+        if len(forma.split()) > 1:
+            cuerpo = _inicial_con_mayuscula(forma) + cuerpo[len(tolerar_tildes(re.escape(forma[0]))):]
+        partes.append(cuerpo)
+    return antes + "(?:" + "|".join(partes) + r")\b" + tolerar_tildes(despues)
 
 
 # Los términos que se marcan en el texto de una resolución, con su explicación.
@@ -477,6 +436,268 @@ TERMINOS = [
         "archívese",
         "En un juicio civil, «archívese» quiere decir que el expediente se guarda, y no siempre que terminó. En penal, se suele llamar «archivo» a que la Fiscalía no investigue o termine una investigación. La víctima o el denunciante puede pedirle al juez, en 30 días desde la notificación, que otro fiscal lo revise.",
     ),
+    # Palabras frecuentes en edictos y sentencias, cada una con su fuente. Sin validar por un abogado. Cada una junta sus
+    # variantes en una sola entrada, así la lista de la página no repite la misma definición.
+    # Cuando el juzgado llama a alguien.
+    # Fuente: Código General del Proceso, art. 123.
+    Termino(
+        "comparecer",
+        "Comparecer es presentarse en el juicio, por escrito o en persona.",
+        patron=_formas("comparecer", "comparezca", "comparezcan", "comparecencia"),
+    ),
+    # Fuente: Código General del Proceso, art. 123.
+    Termino(
+        "estar a derecho",
+        "Estar a derecho es presentarse en el juicio y participar en él.",
+    ),
+    # Fuente: Código General del Proceso, art. 127.
+    Termino(
+        "cítese",
+        "El juzgado llama a alguien para que se presente.",
+        patron=_formas("cítese", "citándose", "se cita a"),
+    ),
+    # Fuente: Código General del Proceso, art. 127.
+    Termino(
+        "defensor de oficio",
+        "Es el abogado que nombra el juzgado para representar a alguien que fue llamado por edictos y no se presentó.",
+    ),
+    # Fuente: Código General del Proceso, art. 253 y 404.
+    Termino(
+        "dentro del término",
+        "«Término» quiere decir plazo: el tiempo que hay para hacer algo en el juicio.",
+        patron=_formas("dentro del término", "por el término", "en el término"),
+    ),
+    # Fuente: uso común, sin artículo que lo defina; la nombra el Código General del Proceso, art. 94.
+    Termino(
+        "feria judicial",
+        "Es el período de vacaciones de los juzgados.",
+    ),
+    # Sucesiones.
+    # Fuente: Código General del Proceso, art. 407 y 414; es la frase que ya usa expe.
+    Termino(
+        "sucesión",
+        "Una sucesión es el juicio que reparte lo que dejó una persona que murió.",
+        patron=_formas("sucesión", "apertura de la sucesión", despues=r"(?!\s+de\s+(?:hechos|actos|leyes|normas|empresas))"),
+    ),
+    # Fuente: Código Civil, art. 1037.
+    Termino(
+        "herederos",
+        "Los herederos son quienes reciben lo que dejó una persona que murió, por ley o por testamento.",
+        patron=_formas("herederos", "heredero", "heredera"),
+    ),
+    # Fuente: Código General del Proceso, art. 415.
+    Termino(
+        "causante",
+        "En una sucesión, el causante es la persona que murió.",
+        patron=_formas("causante", despues=r"(?!\s+del?\s)"),
+    ),
+    # Fuente: Código Civil, art. 1037.
+    Termino(
+        "intestada",
+        "Una sucesión intestada es la de una persona que murió sin dejar testamento.",
+        patron=_formas("intestada", "sucesión intestada"),
+    ),
+    # Fuente: Código General del Proceso, art. 379.
+    Termino(
+        "acreedores",
+        "Los acreedores son las personas o empresas a las que se les debe algo, por ejemplo plata.",
+        patron=_formas("acreedores", "acreedor", "acreedora"),
+    ),
+    # Quién es quién.
+    # Fuente: Código General del Proceso, art. 117.
+    Termino(
+        "actor",
+        "El actor o la actora es quien empezó el juicio.",
+        patron=_formas("actor", "actora"),
+    ),
+    # Fuente: Código General del Proceso, art. 117.
+    Termino(
+        "demandado",
+        "El demandado o la demandada es la persona contra la que se hace el juicio.",
+        patron=_formas("demandado", "demandada", "codemandado"),
+    ),
+    # Fuente: Código Civil, art. 431 y 458.
+    Termino(
+        "curador",
+        "El curador es la persona que el juez nombra para representar a alguien que no puede manejar solo sus asuntos.",
+        patron=_formas("curador", "curadora", "curatela", "curaduría"),
+    ),
+    # Fuente: Código Civil, art. 432 y 433.
+    Termino(
+        "incapacidad",
+        "En un juicio, declarar la incapacidad es resolver que una persona mayor de edad no puede manejar sola sus asuntos.",
+        patron=_formas("declaración de incapacidad", "declarar la incapacidad", "juicio de incapacidad", "proceso de incapacidad"),
+    ),
+    # Fuente: uso común, sin artículo que lo defina.
+    Termino(
+        "Ministerio Público",
+        "El Ministerio Público es la Fiscalía.",
+    ),
+    # Fuente: Código General del Proceso, art. 334 y 335.
+    Termino(
+        "tercería",
+        "Una tercería es cuando alguien que no era parte entra al juicio a reclamar algo, por ejemplo que un bien embargado es suyo.",
+        patron=_formas("tercería", "tercerista"),
+    ),
+    # Familia.
+    # Fuente: Código Civil, art. 252.
+    Termino(
+        "patria potestad",
+        "La patria potestad son los derechos y deberes de los padres sobre sus hijos menores de edad y los bienes de esos hijos.",
+    ),
+    # Fuente: Código de la Niñez y la Adolescencia, art. 34 y 35.
+    Termino(
+        "tenencia",
+        "La tenencia define con quién vive un niño o adolescente cuando los padres están separados.",
+        patron=_formas("tenencia", despues=r"(?!\s+(?:de\s+(?:armas?|estupefacientes|drogas?|sustancias?|municiones|explosivos)|no\s+para|ilegal|ilícita|irregular|responsable))"),
+    ),
+    # Fuente: Código de la Niñez y la Adolescencia, art. 38 y 39.
+    Termino(
+        "régimen de visitas",
+        "Son los momentos en que un niño o adolescente está con el padre, la madre o los familiares con los que no vive.",
+    ),
+    # Bienes, deudas y remates.
+    # Fuente: Código General del Proceso, art. 380.
+    Termino(
+        "embargo",
+        "Un embargo es una orden del juez que afecta un bien para asegurar que se pague una deuda.",
+        patron=_formas("embargo", "embargado", "embárguese", antes=r"(?<!sin )(?<!Sin )"),
+    ),
+    # Fuente: Código General del Proceso, art. 386.
+    Termino(
+        "remate",
+        "Un remate judicial es la venta pública de un bien, por orden del juez, a quien ofrezca más.",
+        patron=_formas("remate", "subasta"),
+    ),
+    # Fuente: Código General del Proceso, art. 385 y 387.
+    Termino(
+        "rematador",
+        "El rematador es quien dirige el remate.",
+        patron=_formas("rematador", "rematadora", "martillero"),
+    ),
+    # Fuente: Código General del Proceso, art. 386.
+    Termino(
+        "mejor postor",
+        "El mejor postor es quien ofrece más plata en el remate.",
+    ),
+    # Fuente: Código General del Proceso, art. 387.
+    Termino(
+        "seña",
+        "La seña es la parte del precio que paga en el momento quien gana el remate.",
+    ),
+    # Fuente: Código General del Proceso, art. 56; la definición es de uso común.
+    Termino(
+        "tasación",
+        "Una tasación es el cálculo de cuánto vale un bien, hecho por alguien que sabe del tema.",
+        patron=_formas("tasación", "tasador", "tasadora"),
+    ),
+    # Fuente: Código Civil, art. 2322.
+    Termino(
+        "hipoteca",
+        "Una hipoteca es una garantía sobre un inmueble para asegurar una deuda. El inmueble sigue en manos de quien debe.",
+        patron=_formas("hipoteca", "hipotecario"),
+    ),
+    # Fuente: Código Civil, art. 2292.
+    Termino(
+        "prenda",
+        "Una prenda es una garantía sobre algo que no es un inmueble, para asegurar una deuda.",
+        patron=_formas("prenda", "prendario", despues=r"(?!\s+de\s+vestir)"),
+    ),
+    # Fuente: Código Civil, art. 1188 y 1204.
+    Termino(
+        "prescripción adquisitiva",
+        "Es hacerse dueño de un bien por haberlo tenido durante los años y con los requisitos que pide la ley.",
+        patron=_formas("prescripción adquisitiva", "usucapión"),
+    ),
+    # Fuente: Código Civil, art. 1188.
+    Termino(
+        "prescripción",
+        "Prescripción puede ser dos cosas: adquirir un derecho, o perderlo por no usarlo, cuando pasa el tiempo que marca la ley.",
+        patron=_formas("prescripción", despues=r"(?!\s+médica)"),
+    ),
+    # Fuente: uso común, sin artículo que lo defina.
+    Termino(
+        "padrón",
+        "El padrón es el número que identifica a un inmueble.",
+        patron=_formas("padrón", "empadronado", despues=r"(?!\s+electoral)"),
+    ),
+    # Fuente: uso común, sin artículo que lo defina.
+    Termino(
+        "desalojo",
+        "Un desalojo es el juicio para que alguien deje el inmueble que ocupa.",
+    ),
+    # Fuente: uso común, sin artículo que lo defina.
+    Termino(
+        "lanzamiento",
+        "El lanzamiento es el momento en que se hace salir a quien ocupa un inmueble, por orden del juez.",
+    ),
+    # Papeles y decisiones del juzgado.
+    # Fuente: uso común, sin artículo que lo defina.
+    Termino(
+        "líbrese",
+        "El juzgado ordena que se prepare y se mande un documento, por ejemplo un oficio.",
+        patron=_formas("líbrese", "líbrense"),
+    ),
+    # Fuente: Código General del Proceso, art. 105.
+    Termino(
+        "testimonio",
+        "En un expediente, un testimonio es una copia oficial del expediente o de una parte.",
+        patron=_formas("testimonio", antes=r"(?<!falso )", despues=r"(?!\s+de(?:l\s+testigo|\s+la\s+(?:testigo|víctima)))"),
+    ),
+    # Fuente: Código General del Proceso, art. 72.
+    Termino(
+        "desglose",
+        "Desglosar es sacar del expediente un documento, con permiso del juzgado.",
+        patron=_formas("desglose", "desglósese", "desglósase"),
+    ),
+    # Fuente: Código General del Proceso, art. 136.
+    Termino(
+        "reconvención",
+        "La reconvención es el reclamo que hace el demandado, a su vez, contra quien empezó el juicio.",
+    ),
+    # Fuente: Código General del Proceso, art. 133.
+    Termino(
+        "excepciones",
+        "Son defensas que plantea el demandado, por ejemplo que ese juzgado no es el que corresponde.",
+        patron=_formas("excepciones", "excepciones previas", antes=r"(?<!sin )"),
+    ),
+    # Fuente: Código General del Proceso, art. 223 y 293.
+    Termino(
+        "conciliación",
+        "La conciliación es un intento de llegar a un acuerdo.",
+    ),
+    # Fuente: Código General del Proceso, art. 197.
+    Termino(
+        "fallo",
+        "El fallo es la parte de la sentencia que dice qué decidió el juez.",
+    ),
+    # Fuente: Código General del Proceso, art. 268.
+    Termino(
+        "segunda instancia",
+        "Es cuando un tribunal superior revisa lo que decidió el primer juez.",
+    ),
+    # Fuente: Código General del Proceso, art. 268.
+    Termino(
+        "casación",
+        "La casación es un recurso para que la Suprema Corte de Justicia revise una sentencia de segunda instancia.",
+    ),
+    # Fuente: Código General del Proceso, art. 215.
+    Termino(
+        "ejecutoriada",
+        "Una decisión ejecutoriada, o que pasó en «cosa juzgada», es la que ya no se puede cambiar con recursos.",
+        patron=_formas("ejecutoriada", "cosa juzgada"),
+    ),
+    # Fuente: Código General del Proceso, art. 56.
+    Termino(
+        "costas",
+        "Las costas son los gastos del juicio, como tributos y honorarios de peritos.",
+    ),
+    # Fuente: Código General del Proceso, art. 56.
+    Termino(
+        "costos",
+        "En un juicio, los costos son los honorarios de los abogados y procuradores.",
+        patron=_formas("costos", despues=r"(?!\s+de\b)"),
+    ),
 ]
 
 
@@ -514,14 +735,8 @@ def _ancla(termino):
 
 
 def resaltar(texto):
-    """Devuelve (html, terminos_encontrados).
-
-    El texto se escapa ANTES de insertar markup: es texto de terceros y va
-    literal a la página. Los términos se buscan sobre el texto ya escapado,
-    así los offsets corresponden a lo que se emite.
-
-    El resaltado es un ancla a la definición de más abajo, no un tooltip: en
-    un teléfono no hay hover, y `title` no se puede tocar.
+    """(html, términos encontrados). Se escapa antes de insertar markup, y el resaltado es un ancla a la definición (en el teléfono
+    no hay hover).
     """
     from html import escape
 

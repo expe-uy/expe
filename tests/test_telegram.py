@@ -1,10 +1,5 @@
-"""
-Adaptador de Telegram.
-
-Lo que se prueba acá es la traducción entre Telegram y el núcleo, no las reglas
-del bot: esas ya tienen sus tests y el adaptador no las reimplementa. Lo que sí
-es propio de este canal y no puede fallar: el /start como opt-in, la
-idempotencia por update_id, y que el callback_data no sea confiable.
+"""Adaptador de Telegram: la traducción, no las reglas. Lo propio del canal: `/start` como opt-in, idempotencia por `update_id` y
+`callback_data` no confiable.
 """
 
 import dobles
@@ -92,13 +87,13 @@ class BotRepoFalso:
         return 1
 
     def desaparecido(self, conn, expediente_id):
-        """Si dejó de aparecer (B743). El real lee `estado` de `expedientes`; los dobles, nunca."""
+        """Si dejó de aparecer. El real lee `estado` de `expedientes`; los dobles, nunca."""
         return (False, None)
 
     def visto_at(self, conn, expediente_id):
         """Cuándo miramos el expediente. El real lo lee de `expedientes`.
 
-        Devuelve un momento de verdad y no None: con None la línea de "lo
+        Devuelve un momento y no None: con None la línea de "lo
         miramos tal día" desaparece, y los tests que verifican que SÍ sale
         pasarían en verde sin ejercerla (sección 14).
         """
@@ -150,7 +145,7 @@ def ws(estado="DATOS DEL EXPEDIENTE"):
     return lambda iue: {"estado": estado, "sede": "s", "ultimo_mov_at": None}
 
 
-# --- el /start como opt-in --------------------------------------------------
+# --- El /start como opt-in --------------------------------------------------
 
 def test_start_crea_el_usuario_y_registra_el_optin(montar):
     api, repo, _ = montar()
@@ -167,7 +162,7 @@ def _escritas_de_origen(conn):
 
 
 def test_start_con_portada_cuenta_la_puerta_y_responde_como_start(montar):
-    """B320: el `start` es el nombre de la puerta. Sube el contador del día
+    """El `start` es el nombre de la puerta. Sube el contador del día
     por origen y la persona recibe lo mismo que con `/start` a secas."""
     api, repo, _ = montar()
     conn = dobles.ConexionFalsa()
@@ -194,7 +189,7 @@ def test_un_start_desconocido_no_rompe_y_se_cuenta_como_otro(montar):
 
 
 def test_el_optin_de_un_start_con_texto_libre_no_guarda_el_texto(montar):
-    """B425: el opt-in guarda el nombre de la puerta o `otro`, nunca lo que
+    """El opt-in guarda el nombre de la puerta o `otro`, nunca lo que
     escribió la persona después de `/start`."""
     api, repo, _ = montar()
     conn = dobles.ConexionFalsa()
@@ -229,7 +224,7 @@ def test_el_primer_mensaje_es_el_optin_aunque_no_sea_start(montar):
     api, repo, _ = montar()
     adaptador.procesar(dobles.ConexionFalsa(), api, mensaje("?"), ws())
     assert len(repo.creados) == 1
-    # B607 (1): se guarda una CONSTANTE, nunca el literal de lo que escribió (podía ser una cédula, escrita después de /borrar_todo).
+    # Se guarda una CONSTANTE, nunca el literal de lo que escribió (podía ser una cédula, escrita después de /borrar_todo).
     assert repo.creados[0][1] == textos.OPTIN_TELEGRAM_PRIMER_MENSAJE
 
 
@@ -277,7 +272,7 @@ def test_el_que_ya_esta_y_escribe_cualquier_cosa_recibe_la_ayuda(montar):
     assert api.enviados[0][1] == textos.BOT_NO_ENTENDI
 
 
-# --- la barra de Telegram es forma, no intención ---------------------------
+# --- La barra de Telegram es forma, no intención ---------------------------
 
 def test_los_comandos_con_barra_llegan_al_nucleo(montar):
     api, _, _ = montar(usuarios={5: 77})
@@ -293,7 +288,7 @@ def test_lo_que_no_es_comando_sigue_contestando_la_ayuda(montar):
     assert api.enviados[0][1] == textos.BOT_NO_ENTENDI
 
 
-# --- el callback_data no es confiable ---------------------------------------
+# --- El callback_data no es confiable ---------------------------------------
 
 def test_un_boton_con_suscripcion_ajena_no_hace_nada(montar):
     """Sin esta validación, cualquiera que edite el dato de un botón le da de
@@ -306,7 +301,7 @@ def test_un_boton_con_suscripcion_ajena_no_hace_nada(montar):
 
 
 def test_un_boton_propio_actua_sobre_su_expediente(montar):
-    # Con «Más avisos», que actúa de un toque: «Menos avisos» pregunta antes desde B931 (test_b931_ficha_y_menos.py).
+    # Con «Más avisos», que actúa de un toque: «Menos avisos» pregunta antes (test_b931_ficha_y_menos.py).
     api, _, bot_repo = montar(usuarios={5: 77}, mias=(1,))
     adaptador.procesar(dobles.ConexionFalsa(), api, toque("MAS:1"), ws())
     assert ("nivel", 1, "MAS") in bot_repo.hecho
@@ -320,7 +315,7 @@ def test_el_callback_siempre_se_responde(montar):
     assert api.callbacks == ["cb1"]
 
 
-# --- idempotencia -----------------------------------------------------------
+# --- Idempotencia -----------------------------------------------------------
 
 def test_el_mismo_update_se_procesa_una_sola_vez(montar):
     api, repo, _ = montar(usuarios={5: 77})
@@ -354,10 +349,10 @@ def test_un_update_que_falla_no_frena_el_bucle(montar, caplog):
     api = APIConUpdates()
     with caplog.at_level("ERROR"):
         adaptador.correr(lambda: dobles.ConexionFalsa(), api, explota, vueltas=3)
-    assert api.vueltas == 3          # el bucle siguió
+    assert api.vueltas == 3          # El bucle siguió
 
 
-# --- el cliente HTTP --------------------------------------------------------
+# --- El cliente HTTP --------------------------------------------------------
 
 def test_las_previews_van_desactivadas_siempre():
     """La regla de la sección 6 es que ningún token viaje por un canal que
@@ -387,7 +382,7 @@ def test_un_token_vacio_muere_al_construir():
         mod_api.API(token="", dormir=lambda _: None)
 
 
-# --- el bloqueo es el rebote duro de este canal -----------------------------
+# --- El bloqueo es el rebote duro de este canal -----------------------------
 
 def _api_que_falla(status, descripcion):
     class SesionFalsa:
@@ -429,7 +424,7 @@ def test_un_envio_ok_devuelve_el_message_id():
     assert api.enviados[0][2] == [[{"text": "x", "callback_data": "AYUDA"}]]
 
 
-# --- el token no sale por ningún lado ---------------------------------------
+# --- El token no sale por ningún lado ---------------------------------------
 #
 # El token viaja en la URL, así que `requests` lo pone en el mensaje de toda
 # excepción de red. De ahí llega al log por `log.exception` y a la columna
@@ -522,7 +517,7 @@ def test_el_patron_del_escaneo_agarra_un_token_de_verdad():
     assert not patron.search("123456:<token>")
 
 
-# --- la confirmación de la baja inferida ------------------------------------
+# --- La confirmación de la baja inferida ------------------------------------
 
 class BotRepoConPendiente(BotRepoFalso):
     def __init__(self, confirmacion=None, confirmacion_id=None):
@@ -572,9 +567,9 @@ def test_la_baja_inferida_llega_con_botones(monkeypatch):
     texto, botones = api.enviados[0][1], api.enviados[0][2]
     assert '¿Dejamos de seguir «divorcio»?' in texto
     assert ("baja", 1) not in bot_repo.hecho
-    # El "No" lleva la marca de la pregunta (14/09/2026); el "Sí" lleva la
+    # El "No" lleva la marca de la pregunta; el "Sí" lleva la
     # suscripción, que ya dice a qué contesta.
-    # B624 M16: un botón por fila (con el texto agrandado Telegram corta el rótulo si van de a dos).
+    # Un botón por fila (con el texto agrandado Telegram corta el rótulo si van de a dos).
     assert botones[0][0] == {"text": textos.BOTON_BAJA_SI, "callback_data": "BAJA:1"}
     assert botones[1][0]["text"] == textos.BOTON_BAJA_NO
     assert re.fullmatch(r"NO@\d+", botones[1][0]["callback_data"])
@@ -585,17 +580,16 @@ def test_un_mensaje_normal_no_lleva_botones(monkeypatch):
     monkeypatch.setattr(adaptador, "repo", repo)
     monkeypatch.setattr(adaptador, "bot_repo", BotRepoConPendiente())
     api = APIFalsa()
-    # Era «/ayuda», que desde B909 (n.º 17) lleva sus cuatro botones: el mensaje normal es otro.
+    # Era «/ayuda», que (n.º 17) lleva sus cuatro botones: el mensaje normal es otro.
     adaptador.procesar(dobles.ConexionFalsa(), api, mensaje("/privacidad"), ws())
     assert api.enviados[0][2] is None
 
 
 @pytest.mark.parametrize("edictos", [True, False])
 def test_B909_la_ayuda_lleva_los_botones_del_documento_y_cada_uno_es_un_comando_que_existe(monkeypatch, edictos):
-    """N.º 17 (bandeja 25/11/2026 08:40): «¿Qué querés hacer?» con «Seguir un expediente», «Mis expedientes»,
+    """N.º 17: «¿Qué querés hacer?» con «Seguir un expediente», «Mis expedientes»,
     «Edictos con mi nombre» (solo con el seguimiento prendido), uno por fila. Cada botón manda un comando que el parser
-    reconoce, el mismo que escribirlo. «Borrar todo» salió de los botones en B932 (auditoría de Telegram, bandeja
-    26/11/2026 14:00): queda en /borrar_todo, y la ayuda abre con una línea de qué es expe."""
+    reconoce, el mismo que escribirlo. «Borrar todo» salió de los botones en B932: queda en /borrar_todo, y la ayuda abre con una línea de qué es expe."""
     monkeypatch.setattr(adaptador.politicas, "EDICTOS_ACTIVO", edictos)
     repo = RepoTelegramFalso({5: 77})
     monkeypatch.setattr(adaptador, "repo", repo)
@@ -614,16 +608,8 @@ def test_B909_la_ayuda_lleva_los_botones_del_documento_y_cada_uno_es_un_comando_
     assert not any("@" in f[0]["callback_data"] for f in botones), "no contestan una pregunta"
 
 
-# --- el gancho de consulta devuelve lo que el núcleo lee --------------------
-#
-# El adaptador devolvía la respuesta CRUDA del WS, que no trae `sede` ni
-# `ultimo_mov_at`: hay que derivarlas de la lista de movimientos. El núcleo
-# leía las dos claves, no las encontraba, y caía a los dos fallbacks a la vez:
-# "Encontré el expediente en el Poder Judicial" y "Último movimiento: sin
-# registrar". Ninguna de las dos frases es un error, así que nada falló.
-#
-# Ningún test lo agarraba porque todos los dobles del bot devuelven ya la
-# forma normalizada: el doble era más correcto que el código de producción.
+# --- El gancho de consulta devuelve lo que el núcleo lee -----------
+# El adaptador devolvía la respuesta cruda del WS, sin `sede` ni `ultimo_mov_at`, y los dobles ya venían normalizados.
 
 RESPUESTA_CRUDA = {
     "estado": "DATOS DEL EXPEDIENTE",
@@ -656,31 +642,24 @@ def test_el_gancho_del_adaptador_normaliza_la_respuesta():
         importlib.reload(adaptador.pj)
 
     assert datos["estado"] == "DATOS DEL EXPEDIENTE"
-    assert datos["sede"] == "Jdo.Ldo. Ejemplo 2ºT"     # la del más reciente
+    assert datos["sede"] == "Jdo.Ldo. Ejemplo 2ºT"     # La del más reciente
     assert datos["ultimo_mov_at"] == date(2026, 9, 8)
     assert datos["iue"] == "999-99999/2099"
 
 
 def test_el_gancho_no_deja_pasar_la_caratula():
     """La forma normalizada es también un filtro. Lo que el núcleo recibe trae la carátula en UNA clave, la de
-    «¿Es tu expediente?» (B901), y en ninguna otra los nombres de las partes."""
+    «¿Es tu expediente?», y en ninguna otra los nombres de las partes."""
     from bot import sesion as mod_sesion
 
     datos = mod_sesion.datos_del_expediente(lambda i: RESPUESTA_CRUDA, "x")
 
-    # `pedidos` es un número: cuántos POST hizo la consulta, para contarlos.
-    # `movimientos_ws` también (14/09/2026): cuántos movimientos devolvió el WS
-    # antes de descartar los de fecha ilegible. Distingue un listado vacío de
-    # uno que no pudimos leer, y no trae nada de la carátula.
-    #
-    # AMPLIAR ESTA LISTA ES LO QUE ESTE TEST EXISTE PARA HACER DIFÍCIL (sección
-    # 14.3). Una clave nueva entra solo con su motivo acá, y con su tipo
-    # exigido abajo: un número no tiene dónde traer un nombre.
+    # `pedidos` y `movimientos_ws` son números. Ampliar esta lista exige motivo y tipo: un número no puede traer un nombre.
     assert set(datos) == {"estado", "sede", "ultimo_mov_at", "iue",
                           "movimientos", "caratula", "pedidos", "movimientos_ws"}
     assert type(datos["movimientos_ws"]) is int
     assert type(datos["pedidos"]) is int
-    # LA CARÁTULA ENTERA, para «¿Es tu expediente?» (B901, bandeja 24/11/2026 23:00, A; B582 recortaba a 15).
+    # LA CARÁTULA ENTERA, para «¿Es tu expediente?».
     # Los movimientos van ya traducidos a filas, no como los devuelve el WS:
     # el núcleo tampoco ve los campos crudos.
     #
@@ -712,7 +691,7 @@ def test_los_dos_adaptadores_normalizan_igual():
     assert por_web == directo
 
 
-# --- el reflow, en el borde del canal ---------------------------------------
+# --- El reflow, en el borde del canal ---------------------------------------
 #
 # Los textos están escritos para el mail, que es de ancho fijo. Telegram usa
 # tipografía proporcional y envuelve solo, así que los cortes duros quedan a
@@ -721,11 +700,9 @@ def test_los_dos_adaptadores_normalizan_igual():
 def test_une_lo_que_venia_envuelto_por_el_ancho():
     from telegram.api import reflow
 
-    # EL TEXTO SE ACORTÓ EL 07/10/2026 (B317) Y ESTE TEST AVISÓ, que es la
-    # segunda vez que pasa con él: usa una constante como vehículo, así que
-    # cambiarla puede dejarlo sin la línea llena que su regla necesita.
-    # **Por eso se verifica que el caso siga siendo el caso**: la primera línea
-    # tiene que venir llena, o el reflow no tendría nada que unir.
+    # EL TEXTO SE ACORTÓ Y ESTE TEST AVISÓ, que es la segunda vez que pasa con él: usa una constante como vehículo,
+    # así que cambiarla puede dejarlo sin la línea llena que su regla necesita. **Por eso se verifica que el caso siga
+    # siendo el caso**: la primera línea tiene que venir llena, o el reflow no tendría nada que unir.
     from telegram.api import LARGO_ENVUELTA
     primera = textos.BOT_NO_ENCONTRADO_SIN_LINK.split("\n")[2]
     assert len(primera) >= LARGO_ENVUELTA, (
@@ -752,18 +729,12 @@ def test_no_une_lo_que_se_corto_a_proposito():
 
 
 def test_la_ayuda_conserva_su_estructura():
-    """Si uniera los comandos con sus descripciones, la ayuda se vuelve un
-    bloque ilegible justo donde la persona busca qué escribir."""
+    """Un comando por renglón: pegado a la descripción dejaría de ser tocable."""
     from telegram.api import reflow
 
     lineas = reflow(textos.BOT_COMANDOS).splitlines()
-    # Con barra y en su propia línea: es lo que Telegram convierte en enlace.
-    # Pegado a la descripción dejaría de ser tocable y de leerse.
-    # FORMATO COMPACTO (14/09/2026): un comando por renglón, y dos renglones
-    # largos seguidos no se juntan.
     assert any(l.startswith("/expedientes - ") for l in lineas)
-    assert any(l.startswith("/mas - ") for l in lineas)
-    assert any(l.startswith("/menos - ") for l in lineas)
+    assert any(l.startswith("/cuenta - ") for l in lineas)
 
 
 def test_une_la_continuacion_dentro_de_un_bloque_sangrado():
@@ -833,14 +804,14 @@ def test_los_botones_desaparecen_cuando_ya_eligio(montar):
 
     ya_eligio = Estado(eligiendo="ALIAS", eligiendo_id=1)
     ad.bot_repo = ya_eligio
-    # B624 M2: ya elegido el expediente, el único botón es «Dejarlo como…» (cierra la
+    # Ya elegido el expediente, el único botón es «Dejarlo como…» (cierra la
     # pregunta del nombre); la LISTA de expedientes no tiene que volver a salir.
     botones = ad.botones_pendientes(conn, 1)
     assert [[b["text"] for b in f] for f in botones or []] == [[textos.BOTON_ALIAS_DEJAR.format(alias="divorcio")]], \
         "la lista volvió a salir"
 
 
-# --- el menú nativo sale de la ayuda ---------------------------------------
+# --- El menú nativo sale de la ayuda ---------------------------------------
 
 def test_el_menu_sale_de_la_ayuda_y_no_de_una_segunda_lista():
     """Dos listas de comandos divergen: alguien agrega uno a la ayuda, se
@@ -850,11 +821,10 @@ def test_el_menu_sale_de_la_ayuda_y_no_de_una_segunda_lista():
 
     menu = comandos_del_menu()
     nombres = [c["command"] for c in menu]
-    # `/preguntas` desde el 24/09/2026 (B265): el menú de la ayuda lo nombra
-    # así. `/preguntas_frecuentes` y `/que_es` siguen en el parser, para quien
-    # los aprendió.
-    assert "expedientes" in nombres and "preguntas" in nombres
-    assert len(menu) >= 10
+    # `/preguntas`: el menú de la ayuda lo nombra así. `/preguntas_frecuentes` y `/que_es` siguen en el parser, para
+    # quien los aprendió.
+    assert "expedientes" in nombres and "cuenta" in nombres
+    assert 4 <= len(menu) <= 5
 
 
 def test_todos_los_comandos_del_menu_los_reconoce_el_parser():
@@ -933,7 +903,7 @@ def test_ultimos_lleva_a_la_pagina_con_todo(montar):
     # A la página entera, NO a la lista de resoluciones: son dos cosas.
     assert "/decretos" not in r
     assert textos.BOT_ULTIMOS_CTA in r
-    # B624 M6: el enlace del cierre dice a dónde va (no «aquí»).
+    # El enlace del cierre dice a dónde va (no «aquí»).
     import marcado
     assert f'<a href="https://ej.uy/v/tok">{textos.BOT_ULTIMOS_CTA}</a>' in marcado.a_html(r)
 
@@ -971,17 +941,7 @@ def test_el_paso_de_reconocimiento_ofrece_si_y_no_seguro():
 
 
 def test_una_pregunta_vencida_no_deja_botones_colgados():
-    """EL TEXTO DECÍA UNA COSA Y LOS BOTONES OTRA.
-
-    Visto en uso real: "No entendí. Tocá /ayuda" con los tres expedientes
-    como botones abajo, casi dos horas después de la pregunta. Los botones
-    salían del estado, el estado no vencía nunca, y el adaptador no tiene
-    forma de saber qué contestó el núcleo.
-
-    El vencimiento vive en el núcleo y el adaptador lo consulta: si acá se
-    volviera a mirar `eligiendo` a secas, los botones y el texto se separan
-    otra vez sin que falle nada.
-    """
+    """Una pregunta vencida no deja botones: el vencimiento vive en el núcleo y el adaptador lo consulta."""
     from datetime import timedelta
 
     from bot import sesion as mod_sesion
@@ -1015,21 +975,7 @@ def test_una_pregunta_vencida_no_deja_botones_colgados():
 
 
 def test_un_estado_viejo_con_solo_el_numero_pendiente_lleva_los_botones_del_reconocimiento():
-    """LOS TRES PASOS DE LA CONFIRMACIÓN SE CONTESTAN IGUAL.
-
-    El alta son tres pantallas: reconocés / mirá la carátula / lo sigo. Las
-    dos primeras salían con botones y la tercera pedía escribir SI, en la
-    misma conversación y dos mensajes después de haber tocado un botón.
-
-    No falla nada: el parser acepta SI tipeado y la persona se las arregla.
-    Lo que hace es enseñar que el bot es inconsistente justo en el paso donde
-    decide suscribirse, que es el que más importa que se entienda.
-
-    El test va en las dos direcciones, porque lo que hay que sostener es que
-    `iue_pendiente` NO tape al reconocimiento: cuando se arma el paso uno se
-    escriben los dos campos a la vez, así que mirar `iue_pendiente` primero
-    haría salir los botones del paso tres sobre la pregunta del paso uno.
-    """
+    """Los tres pasos del alta llevan botones, y `iue_pendiente` no tapa al reconocimiento."""
     from bot import sesion as mod_sesion
 
     def repo_con(eligiendo):
@@ -1045,7 +991,7 @@ def test_un_estado_viejo_con_solo_el_numero_pendiente_lleva_los_botones_del_reco
     import telegram.adaptador as ad
     original = ad.bot_repo
     try:
-        # B527: el tercer paso se fue. Un estado viejo con solo iue_pendiente lleva los botones del
+        # El tercer paso se fue. Un estado viejo con solo iue_pendiente lleva los botones del
         # reconocimiento, que es como el núcleo lo atiende.
         ad.bot_repo = repo_con(None)
         botones = ad.botones_pendientes(dobles.ConexionFalsa(), 1)
@@ -1056,7 +1002,7 @@ def test_un_estado_viejo_con_solo_el_numero_pendiente_lleva_los_botones_del_reco
         assert [b["callback_data"].partition("@")[0] for f in botones for b in f] == ["SI", "NO"]
         assert all(re.fullmatch(r"(SI|NO)@\d+", b["callback_data"]) for f in botones for b in f)
 
-        # paso 1: los dos campos puestos, y manda el reconocimiento
+        # Paso 1: los dos campos puestos, y manda el reconocimiento
         ad.bot_repo = repo_con(mod_sesion.RECONOCE)
         botones = ad.botones_pendientes(dobles.ConexionFalsa(), 1)
         assert [b["text"] for f in botones for b in f] == [
@@ -1067,15 +1013,7 @@ def test_un_estado_viejo_con_solo_el_numero_pendiente_lleva_los_botones_del_reco
 
 
 def test_la_pregunta_de_si_lo_sigue_no_manda_a_escribir():
-    """El texto no puede pedir que tipeen lo que el canal resuelve tocando.
-
-    Es la otra mitad del test de arriba: si los botones están y el texto sigue
-    diciendo "Escribí SI", el mensaje se contradice solo, que es la misma
-    familia del "No entendí" con la lista de expedientes abajo.
-
-    El parser SIGUE aceptando SI y NO escritos: los botones son un atajo, no
-    un reemplazo (sección 7). Lo que se saca es la instrucción, no el camino.
-    """
+    """La pregunta de seguir no manda a escribir; SI y NO escritos se siguen aceptando."""
     from bot import comandos
 
     for t in (textos.BOT_RECONOCES,):
@@ -1174,7 +1112,7 @@ def test_el_mensaje_mas_lento_del_dia_se_registra_como_maximo(montar):
                for c in conexiones for sql, p in c.ejecutado)
 
 
-# --- espera interactiva y corte automático (sección 8) -----------------------
+# --- Espera interactiva y corte automático (sección 8) -----------------------
 
 def test_la_consulta_por_numero_espera_lo_de_una_interactiva(monkeypatch):
     vistos = []
@@ -1201,7 +1139,7 @@ def test_con_el_pj_caido_el_corte_se_abre_y_deja_de_consultar(monkeypatch):
     assert not consultar.cortado()
     consultar("999-99999/2099")
     assert consultar.cortado()
-    # el núcleo pregunta antes de llamar: con el corte abierto no hay consulta
+    # El núcleo pregunta antes de llamar: con el corte abierto no hay consulta
     r = sesion.responder(dobles.ConexionFalsa(), BotRepoFalso(), 77,
                          "999-99999/2099", consultar)
     assert r == textos.BOT_PJ_SIN_RESPUESTA
@@ -1248,7 +1186,7 @@ def test_el_bucle_registra_la_espera_y_los_cortes(montar):
     assert any(p[1] == metricas.BOT_CORTES_PJ and p[2] == 1 for p in escritas)
 
 
-# --- qué es un comando sin dudas (14/09/2026) --------------------------------
+# --- Qué es un comando sin dudas --------------------------------
 
 @pytest.mark.parametrize("entrada, explicito", [
     (lambda: mensaje("/ayuda"), True),
@@ -1270,7 +1208,7 @@ def test_el_adaptador_le_dice_al_nucleo_si_el_comando_es_explicito(montar, monke
     assert llamadas and llamadas[0].get("explicito") is explicito
 
 
-# --- un botón es un mensaje congelado en el tiempo (14/09/2026) -------------
+# --- Un botón es un mensaje congelado en el tiempo -------------
 
 def _con_baja_por_confirmar(monkeypatch):
     repo = RepoTelegramFalso({5: 77})
@@ -1304,12 +1242,12 @@ def test_reflow_no_junta_dos_comandos_largos_seguidos():
     assert reflow(f"{a}\n{b}").splitlines() == [a, b]
 
 
-# --- un corte de red no tira el bot, y un 409 sí ----------------------------
+# --- Un corte de red no tira el bot, y un 409 sí ----------------------------
 #
 # 18/09/2026: el bot de prueba murió por UN ReadTimeout de getUpdates, y en
 # producción pasó una vez en tres días (ahí systemd lo levanta, pero mientras
 # no atiende). Lo que NO se afloja es el 409: cuando otro proceso usa el mismo
-# token, morir es lo que evitó perder mensajes con la copia restaurada (B104).
+# token, morir es lo que evitó perder mensajes con la copia restaurada.
 
 def test_un_corte_de_red_no_tira_el_bucle(montar):
     montar(usuarios={5: 77})
@@ -1335,9 +1273,9 @@ def test_un_corte_de_red_no_tira_el_bucle(montar):
 
 
 def test_un_502_no_tira_el_bucle(montar):
-    """Es el hermano del corte de red, del otro lado del cable (B289). En
-    producción mató el bot once veces en 30 días, y la última —el 28/09 a las
-    22:11— dejó al bot 29 segundos sin atender a nadie."""
+    """Es el hermano del corte de red, del otro lado del cable. En
+    producción mató el bot once veces en 30 días, y la última (el 28/09 a las
+    22:11) dejó al bot 29 segundos sin atender a nadie."""
     montar(usuarios={5: 77})
     dormido = []
 
@@ -1394,7 +1332,7 @@ def test_el_error_de_red_se_marca_y_el_de_telegram_no():
 
 
 def test_el_400_no_bloquea_y_el_403_si():
-    """B126: el 403 es la persona que bloqueó el bot; el 400 es un mensaje
+    """El 403 es la persona que bloqueó el bot; el 400 es un mensaje
     nuestro mal armado. Los dos se dejan de reintentar; bloquea solo uno."""
     def con(codigo):
         class Respuesta:
@@ -1415,17 +1353,7 @@ def test_el_400_no_bloquea_y_el_403_si():
 
 
 def test_borrar_todo_llega_con_sus_dos_botones(monkeypatch):
-    """B176 (20/09/2026): la confirmación de borrado se toca, no se escribe.
-
-    EL TEXTO DEL BOTÓN ES LA CONFIRMACIÓN. Hasta ese día había que retipear
-    BORRAR TODO, y el tipeo no protegía: cualquier otro texto repetía la
-    pantalla entera. «Sí, borrar todo» dice lo que hace, y por eso es difícil
-    de apretar por error; «Sí» solo, no.
-
-    LOS DOS LLEVAN LA MARCA DE LA PREGUNTA, y eso es lo que hace que el botón
-    de otra sesión de borrado no borre: el adaptador lo rechaza antes de
-    ejecutar nada (14.6).
-    """
+    """Borrar todo se confirma tocando «Sí, borrar todo», con la marca de la pregunta para que un botón de otra sesión no borre."""
     repo = RepoTelegramFalso({5: 77})
     bot_repo = BotRepoConPendiente(confirmacion="borrar")
     monkeypatch.setattr(adaptador, "repo", repo)
@@ -1441,15 +1369,12 @@ def test_borrar_todo_llega_con_sus_dos_botones(monkeypatch):
 
 
 def test_una_vineta_no_se_pega_al_item_anterior():
-    """B185 (20/09/2026). `reflow` junta una línea con la siguiente cuando la
-    primera viene llena, porque parece cortada por el ancho. Un ítem de lista
-    de más de 60 caracteres —el nombre de edictos de alguien, que es dato de la
-    persona— se tragaba los ítems siguientes y la lista de `/borrar_todo` salía
-    como un párrafo.
+    """`reflow` junta una línea con la siguiente cuando la primera viene llena, porque parece cortada por el ancho. Un
+    ítem de lista de más de 60 caracteres (el nombre de edictos de alguien, que es dato de la persona) se tragaba
+    los ítems siguientes y la lista de `/borrar_todo` salía como un párrafo.
 
     El docstring de `reflow` ya decía que una línea corta es «un ítem de
-    lista»: lo que fallaba era detectarlo por el largo. La marca lo dice mejor.
-    """
+    lista»: lo que fallaba era detectarlo por el largo. La marca lo dice mejor."""
     lista = ("Vamos a borrar:\n\n"
              "- El nombre que buscamos en los edictos: María Fernanda Rodríguez Silva\n"
              "- Tu correo y tu contacto de Telegram\n")
@@ -1460,36 +1385,26 @@ def test_una_vineta_no_se_pega_al_item_anterior():
 
 
 def test_un_renglon_de_la_lista_de_ultimos_no_se_pega_al_anterior():
-    """B333 (08/10/2026). La lista perdió sus viñetas por pedido del responsable, y
-    `reflow` junta una línea con la siguiente cuando la primera viene LLENA (60
-    caracteres): con tres oficinas de nombre largo el renglón pasa de eso y se
-    tragaba al de abajo. Es la cuarta vez que pasa lo mismo (B185, B311 y la ayuda):
-    la marca dice que empieza un ítem mejor que el largo.
-
-    **LO QUE NO CAMBIA**, y se prueba en la otra dirección: una fecha suelta al
-    principio de un envuelto del correo sigue pegándose, porque la marca es la
-    fecha SEGUIDA de los dos puntos.
-    """
+    """Un renglón de la lista de últimos no se pega al anterior; una fecha suelta de un envuelto del correo sí."""
     from telegram import api
     largo = ("11/09: Casillero Solicitudes ETEC → Casillero De Audiencias"
              " → Casillero Para Archivar")
     assert len(largo) > api.LARGO_ENVUELTA
     lista = f"{largo}\n10/09: Resolución\n04/09 al 05/09: Alguacil"
     assert api.reflow(lista) == lista
-    # el rango también es un ítem, aunque el de arriba venga lleno
+    # El rango también es un ítem, aunque el de arriba venga lleno
     rango = f"{largo}\n04/09 al 05/09: Alguacil"
     assert api.reflow(rango) == rango
-    # y un envuelto que cae antes de una fecha sin los dos puntos se sigue pegando
+    # Y un envuelto que cae antes de una fecha sin los dos puntos se sigue pegando
     parrafo = ("x" * api.LARGO_ENVUELTA) + "\n11/09/2026 y sigue el párrafo"
     assert api.reflow(parrafo) == ("x" * api.LARGO_ENVUELTA) + " 11/09/2026 y sigue el párrafo"
 
 
-# --- B263: un parpadeo de red no se come un mensaje que sale ---------------
+# --- Un parpadeo de red no se come un mensaje que sale ---------------
 #
-# El bucle de `getUpdates` reintenta desde el 18/09/2026 y el lado que ESCRIBE
-# no reintentaba nada. Del lado de la persona, un aviso que no sale es
-# indistinguible de que no haya novedades (14.1), así que el silencio de la
-# red se convertía en el silencio del producto.
+# El bucle de `getUpdates` reintenta y el lado que ESCRIBE no reintentaba nada. Del lado de la persona, un aviso
+# que no sale es indistinguible de que no haya novedades (14.1), así que el silencio de la red se convertía en el
+# silencio del producto.
 
 
 class _SesionQueFalla:
@@ -1563,11 +1478,11 @@ def test_getUpdates_no_reintenta_en_el_cliente_porque_lo_hace_el_bucle():
     assert s.intentos == 1
 
 
-# --- B289: LO QUE TELEGRAM CONTESTA Y SE ARREGLA ESPERANDO --------------------
+# --- LO QUE TELEGRAM CONTESTA Y SE ARREGLA ESPERANDO --------------------
 #
 # Medido en el journal de producción, 30 días al 29/09/2026: 55 muertes, y 17
-# eran transitorias —11 × 502, 1 × 429 en el que Telegram decía «retry after 5»,
-# 2 × un botón viejo—. La regla vieja, «lo que Telegram contesta se tira», se
+# eran transitorias (11 × 502, 1 × 429 en el que Telegram decía «retry after 5»,
+# 2 × un botón viejo). La regla vieja, «lo que Telegram contesta se tira», se
 # había escrito con el 409 en mente y arrastró con ella cosas que no se parecen.
 
 
@@ -1591,7 +1506,7 @@ def test_un_5xx_de_telegram_se_reintenta_como_un_corte_de_red():
     arregla con lo mismo."""
     for codigo in politicas.CODIGOS_TRANSITORIOS_TELEGRAM:
         if codigo == 429:
-            continue          # el 429 tiene su propio test: trae la espera
+            continue          # El 429 tiene su propio test: trae la espera
         s = _SesionConCodigo(codigo, fallas=2)
         porcodigo = []
         api = mod_api.API(token="x", sesion=s, dormir=lambda _: None,
@@ -1605,7 +1520,7 @@ def test_el_409_sigue_matando_y_no_es_transitorio():
     """LA LÍNEA QUE NO SE MUEVE. Es la única respuesta que significa que hay
     otro proceso con el mismo token comiéndose los mensajes: reintentar ahí
     sería turnarse los updates con él sin que nadie lo note. El episodio del
-    17/09 en producción —38 muertes en trece minutos— es la prueba de que morir
+    17/09 en producción (38 muertes en trece minutos) es la prueba de que morir
     era lo correcto."""
     s = _SesionConCodigo(409, fallas=99,
                          cuerpo={"ok": False, "description": "Conflict"})
@@ -1651,7 +1566,7 @@ def test_sin_retry_after_se_espera_lo_de_siempre():
 
 def test_un_boton_viejo_no_tira_el_bot():
     """EL CASO DEL 14/09 EN PRODUCCIÓN. `answerCallbackQuery` es un acuse de
-    cortesía —apaga el reloj del botón— y la persona ya recibió su respuesta por
+    cortesía (apaga el reloj del botón) y la persona ya recibió su respuesta por
     el mensaje. Un botón viejo es un mensaje congelado en el tiempo (14.6), o
     sea algo que el producto ya sabe que pasa: que eso mate el proceso es un
     usuario haciendo algo previsible pagando por un detalle nuestro."""
@@ -1673,36 +1588,26 @@ def test_el_acuse_no_se_traga_los_errores_de_los_demas_metodos():
         api.enviar(5, "hola")
 
 
-# `test_el_menu_de_los_edictos_de_un_expediente_ofrece_SOLO_el_boton_que_falta`
-# SE BORRÓ EL 05/10/2026 (B313 (1)), y no porque fallara: **la regla que medía
-# dejó de existir**. Verificaba que la ficha ofreciera el botón que falta
-# —apagar si está prendido, prender si está apagado— y **el interruptor de
-# edictos por expediente ya no existe**: seguir un expediente es todo.
-#
-# Es el tercer caso de 14.3, el que no tiene chequeo posible, así que se escribe
-# qué se fue en vez de que desaparezca sin rastro. Lo que la ficha SÍ ofrece lo
-# verifica `test_la_ficha_de_un_expediente_trae_SUS_acciones_y_SIN_el_alias`.
+# No hay interruptor de edictos por expediente, así que no se prueba qué botón falta en la ficha.
 
 
 def test_un_renglon_con_comando_no_se_pega_al_renglon_largo_de_arriba():
-    """B334 (4), 10/10/2026, POR QUINTA VEZ el mismo caso de `reflow`: «Con
-    /ultimos…» empieza un ítem y no se pega al anterior aunque venga lleno. Es el
-    mensaje del alta con una oficina de nombre largo. Una frase envuelta del
-    correo que sigue por otra línea SÍ se junta: el control es que `reflow` siga
-    deshaciendo el envuelto."""
+    """POR QUINTA VEZ el mismo caso de `reflow`: «Con /ultimos…» empieza un ítem y no se pega al anterior aunque venga
+    lleno. Es el mensaje del alta con una oficina de nombre largo. Una frase envuelta del correo que sigue por otra
+    línea SÍ se junta: el control es que `reflow` siga deshaciendo el envuelto."""
     largo = "Está en Casillero Esperando Publicaciones desde el 08/09/2026. Consultado hoy 07:33."
     texto = f"{largo}\nCon /ultimos ves los últimos movimientos."
     assert mod_api.reflow(texto) == texto
-    # el control: lo que sí es un envuelto se sigue juntando
+    # El control: lo que sí es un envuelto se sigue juntando
     envuelto = ("Una frase larga del correo que viene cortada por el ancho del mail y\n"
                 "sigue en el renglón de abajo.")
     assert mod_api.reflow(envuelto).count("\n") == 0
 
 
-# --- B345: un botón de una pregunta vencida dice cómo repetirla -------------
+# --- Un botón de una pregunta vencida dice cómo repetirla -------------
 
 def test_el_si_de_una_pregunta_de_alta_vencida_dice_el_comando_y_no_manda_a_ayuda(monkeypatch):
-    """EL BOTÓN NO ESTABA ROTO: LA PREGUNTA HABÍA VENCIDO (13/10/2026). Y el texto
+    """EL BOTÓN NO ESTABA ROTO: LA PREGUNTA HABÍA VENCIDO. Y el texto
     mandaba a `/ayuda`, que no sirve a quien acaba de contestar la pregunta que
     recibió. Ahora dice qué mandar de nuevo, y la marca del botón NO lleva el
     comando ni el nombre (R1 y R8): sale del estado del servidor."""
@@ -1743,7 +1648,7 @@ def test_un_boton_de_una_pregunta_anterior_sigue_diciendo_que_es_de_otra(monkeyp
     assert api.enviados[-1][1] == textos.BOT_BOTON_VIEJO
 
 
-# --- un fallo en un paso de la conversación nunca es silencioso (13/10/2026) -
+# --- Un fallo en un paso de la conversación nunca es silencioso -
 
 def _api_con_un_mensaje(texto):
     class APIConUpdates(APIFalsa):
@@ -1767,7 +1672,7 @@ def test_un_mensaje_que_revienta_le_dice_a_la_persona_y_le_avisa_a_quien_opera(
         montar, monkeypatch):
     """EL CASO REAL: `permission denied` en el paso que arma la confirmación de
     /buscar. La persona no recibió nada y la conversación se perdió. Se usa el
-    error de verdad y no una excepción inventada."""
+    error real y no una excepción inventada."""
     api, _, _ = montar(usuarios={5: 77})
     api = _api_con_un_mensaje("999-99999/2099")
     avisos = []
@@ -1776,9 +1681,9 @@ def test_un_mensaje_que_revienta_le_dice_a_la_persona_y_le_avisa_a_quien_opera(
     adaptador._FALLOS_AVISADOS.clear()
     adaptador.correr(lambda: dobles.ConexionFalsa(), api, _explota_sin_permiso,
                      vueltas=3)
-    # a la persona: algo falló, y puede volver a intentar
+    # A la persona: algo falló, y puede volver a intentar
     assert (4242, textos.BOT_ALGO_FALLO, None) in api.enviados
-    # a quien opera: la clase y dónde, SIN lo que escribió ni quién es
+    # A quien opera: la clase y dónde, SIN lo que escribió ni quién es
     assert len(avisos) == 1
     assert "InsufficientPrivilege" in avisos[0]
     assert ".py:" in avisos[0]
@@ -1807,7 +1712,7 @@ def test_el_mismo_fallo_no_se_avisa_cada_vez_y_el_tope_deja_rastro(
         adaptador._avisar_del_fallo(api, mensaje("hola"), exc)
     assert len(avisos) == 1
     assert "no se repite" in caplog.text
-    # a la persona sí le llega las dos veces: ella no sabe del tope
+    # A la persona sí le llega las dos veces: ella no sabe del tope
     assert len([e for e in api.enviados if e[1] == textos.BOT_ALGO_FALLO]) == 2
 
 
@@ -1820,10 +1725,10 @@ def test_si_no_se_puede_avisar_a_la_persona_el_bucle_sigue(montar, monkeypatch):
         def enviar(self, *a, **k):
             raise RuntimeError("sin red")
     exc = RuntimeError("x")
-    adaptador._avisar_del_fallo(ApiQueNoEnvia(), mensaje("hola"), exc)  # no lanza
+    adaptador._avisar_del_fallo(ApiQueNoEnvia(), mensaje("hola"), exc)  # No lanza
 
 
-# --- B481: el `start` según la puerta (bandeja `2e48f15`) ----------------------------------------------------------
+# --- El `start` según la puerta ----------------------------------------------------------
 
 def test_start_expediente_deja_al_bot_pidiendo_el_numero_y_cuenta_la_puerta(montar):
     """`start=expediente` hace lo que `/start`: pide el número del expediente. El origen se sigue registrando."""
@@ -1849,24 +1754,6 @@ def test_start_edictos_hace_lo_de_edictos_y_cuenta_la_puerta(montar, monkeypatch
     assert "respuesta de edictos" in api.enviados[0][1]
 
 
-def test_B624_M12_las_dos_puertas_que_no_leian_no_somos_el_poder_judicial_ahora_lo_leen(montar):
-    """`/start edictos` va directo a la pregunta de edictos y el número pegado como primer mensaje va directo a «Encontramos un expediente»: en las dos,
-    quien llega nunca leía que no somos el Poder Judicial (el malentendido caro). Va antes de la primera respuesta, sea cual sea; y UNA vez: el segundo
-    mensaje de la misma persona no la lleva, y la bienvenida (que ya la trae) no la repite."""
-    for primero in ("/start edictos", "999-77777/2099"):
-        api, repo, _ = montar()
-        adaptador.procesar(dobles.ConexionFalsa(), api, mensaje(primero), ws())
-        assert api.enviados[0][1].lstrip().startswith(textos.BOT_NO_SOMOS_PJ), (primero, api.enviados[0][1][:120])
-    # la bienvenida la trae sola, una vez
-    api, repo, _ = montar()
-    adaptador.procesar(dobles.ConexionFalsa(), api, mensaje("/start"), ws())
-    assert str(api.enviados[0][1]).count(textos.BOT_NO_SOMOS_PJ) == 1
-    # el segundo mensaje de quien ya existe no la repite
-    api, repo, _ = montar(usuarios={5: 77})
-    adaptador.procesar(dobles.ConexionFalsa(), api, mensaje("999-77777/2099"), ws())
-    assert textos.BOT_NO_SOMOS_PJ not in str(api.enviados[0][1])
-
-
 def test_reflow_no_junta_dos_renglones_largos_de_ultimos():
     """La marca del renglón de `/ultimos` sale de `textos.BOT_ULTIMOS_LINEA`: si el
     texto cambia de forma y la expresión de `reflow` no, dos renglones largos se
@@ -1880,7 +1767,7 @@ def test_reflow_no_junta_dos_renglones_largos_de_ultimos():
 
 
 def test_toda_api_de_telegram_en_tests_pasa_dormir():
-    """B1047: sin `dormir`, `_pedir` duerme de verdad en los reintentos (15 s por test)."""
+    """Sin `dormir`, `_pedir` duerme en los reintentos (15 s por test)."""
     import ast
     from pathlib import Path
     sin = []

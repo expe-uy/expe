@@ -1,8 +1,8 @@
-"""B1049: el estilo vive en `web/static/base.css` y la CSP no pide `'unsafe-inline'`."""
+"""El estilo vive en `web/static/base.css` y la CSP no pide `'unsafe-inline'`."""
 import pathlib
 import re
 
-from tests.test_alta import montar  # noqa: F401  (fixture)
+from tests.test_alta import montar  # noqa: F401 (fixture)
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 

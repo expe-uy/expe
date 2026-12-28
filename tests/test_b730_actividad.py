@@ -1,4 +1,4 @@
-"""El parte de la noche (bandeja 23/11/2026 10:03): usuarios nuevos y activos del día, solo números, contra Postgres."""
+"""El parte de la noche: usuarios nuevos y activos del día, solo números, contra Postgres."""
 import re
 from datetime import date, datetime, time, timedelta
 
@@ -24,7 +24,7 @@ def test_nuevos_activos_y_los_que_volvieron(base):
     nuevo = _usuario(base, HOY, telegram="7001")
     boton = _usuario(base, AYER, telegram="7002")
     enlace = _usuario(base, AYER)
-    _usuario(base, AYER)  # no hizo nada
+    _usuario(base, AYER)  # No hizo nada
     for uid in (nuevo, boton, enlace):
         actividad.anotar(base, uid, HOY)
     datos = actividad.contar(base, HOY)

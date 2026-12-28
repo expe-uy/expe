@@ -1,26 +1,9 @@
-"""La galería de todo lo que pasa fuera de telegram, para revisarla mirando.
-
-.venv/bin/python scripts/galeria.py [informes/galeria-AAAAMMDD]
-
-Una corrida, una imagen de cada correo y de cada pantalla del recorrido web, con datos inventados enteros (R5), y un `indice.md` que dice qué es
-cada una, en qué estado, y cuántos correos arma el código.
-
-**Qué mira, y por qué no se arma a mano.** Unos dobles armados a mano no dibujan todos los estados. Acá los correos salen
-de los productores reales (`sender/envio.py`, `sender/edictos.py`, `web/alta.py`) con sus dobles de prueba, interceptando `transporte.armar_mensaje*`,
-que es por donde pasa TODO correo del sistema; y las pantallas, de los mismos escenarios que audita axe (`scripts/axe_paginas.py`), así que lo que
-se mira y lo que se audita no pueden divergir.
-
-**El conteo sale del código**: se cuentan las llamadas a `armar_mensaje(` y `armar_mensaje_simple(` en el código de producción, y el índice dice
-cuáles dibujó la galería y cuáles no (con el motivo). Un correo nuevo que nadie sumó acá aparece como «sin dibujar»: no se pierde en silencio.
-
-**El dominio es el de producción** (`BASE_PRODUCCION`), y el logo sale del disco: la galería muestra los enlaces y el logo que
-ve la persona, no los de los dobles de los tests.
-
-**Lo que no muestra**: cómo lo dibuja Gmail en Android u otro cliente real (queda para una prueba con un correo real) ni la
-pantalla con JavaScript corriendo: las páginas se piden y se dibujan sin esperar sondeos.
-
-Las imágenes son JPEG: 390 px de ancho en claro y oscuro, y 1280 px en claro para las páginas web. No se suben datos reales: nada de esto toca la
-base ni el Poder Judicial.
+"""La galería de todo lo que pasa fuera de Telegram: una imagen de cada correo y pantalla web, con datos inventados (R5), y un
+`indice.md`.
+  .venv/bin/python scripts/galeria.py [informes/galeria-AAAAMMDD]
+Los correos salen de los productores reales interceptando `transporte.armar_mensaje*` y las pantallas, de los escenarios de
+`axe_paginas`. Un correo nuevo sin dibujar aparece listado. Usa el dominio de producción. No muestra cómo lo dibuja un cliente
+de correo real.
 """
 import re
 import subprocess

@@ -6,6 +6,6 @@
 (function () {
   var destino = document.querySelector("[data-foco]");
   if (!destino) { return; }
-  /* `preventScroll: false` a propósito: el foco tiene que llevar la vista hasta el campo, que puede estar fuera de la pantalla. */
+  /* `preventScroll: false`: el foco tiene que llevar la vista hasta el campo, que puede estar fuera de la pantalla. */
   try { destino.focus({ preventScroll: false }); } catch (e) { destino.focus(); }
 })();

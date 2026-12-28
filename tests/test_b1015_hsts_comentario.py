@@ -1,4 +1,4 @@
-"""B1015: el comentario de HSTS en nginx dice lo mismo que el `max-age` que corre (un año, 31536000)."""
+"""El comentario de HSTS en nginx dice lo mismo que el `max-age` que corre (un año, 31536000)."""
 import pathlib
 import re
 

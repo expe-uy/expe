@@ -1,4 +1,4 @@
-"""B942 (B768 punto 1 A; el responsable, chat de decisiones, 26/11/2026 15:57): la búsqueda de edictos que no se puede hacer en el
+"""La búsqueda de edictos que no se puede hacer en el
 momento sigue contando al «Sí», y el texto lo dice con la frase del responsable, tal cual.
 
 Contra Postgres y por el adaptador entero, como `test_b930_buscar_edictos`: lo que se prueba es lo que la persona lee y
@@ -12,7 +12,6 @@ from tests.test_integracion import base  # noqa: F401
 
 import textos
 
-FRASE = "Ya cuenta como una de tus búsquedas, pero no se pierde: la hacemos sola."
 
 
 def test_la_busqueda_que_no_se_puede_hacer_dice_que_ya_cuenta_y_es_cierto(base, monkeypatch, sin_disparo):
@@ -22,8 +21,7 @@ def test_la_busqueda_que_no_se_puede_hacer_dice_que_ya_cuenta_y_es_cierto(base, 
     assert not bot_repo.busquedas_edictos(base, uid)
     adaptador.procesar(base, api, _toque(_boton(api, textos.BOTON_BUSCAR_EDICTOS_SI), 5), _sin_pj)
     leido = " ".join(api.enviados[-1][0].split())
-    assert leido.startswith("Anotamos tu búsqueda, pero todavía no la pudimos hacer")
-    assert leido.count(FRASE) == 1, leido
+    assert leido.startswith("Anotamos tu búsqueda. Nos faltan publicaciones")
     # Lo que dice es lo que pasa: contó al «Sí», una sola vez.
     assert len(bot_repo.busquedas_edictos(base, uid)) == 1
 

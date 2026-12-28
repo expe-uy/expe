@@ -1,24 +1,5 @@
-"""
-Vuelve a calcular `sedes.estructura` con el clasificador de hoy.
-
-La estructura se calcula al cargar el PDF (`cargar_sedes.py`), así que cuando
-el clasificador aprende a leer un nombre que antes no leía —«Cap.» es
-Montevideo—, la tabla cargada no se entera hasta la próxima carga. Esto es el
-puente: se corre una vez, después de desplegar el cambio, y la próxima carga
-del PDF lo calcula sola.
-
-Lo que hace, y lo que no:
-- **Solo las estructuras que hizo posibles** (`NUEVAS`);
-- **Solo llena estructuras vacías.** Una que ya estaba no se toca, aunque el
-  clasificador de hoy diga otra: cambiarla movería a qué sede empareja un
-  nombre que hoy ya se encuentra, y eso es otra decisión;
-- **Solo si la estructura nueva es de una sola sede de la tabla**, que es la
-  misma regla de la carga (ante la duda, nada) con una diferencia que se
-  escribe: la carga cuenta sobre TODO el PDF, incluidas las filas sin dirección
-  usable, y esto cuenta sobre la tabla. Verificado para: las filas de paz
-  departamental de la capital y de conciliación del PDF están todas cargadas.
-
-Sin `--aplicar` no escribe: dice qué haría.
+"""Recalcula `sedes.estructura` con el clasificador de hoy, una vez después de desplegarlo. Solo las estructuras `NUEVAS`, solo en
+campos vacíos y solo si quedan en una sola sede de la tabla. Sin `--aplicar` no escribe.
 """
 
 import argparse

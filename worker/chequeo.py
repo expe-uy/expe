@@ -1,20 +1,7 @@
 #!/usr/bin/env python3
-"""
-Worker de chequeo.
-
-Proceso aparte del web, disparado por cron o systemd timer. Los cuatro pasos:
-
-  1. Toma las IUEs distintas con suscripción activa, deduplicadas.
-  2. Consulta el WS del PJ con pausa entre requests.
-  3. Escribe los movimientos nuevos.
-  4. Encola envíos agrupados por día.
-
-Lo que este proceso NO hace: mandar. La cola de envío va separada del
-scraping, así que si Telegram o el proveedor de mail fallan se reintenta el
-envío sin volver a consultar al PJ.
-
-Uso:
-    DATABASE_URL=postgresql://... python3 -m worker.chequeo
+"""Worker de chequeo (cron o timer): toma las IUE con suscripción activa, consulta el WS del PJ con pausa, escribe lo nuevo y
+encola envíos por día. No manda: eso es del sender.
+  DATABASE_URL=postgresql://... python3 -m worker.chequeo
 """
 
 import argparse
@@ -22,6 +9,7 @@ import logging
 import os
 import sys
 import time
+import traceback
 from datetime import datetime
 
 import psycopg
@@ -107,34 +95,9 @@ MOTIVO_POR_ESTADO = {
 
 
 def avisar_dejo_de_verse(conn, exp, estado, fecha_lote):
-    """El expediente dejó de poder verse. Se avisa UNA vez y no se da de baja.
-
-    Cubre los dos estados que producen el mismo silencio por causas distintas:
-
-    - `NO SE ENCUENTRA`: lo más probable no es que el expediente haya
-      terminado, sino que haya migrado a un sistema que todavía no podemos
-      consultar.
-    - `MANTIENE RESERVA`: el expediente está y dejó de ser público. Suele
-      querer decir que se puso más serio, no menos.
-
-    No darlo de baja es lo importante en los dos: darlo de baja convertiría
-    una limitación nuestra en una pérdida de la persona.
-
-    Y avisar es obligatorio por lo mismo que cualquier falla silenciosa: si callamos, la
-    persona deja de recibir avisos y eso es indistinguible de un expediente
-    que no se mueve. Deja de enterarse, y no se entera de que dejó de
-    enterarse.
-
-    `estado_avisado_at` es el candado. Sin él saldría en cada corrida, o sea
-    en cada pasada del worker.
-
-    INCIERTO, y no se puede probar sin un expediente que pase a reserva: no
-    sabemos si el WS devuelve `MANTIENE RESERVA` o `NO SE ENCUENTRA` cuando un
-    expediente que era público pasa a tener reserva. Si devolviera lo segundo,
-    la persona recibiría el texto de desaparición, que en ese caso es falso.
-    Es una pregunta para el abogado, y se registra en el log para
-    aprenderlo de producción: si en meses de uso nunca aparece un
-    `MANTIENE RESERVA`, la respuesta es que devuelve el otro.
+    """El expediente dejó de poder verse (`NO SE ENCUENTRA` o `MANTIENE RESERVA`): se avisa una vez (`estado_avisado_at`) y no se
+    da de baja, porque sería una pérdida de la persona por una limitación nuestra.
+    No sabemos cuál devuelve el WS cuando pasa a reserva (pregunta al abogado); queda en el log para aprenderlo.
     """
     motivo = MOTIVO_POR_ESTADO.get(estado)
     if motivo is None or exp["estado_avisado_at"] is not None:
@@ -175,20 +138,9 @@ def registrar_desconocidos(conn, iue, nuevos):
 
 
 def incorporar(conn, expediente_id, iue, filas, fecha_lote, primera):
-    """Pasos 3 y 4 sobre lo que trajo UNA consulta: guarda los movimientos,
-    registra los tipos desconocidos de los nuevos y encola el aviso.
-
-    La comparten el worker (`procesar`) y el alta de un expediente que otra
-    persona ya seguía (`bot/repositorio.alta`). Dos copias serían dos
-    ideas de qué es "nuevo", y la del alta se tragaría el aviso de la primera
-    persona.
-
-    El orden es parte del contrato: movimientos, tipos, envíos. El expediente
-    se actualiza DESPUÉS, afuera de esta función, en el worker y en el alta.
-    Con el mismo orden de locks en los dos lados, un alta y una corrida
-    cruzadas se esperan en vez de trabarse.
-
-    Devuelve (nuevos, encolados).
+    """Guarda los movimientos, registra los tipos y encola el aviso. La usan el worker y el alta de un expediente ya seguido. El
+    orden (movimientos, tipos, envíos; el expediente después) es parte del contrato, para no trabarse entre sí. Devuelve
+    (nuevos, encolados).
     """
     nuevos = repo.guardar_movimientos(conn, expediente_id, filas,
                                       historico=primera)
@@ -240,16 +192,40 @@ def leer_audiencias(conn, session, exp, nuevos, fecha_lote, pausa=pj.PAUSA, dorm
     return guardadas
 
 
+def _confirmar_que_no_esta(conn, session, exp, iue, datos, fecha_lote, timeout):
+    """(datos, confirmado) cuando el Poder Judicial no muestra el expediente.
+
+    Una sola respuesta puede ser una falla de un momento, y el aviso alarma. Está confirmado si ya estaba así en la
+    consulta anterior. «No se encuentra» no se vuelve a preguntar en el momento: lo confirma la corrida siguiente, dos
+    horas después. La reserva sí: si la segunda consulta lo trae, valen sus datos; si falla o dice otra cosa no se avisa
+    y la próxima corrida lo confirma."""
+    estado = reglas.clasificar_estado(datos.get("estado") or "")
+    if estado not in MOTIVO_POR_ESTADO or exp["estado_avisado_at"] is not None:
+        return datos, False
+    if reglas.clasificar_estado(exp["estado"] or "") == estado:
+        return datos, True
+    if estado == reglas.ESTADO_NO_ESTA:
+        return datos, False
+    time.sleep(pj.PAUSA)
+    try:
+        otra = pj.consultar_iue(session, pj.EP_IUE, iue, timeout=timeout) or {}
+    except Exception as e:
+        log.warning("%s: no se pudo confirmar que no está: %s", exp["iue"], type(e).__name__)
+        with conn.transaction():
+            metricas.contar(conn, fecha_lote, metricas.PEDIDOS_PJ, getattr(e, "pedidos", 1))
+        return datos, False
+    with conn.transaction():
+        metricas.contar(conn, fecha_lote, metricas.PEDIDOS_PJ, otra.get("pedidos", 1))
+    segundo = reglas.clasificar_estado(otra.get("estado") or "")
+    if segundo == reglas.ESTADO_OK:
+        log.info("%s: la segunda consulta sí lo trajo", exp["iue"])
+        return otra, False
+    return datos, segundo == estado
+
+
 def procesar(conn, session, exp, fecha_lote, penalizar=True, timeout=None):
-    """Un expediente, en su propia transacción.
-
-    `penalizar=False` lo usa la lectura en vivo del bot. Un fallo
-    de consulta ahí NO puede subir `fallos`: el backoff es exponencial, así
-    que tres lecturas con el PJ caído dejarían al expediente ocho horas sin
-    chequearse por haberlo mirado. La lectura puede fallar sin consecuencias;
-    el que mide la salud del WS es el worker, que consulta solo.
-
-    `timeout` lo pasa quien tiene a alguien esperando del otro lado.
+    """Un expediente en su propia transacción. `penalizar=False` (lectura en vivo) no sube `fallos`, que es exponencial. `timeout`
+    lo pasa quien tiene a alguien esperando.
     """
     iue = exp["iue_original"] or exp["iue"]
     if os.environ.get("EXPE_PJ_INVENTADO") == "1":
@@ -297,6 +273,9 @@ def procesar(conn, session, exp, fecha_lote, penalizar=True, timeout=None):
     with conn.transaction():
         metricas.contar(conn, fecha_lote, metricas.PEDIDOS_PJ,
                         (datos or {}).get("pedidos", 1))
+    confirmado = False
+    if penalizar:  # En una lectura hay alguien esperando: no pregunta dos veces ni avisa; lo confirma el worker.
+        datos, confirmado = _confirmar_que_no_esta(conn, session, exp, iue, datos or {}, fecha_lote, timeout)
     crudo = (datos or {}).get("estado") or ""
     estado = reglas.clasificar_estado(crudo)
 
@@ -322,7 +301,7 @@ def procesar(conn, session, exp, fecha_lote, penalizar=True, timeout=None):
                             exp["iue"], crudo)
             repo.actualizar_expediente(conn, exp["id"], crudo, None, None,
                                        visible=False)
-            avisados = avisar_dejo_de_verse(conn, exp, estado, fecha_lote)
+            avisados = avisar_dejo_de_verse(conn, exp, estado, fecha_lote) if confirmado else 0
         return {"sin_datos": 1, "dejo_de_verse": avisados}
 
     movimientos = datos.get("movimientos") or []
@@ -354,16 +333,9 @@ def procesar(conn, session, exp, fecha_lote, penalizar=True, timeout=None):
             historial_cargado=True,
         )
 
-        # La brecha entre lo que el WS devuelve y lo que guardamos, partida en
-        # dos diferencias distintas:
-        # - REPETIDOS: la misma oficina dos veces el mismo día. Se guardan las dos
-        # (la ocurrencia entra al hash desde la segunda); lo que se cuenta es
-        # cuántas veces pasa, que es un hecho del PJ.
-        # - SIN FECHA: movimientos cuya fecha no se pudo leer. No se guardan
-        # ni se avisan: es el WS devolviendo algo que no entendemos.
-        # No se cuentan acá: se devuelven, y `correr` guarda el máximo del día
-        # de una corrida. El WS devuelve el expediente entero en cada consulta,
-        # así que sumarlos en el día mediría cuántas veces se consultó.
+        # La brecha entre lo que devuelve el WS y lo guardado: REPETIDOS (misma oficina el mismo día, se guardan ambos) y SIN
+        # FECHA (no se guardan ni avisan). Se devuelven y `correr` guarda el máximo del día, porque el WS trae el expediente
+        # entero cada vez.
         repetidos = sum(1 for f in filas if f[6] > 1)
         sin_fecha = len(movimientos) - len(filas)
         if sin_fecha:
@@ -427,9 +399,7 @@ def correr(conn, session, limite, pausa):
     # porque se eligen por chequeo más viejo: nadie queda último siempre. Pero
     # que queden afuera SE CUENTA: un tope que corta sin que nadie lo vea deja
     # expedientes sin chequear con la misma cara que uno quieto.
-    # Cada dos horas (`politicas.HORAS_ENTRE_CHEQUEOS`): el timer sigue
-    # disparando cada hora y la consulta pide dos horas de antigüedad, así que
-    # cada expediente entra en una corrida de cada dos.
+    # Con tres disparos por día, cada corrida revisa todos: la antigüedad que se pide es menor que la separación entre ellos.
     horas = politicas.HORAS_ENTRE_CHEQUEOS
     metricas.maximo(conn, fecha_lote, metricas.WORKER_HORAS, horas)
     pendientes = repo.expedientes_a_chequear(conn, limite + 1, horas)
@@ -445,7 +415,16 @@ def correr(conn, session, limite, pausa):
     for i, exp in enumerate(pendientes):
         if i:
             time.sleep(pausa)
-        resultado = procesar(conn, session, exp, fecha_lote)
+        try:
+            resultado = procesar(conn, session, exp, fecha_lote)
+        except Exception as e:
+            # Un expediente que revienta no frena a los demás, y con el fallo anotado espera su turno: sin eso
+            # sería siempre el primero de la cola. Solo la clase y el lugar: el mensaje puede traer la carátula (R1).
+            donde = traceback.extract_tb(e.__traceback__)[-1]
+            log.error("%s: el chequeo reventó: %s en %s:%s", exp["iue"], type(e).__name__,
+                      os.path.basename(donde.filename), donde.lineno)
+            repo.registrar_fallo(conn, exp["id"])
+            resultado = {"reventados": 1}
         # Los abogados no se suman ni se loguean: `procesar` los devuelve para que una lectura que pidió
         # una persona pueda mostrarlos, y `total` va entero a `log.info`, así que sumarlos pondría nombres
         # de terceros en el log (y una tupla no se suma con un entero).
@@ -487,22 +466,8 @@ def main():
     if codigo:
         return codigo
 
-    # No hay calendario de feriados acá, y es una decisión.
-    # La cadencia vive en el timer, no acá.
-    # De qué días son hábiles el worker no sabe nada, y no tiene que saber.
-    # La lista tentadora es la de feriados. **No se agrega.** Los feriados
-    # uruguayos incluyen móviles, Semana de Turismo y la feria judicial de
-    # enero, así que cualquier lista escrita a mano envejece en un año y falla
-    # del peor modo posible: sigue pareciendo correcta. Un feriado que se cae
-    # de la lista hace que el worker se saltee un día hábil de verdad, y eso
-    # no se ve, porque un día sin avisos es indistinguible de un día sin
-    # movimientos.
-    # Correr igual en un feriado cuesta dos consultas al PJ que no encuentran
-    # nada. Mantener la lista cuesta acordarse todos los años. Y `calendario.py`
-    # existe para contarle días a la persona, que es otra cosa: ahí un error
-    # se ve en la pantalla, acá se traga un aviso.
-    # Quien venga a agregar la lista creyendo que optimiza: esto es lo que
-    # optimiza, y esto es lo que cuesta.
+    # Sin calendario de feriados, por decisión: la cadencia vive en el timer. Una lista a mano envejece y saltearse un día hábil
+    # no se ve; correr en feriado cuesta dos consultas. `calendario.py` es para contarle días a la persona.
 
     dsn = os.environ.get("DATABASE_URL")
     if not dsn:
@@ -516,7 +481,8 @@ def main():
         total = correr(conn, session, args.limite, args.pausa)
 
     log.info("listo: %s", total or "nada para hacer")
-    return 0
+    # Con 1 la unidad queda fallida y salta la alerta: los demás se chequearon, pero hay uno para mirar.
+    return 1 if total.get("reventados") else 0
 
 
 if __name__ == "__main__":

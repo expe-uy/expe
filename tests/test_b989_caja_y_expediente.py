@@ -1,22 +1,22 @@
-"""B989 (el responsable 29/11/2026 13:27): (1) antes de pedir la explicación, la caja es solo el botón; el título «En lenguaje
-llano» sale con la respuesta (o con «Por el momento, no podemos explicar el texto.»). (2) Explicar desde la página del
-expediente deja a la persona en esa página, en la misma resolución y con «Ver movimientos anteriores»; antes la
-respuesta era la página de la resolución sola. Los textos son inventados enteros (R5)."""
+"""(1) antes de pedir la explicación, la caja es solo el botón; el título «En lenguaje llano» sale con la respuesta
+(o con «Por el momento, no podemos explicar el texto.»). (2) Explicar desde la página del expediente deja a la
+persona en esa página, en la misma resolución y con «Ver movimientos anteriores»; antes la respuesta era la
+página de la resolución sola. Los textos son inventados enteros (R5)."""
 import re
 from datetime import date
 
 import politicas
 import textos
-from tests.test_b959_llano_ia import CORTA, RESUMEN, Modelo, con_modelo  # noqa: F401  (fixture)
-from tests.test_web import fila, montar, mov  # noqa: F401  (fixture)
+from tests.test_b959_llano_ia import CORTA, RESUMEN, Modelo, con_modelo  # noqa: F401 (fixture)
+from tests.test_web import fila, montar, mov  # noqa: F401 (fixture)
 
 # Un día con resolución más que los que entran en una página: así hay «Ver movimientos anteriores».
 N_DIAS = politicas.DIAS_POR_PAGINA + 2
 NUMEROS = [f"{i}/2026" for i in range(1, N_DIAS + 1)]
 MOVS = [mov("Decreto", n, fecha=date(2026, 9, i)) for i, n in enumerate(NUMEROS, start=1)]
 DECRETOS = [{"fecha": m["fecha"], "decreto": m["decreto"]} for m in MOVS]
-RECIENTE = NUMEROS[-1]          # en la primera página
-VIEJO = NUMEROS[0]              # no entra en la primera página
+RECIENTE = NUMEROS[-1]          # En la primera página
+VIEJO = NUMEROS[0]              # No entra en la primera página
 
 
 def _plano(html):
@@ -119,7 +119,7 @@ def test_el_enlace_que_sigue_funciona_despues_de_explicar(montar, con_modelo):
     cliente, _ = _montar(montar)
     html = cliente.post("/v/tok/explicacion", data={"numero": RECIENTE, "pagina": "aviso", "desde": "0"}).get_data(
         as_text=True)
-    href = re.search(r'href="(/v/tok\?desde=\d+)"[^>]*>' + re.escape(textos.VER_MAS_DIAS), html).group(1)
+    href = re.search(r'href="(/v/tok\?desde=\d+)"[^>]*><span class="solo-lector">' + re.escape(textos.VER_MAS_DIAS), html).group(1)
     siguiente = cliente.get(href)
     assert siguiente.status_code == 200
     assert textos.EXPLICACION_BOTON_IA in _caja(siguiente.get_data(as_text=True), VIEJO)

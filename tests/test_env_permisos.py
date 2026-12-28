@@ -1,4 +1,4 @@
-"""B1014: los .env con secretos son de lectura solo para el dueño (modo 600)."""
+"""Los .env con secretos son de lectura solo para el dueño (modo 600)."""
 import re
 from pathlib import Path
 from tests.taller_marca import solo_en_el_taller

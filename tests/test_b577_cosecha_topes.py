@@ -1,4 +1,4 @@
-"""B577 (29/10/2026, el responsable): el paquete contra la cosecha de nombres, parte de los topes.
+"""El paquete contra la cosecha de nombres, parte de los topes.
 
 Sus puntos: (1) dos cupos separados, (2) IPv6 por bloque /64, (4) tope diario por conexión para la búsqueda por nombre, (6) el aviso crítico al
 llegar al número de aviso del día, con el corte en un fusible más alto. Datos inventados (R5); el doble de la conexión imita el upsert real."""

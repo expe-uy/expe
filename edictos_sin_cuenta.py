@@ -1,17 +1,6 @@
-"""La búsqueda de un nombre en los edictos SIN CUENTA, para el alta por web con «resultado primero».
-
-R8: quien escribe un nombre ve si aparece en las publicaciones de la ventana,
-antes de dejar su correo, con cinco frenos. El de este módulo es el más básico: **lee el archivo en el momento y no
-guarda nada.** Ni el nombre, ni el resultado, ni qué publicaciones coincidieron: devuelve una tupla en memoria y se descarta.
-No hay tabla, no hay caché y no hay índice de nombres. Tampoco escribe en el log: una excepción sube con su clase y quien la
-agarra decide qué decir, sin el nombre (`tanda_edictos.ArchivoIlegible` ya viaja sin él).
-
-Lo que muestra es menos que la página del aviso, a propósito: el número de edicto, su tipo y la fecha de publicación. **No el
-texto ni la IUE**: son la asociación entre ese nombre y un expediente, y quien todavía no probó un correo no la ve. El detalle
-llega con el aviso, después de verificar. Y solo coincidencias fuertes: una débil es «palabras cercanas», no una persona.
-
-La lectura es la misma que la de la tanda (`leer_del_archivo`): un derivado ilegible falla fuerte y NO se devuelve como «no
-encontramos»; un día que no se pudo leer se cuenta y el resultado dice que puede estar incompleto.
+"""La búsqueda de un nombre en los edictos sin cuenta, para el alta web con «resultado primero» (R8).
+Lee el archivo en el momento y no guarda ni loguea nada. Muestra número, tipo y fecha de las coincidencias fuertes, no el texto
+ni la IUE, que llegan con el aviso después de verificar el correo. Un archivo ilegible falla y no se lee como «no encontramos».
 """
 from dataclasses import dataclass
 

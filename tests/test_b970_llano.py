@@ -1,4 +1,4 @@
-"""B970 (el responsable 29/11/2026 08:09): lo que vio el chat en las 37 reales de B968. Los textos reales no salen de
+"""Lo que vio el chat en las 37 reales de B968. Los textos reales no salen de
 `local/b968/` (R2, R6): estos casos están reescritos e inventados enteros, con la forma de los que fallaron.
 
 (1) la 3 (pensión provisoria con traslado de la demanda) y la 13 (emplazamiento por edictos al progenitor) se
@@ -10,8 +10,8 @@ import pytest
 import dias
 import llano_ia
 import textos
-from tests.test_b959_llano_ia import CORTA, Modelo, _plano, con_modelo  # noqa: F401  (fixture)
-from tests.test_web import DECRETOS, fila, montar  # noqa: F401  (fixture)
+from tests.test_b959_llano_ia import CORTA, Modelo, _plano, con_modelo  # noqa: F401 (fixture)
+from tests.test_web import DECRETOS, fila, montar  # noqa: F401 (fixture)
 
 # --- (1) los nombres que no son de nadie ------------------------------------------------------------------
 
@@ -77,7 +77,7 @@ def test_lo_desproporcionado_sigue_descartandose():
 # --- (3) el prompt b959-4 ---------------------------------------------------------------------------------
 
 def test_el_prompt_b959_4_explica_las_siglas_y_no_dice_no_queda_clara_por_una_palabra():
-    assert llano_ia.VERSION_PROMPT.startswith(("b959-4", "b959-5", "b959-6", "b959-7", "b959-8", "b959-9", "b959-10", "b959-11", "b959-13", "b959-14", "b959-15", "b959-16"))  # B978: b959-5 a b959-7 conservan lo de b959-4
+    assert llano_ia.VERSION_PROMPT.startswith(("b959-4", "b959-5", "b959-6", "b959-7", "b959-8", "b959-9", "b959-10", "b959-11", "b959-13", "b959-14", "b959-15", "b959-16"))  # -5 a b959-7 conservan lo de b959-4
     p = llano_ia.PROMPT
     for sigla, significado in llano_ia.SIGLAS:
         assert f"{sigla} es {significado}" in p
@@ -107,9 +107,9 @@ def test_el_texto_sin_resumen_es_el_del_responsable():
 
 
 @pytest.mark.parametrize("modelo, texto", [
-    (Modelo(llano_ia.NO_SE_ENTIENDE), CORTA),                       # no se entiende
+    (Modelo(llano_ia.NO_SE_ENTIENDE), CORTA),                       # No se entiende
     (Modelo("El juzgado le da 10 días a la otra parte."), CORTA),    # descartado
-    (Modelo(), "Agréguese. Cúmplase."),                             # sin pedido
+    (Modelo(), "Agréguese. Cúmplase."),                             # Sin pedido
 ])
 def test_sin_resumen_por_el_contenido_la_pagina_dice_la_frase(montar, con_modelo, modelo, texto):
     con_modelo(modelo)

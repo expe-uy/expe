@@ -1,4 +1,4 @@
-"""B544 (27/10/2026): el latido externo de cada timer (`latido.py`) y su conexión a las units.
+"""El latido externo de cada timer (`latido.py`) y su conexión a las units.
 
 Ningún test sale a la red: el pedido HTTP es un doble que anota la URL. La clave de prueba es inventada.
 LO QUE NO CUBRE: el servicio real (Healthchecks.io), que se verá la primera vez que el responsable cree los chequeos; ni que `$SERVICE_RESULT` llegue a `ExecStopPost` en el systemd del
@@ -105,7 +105,8 @@ def test_main_sale_cero_aunque_todo_falle(monkeypatch, tmp_path):
     assert latido.main(["latido", "expe-worker.service"]) == 0, "un latido roto no puede cambiar el resultado de nadie"
 
 
-# --- las units -----------------------------------------------------------------------------------------------------------------------------------
+# --- Las units
+# -----------------------------------------------------------------------------------------------------------------------------------
 
 UNITS = RAIZ / "despliegue" / "systemd"
 LINEA = "ExecStopPost=-/opt/expe/.venv/bin/python -m latido %n"
@@ -113,7 +114,7 @@ LINEA = "ExecStopPost=-/opt/expe/.venv/bin/python -m latido %n"
 
 def test_las_diez_units_con_timer_terminan_con_el_latido_y_ninguna_otra():
     con_timer = sorted(t.stem for t in UNITS.glob("expe-*.timer"))
-    assert len(con_timer) == 13  # B561 sumó expe-recursos; B558 sumó expe-dump; el parte de la noche, expe-actividad (el nombre del test conserva «diez»: lo ancla el catálogo)
+    assert len(con_timer) == 14  # expe-podar; B561 sumó expe-recursos; B558 sumó expe-dump; el parte de la noche, expe-actividad (el nombre del test conserva «diez»: lo ancla el catálogo)
     for nombre in con_timer:
         assert LINEA in (UNITS / f"{nombre}.service").read_text().splitlines(), nombre
     for otra in ("expe-web", "expe-telegram"):

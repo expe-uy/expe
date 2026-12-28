@@ -8,10 +8,10 @@ import subprocess
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 
-# nombre del paquete -> nombre con el que se importa
+# Nombre del paquete -> nombre con el que se importa
 IMPORTA_COMO = {"psycopg": "psycopg", "pypdfium2": "pypdfium2"}
 
-# Los que no se importan a propósito, y por qué.
+# Los que no se importan, y por qué.
 NO_SE_IMPORTAN = {
     "gunicorn": "es el servidor que lanza la unit de la web; no lo importa ningún módulo",
     "certifi": "transitiva de requests y boto3, fijada por un aviso de seguridad",

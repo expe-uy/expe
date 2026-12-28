@@ -1,12 +1,9 @@
 {% extends "base.html" %}
 {# Preguntas frecuentes en la cabecera, igual que en la portada: al pie sería
    lo último que se lee. #}
-{% block faqs_href %}/v/{{ sus.token }}/faqs{% endblock %}
+{% block faqs_href %}{% if lectura %}/faqs{% else %}/v/{{ sus.token }}/faqs{% endif %}{% endblock %}
 {% block titulo %}{{ textos.TITULO_UN_DECRETO }}{% endblock %}
 {% block contenido %}
-  <p class="volver-arriba">
-    <a href="/v/{{ token }}/decretos">{{ textos.VOLVER_A_DECRETOS }}</a></p>
-
   {# La misma cabecera que la página del expediente, sin «Último movimiento»: no es de esta resolución. #}
   {% set sin_estado = true %}{% include "_ficha.html" %}
 
@@ -18,7 +15,10 @@
     {% if res.estado == decreto.OK %}
       {# Con la llave prendida es la única caja de explicación (la de frases no sale), y solo si la persona la
          pidió (condición 6 de R3). Va arriba del texto, como en el expediente. #}
-      {% if llano_activo %}{% set caja_id = "en-llano" %}{% set tok = token %}{% set fecha_res = fecha %}{% include "_en_llano.html" %}
+      {% if lectura %}{% if llano_activo %}{% import "_en_llano_compartido.html" as llano with context %}
+        {{ llano.caja("en-llano", lectura.explicar ~ numero, en_llano, textos.EXPLICACION_BOTON_IA, textos.LLANO_IA_FALLO if en_llano and en_llano.estado == llano_ia.FALLO else textos.LLANO_IA_SIN_RESUMEN,
+                      textos.COPIAR_TITULO_EXPLICACION_SIN_FECHA.format(numero=numero), textos.COPIAR_NOMBRE_EXPLICACION.format(numero=numero)) }}{% endif %}
+      {% elif llano_activo %}{% set caja_id = "en-llano" %}{% set tok = token %}{% set fecha_res = fecha %}{% include "_en_llano.html" %}
       {% else %}
         {# Sin la llave no explica nada: cuenta cuánta gente lo necesita. #}
         {# Lo que hace el botón se dice ANTES y en letra normal: quien más lo necesita no tiene que enterarse después de tocarlo de que no explica. #}
@@ -51,9 +51,12 @@
 
   {# El glosario, plegado: acá solo las palabras subrayadas del texto, porque esta página no tiene
      recorrido. #}
-  {% include "_glosario.html" %}
 
   {% include "_preguntas_finales.html" %}
+  {% include "_glosario.html" %}
+  {% import "_barra_abajo.html" as abajo with context %}
+  {{ abajo.barra(atras=(lectura.base if lectura else '/v/' ~ token) ~ '/decretos', atras_texto=textos.VOLVER_A_DECRETOS,
+                 inicio=volver_cuenta.removesuffix("/edictos") if volver_cuenta else none) }}
 {% endblock %}
 {% block pie_sitio %}{% if consultado %}<footer class="pie-sitio">
   <p class="pie-sitio__actualizada">{{ consultado }}</p>

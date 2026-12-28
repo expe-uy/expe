@@ -1,19 +1,9 @@
-"""
-El seguimiento de edictos: leer la publicación diaria y buscar el nombre que la
-persona declaró para sí misma (R8).
-
-No construye un índice de nombres. Buscar un nombre no escribe nada: ni qué
-entradas coincidieron, ni un log con un nombre. Lo único que se busca es el
-nombre de alguien con el seguimiento activo. Lo que sí queda en disco es la
-publicación misma, guardada por `archivo_edictos.py` (el PDF, su texto, las
-entradas ya partidas y un índice IUE→línea que no lleva ningún nombre), igual
-para todas las personas y sin relación con ninguna.
-
-La regla de coincidencia: TODOS los apellidos declarados y al menos el primer nombre, como palabras enteras, sin
-tildes y dentro de UNA sola entrada; y, además, en la carátula o a menos de `politicas.PALABRAS_ENTRE_PARTES_EDICTOS`
-palabras entre sí (las dos zonas, más abajo). Exigir todas las palabras no encontraría "inventado ejemplo, ana" para
-"Ana Ficticia Inventado Ejemplo", que es como se escribe la mayoría. Más homónimos es el
-costo, y el resultado dice que el nombre coincide, nunca que el edicto sea de la persona.
+"""El seguimiento de edictos: busca en la publicación diaria el nombre que la persona declaró para sí misma (R8).
+No construye un índice de nombres ni anota qué coincidió. En disco queda solo la publicación (`archivo_edictos.py`), igual para
+todos.
+Coinciden todos los apellidos y al menos el primer nombre, como palabras enteras, sin tildes, dentro de una entrada, en la
+carátula o a menos de `politicas.PALABRAS_ENTRE_PARTES_EDICTOS` palabras. Exigir todas las palabras perdería a la mayoría; el
+resultado dice que el nombre coincide, nunca que el edicto sea de la persona.
 """
 
 import hashlib
@@ -26,7 +16,7 @@ import threading
 from dataclasses import replace, dataclass, field
 from datetime import timedelta
 
-# Arriba a propósito: si falta la biblioteca el proceso muere al arrancar, en vez
+# Arriba: si falta la biblioteca el proceso muere al arrancar, en vez
 # de leer cada publicación sin encontrar nada, que del lado de la persona se ve
 # igual que una búsqueda sin edictos.
 import pypdfium2
@@ -43,16 +33,8 @@ _PALABRA = re.compile(r"[A-Z]+")
 # un edicto suele contarse desde la ÚLTIMA; la primera dice desde cuándo se publica.
 _PRIMERA = re.compile(r"Primera\s+Publicaci[óo]n", re.I)
 
-# El tipo de edicto es una imagen. Cada grupo de la publicación abre con un título naranja
-# —«apertura de sucesiones - procesos sucesorios», «divorcios»—, y es una imagen
-# de 1322 x 128: el texto extraído no lo trae. Se reconoce por la HUELLA de la
-# imagen (sha256 de sus píxeles, diez caracteres), que es la misma en todas las
-# publicaciones, y se marca en el texto donde la página la dibuja. Sin
-# OCR: no se lee la imagen, se la reconoce. Los nombres son los que dice cada
-# imagen, tal como los escribe el Poder Judicial.
-# Una imagen con forma de título y huella nueva no se adivina: los edictos de ese
-# grupo salen sin tipo, y la bajada la cuenta para el resumen
-# (`titulos_desconocidos`). Un tipo equivocado es peor que ninguno.
+# El tipo de edicto es una imagen (un título naranja) que el texto extraído no trae. Se reconoce por la huella de sus píxeles y
+# se marca en el texto; sin OCR. Una huella nueva no se adivina: ese grupo sale sin tipo y se cuenta (`titulos_desconocidos`).
 ANCHO_TITULO, ALTO_TITULO = 1322, 128
 TIPOS_DE_EDICTO = {
     "e09e123866": "APERTURA DE SUCESIONES - PROCESOS SUCESORIOS",
@@ -108,17 +90,8 @@ class Entrada:
     # edictos» es falso y es justo lo que R8 no quiere construir. Cuando no hay
     # un corte confiable de la firma se busca sobre el texto entero.
     buscable: str = field(default=None, compare=False, repr=False)
-    # En qué línea del precomputado está. La ponen los dos
-    # buscadores al encontrarla —`cruzar_iues_del_archivo` del índice por IUE y
-    # `buscar_varios` del recorrido por nombre—, y con ella el aviso guarda dónde
-    # volver a leerla sin extraer ninguna página ni parsear ninguna entrada de un
-    # tercero.
-    # Viaja con la entrada y no como un segundo valor de retorno: los dos
-    # buscadores devuelven entradas, y con un `(posición, entrada)` cada llamador
-    # tendría que emparejar por posición, con el riesgo de hacerlo contra una
-    # lista de otro largo.
-    # `compare=False` como los demás derivados: dos entradas son la misma por su
-    # contenido, no por dónde las encontramos.
+    # En qué línea del precomputado está la entrada, para releerla sin volver a extraer el PDF. La ponen los dos buscadores; no
+    # cuenta para la igualdad (`compare=False`).
     linea: int = field(default=None, compare=False)
     # Si la coincidencia es una persona o solo palabras cercanas. Lo pone
     # `buscar_varios` al encontrarla, igual que `linea`, y viaja con la entrada
@@ -198,18 +171,8 @@ def _texto_con_pdfium(datos, rango):
 
 
 def _texto_con_pdfium_sin_cerrojo(datos, rango):
-    """{número de página: texto} de esas páginas, con PDFium.
-
-    Por qué otra biblioteca: extraer el texto es casi todo lo que tarda una
-    búsqueda hacia atrás, y PDFium lo hace varias veces más rápido que pypdf y
-    da **las mismas entradas y los mismos números de edicto** que pypdf.
-
-    Los títulos siguen siendo de pypdf: el tipo se reconoce por la huella de una
-    imagen y hay que saber DÓNDE la dibuja la página, así que esas páginas —las
-    de título— se extraen con pypdf.
-
-    Si PDFium no puede con una página, esa página vuelve por pypdf: un texto de
-    menos es una entrada que no encontramos, que es la falla más cara.
+    """{número de página: texto} con PDFium, varias veces más rápido que pypdf y con las mismas entradas. Las páginas con títulos,
+    y las que PDFium no puede, se extraen con pypdf.
     """
     salida = {}
     try:
@@ -229,14 +192,9 @@ def _texto_con_pdfium_sin_cerrojo(datos, rango):
 
 
 def paginas_de_pdf(datos, solo=None):
-    """(número de página, texto) de cada página, en memoria. No se guarda. **con techo de memoria en linux**.
-
-    En Linux la extracción corre en un proceso hijo con `RLIMIT_AS` (`pdf_hijo.py`): una bomba de descompresión se vuelve
-    `MemoryError` en el hijo —que sale con un código propio— y acá `PdfDemasiadoGrande`, que quien lee ya trata como una
-    publicación no leída; sin eso, el OOM lo resuelve el sistema con SIGKILL sobre el worker y se lleva lo que tenía en memoria
-    **EN macOS no hay límite** (`rlimit_as` no se aplica ahí) y la extracción corre en este
-    proceso: es la máquina de trabajo, no el servidor. `EXPE_PDF_SIN_HIJO=1` la deja en el proceso también en Linux
-    (los tests, que no tienen por qué lanzar un proceso por PDF de juguete).
+    """(número de página, texto) de cada página, en memoria.
+    En Linux corre en un hijo con techo de memoria (`pdf_hijo.py`): una bomba de descompresión da `PdfDemasiadoGrande` en vez de
+    que el OOM mate al worker. En macOS no hay límite. `EXPE_PDF_SIN_HIJO=1` la deja en el proceso (tests).
     """
     if _extraer_en_hijo():
         return _paginas_en_hijo(datos, solo)
@@ -325,14 +283,9 @@ def texto_de_pdf(datos, solo=None):
 
 
 def con_paginas(lista, paginas):
-    """Las entradas con la página donde empiezan y donde terminan.
-
-    Una entrada termina en su cierre ("Edicto Nro. … - Aviso Nro. …") y empieza
-    después del cierre de la anterior, así que su rango va de la página del
-    cierre anterior a la del suyo. Si el cierre anterior es lo último de su
-    página se lee una de más, que es el lado barato. Si un cierre no se
-    encuentra en ninguna página —quedó partido en un salto—, la entrada queda sin
-    página y se lee la publicación entera."""
+    """Las entradas con su página de inicio y de fin, según dónde están su cierre y el anterior. Si un cierre no se encuentra,
+    quedan sin página y se lee la publicación entera.
+    """
     cierre_en = {}
     for numero, texto in paginas:
         for m in _CIERRE.finditer(texto):
@@ -396,15 +349,8 @@ def paginas_de_texto(texto, solo=None):
     return salida
 
 
-# Lo que el PDF pone entre las entradas y no es de ninguna. Las
-# entradas se cortan entre cierres, así que lo que cae en el medio entraría a la
-# siguiente: el PIE de cada página ("N° 1133 | 14 de Septiembre de 2026" y
-# "213página de1") y el PREÁMBULO de la publicación, que está una vez al
-# principio. Sin sacarlos, el pie y el preámbulo se pegarían a la entrada y se
-# verían en la página del resultado
-# como si fueran parte del edicto. El encabezado de un GRUPO ("Los
-# señores Jueces Letrados de Familia han dispuesto…") se queda: es texto del
-# Poder Judicial que dice de qué clase son los edictos que siguen.
+# Lo que el PDF pone entre entradas (pie de página y preámbulo) se saca para que no se pegue a la siguiente. El encabezado de un
+# grupo se queda, porque dice qué clase de edictos siguen.
 _PIE = re.compile(r"^\s*N°\s*\d+\s*\|\s*\d{1,2} de [A-Za-zÁÉÍÓÚáéíóú]+ de \d{4}\s*$"
                   r"|^\s*\d+\s*página\s*de\s*\d*\s*$", re.M)
 _PREAMBULO = re.compile(r"\A\s*Edictos en la\s*\n.*?basada en género\.[^\n]*\n?", re.S)
@@ -458,7 +404,7 @@ def validar(apellidos, nombres):
         return SIN_APELLIDOS, None
     if not palabras(nombres):
         return SIN_NOMBRES, None
-    # La advertencia cuenta apellidos de verdad: "Di Marco" o "de la Fuente" son
+    # La advertencia cuenta apellidos: "Di Marco" o "de la Fuente" son
     # uno solo, aunque sean dos o tres palabras.
     requeridos, _ = _apellidos(apellidos)
     return None, (UN_SOLO_APELLIDO if len(requeridos) < 2 else None)
@@ -508,24 +454,10 @@ def _pedido(apellidos, nombres):
     return None if len(pedidas) < 2 else (pedidas, opcionales)
 
 
-# Las tres zonas, en el orden del resultado: carátula, nombrado y mencionado. Un
-# nombre coincide en la CARÁTULA si todas sus partes están ahí: es una parte del
-# juicio. Coincide MENCIONADO si en el texto de la entrada las partes quedan a
-# menos de `politicas.PALABRAS_ENTRE_PARTES_EDICTOS` palabras entre sí, en
-# cualquier orden: es la persona a la que el juzgado busca notificar, que casi
-# nunca está en la carátula. Así el apellido de una persona no se junta con el
-# nombre de otra. En el medio va NOMBRADO, una zona donde hay otros nombres de
-# personas que pueden estar interesadas en encontrarse (en una incapacidad, el
-# tutor que se hace cargo). Es el tramo del edicto
-# donde el juzgado nombra a la persona del caso, y en cuatro tipos empieza y
-# termina en una frase fija.
-# Qué agrega: casi todo nombre del tramo ya se encontraría —como mencionado o en la
-# carátula— y unos pocos no. Así que la zona NO cambia a quién encontramos, cambia qué
-# le decimos: a la curadora designada, «mencionado en el texto» no le explica por
-# qué le llegó un edicto cuya carátula es de otra persona. Esos pocos los rescata
-# que adentro del tramo no rija el tope de palabras entre las partes: el tramo es
-# corto y es una sola frase del
-# juzgado, así que dos partes del nombre ahí adentro son la misma persona.
+# Las tres zonas, en el orden del resultado: carátula (todas las partes del nombre ahí: es parte del juicio), nombrado (el tramo
+# donde el juzgado nombra a la persona del caso, o un tutor o curador) y mencionado (en el texto, con las partes a menos de
+# `PALABRAS_ENTRE_PARTES_EDICTOS`).
+# La zona nombrado no cambia a quién se encuentra sino qué se le dice, y dentro del tramo no rige el tope de palabras.
 CARATULA, NOMBRADO, MENCIONADO = 0, 1, 2
 
 # Los cuatro tramos, con sus frases fijas. Un tipo que no está acá no
@@ -593,22 +525,10 @@ def _zona(entrada, pedidas):
     return None
 
 
-# Una coincidencia es una persona, no dos palabras cercanas: un apellido que
-# cierra un grupo de padrón y un nombre que abre el siguiente están cerca y no son
-# la misma persona. **FUERTE: todas las palabras buscadas caen dentro de una
-# misma parte que el texto delimita** (`partes_edictos`): una parte de la
-# carátula, el tramo donde el juzgado nombra a la persona, o un grupo del cuerpo
-# entre barreras. Sin etiquetar nombre contra apellido y sin mirar la caja.
-# **Una parte de la carátula de seis o más
-# palabras, o con dos o más comas, no alcanza por contención sola**: puede
-# contener dos personas. **El cuerpo tiene otra regla (abajo).**
-# la carátula se juzga por sus partes y no también por el cuerpo: el cuerpo se
-# toma desde donde termina la carátula: con el texto entero, una sucesión de dos
-# causantes unidos por «y» caería en un solo grupo corto (la «y» no corta en el
-# cuerpo, donde une hermanos) y el nombre de uno con el apellido del otro saldría
-# fuerte. N no se baja a 3 o 5: rompería `APELLIDO1 APELLIDO2, Nombre`, la forma
-# normal de la carátula. La proximidad
-# sigue decidiendo si algo coincide; esto decide si coincide COMO PERSONA.
+# Una coincidencia es una persona y no dos palabras cercanas. Fuerte: todas las palabras buscadas caen en una misma parte
+# delimitada (`partes_edictos`). En la carátula, una parte de seis o más palabras o con dos o más comas no alcanza por
+# contención, porque puede contener dos personas; no bajar ese número rompe `APELLIDO1 APELLIDO2, Nombre`. La carátula no se
+# juzga además como cuerpo.
 def _es_fuerte(entrada, pedidas):
     c, antes, fin = _caratula_con_contexto(entrada.buscable)
     candidatas = list(partes(c)) if c else []
@@ -620,21 +540,9 @@ def _es_fuerte(entrada, pedidas):
             formas = _formas(parte)
             if all(forma & formas for forma in pedidas):
                 return True
-    # El cuerpo se juzga distinto: un
-    # grupo entre barreras casi nunca tiene cinco palabras o menos («cita y
-    # emplaza por el término de treinta días a APELLIDO, NOMBRE» ya son más), y
-    # con el corte de seis casi todas las personas nombradas ahí quedarían sin
-    # aviso. **FUERTE: todas las palabras buscadas en el MISMO grupo entre
-    # barreras Y a menos de `PALABRAS_ENTRE_PARTES_EDICTOS` palabras entre sí**,
-    # la misma N de la proximidad. **lo que esto acepta a sabiendas: una
-    # lista de hermanos dentro de un grupo —«Nombre1 APELLIDO1 y Nombre2
-    # APELLIDO2»— sale fuerte aunque el nombre de uno y el apellido del otro no
-    # sean una persona.** Entre los dos errores se eligió el aviso de más: en un
-    # edicto el silencio pesa más. Un apellido de un padrón y el nombre del
-    # siguiente lo resuelven las barreras.
-    # Lo que va antes de la carátula también es candidato: el juzgado
-    # nombra a veces a la persona antes de decir los autos. Se corta por las
-    # mismas barreras que el cuerpo y se juzga con su misma regla.
+    # En el cuerpo casi ningún grupo tiene cinco palabras, así que fuerte es: todas en el mismo grupo entre barreras y a menos
+    # de `PALABRAS_ENTRE_PARTES_EDICTOS`. Se acepta que una lista de hermanos salga fuerte de más, porque en un edicto el
+    # silencio pesa más. Lo que va antes de la carátula se juzga igual.
     grupos = list(grupos_del_cuerpo(antes))
     grupos.extend(grupos_del_cuerpo(entrada.buscable[fin:] if c else entrada.buscable))
     for grupo in grupos:
@@ -680,31 +588,93 @@ def zona(entrada, apellidos, nombres):
     return None if calidad is None else calidad[0]
 
 
+# --- Precisar el nombre ---------------------------------------------------------------------------------------------------
+# La persona confirma su segundo nombre y apellido desde un edicto suyo, y se dejan afuera los que dicen otro. Ante la
+# duda se avisa: en un edicto el silencio pesa más que un aviso de más.
+def _llana(palabra):
+    return "".join(palabras(palabra))
+
+
+# Palabras con mayúscula que siguen a un nombre y no son parte de él.
+_CONJ = {"Y", "E"}
+_NO_ES_NOMBRE = frozenset("""CI CEDULA DNI OTRO OTRA OTROS OTRAS MONTEVIDEO ARTIGAS CANELONES CERRO LARGO COLONIA DURAZNO FLORES
+FLORIDA LAVALLEJA MALDONADO PAYSANDU NEGRO RIVERA ROCHA SALTO JOSE SORIANO TACUAREMBO ENERO FEBRERO MARZO ABRIL MAYO JUNIO JULIO
+AGOSTO SETIEMBRE SEPTIEMBRE OCTUBRE NOVIEMBRE DICIEMBRE IUE FICHA AUTOS SUCESION JUZGADO EDICTO AVISO QUE PARA CON POR EN
+SE A EL SU SUS DON DONA SR SRA URUGUAYO URUGUAYA ORIENTAL MAYOR FALLECIDO FALLECIDA DOMICILIADO DOMICILIADA NACIDO NACIDA""".split())
+_CORTE = re.compile(r"[.;:()\[\]\"“”«»/\d]|\s[-–—]\s")
+
+def primero_y_resto(texto):
+    """«de León Pérez» → («de León», «Pérez»): el primer nombre o apellido, con sus partículas, y lo que sigue."""
+    partes = texto.split()
+    i = 0
+    while i < len(partes) - 1 and _llana(partes[i]) in PARTICULAS:
+        i += 1
+    return " ".join(partes[:i + 1]), " ".join(partes[i + 1:])
+
+
+def apariciones(texto, apellidos, nombres):
+    """Cada vez que el texto escribe el nombre: (segundos nombres, segundo apellido), como listas de palabras."""
+    primero = _llana(nombres.split()[0])
+    apes = [w for w in palabras(apellidos) if w not in PARTICULAS]
+    s1 = apes[0]
+    for trozo in _CORTE.split(" ".join((texto or "").split())):
+        tok = re.findall(r"[^\W\d_]+|,", trozo)
+        norm = [_llana(t) for t in tok]
+        may = [t[:1].isupper() or _llana(t) in PARTICULAS for t in tok]
+        def sigue(desde, tope):
+            out = []
+            for k in range(desde, min(len(tok), desde + tope)):
+                if tok[k] == "," or not may[k] or norm[k] in _NO_ES_NOMBRE or norm[k] in _CONJ: break
+                out.append(k)
+            return out
+        for i, w in enumerate(norm):
+            if w != primero: continue
+            # «Mario [Andrés] Sosa [Pérez]»
+            for j in range(i + 1, min(len(norm), i + 5)):
+                if tok[j] == "," or not may[j]: break
+                if norm[j] == s1:
+                    medio = [norm[k] for k in range(i + 1, j)]
+                    if _CONJ & set(medio): break          # «Mario y Ana Sosa»: no se sabe
+                    ult = j
+                    while ult + 1 < len(norm) and norm[ult + 1] in apes: ult += 1
+                    resto = [k for k in sigue(ult + 1, 3) if norm[k] not in PARTICULAS]
+                    yield [m for m in medio if m not in PARTICULAS], [norm[k] for k in resto]
+                    break
+            # «SOSA [PÉREZ], Mario [Andrés]»
+            if i >= 2 and tok[i - 1] == ",":
+                k = i - 2
+                antes = []
+                while k >= 0 and tok[k] != "," and may[k] and len(antes) < 3:
+                    antes.insert(0, k); k -= 1
+                formas = [norm[x] for x in antes]
+                if s1 in formas:
+                    y = [f for f in formas[formas.index(s1) + 1:] if f not in PARTICULAS and f not in apes]
+                    medio = [norm[x] for x in sigue(i + 1, 3) if norm[x] not in PARTICULAS]
+                    yield medio, y
+
+def _distinto(edicto, mio):
+    """Dicen cosas distintas solo si los dos dicen algo y ninguno está contenido en el otro."""
+    a, b = set(edicto), set(mio)
+    return bool(a and b) and not (a <= b or b <= a)
+
+def es_de_otro(texto, apellidos, nombres, segundo_nombre="", segundo_apellido=""):
+    """True solo si el texto dice otro segundo nombre o apellido, y lo dice así todas las veces que lo dice. La mención corta
+    (el nombre y el apellido a secas) después del nombre entero es la misma persona y no cuenta. Ante la duda, False: se avisa."""
+    medio = [_llana(x) for x in segundo_nombre.split() if _llana(x) not in PARTICULAS]
+    otro = [_llana(x) for x in segundo_apellido.split() if _llana(x) not in PARTICULAS]
+    if not medio and not otro: return False
+    vistas = list(apariciones(texto, apellidos, nombres))
+    for dichos, mio in (([m for m, _ in vistas if m], medio), ([a for _, a in vistas if a], otro)):
+        if mio and dichos and all(_distinto(d, mio) for d in dichos):
+            return True
+    return False
+
+
 def buscar_varios(entradas, pedidos, con_debiles=False):
-    """{clave: las entradas que coinciden} para varios nombres, en una pasada.
-
-    `pedidos` es [(clave, apellidos, nombres)]. Devuelve solo las claves que
-    encontraron algo.
-
-    Por qué por entrada y no por persona: con el precomputado leído en stream,
-    un segundo recorrido por persona se encontraría un iterador agotado, así que
-    se recorre por entrada, y adentro por pedido.
-
-    Así se sostienen las dos propiedades a la vez: **una sola pasada** por
-    publicación —que es lo que hace que el costo no crezca con la gente (R8)— y **una sola entrada viva**, que es lo que saca el paginado en
-    una máquina de 442 MB. Lo único que queda en memoria son las coincidencias,
-    que son decenas sobre cien mil.
-
-    **Por defecto solo las coincidencias fuertes**: las que son una
-    persona. Es el default a propósito: avisar es lo que hace todo el que llama
-    sin pensar, y un aviso falso a quien busca su propio nombre es el peor error
-    del producto; quien quiere mostrar también las débiles lo pide con
-    `con_debiles` y las distingue por `Entrada.fuerte`.
-
-    El orden de cada una: primero las fuertes (con `con_debiles`), después por zona (carátula, nombrado,
-    mencionado), después las que traen más partículas declaradas, y al final en
-    el orden de la publicación. Es lexicográfico: una de la zona nombrado a la
-    que le falta una partícula va antes que una mencionada completa.
+    """{clave: entradas que coinciden} para [(clave, apellidos, nombres)], en una sola pasada por publicación y con una sola
+    entrada viva en memoria (el costo no crece con la gente, R8).
+    Por defecto solo las fuertes, porque un aviso falso es el peor error; `con_debiles` suma las otras (`Entrada.fuerte`).
+    Orden: fuertes, zona, partículas declaradas y orden de publicación.
     """
     armados = [(clave, p) for clave, apellidos, nombres in pedidos
                if (p := _pedido(apellidos, nombres)) is not None]
@@ -730,17 +700,8 @@ def buscar(lista, apellidos, nombres, con_debiles=False):
     return buscar_varios(lista, [(0, apellidos, nombres)], con_debiles).get(0, [])
 
 
-# --- Los dos buscadores --------------------------------------
-# qué es un buscador: dado el conjunto de entradas de una publicación, dice
-# cuáles son del que preguntó y, cuando eso significa algo, en qué zona
-# apareció. Existe porque **no todo aviso de edictos viene de un nombre**: hay
-# un segundo camino, la IUE del expediente que la propia persona declaró al
-# darlo de alta, y `resultado_edictos.fichas` recibe un buscador y no un nombre.
-# Los dos viven acá y no en la página, por lo mismo que `buscar` es
-# `buscar_varios` con un solo pedido: **una sola definición de qué coincide y en
-# qué orden**. Un buscador escrito en `resultado_edictos` sería una
-# segunda idea de qué es una coincidencia, y la tanda y la página usarían cada
-# una la suya.
+# Los dos buscadores, por nombre y por IUE (la que la persona declaró). Los dos viven acá para que haya una sola definición de
+# qué coincide y en qué orden.
 
 class PorNombre:
     """El buscador de la búsqueda por nombre: `buscar` y `zona`.
@@ -761,28 +722,9 @@ class PorNombre:
 
 
 class PorIue:
-    """El buscador por IUE.
-
-    Compara por la clave y no por el texto, con la misma función que usa el
-    índice (`clave_iue`): el formato de IUE es inconsistente entre sedes y el
-    Poder Judicial escribe la misma con ceros a la izquierda y sin ellos
-    así que comparar las cadenas perdería la mitad de las
-    apariciones. Es la misma razón por la que existe `variantes_iue`.
-
-    No hay zona, y no es un hueco que haya que llenar: la zona existe para que
-    alguien pueda descartar un homónimo —si el nombre salió en la carátula, en
-    el tramo donde el juzgado nombra a las partes, o de paso en el texto— y una
-    IUE no tiene homónimos. Decir «apareció en la carátula» de un número de
-    expediente no agrega nada y afirmaría que ese dato significa algo que no
-    significa.
-
-    El orden es el de la publicación, sin ordenar por calidad: sin zonas no hay
-    nada que poner primero.
-
-    Una IUE que no se puede leer no encuentra nada, en vez de encontrar todo:
-    con la clave en `None` la comparación sería `None == None` para cada entrada
-    sin IUE reconocible, y la página mostraría edictos de terceros. Lo sostiene
-    un test.
+    """El buscador por IUE. Compara con `clave_iue`, porque el PJ escribe la misma con y sin ceros. No hay zonas (una IUE no tiene
+    homónimos) y el orden es el de la publicación. Una IUE ilegible no encuentra nada, en vez de coincidir con toda entrada sin
+    IUE.
     """
 
     def __init__(self, iue):
@@ -801,16 +743,8 @@ class PorIue:
         return None
 
 
-# La carátula de una entrada.
-# Va entre un marcador y la IUE. Los tres marcadores son los
-# fijos, y valen en todos los tipos: «autos caratulados:»,
-# «dictada en autos:» y «Turno en autos:». Con los dos primeros solos se perderían
-# las incapacidades, que usan el tercero. SIN MARCADOR, la carátula es lo
-# que queda justo antes de la IUE —así se escriben las sucesiones y los
-# divorcios, y así salen las disoluciones de sociedades conyugales—, y se acepta
-# solo si es corta: en los tipos con cuerpo largo, lo de antes de la IUE es
-# texto, no una carátula. Casi todas las entradas tienen carátula. Una
-# entrada sin carátula no se pierde: se busca igual, por cercanía.
+# La carátula de una entrada: entre un marcador («autos caratulados:», «dictada en autos:», «Turno en autos:») y la IUE. Sin
+# marcador (sucesiones, divorcios), lo que precede a la IUE solo si es corto. Sin carátula se busca igual, por cercanía.
 _MARCADOR_CARATULA = re.compile(
     r"autos\s+caratulados\s*:?|dictada\s+en\s+autos\s*:?|Turno\s*,?\s+en\s+autos\s*:?", re.I)
 _IUE_EN_TEXTO = re.compile(r"\(?\s*I\.?\s*U\.?\s*E\b")
@@ -874,45 +808,18 @@ def _caratula_con_contexto(texto):
     return encontrada, antes, iue.start()
 
 
-# El precomputado de una publicación.
-# Es el documento en forma más rápida: las entradas ya partidas, con sus palabras
-# normalizadas y su texto, entrada por entrada y en el orden de la publicación.
-# **No hay ninguna clave de palabra ni de nombre a entradas**: para saber si
-# alguien aparece hay que recorrerlo todo. La nota de
-# `Entrada.formas` tiene el argumento entero.
-# Qué ahorra: partir en entradas y calcular las formas es la mayor parte de una
-# búsqueda, y volver a tokenizar cada entrada al comparar es buena parte del resto;
-# sin las dos, la búsqueda queda por debajo del objetivo de 30 a 40 s.
-# El texto va adentro y no un desplazamiento al `.txt`, y el motivo es cómo falla
-# cada forma: si el `.txt` se regenera y el precomputado no, con el texto adentro
-# el peor caso es mostrar la extracción vieja **de esa misma entrada**
-# —desactualizada y coherente—; con desplazamientos vencidos los saltos caen en
-# cualquier lado y puede mostrarse **la entrada de otra persona**, que es
-# exactamente lo que R1 y R8 existen para que no pase. Y sale más barato: leer no
-# escala con los bytes sino con las entradas, así que el texto cuesta menos que el
-# guardia de frescura que los desplazamientos necesitarían.
-# Y no hay guardia por tamaño y fecha: es el mecanismo con el que Python decide si
-# un `.pyc` sigue sirviendo, y falla en silencio cuando dos archivos coinciden en los dos.
-# La duplicación del texto está gobernada, no tapada: el `.txt` y el precomputado
-# se generan juntos en el mismo paso de la tanda y la rotación se los lleva
-# juntos, como al `.txt` con su PDF. Y el consumidor caliente pasa
-# a ser uno solo: la búsqueda no lee el `.txt`.
-# Una línea por entrada, campos con tabulador. El formato es magro a propósito:
-# con JSON el mismo contenido pesa más y se lee más lento.
+# El precomputado de una publicación: las entradas ya partidas, con sus palabras normalizadas y su texto, una línea por entrada
+# con tabulador. No hay índice de palabra o nombre a entradas (R8).
+# El texto va adentro y no como desplazamiento al `.txt`: con desplazamientos vencidos podría mostrarse la entrada de otra
+# persona (R1, R8). Se genera y rota junto con el `.txt`.
 _SEP, _NL = "\t", "\\n"
 _CAMPOS = ("edicto", "aviso", "ultima", "tipo", "primera",
            "pagina_desde", "pagina_hasta")
 
 
 def _escapar(texto):
-    # Los retornos de carro se normalizan antes de escapar.
-    # El extractor del servidor los produce, y un `\r` crudo en el archivo es
-    # un fin de línea para Python en modo texto: la entrada se parte y el
-    # precomputado revienta. Acá se normaliza porque un `\r` de un PDF ES un
-    # salto de línea, así que lo cubre el escape de los saltos de línea.
-    # Es una de dos defensas, y la otra es el lector (`archivo.lineas_de`): ésta evita
-    # que el problema se escriba, y aquélla lee los archivos que ya están
-    # escritos. Hacen falta las dos.
+    # Los retornos de carro del extractor se escapan como saltos de línea: un `\r` crudo partiría la entrada al leer en modo
+    # texto. La otra defensa es `archivo.lineas_de`; hacen falta las dos.
     sin_cr = (texto or "").replace("\r\n", "\n").replace("\r", "\n")
     return sin_cr.replace("\t", " ").replace("\n", _NL)
 
@@ -939,27 +846,8 @@ def guardar_precomputado(entradas_de_la_publicacion):
 
 
 def leer_precomputado(lineas):
-    """Va dando las entradas de un precomputado, sin volver a calcular nada.
-
-    **En stream, y no es una optimización: es lo que saca el paginado por
-    construcción**. La nano tiene 442 MB, y
-    materializar las 105 mil entradas de la ventana empuja a swap:
-    el primer recorrido paga las páginas y los siguientes no. Leyendo de a una, **nunca hay
-    más de una entrada viva** y ese costo no existe.
-
-    Y es posible porque la comparación no tiene estado entre entradas:
-    `_calidad_con` mira una sola, y lo único que `buscar` ordena al final son las
-    COINCIDENCIAS, que son decenas sobre cien mil. Si algún día algo necesita dos
-    entradas a la vez, esto deja de valer y hay que decirlo.
-
-    Lo que agrega para el año: el doble de publicaciones recorre el doble de
-    líneas, **no ocupa el doble de memoria**, así que el costo pasa a depender
-    solo del disco y de la CPU, que son lineales.
-
-    Se pasan TODOS los campos derivados, así que `Entrada.__post_init__` no
-    recalcula ninguno: ahí está el ahorro. Una línea que no tenga la forma
-    esperada revienta, en vez de dar una entrada a medias que después se compara
-    contra un nombre.
+    """Va dando las entradas de un precomputado sin recalcular nada (se pasan todos los campos derivados). En stream: nunca hay más
+    de una entrada viva, porque materializarlas todas manda a swap la máquina de 442 MB. Una línea mal formada lanza.
     """
     for linea in lineas:
         linea = linea.rstrip("\n")
@@ -980,14 +868,8 @@ def leer_precomputado(lineas):
             buscable=_desescapar(c[10]))
 
 
-# La IUE que declara una entrada. Sale del mismo marcador
-# «I.U.E.» que ubica la carátula, y de ahí se toma el número. **Casi todas las
-# entradas la traen legible**, y algunas traen más de un número con forma de IUE —un edicto
-# que nombra otro expediente—, así que se toma **el que sigue al marcador** y no
-# el primero del texto: el marcador es lo que dice cuál es la del edicto.
-# Qué es una IUE lo define `bot.comandos`, y no se reescribe acá: una segunda
-# definición sería otra idea de la misma cosa, y la que decidiría sería la del
-# taller y no la que la persona escribe.
+# La IUE que declara una entrada: la que sigue al marcador «I.U.E.», no la primera del texto (algunos edictos nombran otro
+# expediente). Qué es una IUE lo define `bot.comandos`.
 MAX_CARACTERES_MARCADOR_NUMERO = 12
 
 
@@ -1005,16 +887,8 @@ def iue_de(texto):
 
 
 def guardar_indice_iue(entradas_de_la_publicacion):
-    """El índice por IUE de una publicación, listo para escribir.
-
-    Una línea por entrada que declara su IUE: la IUE y en qué línea del `.pre`
-    está. **no lleva ningún nombre, y ese es el punto**: el camino por número de
-    expediente —el que la propia persona declara— encuentra lo suyo sin leer los
-    nombres de miles de terceros, que es lo que pasaría recorriendo el `.pre`.
-    Es mucho más chico que el `.pre`.
-
-    No es un índice por nombre y no se parece a uno: sin una IUE dada no se puede
-    preguntar nada, igual que la búsqueda sin un nombre dado (R8).
+    """El índice por IUE: una línea por entrada con la IUE y su línea en el `.pre`, sin ningún nombre (R8). Así el camino por
+    expediente no lee los nombres de terceros.
     """
     lineas = []
     for n, e in enumerate(entradas_de_la_publicacion):
@@ -1025,26 +899,9 @@ def guardar_indice_iue(entradas_de_la_publicacion):
 
 
 def huella_de(entrada):
-    """El identificador de una entrada, para verificar una línea guardada.
-
-    QUÉ IDENTIFICA: el número de edicto y la IUE que la entrada declara. Dos
-    apariciones del MISMO edicto —que es lo normal, porque se publica diez días
-    hábiles— dan la misma huella, y dos edictos distintos del mismo expediente
-    dan huellas distintas. Es la misma unidad que agrupa `resultado_edictos`.
-
-    **Es un hash y no el par en claro, y no es una formalidad:** para el camino
-    por nombre, guardar la IUE al lado de un nombre declarado es exactamente lo
-    que R8, extensión marca «NO, y no cambia». El hash no se puede invertir sin
-    tener ya la entrada, o sea sin tener el archivo y la línea.
-
-    **Y de acá sale el número sin ninguna columna más**: «cuántos edictos» son las huellas distintas del
-    aviso, porque dos coincidencias del mismo edicto comparten la suya.
-
-    Sin IUE legible la huella es solo del número de edicto, y alcanza: lo que
-    tiene que detectar es que la línea guardada apunte a OTRA entrada, y el
-    número de edicto ya lo hace dentro de una publicación. Son muy pocas
-    entradas, y ninguna llega por el camino por IUE, que las encuentra
-    justamente por la que declaran.
+    """El identificador de una entrada: número de edicto e IUE declarada, igual para todas sus publicaciones. Es un hash porque
+    guardar la IUE junto a un nombre declarado está prohibido (R8, extensión). Con él se cuentan los edictos de un aviso y se
+    detecta que una línea guardada apunte a otra entrada. Sin IUE legible alcanza el número.
     """
     return huella(entrada.edicto, iue_de(entrada.texto) or "")
 
@@ -1061,29 +918,9 @@ def huella(edicto, iue):
 
 
 def entradas_por_linea(lineas, posiciones):
-    """{línea: entrada} de las líneas pedidas del precomputado. Las que no
-    llegan no están en el resultado.
-
-    **Saltea sin parsear, y eso es la decisión**: cuenta líneas y parsea solo las
-    pedidas, en vez de armar una `Entrada` por cada línea hasta la pedida (cientos
-    de entradas de terceros para leer la del medio). Saltear es varias veces más
-    rápido.
-
-    Y el motivo no es la velocidad: es que no lee ni una entrada de un tercero, que es
-    la propiedad por la que existe el índice por IUE (R8) y la que
-    esto extiende al camino por nombre.
-
-    **Es la única forma de leer una línea, a propósito**: dos formas de leer
-    una línea son dos numeraciones que pueden derivar, y la del `.iue` ya
-    guardado es esta.
-
-    **La numeración es la de `leer_precomputado`, que saltea las vacías**, y por
-    eso acá se saltean igual: contar líneas del archivo daría otra entrada, y
-    mostrar la entrada de otra persona es exactamente lo que la huella existe
-    para impedir.
-
-    Una sola pasada para todas las pedidas, y corta cuando ya las tiene: pedir
-    la entrada 2 de una publicación de ochocientas no lee las otras.
+    """{línea: entrada} de las líneas pedidas del precomputado. Saltea sin parsear, así no lee entradas de terceros (R8), y corta
+    cuando ya las tiene. Numera como `leer_precomputado` (sin las líneas vacías): es la única forma de leer una línea, porque
+    otra numeración mostraría la entrada de otra persona.
     """
     quedan = {n for n in posiciones if n >= 0}
     if not quedan:
@@ -1109,26 +946,9 @@ _RE_CLAVE_IUE = re.compile(r"^(\d{1,4})-(\d{1,6})/(\d{4})$")
 
 
 def clave_iue(iue):
-    """La forma con la que se comparan dos IUE, o None si no es una.
-
-    **Sin los ceros a la izquierda de la sede ni del número**, porque el formato
-    del Poder Judicial es inconsistente entre sedes: el mismo
-    expediente puede venir `0002-088888/2088` en el edicto y `2-88888/2088` de
-    boca de la persona, y un falso negativo en edictos puede ser un plazo
-    corriendo.
-
-    Quitar los ceros no une nada que la fuente tenga separado (ninguna clave tiene
-    dos grafías distintas); lo que resuelve es el otro lado, el de la IUE
-    que declara la persona. Y todas las líneas del índice matchean el patrón:
-    ninguna queda afuera.
-
-    Por qué no alcanzan las otras dos: `canonizar_iue` normaliza los espacios
-    y no toca los ceros, y `variantes_iue` saca los de la SEDE y no los del
-    número. Las dos siguen siendo lo que son —el parser y el cliente del web
-    service—; esto es una tercera pregunta: si dos IUE son el mismo expediente.
-
-    **Si otro camino necesita comparar dos IUE, esta función se mueve, no se
-    copia**. Hoy la usa solo el cruce de edictos.
+    """La forma con la que se comparan dos IUE (sin ceros a la izquierda en sede ni número), o None. El PJ las escribe de las dos
+    maneras y un falso negativo puede ser un plazo corriendo. `canonizar_iue` y `variantes_iue` no sacan todos los ceros. Si
+    otro camino necesita comparar IUE, esta función se mueve, no se copia.
     """
     m = _RE_CLAVE_IUE.match((iue or "").strip())
     if not m:
@@ -1137,26 +957,8 @@ def clave_iue(iue):
 
 
 def buscar_iues(lineas_del_indice, iues):
-    """{la IUE como la pidieron: [líneas del precomputado]}, solo de las que están.
-
-    La pieza que las dos fuentes de IUE necesitan igual: no depende de cuál
-    de las dos las da.
-
-    **Es el camino que no lee los nombres de miles de terceros** (R8). El `.iue` no trae un solo nombre y es mucho más chico que el `.pre` con
-    todos, así que el cruce se hace sobre el índice y el `.pre` se abre solo en
-    las líneas que coincidieron. Al revés que el texto y el precomputado, este
-    derivado **reduce** lo que se lee.
-
-    **No es un índice por nombre y no se parece a uno:** sin una IUE dada no se
-    puede preguntar nada, y la IUE la declara la propia persona (R8).
-
-    **Devuelve la IUE como la pidieron y no la clave**, para que quien llama no
-    tenga que traducir de vuelta: la clave es de la comparación y no un dato que
-    se le muestre a nadie.
-
-    El costo es recorrer los índices y **no crece con la lista de IUE**, que
-    es la propiedad que hace que esto no se pague por persona (R8). Crece con la IUE
-    más repetida del año.
+    """{IUE como la pidieron: [líneas del precomputado]}. Cruza sobre el índice `.iue`, que no tiene nombres, y el `.pre` se abre
+    solo en las líneas que coinciden (R8). El costo no crece con la lista de IUE.
     """
     pedidas = {}
     for iue in iues:
@@ -1190,23 +992,9 @@ def tramo_de_busquedas(edad_dias):
 
 
 def busquedas_restantes(hechas, ahora):
-    """(cuántas búsquedas hacia atrás le quedan, cuándo se libera una).
-
-    `hechas` son los momentos de las que ya hizo, de la más vieja a la más nueva.
-    La fecha sale de lo guardado, igual que el tope de cambios de nombre: con N
-    en la ventana y un techo de M, se vuelve a poder cuando sale de la ventana la
-    número N-M+1 contando desde la más vieja. Es `None` cuando todavía quedan.
-
-    Con el conteo por encima del techo —que pasa al cambiar de tramo— devuelve
-    cero y su fecha, NUNCA un número negativo: la persona lee «no te quedan» con
-    el día en que vuelve.
-
-    Y un caso que se lee como bug y es diseño, con su test:
-    una cuenta vieja cuya única búsqueda ya salió de la ventana **recupera el
-    techo entero de SU tramo**, no el del primero. La edad sigue avanzando: que la
-    ventana se vacíe devuelve el cupo, no la juventud de la cuenta. Quien vea «una
-    cuenta de un año con el techo lleno de nuevo» está viendo esto, y el techo que
-    recupera es el chico.
+    """(búsquedas hacia atrás que quedan, cuándo se libera una o None). `hechas` va de la más vieja a la más nueva. Con más que el
+    techo (cambio de tramo) devuelve cero, nunca negativo. Una cuenta vieja cuya ventana se vació recupera el techo de su tramo,
+    no el del primero.
     """
     if not hechas:
         techo, _ = tramo_de_busquedas(0)
@@ -1256,21 +1044,13 @@ def _firma_confiable(firma):
 
 
 # Una línea que llega a esta fracción de la más larga de la entrada la cortó el
-# ancho del PDF; una más corta es un corte de verdad.
+# ancho del PDF; una más corta es un corte real.
 FRACCION_LINEA_LLENA = 0.75
 
 
 def reflujo(texto):
-    """El texto de una entrada sin los cortes de la maquetación del PDF.
-
-    Con los saltos del PDF, el navegador además envolvería cada línea y quedarían
-    renglones partidos a la mitad. Esos saltos son del ANCHO de la columna del PDF, no del
-    documento: una línea que viene casi llena se une con la siguiente, y una
-    corta —el juzgado, "EDICTO", la línea de fecha— queda como está. Es la misma
-    señal que usa `telegram.api.reflow` con los textos del correo.
-
-    NO ARREGLA las palabras que la extracción pegó ("Prescripcióndel"): eso viene
-    así del PDF, y separarlas sería adivinar.
+    """El texto de una entrada sin los cortes del PDF: una línea casi llena se une con la siguiente y una corta queda. No separa
+    palabras que la extracción pegó.
     """
     if not texto:
         return texto
@@ -1305,13 +1085,8 @@ def sin_restos_de_pdf(texto):
 
 
 def cuerpo_sin_firma(entrada):
-    """El texto de la entrada sin la firma, o None si no hay un corte confiable.
-
-    Se corta en la ÚLTIMA línea de fecha, que queda. Se acepta solo si lo que
-    viene después es corto y es una firma confiable (`_firma_confiable`). Con
-    cualquier otra forma (sin fecha, una firma larga, un texto con mayúsculas y
-    sin cargo) devuelve None, y la página no muestra el texto: mostrar de menos
-    es barato, mostrar el nombre de una funcionaria en una página nuestra, no.
+    """El texto sin la firma, o None si no hay un corte confiable: se corta en la última línea de fecha si lo que sigue es corto y
+    es una firma (`_firma_confiable`). Ante la duda no se muestra, para no publicar el nombre de una funcionaria.
     """
     sin_cierre = _CIERRE.split(entrada.texto)[0]
     lineas = [l for l in sin_cierre.splitlines() if l.strip()]
@@ -1325,3 +1100,25 @@ def cuerpo_sin_firma(entrada):
     if not _firma_confiable(firma):
         return None
     return "\n".join(lineas[:ultima + 1]).strip()
+
+
+_JUZGADO_DEL_TEXTO = re.compile(
+    r"\b(?:juzgado|juez[a]?)\s+((?:letrado|de\s+paz|paz|ldo\.?)(?:(?!juzgado|edicto|autos|\bdra?\.)[^;:()\n]){0,90}?"
+    r"(?:\bturno\b|\bsecci[oó]n(?:\s+(?:judicial\s+)?de\s+[A-ZÁÉÍÓÚÑa-záéíóúñ]+)?))", re.I)
+_MINUSCULAS = frozenset("de la las los del y en e".split())
+
+
+def juzgado_del_texto(texto):
+    """El juzgado que el propio edicto nombra («Juzgado Letrado de Familia de 3º Turno»), o None. Para titular el edicto."""
+    # El salto de página del boletín puede caer en medio del nombre del juzgado.
+    limpio = re.sub(r"\bP[áa]gina\s+\d+\s+de\s+\d+\b", " ", texto or "", flags=re.I)
+    m = _JUZGADO_DEL_TEXTO.search(" ".join(limpio.split()))
+    if not m:
+        return None
+    frase = re.sub(r"\b(?:ldo|ltdo)\b\.?", "letrado", m.group(1).strip(" ,."), flags=re.I)
+    palabras = [p.lower() if p.lower() in _MINUSCULAS else p.capitalize() for p in frase.split()]
+    nombre = " ".join(palabras)
+    nombre = nombre.replace("°", "º")
+    if nombre.startswith("Paz"):
+        nombre = "de " + nombre
+    return "Juzgado " + (nombre if nombre.startswith("de ") else nombre[0].upper() + nombre[1:])

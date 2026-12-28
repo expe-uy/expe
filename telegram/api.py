@@ -1,12 +1,4 @@
-"""
-Cliente del Bot API de Telegram, directo sobre HTTP.
-
-Sin librería, por la misma razón que el WS del PJ: la superficie que usamos es
-chica y una librería es una dependencia más que se mueve sola.
-
-OJO con el nombre del paquete: si alguien instala `python-telegram-bot`, este
-directorio lo tapa. No lo instales; acá no hace falta.
-"""
+"""Cliente del Bot API de Telegram, directo sobre HTTP y sin librería. No instales `python-telegram-bot`: este directorio lo tapa."""
 
 import logging
 import re
@@ -23,19 +15,7 @@ import textos
 
 
 def huella_del_menu(comandos):
-    """Ocho caracteres que identifican QUÉ menú es.
-
-    **Por qué una huella y no los nombres:** el log de un arranque tiene que
-    caber en un renglón, y lo que hace falta es poder decir si dos arranques
-    publicaron lo mismo, y dos menús distintos pueden tener la misma cantidad de comandos.
-
-    **Incluye el orden**, a propósito: Telegram devuelve el menú en el orden en
-    que se publicó, así que dos menús con los mismos comandos en distinto orden
-    son distintos para `getMyCommands` y tienen que serlo acá.
-
-    **Y no lleva nada de nadie**: un comando es `/vigilar` y su
-    descripción, que son textos nuestros.
-    """
+    """Ocho caracteres que identifican el menú publicado, para comparar dos arranques en el log. Incluye el orden."""
     crudo = "|".join(f"{c['command']}:{c.get('description', '')}" for c in comandos)
     return hashlib.sha256(crudo.encode()).hexdigest()[:8]
 
@@ -44,7 +24,7 @@ log = logging.getLogger("telegram.api")
 
 BASE = "https://api.telegram.org"
 
-# A partir de este largo, una línea se considera ENVUELTA y no cortada a
+# A partir de este largo, una línea se considera ENVUELTA y no cortada
 # propósito. Los textos de `textos.py` están escritos para el mail, que es de
 # ancho fijo, y ahí el corte a los ~70 es correcto. Telegram usa tipografía
 # proporcional y envuelve solo: los cortes duros quedan a mitad de frase.
@@ -73,19 +53,8 @@ TIMEOUT_HTTP = 60  # Tiene que ser mayor que el de polling
 
 
 def reflow(texto):
-    """Deshace el envuelto del mail, sin tocar la estructura.
-
-    Junta una línea con la siguiente solo si la primera viene LLENA, o sea si
-    parece cortada por el ancho y no por decisión. Una línea corta es un
-    título, un ítem de lista o un final de párrafo, y ahí el corte es lo que
-    la persona tiene que ver.
-
-    Las líneas sangradas no se tocan nunca: la sangría es estructura, y es lo
-    que arma la vista por día y las listas de decretos.
-
-    Va acá, en el borde del canal, y no en `textos.py`: los textos se escriben
-    para leerse en cualquier canal, y adaptar el ancho al medio es lo mismo que
-    armar el MIME para el mail, específico del canal.
+    """Deshace el envuelto del mail: junta una línea con la siguiente solo si viene llena. Las cortas y las sangradas no se tocan.
+    Va en el canal y no en `textos.py`.
     """
     def sangria(l):
         return l[:len(l) - len(l.lstrip())]
@@ -115,20 +84,9 @@ def reflow(texto):
 
 
 class TelegramError(Exception):
-    """`de_red`: no llegamos a Telegram (un corte, un timeout).
-
-    `transitorio`: Telegram contestó, y contestó algo que se arregla esperando
-    —un 5xx suyo, o un 429 con su `retry_after`—. **Se reintenta igual que un
-    corte de red**, y el motivo está en `politicas.CODIGOS_TRANSITORIOS_TELEGRAM`
-    con el número que lo decidió.
-
-    La línea que no se mueve es el 409: es la única respuesta que significa que
-    hay otro proceso con el mismo token comiéndose los mensajes, y ahí morir es
-    lo que evita perderlos. No es `transitorio` y no lo va a ser.
-
-    `de_red`, `transitorio` y `permanente` son tres estados distintos —no
-    llegamos, llegó y se arregla esperando, llegó y no se arregla— y por eso
-    son tres banderas; `bloqueado` es aparte: la persona no recibe por este chat.
+    """`de_red`: no llegamos a Telegram. `transitorio`: contestó algo que se arregla esperando (5xx, 429); se reintenta.
+    `permanente` no. El 409 no es transitorio: hay otro proceso con el mismo token y hay que morir. `bloqueado`: la persona no
+    recibe por este chat.
     """
     def __init__(self, mensaje, permanente=False, de_red=False, bloqueado=False,
                  transitorio=False, codigo=None, espera=None):
@@ -147,15 +105,8 @@ class TelegramError(Exception):
 
 
 def censurar(texto, token):
-    """Saca el token de cualquier texto que vaya a salir de este módulo.
-
-    El token viaja en la URL, así que `requests` lo mete en el mensaje de
-    toda excepción de red: un ConnectionError dice "Max retries exceeded with
-    url: /bot<token>/getUpdates". De ahí saldría al log con la excepción y a la
-    columna `envios.error` por el transporte, que es persistirlo.
-
-    Es la misma clase de problema que el preview de links: la credencial se le
-    entrega a un intermediario (acá el log) solo porque el camino era cómodo.
+    """Saca el token de cualquier texto que salga del módulo: viaja en la URL y `requests` lo mete en sus excepciones, que irían al
+    log y a `envios.error`.
     """
     if not token:
         return texto
@@ -173,7 +124,7 @@ class API:
     # intermitente se arregla sola y nadie se entera de que estuvo así.
     al_reintentar: object = None
     al_reintentar_transitorio: object = None
-    # Se inyecta en los tests para no dormir de verdad.
+    # Se inyecta en los tests para no dormir.
     dormir: object = time.sleep
 
     def __post_init__(self):
@@ -183,34 +134,14 @@ class API:
             raise ValueError("falta el token del bot de Telegram")
         self.sesion = self.sesion or requests.Session()
         # `urllib3` en DEBUG loggea la línea de request entera, o sea
-        # "POST /bot<token>/getUpdates HTTP/1.1". Nadie lo pone en DEBUG a
+        # "POST /bot<token>/getUpdates HTTP/1.1". Nadie lo pone en DEBUG
         # propósito para ver el token: lo pone para diagnosticar otra cosa.
         logging.getLogger("urllib3").setLevel(logging.INFO)
 
     def _pedir(self, metodo, datos=None, timeout=TIMEOUT_HTTP, reintentos=None):
-        """Un parpadeo de red no se come un mensaje.
-
-        El bucle de `getUpdates` reintenta ante un error de red, y el lado que ESCRIBE también: un `ConnectionError`
-        en `sendMessage` que se propagara sería, del lado de la persona, un aviso
-        que no llegó, indistinguible de que no haya novedades.
-
-        El reintento va acá y no en `enviar`, a propósito: este es el único
-        punto por donde el bot le habla a Telegram, así que cubre también
-        `answerCallbackQuery` —sin él, el botón queda cargando— y cualquier
-        método que se agregue. Ponerlo en `enviar` sería confiar en que quien
-        sume un método se acuerde de la regla, y es la misma regla del preview
-        de links.
-
-        Reintenta un error de red y lo transitorio que contesta Telegram (5xx y
-        429, `e.transitorio`). Un timeout de lectura es un error de red más,
-        aunque Telegram pudo haber recibido el mensaje: el reintento puede
-        duplicarlo. Es a propósito, «al menos una vez». Lo demás que contesta no se reintenta: un 400 por
-        el formato lo resuelve `enviar` mandando sin marcas, y un 403 bloquea el
-        destino.
-
-        `reintentos=0` lo apaga, y lo pide `actualizaciones`: su reintento vive
-        en el bucle, que además tiene que volver a entrar para no quedarse sin
-        atender mientras espera.
+        """Reintenta errores de red y lo transitorio (5xx, 429). Es el único punto por donde el bot le habla a Telegram, así cubre
+        todo método. Un reintento puede duplicar («al menos una vez»). Lo demás no se reintenta: el 400 de formato lo resuelve
+        `enviar` sin marcas y el 403 bloquea. `reintentos=0` lo apaga (`actualizaciones` tiene su bucle).
         """
         if reintentos is None:
             reintentos = politicas.REINTENTOS_RED_TELEGRAM
@@ -285,16 +216,7 @@ class API:
         return yo
 
     def leer_comandos(self):
-        """Lo que Telegram tiene registrado, o None si no se pudo preguntar.
-
-        Para confirmar en vez de dar por hecho: el arranque publica y
-        nadie verifica que haya quedado. Es lo mismo que `desplegar.sh` hace con
-        `/salud` en vez de confiar en que la web quedó al día.
-
-        DEVUELVE None y no lanza: preguntar es una comodidad del despliegue, y
-        un fallo acá no puede tumbar nada. **Quien lo use tiene que distinguir
-        None de «no coincide»**, que son dos hechos distintos.
-        """
+        """Lo que Telegram tiene registrado, o None si no se pudo preguntar (no es lo mismo que «no coincide»). No lanza."""
         try:
             return self._pedir("getMyCommands", {}, timeout=20)
         except TelegramError as e:
@@ -302,19 +224,7 @@ class API:
             return None
 
     def publicar_comandos(self, comandos):
-        """El menú nativo: los comandos que Telegram ofrece al escribir "/".
-
-        Es la otra mitad de que sean tocables. En la ayuda se tocan porque
-        Telegram convierte cualquier `/palabra` en enlace; acá aparecen sin
-        que la persona tenga que pedir la ayuda primero.
-
-        Se publica al arrancar y no una vez a mano: si viviera en la
-        configuración del bot, cambiar un comando en el código lo dejaría
-        divergiendo del menú sin que nadie lo viera.
-
-        Un fallo acá NO tumba el bot: el menú es comodidad, y sin él todos los
-        comandos se siguen pudiendo escribir.
-        """
+        """Publica el menú de comandos al arrancar, para que no diverja del código. Un fallo no tumba el bot."""
         try:
             self._pedir("setMyCommands", {"commands": comandos}, timeout=20)
             # Qué publicó, y no solo cuántos: cambiar un comando por otro deja el
@@ -348,14 +258,7 @@ class API:
         return self._pedir("getUpdates", datos, reintentos=0)
 
     def enviar(self, chat_id, texto, botones=None):
-        # Todo mensaje que sale por acá pasa por el reflow y por `partir`: es
-        # el único punto por donde escribe el canal, así que no hay forma de
-        # mandar algo sin adaptarlo, ni algo que Telegram vaya a rechazar por
-        # largo.
-        # Todo va como HTML de telegram, y todo lo que no llega
-        # como `marcado.Marcado` se escapa (`marcado.py`). Un solo
-        # modo para todos los mensajes: con dos, alguien termina mandando
-        # marcas por el camino sin formato, o datos sin escapar por el otro.
+        # Todo mensaje pasa por el reflow y `partir`, y sale como HTML: lo que no llega como `marcado.Marcado` se escapa.
         trozos = partir(reflow(marcado.a_html(texto)))
         resultado = None
         for i, trozo in enumerate(trozos):
@@ -391,18 +294,7 @@ class API:
         return resultado
 
     def responder_callback(self, callback_id, texto=None):
-        """Telegram deja el botón "cargando" hasta que se responde.
-
-        Ninguna falla de este acuse es fatal. Es cortesía: apaga el reloj del botón, y la persona ya
-        recibió su respuesta por el mensaje. Si se propagara, el bot se caería con un
-        `400 query is too old`, que es lo que Telegram contesta cuando alguien
-        toca un botón viejo. **Y un botón viejo no es un abuso: es un mensaje
-        congelado en el tiempo**, o sea algo que el producto ya sabe que
-        pasa. Que eso tire el bot es un usuario haciendo algo previsible
-        pagando por un detalle nuestro.
-
-        Se registra en WARNING, porque el botón queda girando y eso sí se ve.
-        """
+        """Apaga el «cargando» del botón. Ninguna falla es fatal (un botón viejo da 400); se registra en WARNING."""
         datos = {"callback_query_id": callback_id}
         if texto:
             datos["text"] = texto[:200]
@@ -447,18 +339,8 @@ def _corte_seguro(renglon, maximo):
 
 
 def partir(texto, maximo=LARGO_MAXIMO):
-    """Un texto largo en trozos que Telegram acepta, cortando por párrafos.
-
-    Un mensaje largo no falla, desaparece: Telegram lo rechaza con 400, `_pedir`
-    lo trata como permanente, y del lado de la persona es un comando que no
-    contesta. Pasa con la FAQ, que no entra en un mensaje, y con cualquier texto largo.
-
-    Corta entre párrafos, que es donde el texto ya se corta a propósito. Un
-    párrafo solo que no entra se corta por renglones, y un renglón que no
-    entra, por caracteres: preferimos un corte feo a un mensaje que no llega.
-
-    Y no deja una pregunta colgada al final de un trozo con la respuesta en el
-    siguiente: si el último párrafo termina en "?", pasa al trozo que viene.
+    """Parte un texto largo en trozos que Telegram acepta, por párrafos, renglones o caracteres. Un mensaje largo no falla,
+    desaparece. No deja una pregunta separada de su respuesta.
     """
     def piezas(parrafo):
         if len(parrafo) <= maximo:

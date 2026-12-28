@@ -1,9 +1,9 @@
-"""B582 y B901: la carátula se muestra SOLO en la pantalla «¿Es tu expediente?».
+"""La carátula se muestra SOLO en la pantalla «¿Es tu expediente?».
 
-B582 (29/10/2026) mostraba los primeros 15 caracteres; B901 (bandeja 24/11/2026 23:00, A, sobre lo pedido a las
-09:25) muestra la carátula entera. Lo que no cambia es el alcance: detrás del token o del canal verificado y después de
-probarlo, traída en vivo y sin guardarla (21:00), y NUNCA en un aviso, un asunto, una vista previa ni la página de
-resultado de quien busca sin haber dejado un correo. Datos inventados (R5)."""
+Mostraba los primeros 15 caracteres; B901 muestra la carátula entera. Lo que no cambia es el alcance: detrás del
+token o del canal verificado y después de probarlo, traída en vivo y sin guardarla (21:00), y NUNCA en un aviso,
+un asunto, una vista previa ni la página de resultado de quien busca sin haber dejado un correo. Datos
+inventados (R5)."""
 import pathlib
 import re
 
@@ -55,7 +55,7 @@ def test_ninguna_plantilla_escribe_la_caratula():
     la página del expediente, `_ficha.html`, la trae en vivo detrás del token desde antes: es otro lugar y otra regla.)"""
     for p in sorted((RAIZ / "web" / "plantillas").glob("alta*.html")):
         if p.name == "alta_resultado.html":
-            continue  # lleva la carátula con los nombres tapados (`textos.caratula_tapada`); la fija test_alta_resultado_primero
+            continue  # Lleva la carátula del expediente buscado; la fija test_alta_resultado_primero
         for expresion in re.findall(r"\{\{[^}]*\}\}", p.read_text(encoding="utf-8")):
             assert "caratula" not in expresion and "fragmento" not in expresion, (p.name, expresion)
 

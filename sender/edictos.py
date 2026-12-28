@@ -1,22 +1,7 @@
-"""
-Los avisos del seguimiento de edictos (R8), con despacho propio.
-
-Van aparte de `sender/envio.py` y de la tabla `envios`, que cuelgan de una
-suscripción. Un error acá no puede frenar los avisos de
-expedientes: es la separación de procesos. Las tablas son
-`edictos_avisos` y `edictos_tokens`, y cuelgan del usuario con cascada.
-
-El mensaje no dice de qué se trata (R1): sin la palabra "edicto", sin nombre,
-sin juzgado y sin número, con un botón a la página detrás del token, donde está
-lo que distingue un homónimo. Sale por Telegram (`armar_aviso`) o por correo
-(`armar_correo`), según el canal de la cuenta.
-
-Corre después del despacho de expedientes y en su propio `try`
-(`sender/envio.main`). Los avisos los crea la tanda (`tanda_edictos.py`), que no
-corre con el seguimiento apagado.
-
-El fin de un rastreo sin coincidencias también sale, sin enlace y sin token: dice
-qué fechas se leyeron (R8).
+"""Los avisos de edictos (R8), con despacho propio (`edictos_avisos`, `edictos_tokens`) para que un error acá no frene los de
+expedientes. Corre después de ese despacho, en su propio `try`.
+El mensaje no dice de qué se trata (R1): un botón lleva a la página detrás del token. El fin de un rastreo sin coincidencias
+sale sin enlace y dice qué fechas se leyeron.
 """
 
 import errores
@@ -53,8 +38,8 @@ def _ventana_archivo():
 
 
 def _terminada(titulo, cuerpo, aviso, expediente=""):
-    """El título en negrita —que es LA RESPUESTA, distinta con y sin
-    coincidencias—, el cuerpo, el renglón del expediente si es por IUE, y los
+    """El título en negrita (que es LA RESPUESTA, distinta con y sin
+    coincidencias), el cuerpo, el renglón del expediente si es por IUE, y los
     días sin leer SOLO si los hubo."""
     partes = [marcado.negrita(titulo), cuerpo] + ([expediente] if expediente else [])
     if aviso["dias_sin_leer"]:
@@ -96,16 +81,8 @@ def _con_expediente(texto, expediente):
 
 
 def armar_fin_sin_coincidencias(aviso, alias=None, solo_busqueda=False, expediente=""):
-    """(texto, botones) del fin de una búsqueda sin coincidencias, sin enlace.
-
-    El camino por IUE se reparte antes que el motivo, igual que en `armar_aviso`:
-    el texto del nombre dice «el nombre que buscabas» —falso por este camino— e
-    invita a probar otra variante, que no se le puede pedir a un número. Y la
-    ventana es la del archivo (`MESES_ARCHIVO_EDICTOS`).
-
-    Es el mensaje que más veces va a salir: la mayoría de los expedientes no
-    tiene ningún edicto, y este es el primero que recibe quien acaba de dar de
-    alta.
+    """(texto, botones) del fin de una búsqueda sin coincidencias. El camino por IUE se decide antes que el motivo, porque los
+    textos del nombre serían falsos.
     """
     if aviso.get("suscripcion_id") is not None:
         # Sin alias va el cuerpo genérico, por lo mismo que en `armar_aviso`: la
@@ -128,16 +105,8 @@ def armar_fin_sin_coincidencias(aviso, alias=None, solo_busqueda=False, expedien
 
 
 def cuantos_edictos(aviso):
-    """Cuántos edictos distintos trae el aviso, o None si no se puede contar.
-
-    **Son las huellas distintas y no las publicaciones**: un edicto se
-    publica diez días hábiles (artículo 89), así que contar publicaciones diría
-    «diez edictos» de uno solo. La huella es el hash del número de edicto y la
-    IUE, así que dos apariciones del mismo edicto comparten la suya.
-
-    **None sin huellas, y no uno**: en un aviso sin huellas el número no se
-    conoce, y decir «un edicto» sería afirmar un número que no podemos contar. Sale
-    el texto que no afirma ninguno.
+    """Cuántos edictos distintos (por huella, no por publicación) trae el aviso, o None si no tiene huellas y no se puede afirmar
+    un número.
     """
     huellas = aviso.get("huellas")
     if not huellas:
@@ -155,18 +124,8 @@ def _primera_iue(aviso):
 
 
 def armar_aviso(aviso, enlace, alias=None, solo_busqueda=False, expediente=""):
-    """(texto, botones) del aviso con coincidencias. Revienta con un motivo
-    desconocido: un aviso sin texto decidido no sale.
-
-    El del fin de búsqueda dice qué terminó y lleva «Ver lo que
-    encontramos», igual que el de una publicación nueva: no cuenta.
-
-    El camino por IUE se reparte antes que el motivo, y el
-    orden importa: los textos del nombre dicen «el nombre que buscabas», que por
-    este camino sería falso. Vale para los dos motivos sin mentir en ninguno
-    —«encontramos un edicto de un expediente que seguís» es cierto si salió de
-    una publicación nueva y si salió de la búsqueda hacia atrás— y por eso no
-    nombra ninguna ventana, que es lo único que los distinguiría.
+    """(texto, botones) del aviso con coincidencias; lanza con un motivo desconocido. El camino por IUE se decide antes, porque sus
+    textos no pueden decir «el nombre que buscabas».
     """
     if aviso.get("suscripcion_id") is not None:
         # El reenvío pedido va antes: es el mismo edicto con un enlace nuevo, y
@@ -207,16 +166,17 @@ def armar_aviso(aviso, enlace, alias=None, solo_busqueda=False, expediente=""):
 
 def reclamar(conn, limite=politicas.MAX_ENVIOS_POR_CORRIDA):
     """Mismo criterio que `sender.repositorio.reclamar`: marca `enviando` antes de
-    llamar al proveedor, con `skip locked`."""
+    llamar al proveedor, con `skip locked`, y retoma el que quedó trabado."""
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """
             update edictos_avisos a
-               set estado = 'enviando'
+               set """ + _repo_envio.TOMAR.format(t="a.") + """
               from destinos d
              where a.id in (select id from edictos_avisos
                              where estado = 'pendiente'
                                 or (estado = 'reintentar' and proximo_intento_at <= now())
+                                or """ + _repo_envio.TRABADO + """
                              order by proximo_intento_at nulls first, id
                              limit %s
                                for update skip locked)
@@ -233,14 +193,7 @@ def reclamar(conn, limite=politicas.MAX_ENVIOS_POR_CORRIDA):
 
 
 def alias_de(conn, suscripcion_id):
-    """El alias de esa suscripción, o None.
-
-    Un viaje aparte y no un join en `reclamar`: ahí el
-    `update ... from destinos` no puede colgarle un `left join` a la tabla que
-    actualiza, y un join común perdería los avisos de una búsqueda por nombre,
-    que no son de ningún expediente. Sale una vez por aviso por IUE, que son los
-    de una publicación nueva de un expediente seguido: pocos.
-    """
+    """El alias de la suscripción, o None. Va en una consulta aparte porque un join en `reclamar` perdería los avisos por nombre."""
     fila = conn.execute("select alias from suscripciones where id = %s",
                         (suscripcion_id,)).fetchone()
     return fila[0] if fila else None
@@ -294,19 +247,30 @@ def ficha_del_expediente(conn, suscripcion_id, hoy, canal="email"):
     return (bloque, textos.expediente_del_aviso(fila[0], None)) if bloque else ("", None)
 
 
+def audiencia_del_edicto(conn, suscripcion_id, desde, hasta, hoy):
+    """La línea de la audiencia a la que citan los edictos de este aviso (los publicados entre `desde` y `hasta`), o "".
+
+    La guarda la tanda (`tanda_edictos._guardar_audiencia`). Nunca frena el aviso: si falla, sale sin la línea."""
+    if not desde or not hasta:
+        return ""
+    try:
+        with conn.transaction():
+            fila = conn.execute(
+                "select a.fecha, a.hora from audiencias a join suscripciones s on s.expediente_id = a.expediente_id"
+                " where s.id = %s and a.de_edicto and a.fecha >= %s and a.decreto_fecha between %s and %s"
+                " order by a.fecha limit 1", (suscripcion_id, hoy, desde, hasta)).fetchone()
+    except Exception as e:
+        errores.loguear(log, "aviso de edicto sin la audiencia", e)
+        return ""
+    return textos.aviso_audiencia_de_edicto(*fila) if fila else ""
+
+
 def nombre_es_solo_busqueda(conn, seguimiento_id):
     """Si esa fila es una búsqueda de una sola vez y no un nombre buscado.
     Un viaje aparte, por lo mismo que `alias_del_nombre`."""
     fila = conn.execute("select solo_busqueda from edictos_seguimientos where id = %s",
                         (seguimiento_id,)).fetchone()
     return bool(fila[0]) if fila else False
-
-
-def tiene_edictos_marcables(conn, aviso_id):
-    """Si ese aviso trae las huellas de sus edictos, o sea si «Edicto erróneo» tiene qué marcar. Los avisos de antes de la
-    migración 042 y los de un expediente seguido no las traen, y ahí el aviso sale sin el enlace ni el botón."""
-    return conn.execute("select exists (select 1 from edictos_avisos_huellas where aviso_id = %s)",
-                        (aviso_id,)).fetchone()[0]
 
 
 def crear_token(conn, usuario_id, aviso_id):
@@ -341,16 +305,35 @@ bloquear_destino = _repo_envio.bloquear_destino
 token_de_baja = _repo_envio.token_de_baja
 
 
+def token_de_cuenta(conn, usuario_id):
+    """La credencial de «Entrar a mi cuenta», la misma que la de los demás avisos."""
+    from bot import repositorio as bot_repo
+    return bot_repo.token_de_cuenta(conn, usuario_id, None, minimo_dias=politicas.DIAS_MINIMOS_ENLACE_CUENTA)
+
+
+def token_de_cuenta_nuevo(conn, usuario_id):
+    from bot import repositorio as bot_repo
+    return bot_repo.token_de_cuenta_nuevo(conn, usuario_id)
+
+
+def anular_otros_enlaces(conn, token):
+    from bot import repositorio as bot_repo
+    bot_repo.anular_otros_enlaces(conn, token)
+
+
 class Repositorio:
     """Las funciones de arriba, juntas, para poder pasar un doble en los tests."""
     reclamar = staticmethod(reclamar)
     crear_token = staticmethod(crear_token)
-    tiene_edictos_marcables = staticmethod(tiene_edictos_marcables)
     alias_de = staticmethod(alias_de)
     alias_del_nombre = staticmethod(alias_del_nombre)
     expediente_de = staticmethod(expediente_de)
+    audiencia_del_edicto = staticmethod(audiencia_del_edicto)
     nombre_es_solo_busqueda = staticmethod(nombre_es_solo_busqueda)
     token_de_baja = staticmethod(token_de_baja)  # La baja de la SUSCRIPCIÓN, para los avisos de un expediente seguido
+    token_de_cuenta = staticmethod(token_de_cuenta)
+    token_de_cuenta_nuevo = staticmethod(token_de_cuenta_nuevo)
+    anular_otros_enlaces = staticmethod(anular_otros_enlaces)
     marcar_enviado = staticmethod(marcar_enviado)
     marcar_reintento = staticmethod(marcar_reintento)
     marcar_fallido = staticmethod(marcar_fallido)
@@ -375,25 +358,36 @@ def _varios(aviso):
     return (cuantos_edictos(aviso) or 0) > 1
 
 
+def _ya_estaba(aviso):
+    """Un edicto de un expediente seguido que salió en la búsqueda hacia atrás."""
+    return (aviso.get("suscripcion_id") is not None and aviso["motivo"] == RASTREO
+            and bool(aviso.get("publicaciones")) and bool(aviso.get("fecha_hasta")))
+
+
+def _boton_ver(aviso):
+    return textos.EDICTOS_BOTON_VER_VARIOS if _varios(aviso) else textos.EDICTOS_BOTON_VER
+
+
 def _encontrado(aviso, apodo):
-    """La primera línea del aviso por nombre: con el apodo si lo hay, y en plural si trae varios edictos."""
-    if apodo:
-        plantilla = textos.EDICTOS_CORREO_ENCONTRADOS_ALIAS if _varios(aviso) else textos.EDICTOS_CORREO_ENCONTRADO_ALIAS
-        return plantilla.format(alias=apodo)
-    return textos.EDICTOS_CORREO_ENCONTRADOS if _varios(aviso) else textos.EDICTOS_CORREO_ENCONTRADO
+    """El cuerpo del aviso por nombre: que puede ser otra persona (R8). El hecho ya lo dice el asunto, así que se repite
+    solo para decir cuál de los nombres es, con el apodo."""
+    if not apodo:
+        return textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO
+    plantilla = textos.EDICTOS_CORREO_ENCONTRADOS_ALIAS if _varios(aviso) else textos.EDICTOS_CORREO_ENCONTRADO_ALIAS
+    return f"{plantilla.format(alias=apodo)}\n\n{textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO}"
 
 
 def _cuerpo_corto(aviso, alias, solo_busqueda, base_url, expediente="", canal="email"):
-    """El primer párrafo del aviso cuando tiene forma propia (`textos.EDICTOS_CORREO_*`), o None. Es el mismo en los
-    dos canales; solo cambia cómo se prueba con otro nombre (la web o el comando).
-
-    Tienen forma propia los cuatro avisos de un solo hecho: lo encontrado al
-    buscar por nombre, el fin sin coincidencias de un nombre buscado, el edicto
-    de un expediente seguido y el de una publicación nueva de un nombre
-    buscado. Los demás —el tope, la demora, un reenvío, varios edictos, los días
-    sin leer, el fin sin coincidencias de un expediente o de una búsqueda de una
-    sola vez— salen con el texto del bot."""
+    """El primer párrafo cuando el aviso tiene forma propia (`textos.EDICTOS_CORREO_*`), o None; los demás salen con el texto del
+    bot.
+    """
     motivo, reenvio = aviso["motivo"], aviso.get("reenvios")
+    if _ya_estaba(aviso) and alias and not reenvio and not aviso.get("dias_sin_leer"):
+        if _varios(aviso):
+            cuerpo = textos.EDICTOS_EXPEDIENTE_ANTERIORES.format(alias=alias, fecha=fechas.corta(aviso["fecha_hasta"]))
+        else:
+            cuerpo = textos.EDICTOS_EXPEDIENTE_ANTERIOR.format(alias=alias, fecha=fechas.corta(aviso["fecha_desde"]))
+        return _con_expediente(cuerpo, expediente)
     if motivo in (TOPE, DEMORA):
         return None
     if motivo == NUEVO and aviso.get("suscripcion_id") is None:
@@ -416,8 +410,7 @@ def _cuerpo_corto(aviso, alias, solo_busqueda, base_url, expediente="", canal="e
         # Un reenvío lleva el texto del bot: es el mismo aviso con un enlace nuevo.
         if reenvio:
             return None
-        primera = _encontrado(aviso, apodo)
-        return f"{primera}\n\n{textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO}"
+        return _encontrado(aviso, apodo)
     if motivo == RASTREO:
         if solo_busqueda or not base_url:
             return None
@@ -430,21 +423,25 @@ def _cuerpo_corto(aviso, alias, solo_busqueda, base_url, expediente="", canal="e
     return None
 
 
-def _parrafos(aviso, texto, enlace, base_url, alias, solo_busqueda, expediente, ficha, canal):
+def _parrafos(aviso, texto, enlace, base_url, alias, solo_busqueda, expediente, ficha, canal, audiencia=""):
     """Lo que dicen los dos canales antes de los enlaces: el hecho y, con un edicto, qué hacer."""
     corto = _cuerpo_corto(aviso, alias, solo_busqueda, base_url, expediente, canal)
     # Por Telegram, «probar con otro nombre» es el comando del texto del bot y no la dirección de la web.
     cuerpo = [corto if corto is not None
               else _plano_del_bot(texto, base_url if canal == "email" else None).replace("🔎 ", "")]
+    if audiencia:
+        cuerpo.append(audiencia)
     if enlace:
         # Un aviso con enlace trae un edicto: el de un nombre dice que puede ser otra persona.
-        # El fin de una búsqueda por nombre con lo encontrado ya lo dice (`_cuerpo_corto` y `EDICTOS_AVISO_RASTREO`),
-        # salvo el reenvío, que lleva el texto del bot de una línea. El de un expediente seguido es de ese expediente.
+        # Ya lo dicen `_encontrado` y `EDICTOS_AVISO_RASTREO`, salvo el reenvío, que lleva el texto del bot de una línea.
+        # El de un expediente seguido es de ese expediente.
         por_nombre = aviso.get("suscripcion_id") is None
-        if por_nombre and (aviso["motivo"] != RASTREO or aviso.get("reenvios")):
+        if por_nombre and aviso.get("reenvios"):
             cuerpo.append(textos.EDICTOS_CORREO_ENCONTRADO_HOMONIMO)
-        # Qué hacer; en un expediente seguido, con la ficha del juzgado (`ficha_del_expediente`).
-        cuerpo.append(textos.EDICTOS_CORREO_SI_ES_PARA_VOS_NOMBRE if por_nombre else textos.EDICTOS_CORREO_SI_ES_PARA_VOS)
+        # Qué hacer, en un expediente seguido, con la ficha del juzgado (`ficha_del_expediente`). El de un nombre lleva
+        # solo el botón: qué hacer, marcarlo como ajeno, seguir buscando y borrar el nombre están en la página del edicto.
+        if not por_nombre:
+            cuerpo.append(textos.EDICTOS_CORREO_SI_ES_PARA_VOS)
         if ficha:
             cuerpo.append(ficha)
         if not por_nombre:
@@ -453,35 +450,26 @@ def _parrafos(aviso, texto, enlace, base_url, alias, solo_busqueda, expediente, 
     return cuerpo
 
 
-def _ofrece_otro(aviso, solo_busqueda, enlace):
-    """«Primero el detalle»: quien solo buscó recibe el edicto y recién ahí la pregunta."""
-    return bool(solo_busqueda and aviso.get("suscripcion_id") is None and enlace and aviso["motivo"] == RASTREO)
-
-
 def armar_telegram(aviso, texto, enlace, base_url=None, alias=None, solo_busqueda=False, expediente="", ficha="",
-                   erroneo=None, apagar=None):
+                   apagar=None, cuenta=None, audiencia=""):
     """(texto, botones) del aviso de edictos en Telegram: el asunto del correo arriba, los mismos párrafos, y los
     enlaces del correo como botones."""
-    cuerpo = _parrafos(aviso, texto, enlace, base_url, alias, solo_busqueda, expediente, ficha, "telegram")
+    cuerpo = _parrafos(aviso, texto, enlace, base_url, alias, solo_busqueda, expediente, ficha, "telegram", audiencia)
     botones = []
     if enlace:
-        botones.append([{"text": textos.EDICTOS_BOTON_VER, "url": enlace}])
-    if _ofrece_otro(aviso, solo_busqueda, enlace):
-        cuerpo.append(textos.EDICTOS_OTRO_PREGUNTA)
-        botones.append([{"text": textos.EDICTOS_OTRO_BOTON, "callback_data": "BUSCAR"}])
+        botones.append([{"text": _boton_ver(aviso), "url": enlace}])
     elif solo_busqueda and aviso["motivo"] == RASTREO:
-        # Sin resultado no hay correo que preguntarlo: queda la pregunta del bot con su botón.
+        # Sin resultado no hay página del edicto que lo pregunte: queda la pregunta del bot con su botón.
         cuerpo.append(textos.EDICTOS_QUERES_QUE_TE_AVISEMOS)
         botones = con_boton_de_vigilar(botones, solo_busqueda)
-    if erroneo:
-        cuerpo.append(textos.EDICTOS_ERRONEO_CORREO)
-        botones.append([{"text": textos.EDICTOS_ERRONEO, "url": erroneo}])
-    # Con un edicto, la salida del correo también acá: la baja del expediente, o el enlace que apaga el nombre (o lo borra, si fue una búsqueda).
+    if cuenta:
+        botones.append([{"text": textos.ENTRAR_A_MI_CUENTA, "url": cuenta}])
+    # Con un edicto, la salida del correo también acá: la baja del expediente, o el enlace que apaga el nombre. Una búsqueda de una
+    # sola vez no manda más avisos: borrar el nombre está en la página del edicto.
     if enlace and aviso.get("suscripcion_id") is not None:
         botones.append([{"text": textos.BOTON_BAJA, "callback_data": f"BAJA:{aviso['suscripcion_id']}"}])
-    elif enlace and apagar:
-        botones.append([{"text": textos.CORREO_ENLACE_BORRAR_NOMBRE, "url": f"{apagar}#nombre"} if solo_busqueda
-                        else {"text": textos.CORREO_ENLACE_APAGAR, "url": apagar}])
+    elif enlace and apagar and not solo_busqueda:
+        botones.append([{"text": textos.CORREO_ENLACE_APAGAR, "url": apagar}])
     return textos.con_asunto(_asunto(aviso), marcado.unir("\n\n", cuerpo)), botones or None
 
 
@@ -498,34 +486,20 @@ def _asunto(aviso):
         return textos.EDICTOS_ASUNTO_EXPEDIENTE_SIN_EDICTO
     if aviso["motivo"] == RASTREO and not aviso.get("publicaciones"):  # Distinto del ancla de la mutación R8 de abajo
         return textos.EDICTOS_ASUNTO_EXPEDIENTE_SIN
+    if _ya_estaba(aviso) and not aviso.get("reenvios"):
+        return textos.EDICTOS_ASUNTO_EXPEDIENTE_ANTERIORES if _varios(aviso) else textos.EDICTOS_ASUNTO_EXPEDIENTE_ANTERIOR
     return textos.EDICTOS_ASUNTO_EXPEDIENTE_VARIOS if _varios(aviso) else textos.EDICTOS_ASUNTO_EXPEDIENTE
 
 
 def armar_correo(aviso, texto, enlace, apagar, remitente, pie, baja=None, base_url=None,
-                 alias=None, solo_busqueda=False, expediente="", ficha="", erroneo=None):
-    """El MIME de un aviso de edictos.
-
-    El primer párrafo es el de `_cuerpo_corto` cuando el aviso tiene forma
-    propia de correo, y si no el texto del bot sin marcas (`_plano_del_bot`): es
-    el mismo hecho y dice lo mismo. En un correo no hay botones, y por eso el
-    enlace va con una línea que diga a dónde lleva: uno suelto se lee como un
-    enlace que no hay que abrir.
-
-    La cabecera de baja apunta a apagar el seguimiento, que es la única salida
-    que tiene sentido acá: estos avisos no cuelgan de una suscripción. Es
-    requisito de hecho de Gmail y pesa en la entregabilidad de TODOS los avisos,
-    no solo de estos.
+                 alias=None, solo_busqueda=False, expediente="", ficha="", cuenta=None, audiencia=""):
+    """El MIME de un aviso de edictos. El primer párrafo es el de `_cuerpo_corto` o el del bot sin marcas; el enlace va con una
+    línea que dice a dónde lleva. La cabecera de baja apaga el seguimiento (Gmail la exige).
     """
-    cuerpo = _parrafos(aviso, texto, enlace, base_url, alias, solo_busqueda, expediente, ficha, "email")
+    cuerpo = _parrafos(aviso, texto, enlace, base_url, alias, solo_busqueda, expediente, ficha, "email", audiencia)
     if enlace:
-        cuerpo.append(f"{textos.EDICTOS_CORREO_ENLACE}\n{enlace}")
+        cuerpo.append(f"{textos.EDICTOS_CORREO_ENLACE_VARIOS if _varios(aviso) else textos.EDICTOS_CORREO_ENLACE}\n{enlace}")
     solo = solo_busqueda and aviso.get("suscripcion_id") is None
-    if _ofrece_otro(aviso, solo_busqueda, enlace):  # Sin tocar la pregunta no se busca nada.
-        cuerpo.append(textos.EDICTOS_OTRO_PREGUNTA)
-        cuerpo.append(f"{textos.EDICTOS_OTRO_BOTON}:\n{enlace}/buscar-nombre")
-    if erroneo:
-        # «Edicto erróneo»: solo el de un nombre con las huellas de sus edictos guardadas.
-        cuerpo.append(f"{textos.EDICTOS_ERRONEO_CORREO}\n{erroneo}")
     # Un aviso de un expediente seguido cuelga de una suscripción, y su salida es la baja de esa suscripción (`/b/<token>`, el mismo texto que
     # en los avisos de movimiento). `/apagar` es para los avisos por NOMBRE: en un expediente seguido apagaría «el seguimiento» de otra cosa, y la
     # cabecera `List-Unsubscribe` mandaría a un lugar que no es el que la persona pidió.
@@ -534,10 +508,14 @@ def armar_correo(aviso, texto, enlace, apagar, remitente, pie, baja=None, base_u
         cuerpo.append(textos.BAJA.format(link_baja=baja))
         apagar = baja
     elif solo:
-        # No hay avisos que apagar: se ofrece borrar el nombre. El `#nombre` solo elige el rótulo del enlace; la cabecera de baja va sin él.
-        cuerpo.append(f"{textos.EDICTOS_CORREO_BORRAR_NOMBRE}\n{apagar}#nombre")
+        # No hay avisos que apagar: se ofrece borrar el nombre, en la página del edicto o, si no salió ninguno, acá.
+        # El `#nombre` solo elige el rótulo del enlace; la cabecera de baja va siempre, sin él.
+        if not enlace:
+            cuerpo.append(f"{textos.EDICTOS_CORREO_BORRAR_NOMBRE}\n{apagar}#nombre")
     else:
         cuerpo.append(f"{textos.EDICTOS_CORREO_APAGAR}\n{apagar}")
+    if cuenta:
+        cuerpo.append(textos.CUENTA_PIE.format(enlace=cuenta))
     cuerpo.append(pie)
     return transporte_mod.armar_mensaje(
         remitente, aviso["chat_id"], _asunto(aviso), "\n\n".join(cuerpo), apagar)
@@ -564,7 +542,7 @@ def procesar(conn, transporte, aviso, base_url, repo=Repositorio,
         return "sin_mandar"
     enlace = None
     # El alias se busca antes de la rama: lo necesitan las dos
-    # —el aviso con coincidencias y el fin sin ellas—, y pedirlo adentro de cada
+    # (el aviso con coincidencias y el fin sin ellas), y pedirlo adentro de cada
     # una serían dos lugares donde acordarse de lo mismo.
     # Por nombre el alias sale de la fila del nombre, por IUE de la
     # suscripción. Un aviso es de uno de los dos y nunca de los dos.
@@ -597,42 +575,44 @@ def procesar(conn, transporte, aviso, base_url, repo=Repositorio,
         token = repo.crear_token(conn, aviso["usuario_id"], aviso["id"])
         enlace = f"{base_url.rstrip('/')}/e/{token}"
         texto = armar_aviso(aviso, enlace, alias, solo_busqueda, expediente)[0]
-    # «Edicto erróneo»: un token propio para marcar, y solo si el aviso es de un nombre y trae los edictos que marcar.
-    erroneo = None
-    if (enlace and aviso.get("seguimiento_id") is not None and aviso.get("suscripcion_id") is None
-            and getattr(repo, "tiene_edictos_marcables", lambda *_: False)(conn, aviso["id"])):
-        erroneo = (f"{base_url.rstrip('/')}/e/"
-                   f"{repo.crear_token(conn, aviso['usuario_id'], aviso['id'])}/erroneo")
-    ficha = ""
+    ficha = audiencia = ""
     if enlace and aviso.get("suscripcion_id") is not None:
+        audiencia = repo.audiencia_del_edicto(conn, aviso["suscripcion_id"], aviso.get("fecha_desde"), aviso.get("fecha_hasta"),
+                                              fechas.hoy())
         # La ficha del juzgado del expediente, y con ella el renglón del número sin el juzgado repetido.
         ficha, sin_juzgado = ficha_del_expediente(conn, aviso["suscripcion_id"], fechas.hoy(),
                                                   "email" if por_correo else "telegram")
         if ficha and expediente:
             expediente = sin_juzgado
     # El token de apagar es otro, y no el de ver: el de ver puede no existir
-    # —el fin sin coincidencias no lleva enlace— y la salida tiene que ir en
+    # (el fin sin coincidencias no lleva enlace) y la salida tiene que ir en
     # todos los correos, incluido ese: un aviso sin salida es peor cuanto
     # más tarda el siguiente. Por Telegram, solo en los que traen un edicto.
     apagar = None
     if por_correo or (enlace and aviso.get("suscripcion_id") is None):
         apagar = (f"{base_url.rstrip('/')}/e/"
                   f"{repo.crear_token(conn, aviso['usuario_id'], aviso['id'])}/apagar")
+    crear = repo.token_de_cuenta_nuevo if por_correo else repo.token_de_cuenta
+    token_cuenta = crear(conn, aviso["usuario_id"])
+    cuenta = f"{base_url.rstrip('/')}/m/{token_cuenta}"
     if por_correo:
         baja = (f"{base_url.rstrip('/')}/b/{repo.token_de_baja(conn, aviso['suscripcion_id'])}"
                 if aviso.get("suscripcion_id") is not None else None)
         mensaje = armar_correo(aviso, texto, enlace, apagar, remitente,
-                               textos.PIE, baja, base_url, alias, solo_busqueda, expediente, ficha,
-                               erroneo)
+                               textos.PIE, baja, base_url, alias, solo_busqueda, expediente, ficha, cuenta,
+                               audiencia)
         resultado = transporte_correo.enviar(mensaje)
     else:
         resultado = transporte.enviar((aviso["chat_id"],) + armar_telegram(
-            aviso, texto, enlace, base_url, alias, solo_busqueda, expediente, ficha, erroneo, apagar))
+            aviso, texto, enlace, base_url, alias, solo_busqueda, expediente, ficha, apagar, cuenta,
+            audiencia))
     if not resultado.ok and por_correo:
         # El mismo contador que el aviso de movimiento (`envio.procesar`): un día con solo edictos y SES caído no puede quedar mudo.
         metricas.contar(conn, datetime.now(politicas.TZ).date(), metricas.SES_FALLAS_API)
     if resultado.ok:
         repo.marcar_enviado(conn, aviso["id"], resultado.proveedor_id)
+        if por_correo:
+            repo.anular_otros_enlaces(conn, token_cuenta)
         return "enviado"
     if resultado.permanente:
         # Se bloquea solo si es de la persona, igual que en `envio.py`.
@@ -659,7 +639,12 @@ def correr(conn, transporte, base_url, limite=politicas.MAX_ENVIOS_POR_CORRIDA, 
                          transporte_correo=transporte_correo, remitente=remitente)
         except Exception as e:
             errores.loguear(log, "aviso de edicto %s falló", e, aviso["id"])
-            repo.marcar_fallido(conn, aviso["id"], type(e).__name__)
+            # Puede ser de un momento (la base, por ejemplo): se reintenta con las esperas de siempre.
+            intentos = (aviso.get("intentos") or 0) + 1
+            if intentos >= politicas.MAX_INTENTOS:
+                repo.marcar_fallido(conn, aviso["id"], type(e).__name__)
+            else:
+                repo.marcar_reintento(conn, aviso["id"], type(e).__name__, politicas.ESPERAS_REINTENTO[intentos - 1])
             r = "error"
         total[r] = total.get(r, 0) + 1
     return total

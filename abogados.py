@@ -1,50 +1,11 @@
-"""Los abogados que devuelve la consulta por IUE.
-
-QUÉ SON. `wsConsultaIUE` trae dos campos de cabezal con los abogados de cada
-lado, en la misma respuesta que la carátula: no cuestan un pedido aparte.
-
-El nombre del campo está dado vuelta respecto del rótulo de la pantalla, y es
-lo primero que hay que saber para no mostrar al abogado de la contraparte como
-propio. Lo muestra un expediente con UN abogado del lado del actor y DOS del
-lado del demandado, contados sin leer un solo nombre:
-
-    abogado_actor -> un tratamiento -> es el del ACTOR
-    abogado_demandante -> dos tratamientos -> es el del DEMANDADO
-
-No existe ningún `abogado_demandado`.
-
-**El mapeo no está confirmado, y por eso el bot no dice de qué lado es cada
-abogado.** Otros expedientes no lo contradicen pero tampoco lo prueban (son
-cantidades, no una fuente que diga de qué parte es cada nombre), y en alguno los
-roles aparecen invertidos. `de` devuelve las dos tuplas por campo; quien
-muestra (`bot.sesion.lineas_abogados`) las junta sin rótulo.
-
-Son un solo campo de texto con varios nombres. La forma medida es cada nombre
-con el prefijo `Dr/Dra.`, separados por coma y con una coma final colgando.
-
-    "Dr/Dra. <uno>, Dr/Dra. <otro>,"
-
-Se parte por el prefijo cuando está, y por coma cuando no. Partir siempre por
-coma fallaría con un nombre en la forma
-`APELLIDO, Nombre`: una sola fila se leería como dos abogados. No sabemos si el
-Poder Judicial la usa acá —en el único campo medido no aparece— así que el
-prefijo, que es la marca que sí separa de verdad, manda cuando está, y el corte
-por coma queda de respaldo para un campo sin prefijo.
-
-Las mayúsculas se normalizan, y solo las que son todas mayúsculas. El Poder
-Judicial escribe el mismo campo de tres formas distintas ("Ana inventada",
-"beto ejemplo", "Carla Ficticia"), y un apellido gritado se lee como un
-error nuestro. Una palabra escrita entera en mayúsculas pasa a inicial
-mayúscula; **una palabra que ya viene mezclada no se toca**, porque ahí el
-juzgado eligió cómo escribirla y nosotros no sabemos más que él. Las partículas
-("de", "la", "del", "y") quedan en minúscula cuando no abren el nombre.
-
-Lo que no hace: no les pone tratamiento. El prefijo repetido en cada nombre no
-agrega nada.
-
-No se guardan. Son nombres de terceros que no son usuarios del sistema: se
-traen en vivo y se muestran, como el texto del decreto (R2), y
-`tests/test_garantias.py` los tiene en `DESCARTADOS` con ese motivo.
+"""Los abogados que devuelve la consulta por IUE (`wsConsultaIUE`), en la misma respuesta que la carátula.
+El nombre del campo está dado vuelta respecto de la pantalla: `abogado_actor` es el del actor y `abogado_demandante` el del
+demandado; no existe `abogado_demandado`. El mapeo no está confirmado (en algún expediente los roles aparecen invertidos), así
+que quien muestra (`bot.sesion.lineas_abogados`) junta las dos tuplas sin rótulo.
+Cada campo trae varios nombres con el prefijo `Dr/Dra.`, separados por coma. Se parte por el prefijo, y por coma solo si no
+está: un `APELLIDO, Nombre` no tiene que leerse como dos personas. Lo escrito todo en mayúsculas pasa a inicial mayúscula; lo
+que ya viene mezclado no se toca.
+No se guardan: son nombres de terceros, se traen en vivo (R2; `tests/test_garantias.py` los tiene en `DESCARTADOS`).
 """
 
 import re

@@ -1,13 +1,13 @@
-"""B959 (el responsable 28/11/2026 18:31: 1C, 2A, 3A): la resolución en llano con un modelo, bajo demanda; desde B967 con la
-llave de `politicas`, en el banco o en producción. Sin red: el modelo es un doble con la firma de `llano_ia.ClienteAnthropic.pedir`
-(devuelve texto, tokens de entrada, tokens de salida y razón de parada, o lanza)."""
+"""La resolución en llano con un modelo, bajo demanda; con la llave de `politicas`, en el banco o en producción.
+Sin red: el modelo es un doble con la firma de `llano_ia.ClienteAnthropic.pedir` (devuelve texto, tokens de
+entrada, tokens de salida y razón de parada, o lanza)."""
 import logging
 
 import pytest
 
 import llano_ia
 import textos
-from tests.test_web import DECRETOS, fila, montar  # noqa: F401  (fixture)
+from tests.test_web import DECRETOS, fila, montar  # noqa: F401 (fixture)
 
 # Inventada entera (R5), con las fórmulas de la captura del responsable de B958.
 CORTA = ("Montevideo, 3 de noviembre de 2099. Téngase presente lo informado con vista personal a las partes. "
@@ -30,7 +30,7 @@ class Modelo:
         return self.respuesta, 300, 80, self.parada
 
 
-# --- la separación con reglas (condiciones 2, 3 y 9) ---------------------------
+# --- La separación con reglas (condiciones 2, 3 y 9) ---------------------------
 
 def test_una_resolucion_corta_va_entera():
     assert llano_ia.parte_resolutiva(CORTA) == CORTA
@@ -55,7 +55,7 @@ def test_una_larga_sin_marca_no_tiene_resumen():
     assert llano_ia.explicar(RELATO, m).estado == llano_ia.SIN_PEDIDO and m.pedidos == []
 
 
-# --- la verificación (condiciones 8 y 9) -------------------------------------
+# --- La verificación (condiciones 8 y 9) -------------------------------------
 
 @pytest.mark.parametrize("salida, motivo", [
     ("El juzgado le da a la parte 10 días para contestar.", "numero que el texto no dice"),
@@ -103,7 +103,7 @@ def test_un_descarte_no_loguea_la_salida(caplog):
     assert "Rodríguez" not in caplog.text and "10 días" not in caplog.text
 
 
-# --- B961: la segunda vuelta de las muestras (el responsable 28/11/2026 19:25) -----------
+# --- La segunda vuelta de las muestras (el responsable 28/11/2026 19:25) -----------
 
 def test_una_respuesta_cortada_en_el_tope_se_descarta_aunque_se_lea_completa(caplog):
     """La 19 de B959: «El juzgado toma nota del domicilio que se informó.» se lee entera y le falta el emplazamiento
@@ -180,16 +180,16 @@ def test_los_numeros_en_letras_valen_su_cifra(letras, cifra):
 
 
 def test_el_prompt_pide_traducir_la_jerga_y_ser_breve():
-    """B961 (b959-2); sigue en b959-3."""
+    """Sigue en b959-3."""
     p = llano_ia.PROMPT
     assert "pasa a despacho" in p and "apercibimiento" in p and "Traducí" in p and "Breve" in p
 
 
-# --- B963: la tercera vuelta (el responsable 28/11/2026 21:38, «que lo que no comprenda no trate de inventar») -----
+# --- La tercera vuelta (el responsable 28/11/2026 21:38, «que lo que no comprenda no trate de inventar») -----
 
 def test_el_prompt_b959_3_pide_tercera_persona_no_queda_clara_y_nada_de_tramites():
-    """Lo de b959-3 sigue en b959-4 (B970)."""
-    assert llano_ia.VERSION_PROMPT.startswith(("b959-4", "b959-5", "b959-6", "b959-7", "b959-8", "b959-9", "b959-10", "b959-11", "b959-13", "b959-14", "b959-15", "b959-16"))  # B978: b959-5 a b959-7 conservan lo de b959-4
+    """Lo de b959-3 sigue en b959-4."""
+    assert llano_ia.VERSION_PROMPT.startswith(("b959-4", "b959-5", "b959-6", "b959-7", "b959-8", "b959-9", "b959-10", "b959-11", "b959-13", "b959-14", "b959-15", "b959-16"))  # -5 a b959-7 conservan lo de b959-4
     p = llano_ia.PROMPT
     assert "tercera persona" in p and "nunca le hables a ella" in p and "«ustedes»" in p
     assert "tuteando" not in p and "Escribile a la persona" not in p, "b959-2 pedía hablarle a la persona"
@@ -267,7 +267,7 @@ def test_un_nombre_al_lado_de_un_cargo_sigue_descartandose():
     assert llano_ia.verificar(resumen, NOVENTA) == "nombre que el texto no dice"
 
 
-# --- la llave (condición 1; desde B967, también en producción) ------------------
+# --- La llave ------------------
 
 @pytest.mark.parametrize("entorno, prendido", [
     ({}, False),
@@ -306,7 +306,7 @@ def test_el_cliente_real_arma_el_pedido_de_la_api():
     assert c.pedir("hola") == ("El juzgado...", 312, 41, "end_turn")
     url, tope, cuerpo, cab = http.visto
     assert url == llano_ia.URL_API and tope == llano_ia.TOPE_SEGUNDOS
-    # B961: el razonamiento gastaba el tope sin verse; va apagado y el tope es el de la constante. B962: apagado es
+    # El razonamiento gastaba el tope sin verse; va apagado y el tope es el de la constante. Apagado es
     # `between_tools` en este modelo (`disabled` lo rechaza la API); el literal, no la constante, para que no se mueva solo.
     assert cuerpo["thinking"] == {"type": "between_tools"} and cuerpo["max_tokens"] == llano_ia.TOPE_SALIDA
     assert "disabled" not in str(cuerpo)
@@ -344,7 +344,7 @@ def _error(tipo, mensaje):
 
 
 def test_un_error_de_la_api_queda_con_su_tipo_y_su_mensaje(caplog):
-    """B962: la segunda vuelta de B961 frenó con «HTTPError» y nada más; lo que decía la API lo tuvo que ir a buscar
+    """La segunda vuelta de B961 frenó con «HTTPError» y nada más; lo que decía la API lo tuvo que ir a buscar
     el responsable a mano. Ahora el motivo y el log llevan el estado, el tipo y el mensaje."""
     cuerpo = _error("invalid_request_error", "To turn thinking off on this model, send between_tools instead.")
     with caplog.at_level("WARNING", logger="llano_ia"):
@@ -371,7 +371,7 @@ def test_un_error_sin_cuerpo_legible_queda_con_el_estado():
     assert r.estado == llano_ia.FALLO and r.motivo == "HTTP 502 error"
 
 
-# --- la página ------------------------------------------------------------------
+# --- La página ------------------------------------------------------------------
 
 @pytest.fixture
 def con_modelo(monkeypatch):
@@ -402,7 +402,7 @@ def test_abrir_la_pagina_no_llama_al_modelo(montar, con_modelo):
     cliente, _ = montar(fila(), decretos=DECRETOS, decreto_texto=CORTA)
     html = cliente.get("/v/tok/decreto/3031/2026").get_data(as_text=True)
     assert m.pedidos == []
-    assert textos.EXPLICACION_BOTON_IA in html and textos.LLANO_IA_ESPERANDO in html   # B972: la espera, en la caja
+    assert textos.EXPLICACION_BOTON_IA in html and textos.LLANO_IA_ESPERANDO in html   # La espera, en la caja
     assert 'name="numero" value="3031/2026"' in html
 
 
@@ -411,17 +411,17 @@ def test_el_boton_pone_en_llano_arriba_de_la_cita_y_saca_la_caja(montar, con_mod
     # Con una fórmula de la caja («Cumplido archívese»): sin ella la caja no aparece nunca y el test no prueba nada.
     cliente, _ = montar(fila(), decretos=DECRETOS, decreto_texto=CORTA + " Cumplido archívese.")
     antes = _plano(cliente.get("/v/tok/decreto/3031/2026").get_data(as_text=True))
-    # B972: con la llave prendida la caja de frases no sale ni antes de apretar; la única es «En lenguaje llano».
-    # B989: antes de apretar, la caja es el botón solo; el título sale con la respuesta.
+    # Con la llave prendida la caja de frases no sale ni antes de apretar; la única es «En lenguaje llano».
+    # Antes de apretar, la caja es el botón solo; el título sale con la respuesta.
     assert textos.FORMULAS_LLANO_ENCABEZADO not in antes and textos.EXPLICACION_BOTON_IA in antes
     assert textos.LLANO_IA_TITULO not in antes
     html = _plano(cliente.post("/v/tok/explicacion", data={"numero": "3031/2026"}).get_data(as_text=True))
     assert len(m.pedidos) == 1
     assert html.index(textos.LLANO_IA_TITULO) < html.index(RESUMEN) < html.index('class="resolucion"')
-    # B967 (el responsable 22:54): sin la nota «Si algo no coincide con el texto de arriba, vale lo que dice el juzgado».
+    # Sin la nota «Si algo no coincide con el texto de arriba, vale lo que dice el juzgado».
     assert not hasattr(textos, "LLANO_IA_NOTA") and "vale lo que dice el juzgado" not in html
     assert textos.FORMULAS_LLANO_ENCABEZADO not in html and textos.FORMULAS_LLANO_NOTA not in html
-    assert textos.EXPLICACION_BOTON_IA not in html       # ya explicada, no se ofrece otra vez
+    assert textos.EXPLICACION_BOTON_IA not in html       # Ya explicada, no se ofrece otra vez
 
 
 def test_un_numero_de_otro_expediente_no_se_explica(montar, con_modelo):
@@ -447,9 +447,9 @@ def test_si_no_se_entiende_lo_dice(montar, con_modelo):
 
 
 def test_b965_en_lenguaje_llano_sin_decir_que_lo_escribio_un_programa(montar, con_modelo):
-    """B965 (el responsable 28/11/2026 22:51): el título es «En lenguaje llano», sin «(lo escribió un programa)», y bajo el botón
-    queda solo la espera. Los literales van fijos: si alguien vuelve a poner el aviso, este test lo dice. Desde B972 la
-    espera es la animación, sin «Tarda unos segundos.»."""
+    """El título es «En lenguaje llano», sin «(lo escribió un programa)», y bajo el botón queda solo la espera. Los
+    literales van fijos: si alguien vuelve a poner el aviso, este test lo dice. la espera es la animación, sin
+    «Tarda unos segundos.»."""
     assert textos.LLANO_IA_TITULO == "En lenguaje llano"
     assert not hasattr(textos, "EXPLICACION_AVISO_IA")
     con_modelo(Modelo())
