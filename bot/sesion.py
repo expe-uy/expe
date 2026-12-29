@@ -1210,16 +1210,16 @@ def _dar_de_alta(conn, repo, usuario_id, iue, optin, consultar, enlace_preguntas
 
 
 def _instalar_del_alta(enlace_preguntas):
-    """La línea de instalar del final del alta, la misma de «Listo, ya está» por correo: los dos enlaces van a la
-    pregunta frecuente de cómo instalarlo. Sale solo con el primer expediente que se sigue, no con cada uno después.
-    Sin la dirección de las preguntas no hay enlace que dar, y no sale. La coma separa sin que el lector de pantalla
-    lea un símbolo, que es lo que hace la barra decorativa de la web."""
+    """La línea de instalar del final del alta, la misma de «Listo, ya está» por correo: los dos enlaces van a la página
+    de cómo instalarlo. Sale solo con el primer expediente que se sigue, no con cada uno después. Sin la dirección de las
+    preguntas no se sabe la del sitio, y no sale. La coma separa sin que el lector de pantalla lea un símbolo, que es lo
+    que hace la barra decorativa de la web."""
     if not enlace_preguntas:
         return ""
-    base = f"{enlace_preguntas}?abrir={textos.ANCLA_FAQ_INSTALAR}#"
+    base = enlace_preguntas.rsplit("/", 1)[0] + "/instalar?en="
     return marcado.unir(" ", [textos.ALTA_INSTALAR_LINEA, marcado.unir(", ", [
-        marcado.enlace(textos.ALTA_INSTALAR_ANDROID, base + textos.ANCLA_FAQ_ANDROID),
-        marcado.enlace(textos.ALTA_INSTALAR_IPHONE, base + textos.ANCLA_FAQ_IPHONE)])])
+        marcado.enlace(textos.ALTA_INSTALAR_ANDROID, base + "android"),
+        marcado.enlace(textos.ALTA_INSTALAR_IPHONE, base + "iphone")])])
 
 
 def _alias_del_alta(estado, suscripcion_id):

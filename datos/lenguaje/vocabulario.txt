@@ -818,7 +818,6 @@ alias
 alta
 amazon
 amigable
-anadir
 anda
 anio
 ano
@@ -848,7 +847,6 @@ apercibimientos
 aplicable
 aplicacion
 aplicaciones
-app
 apretas
 arma
 armamos
@@ -914,6 +912,7 @@ busco
 busqueda
 busquedas
 busques
+by
 caida
 calendar
 calendario
@@ -940,6 +939,7 @@ cargar
 carpeta
 carteras
 casada
+cc
 cedemos
 cedula
 celular
@@ -985,7 +985,6 @@ condiciones
 conectados
 conectar
 conexion
-confidencialidad
 configurados
 confirma
 confirmacion
@@ -1084,6 +1083,7 @@ demorar
 denominado
 denuncias
 depender
+derecha
 desactualizado
 desaparece
 desaparicion
@@ -1204,12 +1204,12 @@ escribirnos
 escribis
 escribiste
 espacio
-espacios
 esperamos
 esperar
 esposos
 estaba
 estabas
+estados
 estamos
 estaremos
 estemos
@@ -1248,6 +1248,7 @@ familia
 familiar
 faqs
 favor
+favoritos
 febrero
 fechas
 figura
@@ -1271,6 +1272,7 @@ garantizar
 genta
 gente
 github
+glosario
 gracias
 gratis
 gratuita
@@ -1285,7 +1287,6 @@ guardo
 gub
 guia
 guion
-guiones
 habias
 habil
 habla
@@ -1363,6 +1364,7 @@ juntos
 juridicas
 juridicos
 lado
+lectura
 lee
 leela
 leelas
@@ -1391,6 +1393,7 @@ llamemos
 llamen
 llano
 llega
+llegando
 llegara
 llegaran
 llegaste
@@ -1405,7 +1408,6 @@ mal
 manana
 mandamos
 mano
-mantener
 mantenimiento
 mantiene
 mapa
@@ -1440,6 +1442,7 @@ miras
 mires
 modelos
 modificar
+modo
 moreno
 mostramos
 mostrar
@@ -1467,7 +1470,6 @@ nombres
 normal
 nosotros
 notar
-notificarla
 novedad
 novedades
 noviembre
@@ -1485,7 +1487,6 @@ ofrecemos
 ofrecerlo
 once
 opcion
-opcional
 opciones
 opinan
 opinion
@@ -1493,6 +1494,7 @@ outlook
 pagar
 paginas
 pagos
+paises
 palabras
 parece
 parecido
@@ -1619,6 +1621,7 @@ registramos
 registrarse
 reguladora
 remata
+renglon
 renovacion
 repetidos
 representa
@@ -1675,6 +1678,7 @@ segundos
 segura
 seguridad
 seguro
+selecciona
 seleccionado
 semanas
 separadas
@@ -1746,6 +1750,7 @@ tomar
 tope
 topes
 total
+traducir
 traemos
 traen
 tramitarlo
@@ -1762,6 +1767,7 @@ ultimo
 ultimos
 unica
 unidad
+unidos
 universidad
 ur
 urcdp

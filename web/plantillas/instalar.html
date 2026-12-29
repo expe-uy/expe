@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{# Cómo poner expe en la pantalla de inicio: cada paso con su dibujo. Los dibujos son adorno (`aria-hidden`): todo lo que
+   hay que hacer está escrito en el paso. Sin JavaScript: cada celular es su propio enlace. #}
+{% block titulo %}{{ textos.INSTALAR_TITULO }}{% endblock %}
+{% block contenido %}
+  <div class="documento instalar">
+  <h1>{{ textos.INSTALAR_TITULO }}</h1>
+  <p>{{ textos.INSTALAR_SIN_TIENDA }} {{ textos.INSTALAR_AVISOS }}</p>
+  <nav class="instalar-cual" aria-label="{{ textos.INSTALAR_CUAL }}">
+    <a href="/instalar?en=android"{% if celular == "android" %} aria-current="page"{% endif %}>{{ textos.ALTA_INSTALAR_ANDROID }}</a>
+    <a href="/instalar?en=iphone"{% if celular == "iphone" %} aria-current="page"{% endif %}>{{ textos.ALTA_INSTALAR_IPHONE }}</a>
+  </nav>
+  {% set pasos = textos.INSTALAR_IPHONE_PASOS if celular == "iphone" else textos.INSTALAR_ANDROID_PASOS %}
+  {% set menu = textos.INSTALAR_DIBUJO_IPHONE_MENU if celular == "iphone" else textos.INSTALAR_DIBUJO_ANDROID_MENU %}
+  <ol class="instalar-pasos">
+    <li>
+      <p>{{ pasos[0] }}</p>
+      <div class="instalar-dibujo" aria-hidden="true">
+        {% if celular == "iphone" %}
+        <div class="instalar-barra instalar-barra--abajo"><span>‹</span><span>›</span><span class="instalar-toca"><svg focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg></span><span>▭</span><span>⧉</span></div>
+        {% else %}
+        <div class="instalar-barra"><span class="instalar-direccion">{{ textos.INSTALAR_DIBUJO_DIRECCION }}</span><span class="instalar-toca">⋮</span></div>
+        {% endif %}
+      </div>
+    </li>
+    <li>
+      <p>{{ pasos[1] }}</p>
+      <div class="instalar-dibujo" aria-hidden="true">
+        <ul class="instalar-menu">
+          <li>{{ menu[0] }}</li>
+          <li>{{ menu[1] }}</li>
+          <li class="instalar-toca"><svg focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="{{ "M4 4h16v16H4zM12 8v8M8 12h8" if celular == "iphone" else "M10 5H3v11h18v-4M8 20h8M12 16v4M17 3v7M14 7l3 3 3-3" }}"/></svg><span>{{ menu[2] }}</span></li>
+        </ul>
+      </div>
+    </li>
+    {% if celular != "iphone" %}
+    {% set hoja = textos.INSTALAR_DIBUJO_ANDROID_HOJA %}
+    <li>
+      <p>{{ pasos[2] }}</p>
+      <div class="instalar-dibujo" aria-hidden="true">
+        <ul class="instalar-menu">
+          <li><strong>{{ hoja[0] }}</strong></li>
+          <li class="instalar-toca"><svg focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>{{ hoja[1] }}</span></li>
+          <li>{{ hoja[2] }}</li>
+        </ul>
+      </div>
+    </li>
+    {% endif %}
+    <li>
+      <p>{{ pasos|last }}</p>
+      <div class="instalar-dibujo instalar-inicio" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i>
+        <span class="instalar-app">{% with iso_clase = "instalar-iso" %}{% include "_isologo.html" %}{% endwith %}<b>{{ textos.NOMBRE }}</b></span>
+        <i></i><i></i>
+      </div>
+    </li>
+  </ol>
+  {% include "_volver.html" %}
+  </div>
+{% endblock %}

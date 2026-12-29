@@ -5,6 +5,9 @@
 {% block contenido %}
 <div class="pantalla-paso pantalla-entrar">
   <h1>{{ textos.MIS_EXPEDIENTES_TITULO }}</h1>
+  {# Con el bot anunciado se elige primero por dónde: Telegram abre el bot, y correo muestra el formulario. #}
+  {% if medios.modo == "ambos" %}<p class="entrada">{{ textos.MIS_EXPEDIENTES_PREGUNTA }}</p>{% endif %}
+  {% set formulario %}
   <p class="entrada">{{ textos.MIS_EXPEDIENTES_INTRO }}</p>
   <form method="post" action="/mis-expedientes" class="ficha alta__form" novalidate data-prueba-de-trabajo>
     {% if error %}<div class="destacado error-campo" id="error-correo" role="alert" tabindex="-1" data-foco>{{ error }}</div>{% endif %}
@@ -17,6 +20,8 @@
     <button type="submit" class="boton-accion">{{ textos.MIS_EXPEDIENTES_BOTON }}</button>
   </form>
   <script src="{{ estatico('prueba_de_trabajo.js') }}" defer></script>
+  {% endset %}
+  {% with elegir_primero=true, correo_primero=true, pregunta=textos.MIS_EXPEDIENTES_PREGUNTA %}{% include "_medios.html" %}{% endwith %}
   {# Para quien nunca siguió nada: el correo no le va a llegar, y la pantalla es igual haya o no cuenta. #}
   {% if alta_abierta() or puerta_edictos_abierta() %}
   <p class="primera-vez">{{ textos.ENTRAR_PRIMERA_VEZ }}

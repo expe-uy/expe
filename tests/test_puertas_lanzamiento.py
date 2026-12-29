@@ -24,7 +24,7 @@ def _llaves(monkeypatch, correo, telegram, edictos=True):
 # `textos` (14.3). La página de edictos se reescribe, y «el bot» y «la app» salen de lo que lee la persona.
 PAGINAS = {
     "/alta": dict(start="expediente", titulo="Seguir un expediente",
-                  linea="Te avisamos cada vez que se mueva el expediente en el Juzgado. ¿Por dónde querés que te avisemos?",
+                  linea="Te avisamos cada vez que se mueva el expediente en el juzgado. ¿Por dónde querés que te avisemos?",
                   ayuda="Se abre Telegram. Tocá Iniciar (abajo de todo, o Start si tu Telegram está en inglés) y seguimos ahí.",   # Sale al elegir
                   ayuda_telegram="Se abre Telegram. Tocá Iniciar (abajo de todo, o Start si tu Telegram está en inglés) y seguimos ahí.", boton_telegram="Por Telegram"),
     "/edictos/alta": dict(start="edictos", titulo="¿Hay un edicto con tu nombre?",
@@ -36,7 +36,8 @@ PAGINAS = {
                                           "tu nombre como figura en la cédula."),
                           boton_telegram="Empezar por Telegram"),
 }
-QUE_ES_UN_EDICTO = "Un edicto es un aviso que publica el juzgado cuando no puede encontrar a una persona para notificarla."
+QUE_ES_UN_EDICTO = ("Un edicto es un aviso que publica el juzgado para hacer público un trámite o para citar a una persona "
+                    "que no puede ubicar.")
 SIN_TELEGRAM = "¿No tenés Telegram? Elegí correo."   # Se fue de las pantallas; el test lo sostiene
 SE_FUERON = (PREGUNTA, "expe te avisa cuando hay novedades", "Lo seguís una vez",
              "Si no tenés Telegram, instalalo", "Cuando a una persona no la encuentran", "Enterate cuando se mueva",
@@ -178,7 +179,7 @@ def test_la_portada_ofrece_las_dos_puertas_sin_bot_y_como_instalar(montar, monke
     assert "Próximamente" not in cuerpo
     assert "t.me" not in cuerpo and "Abrir expe bot" not in cuerpo and "Si no tenés Telegram" not in cuerpo
     assert cuerpo.count("Instalá expe en tu celular:") == 1
-    assert 'href="/faqs?abrir=instalar#android">Android</a>' in cuerpo and 'href="/faqs?abrir=instalar#iphone">iPhone</a>' in cuerpo
+    assert 'href="/instalar?en=android">Android</a>' in cuerpo and 'href="/instalar?en=iphone">iPhone</a>' in cuerpo
     # La línea de «por ahora» va dentro de la bajada, y los botones arriba de «¿Por qué expe?»
     assert (por_ahora in cuerpo) if por_ahora else ("Por ahora, expe funciona" not in cuerpo)
     assert cuerpo.index("px-botones") < cuerpo.index('id="porque"'), "los botones arriba de la lista"

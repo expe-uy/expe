@@ -103,8 +103,8 @@
         <p>{{ textos.ALTA_INSTALAR_LINEA }}</p>
         <div class="cuenta-comandos">
           <div class="cuenta-mas">
-            <a href="/faqs?abrir={{ textos.ANCLA_FAQ_INSTALAR }}#{{ textos.ANCLA_FAQ_ANDROID }}">{{ textos.ALTA_INSTALAR_ANDROID }}</a>
-            <a href="/faqs?abrir={{ textos.ANCLA_FAQ_INSTALAR }}#{{ textos.ANCLA_FAQ_IPHONE }}">{{ textos.ALTA_INSTALAR_IPHONE }}</a>
+            <a href="/instalar?en=android">{{ textos.ALTA_INSTALAR_ANDROID }}</a>
+            <a href="/instalar?en=iphone">{{ textos.ALTA_INSTALAR_IPHONE }}</a>
           </div>
         </div>
       </div>
@@ -145,8 +145,8 @@
   {# La nota de instalar, al final de todo. #}
   {% if solapa != "configuracion" %}
   <p class="instalar-alta">{{ textos.ALTA_INSTALAR_LINEA }}
-    <a href="/faqs?abrir={{ textos.ANCLA_FAQ_INSTALAR }}#{{ textos.ANCLA_FAQ_ANDROID }}">{{ textos.ALTA_INSTALAR_ANDROID }}</a>
+    <a href="/instalar?en=android">{{ textos.ALTA_INSTALAR_ANDROID }}</a>
     <span aria-hidden="true">|</span>
-    <a href="/faqs?abrir={{ textos.ANCLA_FAQ_INSTALAR }}#{{ textos.ANCLA_FAQ_IPHONE }}">{{ textos.ALTA_INSTALAR_IPHONE }}</a></p>
+    <a href="/instalar?en=iphone">{{ textos.ALTA_INSTALAR_IPHONE }}</a></p>
   {% endif %}
 {% endblock %}

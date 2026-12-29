@@ -1156,6 +1156,9 @@ button.secundario, .boton.secundario {
 /* Cada respuesta separada de la anterior. `scroll-margin-top` para que al
    saltar desde el índice la pregunta no quede pegada al borde de la pantalla. */
 .faq { margin-top: var(--e-8); scroll-margin-top: var(--e-4); }
+/* «Android» y «iPhone» llevan a su renglón, con la pregunta a la vista arriba. */
+#android { scroll-margin-top: 14.5rem; }
+#iphone { scroll-margin-top: 21rem; }
 /* Tres niveles con tres recursos: el grupo gana por tamaño y color, la pregunta
    por peso y la respuesta va en regular. La pregunta no va dorada: el dorado es el
    color de los enlaces, y una pregunta que no es un enlace no se viste como uno. */
@@ -1619,6 +1622,12 @@ main form > .boton-accion, main form > button[type="submit"]:not([class*="pie-"]
 /* En /alta y /edictos/alta, «Buscar» y «¿Ya usás expe?» van a la izquierda, como los campos. */
 main form.alta__form > button[type="submit"] { margin-inline: 0 auto; }
 main p.alta__cuenta:has(> .boton-accion:only-child) { text-align: left; }
+/* Las dos opciones («Por correo», «Por Telegram») van a la izquierda, con el texto y el campo. En «Entrar a tu cuenta», además, el
+   texto del formulario va despegado de ellas. */
+main .pantalla-paso .acciones-medios { justify-content: flex-start; }
+/* El formulario por correo, en un bloque del ancho de los dos botones; en «Entrar», con los renglones del texto parejos. */
+.pantalla-paso .formulario-correo { max-width: 18.25rem; }
+.pantalla-entrar .formulario-correo > .entrada { margin-top: var(--e-6); text-wrap: balance; }
 /* «Explicar esta resolución» queda donde estaba, a la izquierda de su caja. */
 .bloque-resolucion form > button.boton-accion[type="submit"], main form.llano__entendio > button.boton-accion[type="submit"] { display: inline-flex; margin-inline: 0; }
 /* Sumar otra tarjeta: un recuadro a lo ancho, punteado y con «+». */
@@ -1662,3 +1671,26 @@ p.volver.volver--sin-flecha > a::before { content: none; }   /* «No es este» e
 /* «Seguir otro expediente» es un formulario: el botón va a la izquierda, con el campo, y la barra de abajo queda bien separada. */
 .pantalla-paso.agregar .alta__form > button { display: flex; margin-inline: 0 auto; align-self: flex-start; }
 .pantalla-paso.agregar .barra-abajo { margin-top: 6rem; }
+/* `/instalar`: el elegido de celular, y cada paso con su número y su dibujo. */
+.instalar-cual { display: grid; grid-template-columns: 1fr 1fr; margin: var(--e-6) 0; border: 1px solid var(--btn-borde); border-radius: var(--radio); overflow: hidden; }
+.instalar-cual a { display: flex; align-items: center; justify-content: center; min-height: 3rem; color: var(--texto); font-weight: var(--peso-fuerte); text-decoration: none; }
+.instalar-cual a[aria-current] { background: var(--btn-lleno); color: var(--btn-sobre); }
+.instalar-pasos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e-4); counter-reset: paso; }
+.instalar-pasos > li { counter-increment: paso; padding: var(--e-4); border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); }
+.instalar-pasos > li > p { display: flex; gap: var(--e-3); margin: 0 0 var(--e-4); }
+.instalar-pasos > li > p::before { content: counter(paso); flex: none; width: 2rem; height: 2rem; border-radius: var(--radio); display: flex; align-items: center; justify-content: center; background: var(--btn-lleno); color: var(--btn-sobre); font-weight: var(--peso-fuerte); }
+.instalar-dibujo { padding: var(--e-4); border-radius: var(--radio); background: var(--fondo); }
+.instalar-barra { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); padding: var(--e-2) var(--e-3); border: 1px solid var(--borde); border-radius: var(--radio); color: var(--texto-2); }
+.instalar-barra svg { width: 1.5rem; height: 1.5rem; }
+.instalar-direccion { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.instalar-toca { border: 2px solid var(--acento); border-radius: var(--radio-chico); color: var(--texto); }
+.instalar-barra .instalar-toca { display: flex; align-items: center; justify-content: center; min-width: 2.5rem; height: 2.5rem; font-size: var(--t-xl); }
+.instalar-menu { list-style: none; margin: 0; padding: var(--e-2); border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); }
+.instalar-menu li { display: flex; align-items: center; gap: var(--e-2); margin: 0; padding: var(--e-2) var(--e-3); color: var(--texto-2); font-size: var(--t-sm); }
+.instalar-menu li.instalar-toca { color: var(--texto); font-weight: var(--peso-fuerte); }
+.instalar-menu svg { flex: none; width: 1.25rem; height: 1.25rem; }
+.instalar-inicio { display: grid; grid-template-columns: repeat(4, 3rem); justify-content: space-around; gap: var(--e-6) var(--e-2); padding-bottom: var(--e-8); }
+.instalar-inicio i { width: 3rem; height: 3rem; border-radius: var(--radio); background: var(--borde); }
+.instalar-app { position: relative; width: 3rem; height: 3rem; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 2px solid var(--acento); border-radius: var(--radio); }
+.instalar-iso { width: 2rem; height: 2rem; fill: var(--acento); }
+.instalar-app b { position: absolute; top: 100%; font-size: var(--t-xs); }

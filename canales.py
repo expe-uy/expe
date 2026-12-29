@@ -86,5 +86,5 @@ PAGINAS_DE_PASO = {
     "edicto_buscar", "edicto_de_la_historia", "edicto_enlace_nuevo", "edicto_entendio", "edicto_explicacion", "edicto_pdf", "edicto_pj", "edicto_seguir", "entendio",
     "edictos_info", "explicacion", "faqs_con_vuelta", "favicon", "indexnow_clave", "llms_txt", "manifest", "portada", "que_es_vieja",
     "que_es_vieja_con_vuelta", "renovar", "robots", "salud", "service_worker", "ses.eventos", "sitemap", "sobre_expe",
-    "estatico", "licencia", "static", "terminos_cambios", "un_decreto",
+    "estatico", "instalar", "licencia", "static", "terminos_cambios", "un_decreto",
 }

@@ -28,13 +28,13 @@ def test_la_etiqueta_dice_sin_costo_alguno_y_ya_no_gratis_ni_sin_fines_de_lucro_
 
 def test_el_paso_elegi_por_donde_sin_el_correo(montar, monkeypatch):
     plano = _plano(montar, monkeypatch, web=False, bot=True)
-    assert "Telegram, vía web o instalalo en tu celular." in plano
+    assert "Telegram. También podés ver todo en la web e instalar expe en tu celular." in plano
     assert "También podés instalar la web como una app" not in plano and "correo electrónico" not in plano
 
 
 def test_el_paso_elegi_por_donde_con_el_correo(montar, monkeypatch):
     plano = _plano(montar, monkeypatch, web=True, bot=True)
-    assert "Telegram, correo electrónico, vía web o instalalo en tu celular." in plano
+    assert "Telegram o correo electrónico. También podés ver todo en la web e instalar expe en tu celular." in plano
 
 
 def test_la_frase_de_accesibilidad_va_en_por_que_expe_y_no_en_el_paso_de_los_canales(montar, monkeypatch):

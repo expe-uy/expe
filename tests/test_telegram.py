@@ -779,7 +779,7 @@ def test_todo_mensaje_pasa_por_el_reflow():
     assert "Poder Judicial, en https://" in enviado["text"]
 
 
-def test_los_botones_desaparecen_cuando_ya_eligio(montar):
+def test_los_botones_desaparecen_cuando_ya_eligio(montar, monkeypatch):
     """NOMBRE pide dos cosas. Si se mirara solo `eligiendo`, después de elegir
     el expediente la lista volvería a aparecer debajo de "decime qué nombre le
     pongo", como si la elección no hubiera pasado."""
@@ -799,11 +799,11 @@ def test_los_botones_desaparecen_cuando_ya_eligio(montar):
     import telegram.adaptador as ad
 
     eligiendo = Estado(eligiendo="ALIAS")
-    ad.bot_repo = eligiendo
+    monkeypatch.setattr(ad, "bot_repo", eligiendo)
     assert ad.botones_pendientes(conn, 1), "falta la lista para elegir"
 
     ya_eligio = Estado(eligiendo="ALIAS", eligiendo_id=1)
-    ad.bot_repo = ya_eligio
+    monkeypatch.setattr(ad, "bot_repo", ya_eligio)
     # Ya elegido el expediente, el único botón es «Dejarlo como…» (cierra la
     # pregunta del nombre); la LISTA de expedientes no tiene que volver a salir.
     botones = ad.botones_pendientes(conn, 1)

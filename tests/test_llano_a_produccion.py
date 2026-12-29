@@ -106,12 +106,12 @@ _LEER = ("import json, textos; print(json.dumps({"
 
 def test_con_la_llave_prendida_faqs_y_privacidad_dicen_a_donde_va_el_texto():
     assert json.loads(_importar_con({"EXPE_LLANO_IA": "1"}, _LEER)) == {
-        "faq": True, "priv": True, "fecha": "Última actualización: 28 de diciembre de 2026."}
+        "faq": True, "priv": True, "fecha": "Última actualización: 29 de diciembre de 2026."}
 
 
 def test_con_la_llave_apagada_no_hablan_de_un_boton_que_no_esta():
     assert json.loads(_importar_con({}, _LEER)) == {
-        "faq": False, "priv": False, "fecha": "Última actualización: 28 de diciembre de 2026."}
+        "faq": False, "priv": False, "fecha": "Última actualización: 29 de diciembre de 2026."}
 
 
 def test_la_oracion_del_proveedor_dice_lo_que_pidio_el_responsable():

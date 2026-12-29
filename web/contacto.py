@@ -25,7 +25,6 @@ from web.alta import RE_EMAIL, _clase_del_error, _parece_programa, error_del_cor
 log = logging.getLogger("web.contacto")
 
 # Solo números, espacios, guiones, paréntesis y un + (el prefijo del país).
-RE_CELULAR = re.compile(r"^\+?[0-9][0-9 ()\-]{4,38}[0-9]$")
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 _FICHA_SUMA = {
@@ -72,7 +71,7 @@ def crear_blueprint(conectar, transporte, remitente, limitar_ip, mensaje):
 
     @bp.get("/contacto")
     def formulario():
-        return _formulario({"nombre": "", "correo": "", "celular": "", "comentario": ""})
+        return _formulario({"nombre": "", "correo": "", "comentario": ""})
 
     @bp.post("/contacto")
     def enviar():
@@ -80,7 +79,6 @@ def crear_blueprint(conectar, transporte, remitente, limitar_ip, mensaje):
         campos = {
             "nombre": _limpio(request.form.get("nombre"), True),
             "correo": _limpio(request.form.get("correo"), True).lower(),
-            "celular": _limpio(request.form.get("celular"), True),
             "comentario": _limpio(request.form.get("comentario"), False),
         }
 
@@ -96,9 +94,6 @@ def crear_blueprint(conectar, transporte, remitente, limitar_ip, mensaje):
             return _volver(textos.CONTACTO_E_CORREO_LARGO, "correo")
         if not RE_EMAIL.match(campos["correo"]):
             return _volver(error_del_correo(campos["correo"]), "correo")
-        if campos["celular"] and (len(campos["celular"]) > politicas.CONTACTO_LARGO_CELULAR
-                                  or not RE_CELULAR.match(campos["celular"])):
-            return _volver(textos.CONTACTO_E_CELULAR, "celular")
         if not campos["comentario"]:
             return _volver(textos.CONTACTO_E_COMENTARIO, "comentario")
         if len(campos["comentario"]) > politicas.CONTACTO_LARGO_COMENTARIO:
@@ -131,7 +126,7 @@ def crear_blueprint(conectar, transporte, remitente, limitar_ip, mensaje):
 
         cuerpo = textos.CONTACTO_CUERPO.format(
             nombre=campos["nombre"], correo=campos["correo"], fecha=fechas.con_hora(ahora),
-            celular=campos["celular"] or textos.CONTACTO_SIN_CELULAR, comentario=campos["comentario"])
+            comentario=campos["comentario"])
         msg = mod_transporte.armar_mensaje_simple(
             remitente, direcciones.DESTINO_FORMULARIO_CONTACTO, textos.CONTACTO_ASUNTO, cuerpo)
         msg["Reply-To"] = campos["correo"]

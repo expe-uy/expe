@@ -1706,8 +1706,8 @@ EDICTOS_SOBRE_BUSQUEDA_APARTE = "El resultado de la búsqueda que pediste te lle
 EDICTOS_SOBRE_BUSQUEDA_NO = "Listo, no lo buscamos."
 # `EDICTO_QUE_ES` está arriba, antes de `CUERPO_EDICTOS_YA_ESTABAS`, que la usa.
 # Qué es un edicto: abre la página web de edictos. Sin afirmar efectos procesales.
-EDICTO_QUE_ES_Y_POR_QUE = ("Un edicto es un aviso que publica el juzgado cuando no puede encontrar a una persona para "
-                           "notificarla.")
+EDICTO_QUE_ES_Y_POR_QUE = ("Un edicto es un aviso que publica el juzgado para hacer público un trámite o para citar a "
+                           "una persona que no puede ubicar.")
 # `/edictos` a secas pregunta cuál de los dos solo cuando hay dos: con el
 # seguimiento activo o la búsqueda ya pedida, el bot hace lo único que se puede.
 # «Edicto» no puede aparecer sin explicar en el primer mensaje de quien llega a
@@ -2007,7 +2007,7 @@ def enlace(texto, url):
 # Va en la nota del pie de las páginas, debajo de `PIE_PAGINA`, que no cambia: es el mismo texto que llevan los avisos.
 PIE_AYUDA_GRATUITA = enlace("Dónde atienden y cómo contactarlos", AYUDA_GRATUITA_URL) + "."
 AYUDA_GRATUITA_TITULO = "Asesoramiento legal gratuito"
-AYUDA_GRATUITA_RESPUESTA = (f"Si no tenés abogado, {DEFENSORIA}. Atienden según tus ingresos y cada uno tiene sus "
+AYUDA_GRATUITA_RESPUESTA = (f"Si no tenés abogado, {DEFENSORIA}, según tus ingresos. Cada uno tiene sus "
                             "requisitos.")
 # Con la fecha de `recursos.copiado_el`. Sin fecha va la segunda forma, que no inventa ninguna.
 # Dicho como instrucción. No dice «la página oficial»: varias fuentes son de otro (la guía de oficinas del Poder
@@ -2166,7 +2166,8 @@ oficiales llegan por las vías que dispone el juzgado."""),
 
     ('Qué es expe', '¿expe es lo mismo que Expe+?',
      f"""\
-No. Si buscás Expe+, está en {enlace('expe.edu.uy', EXPE_MAS_URL)}."""),
+No. Expe+ es el sistema de expedientes de la Udelar. Si lo buscás, está en
+{enlace('expe.edu.uy', EXPE_MAS_URL)}."""),
 
     ('Para empezar', '¿Dónde encuentro el número de expediente (IUE)?',
      f"""\
@@ -2181,20 +2182,20 @@ pueden buscar los edictos, que se publican para que cualquiera los lea."""),
 
     ('Para empezar', '¿Cómo recibo los avisos?', _como_recibo()),
 
-    ('Para empezar', '¿Puedo tener expe como una aplicación en el celular?',
-     """\
-Sí, y no necesitás descargarla de ninguna tienda de aplicaciones.
-
-En Android: abrí expe.com.uy en Chrome, tocá ⋮ y elegí «Añadir app a la
-pantalla de inicio».
-
-En iPhone: abrí expe.com.uy en Safari, tocá «Compartir» y elegí «Agregar a
-pantalla de inicio»."""),
-
     ('Para empezar', '¿Puedo seguir el expediente de un familiar?',
      """\
 Sí, si tenés el número. Los avisos te llegan solo a vos, y nadie se entera de
 que lo estás siguiendo."""),
+
+    ('Para empezar', '¿Puedo tener expe como una aplicación en el celular?',
+     """\
+Sí, y no necesitás descargarla de ninguna tienda de aplicaciones.
+
+En Android: abrí expe.com.uy en Chrome, tocá ⋮, después «Instalar y crear
+acceso directo» y elegí «Instalar página como aplicación».
+
+En iPhone: abrí expe.com.uy en Safari, tocá «Compartir» y elegí «Agregar a
+pantalla de inicio»."""),
 
     ('Los avisos', '¿Me avisan de cada movimiento?',
      f"""\
@@ -3283,7 +3284,7 @@ ALTA_TELEGRAM_BOTON = "Abrir expe en Telegram"
 # La página de acción pregunta por dónde se quiere recibir el aviso, con los dos
 # medios iguales («canal» es vocabulario nuestro). Con un solo medio prendido no
 # pregunta. El título es `TITULO_ALTA` o `EDICTOS_WEB_TITULO`.
-ALTA_LINEA = "Te avisamos cada vez que se mueva el expediente en el Juzgado. ¿Por dónde querés que te avisemos?"
+ALTA_LINEA = "Te avisamos cada vez que se mueva el expediente en el juzgado. ¿Por dónde querés que te avisemos?"
 ALTA_OPCION_TELEGRAM = "Por Telegram"
 ALTA_PREGUNTA_MEDIOS = "¿Por dónde querés que te avisemos?"
 ALTA_OPCION_CORREO = "Por correo"
@@ -3297,7 +3298,7 @@ EDICTOS_ALTA_LINEA_RP = (f"Buscamos en los edictos {de_la_ventana(politicas.MESE
 EDICTOS_ALTA_LINEA = EDICTOS_ALTA_LINEA_RP + " ¿Por dónde querés que te avisemos?"
 # Con `ALTA_RESULTADO_PRIMERO` prendido el paso 1 es el formulario de búsqueda y
 # no ofrece nada para elegir, así que la línea no dice «Elegí cómo:».
-ALTA_LINEA_RP = "Te avisamos cada vez que se mueva el expediente en el Juzgado."
+ALTA_LINEA_RP = "Te avisamos cada vez que se mueva el expediente en el juzgado."
 # El bot pregunta primero qué hacer con los edictos y después pide el nombre.
 EDICTOS_ALTA_AYUDA_MEDIOS = f"Con Telegram, {TOCA_INICIAR} y te pedimos el nombre ahí. Con correo, lo completás acá."
 EDICTOS_ALTA_AYUDA_TELEGRAM = (f"Se abre Telegram. {TOCA_INICIAR[0].upper()}{TOCA_INICIAR[1:]} y te pedimos tu nombre "
@@ -3309,6 +3310,23 @@ EDICTOS_ALTA_BOTON_TELEGRAM = "Empezar por Telegram"
 ALTA_INSTALAR_LINEA = "Instalá expe en tu celular:"
 ALTA_INSTALAR_ANDROID = "Android"
 ALTA_INSTALAR_IPHONE = "iPhone"
+# La página de cómo instalarlo (`/instalar`): tres pasos dibujados por cada celular. Lo del dibujo imita los menús del
+# navegador; lo que hay que tocar va con el mismo nombre que en el paso.
+INSTALAR_TITULO = "Instalá expe en tu celular"
+INSTALAR_SIN_TIENDA = "No hace falta ninguna tienda de aplicaciones."
+INSTALAR_CUAL = "Tu celular"
+INSTALAR_AVISOS = "Los avisos te siguen llegando por Telegram o por correo."
+INSTALAR_ANDROID_PASOS = ("Abrí expe.com.uy en Chrome y tocá el menú ⋮, arriba a la derecha.",
+                          "Bajá en el menú y tocá «Instalar y crear acceso directo».",
+                          "Elegí «Instalar página como aplicación».",
+                          "Listo: expe queda con las demás aplicaciones.")
+INSTALAR_IPHONE_PASOS = ("Abrí expe.com.uy en Safari y tocá «Compartir».",
+                         "Elegí «Agregar a pantalla de inicio».",
+                         "Listo: expe queda con las demás aplicaciones.")
+INSTALAR_DIBUJO_DIRECCION = "expe.com.uy"
+INSTALAR_DIBUJO_ANDROID_MENU = ("Traducir…", "Mostrar modo Lectura", "Instalar y crear acceso directo")
+INSTALAR_DIBUJO_ANDROID_HOJA = ("Instalar y crear acceso directo", "Instalar página como aplicación", "Crear acceso directo")
+INSTALAR_DIBUJO_IPHONE_MENU = ("Copiar", "Agregar a favoritos", "Agregar a pantalla de inicio")
 
 # La portada muestra el sistema que anda: «versión Beta» y no «próximamente»,
 # que diría que todavía no hay nada. El título lleva la marca adelante, sin el
@@ -3461,6 +3479,7 @@ CUENTA_CONFIRMAR_TITULO = "¿Es este expediente?"
 CUENTA_CONFIRMAR_SI = "Sí, seguirlo"
 CUENTA_MAXIMO = "Ya seguís {n}, el máximo."
 MIS_EXPEDIENTES_TITULO = "Entrar a tu cuenta"
+MIS_EXPEDIENTES_PREGUNTA = "Seleccioná forma de acceso"
 MIS_EXPEDIENTES_INTRO = ("Escribí el correo con el que seguís expedientes o buscás edictos y te enviamos el enlace para entrar.")
 MIS_EXPEDIENTES_CORREO = "Correo electrónico"
 MIS_EXPEDIENTES_BOTON = "Enviar"
@@ -3584,7 +3603,7 @@ PAGINA_EDICTOS_SECCIONES = (
          "Estamos preparando la búsqueda de edictos por nombre. Todavía no está "
          "disponible.")),
     ("El límite que nos pusimos",
-     "Es para buscar tu nombre o el de un familiar. No armamos "
+     "Es para buscar tu nombre o el de quien te lo pidió. No armamos "
      "ninguna lista de nombres. Guardamos las publicaciones de edictos "
      f"{meses_en_palabras(politicas.MESES_ARCHIVO_EDICTOS)}, como las publica el Poder Judicial, "
      "y solo buscamos en ellas el nombre que vos nos pedís.\n\n"
@@ -3629,37 +3648,39 @@ FUENTE_LEY_18331_ART_15 = ("Ley 18.331, artículo 15: rectificación, actualizac
 NO_ENCONTRADA_TITULO = "No encontramos esta página"
 NO_ENCONTRADA_TEXTO = "Puede que la dirección esté mal escrita o que la página ya no exista."
 NO_ENCONTRADA_INICIO = "Inicio"
-NO_ENCONTRADA_EXPEDIENTE = "Seguir expediente"
-NO_ENCONTRADA_EDICTO = "Buscar edicto"
+NO_ENCONTRADA_EXPEDIENTE = "Seguir un expediente"
+NO_ENCONTRADA_EDICTO = "Buscar un edicto"
 PRIVACIDAD_ENLACE = "Privacidad"
 # El enlace al repositorio del pie de la portada: sale solo con `politicas.CODIGO_URL`.
 CODIGO_ENLACE = "Código libre (licencia EUPL)"
 
 # /licencia: qué es el código abierto, dicho para quien no sabe de computadoras, y después el texto oficial de la licencia.
-LICENCIA_TITULO = "Licencia de código abierto"
-LICENCIA_RESPUESTA = ("El código de expe es abierto: cualquiera puede verlo, usarlo y mejorarlo." if politicas.CODIGO_URL
+LICENCIA_TITULO = "Licencia de código libre"
+LICENCIA_RESPUESTA = ("El código de expe es libre: cualquiera puede verlo, usarlo y mejorarlo." if politicas.CODIGO_URL
                       else "Estamos preparando la publicación del código de expe.")
-LICENCIA_QUE_ES_TITULO = "Qué es el código abierto"
+LICENCIA_QUE_ES_TITULO = "Qué es el código libre"
 LICENCIA_QUE_ES = ("El código son las instrucciones que sigue la computadora para que expe funcione. Cuando el código es "
-                   "abierto, esas instrucciones están a la vista.")
+                   "libre, esas instrucciones están a la vista.")
 LICENCIA_GANAS_TITULO = "Qué ganás vos"
 LICENCIA_GANAS = (
     ("Se puede controlar.", " Una persona que sepa programar puede revisar cómo funciona expe."),
     ("Se puede mejorar.", " Cualquiera puede avisar un error o proponer un cambio."),
     ("No depende de una sola persona.", " Si expe deja de funcionar, otras personas pueden continuarlo."),
-    ("Sigue abierto.", " Quien lo cambie y lo ofrezca a otros tiene que compartir sus cambios de la misma forma."),
+    ("Sigue libre.", " Quien lo cambie y lo ofrezca a otros tiene que compartir sus cambios de la misma forma."),
 )
-LICENCIA_DATOS = "Tus datos no son parte del código: que sea abierto no los publica."
+LICENCIA_DATOS = "Tus datos no son parte del código: que sea libre no los publica."
 LICENCIA_GITHUB = "Ver el código en GitHub"
+LICENCIA_DE_LOS_TEXTOS = ("Las explicaciones, las preguntas frecuentes y el glosario también se pueden usar con la licencia "
+                         "CC BY 4.0.")
 LICENCIA_TEXTO_TITULO = "El texto de la licencia"
-LICENCIA_TEXTO_ENTRADA = "expe usa la EUPL, la licencia de código abierto de la Unión Europea. Este es su texto oficial en español."
+LICENCIA_TEXTO_ENTRADA = "expe usa la EUPL, la licencia de código libre de la Unión Europea. Este es su texto oficial en español."
 LICENCIA_OFICIAL = "Ver la licencia en el sitio de la Comisión Europea"
 PAGINA_PRIVACIDAD_TITULO = "Privacidad"
 PAGINA_PRIVACIDAD_DESCRIPCION = ("Qué datos guarda expe, para qué, con quién se comparten, cuánto tiempo quedan y cómo los borrás.")
 # El aviso de cambios, el mismo en privacidad y en términos.
 CAMBIOS_DE_ESTA_PAGINA = "Los cambios se publican en esta página, con la fecha de la última actualización."
 # El día del último cambio de los textos de privacidad y términos.
-PRIVACIDAD_ACTUALIZADA = "Última actualización: 28 de diciembre de 2026."
+PRIVACIDAD_ACTUALIZADA = "Última actualización: 29 de diciembre de 2026."
 _PRIVACIDAD_CONTACTO = (f"Para cualquier tema de tus datos, escribinos a {direcciones.HOLA.direccion}." if _HAY_HOLA
                         else "Para cualquier tema de tus datos, usá el formulario de Contacto de esta web.")
 _DIAS_HABILES_EN_PALABRAS = {5: "cinco"}[politicas.DIAS_HABILES_RESPUESTA_DATOS]
@@ -3696,6 +3717,8 @@ PAGINA_PRIVACIDAD_SECCIONES = (
      (("No vendemos ni cedemos tus datos.",
        "Proveedores: Telegram, Amazon Web Services, ImprovMX y Google."
        + (" " + LLANO_IA_PRIVACIDAD if politicas.LLANO_IA_ACTIVO else ""),
+       "Tus datos se guardan fuera de Uruguay: el servidor está en Brasil y algunos proveedores están en otros países, "
+       "como Estados Unidos.",
        "Las páginas que abrís desde un aviso solo se ven con ese enlace exacto y no aparecen en buscadores. Si reenviás "
        "el enlace, quien lo reciba puede abrirlas y, desde ellas, ingresar a tu cuenta.",
        "«Tus expedientes» es una página personal. Cada correo trae un enlace nuevo y los anteriores dejan de servir. "
@@ -3703,8 +3726,7 @@ PAGINA_PRIVACIDAD_SECCIONES = (
        "En Configuración podés crear un enlace para compartir. Quien lo tenga ve la carátula de tus expedientes (con los nombres "
        "de las partes), el número y el juzgado, sus movimientos y resoluciones, los nombres que buscás y sus edictos. No puede "
        "modificar ningún tipo de información. Podés anularlo con «Dejar de compartir».",
-       "La notificación que te llega al celular o al correo no dice qué expediente es, para mantener la confidencialidad. "
-       "Eso lo ves al abrir el aviso.",
+       "El asunto del correo y el primer renglón del aviso no dicen qué expediente es. El número y el juzgado van más abajo.",
        "La conexión entre tu navegador y nuestro servidor está cifrada y es segura."),)),
     ("Cuánto tiempo quedan tus datos",
      (("Mientras uses expe. Si borrás todo, se borra en el momento.",
@@ -3925,7 +3947,7 @@ PORTADA_TITULAR = "Enterate cuándo y cómo se mueve tu expediente o edicto judi
 PORTADA_BAJADA_EXTRA = "Te explicamos las palabras raras."
 # Sin la segunda mitad, la página que después muestra la carátula y la resolución se lee como si la contradijera
 # («¿de dónde salen?»). Cierto por R1 y R2: la carátula se trae en vivo y el decreto no se persiste.
-PORTADA_PRIVACIDAD = ("No guardamos los nombres de las partes ni el texto de las resoluciones: los traemos del Poder "
+PORTADA_PRIVACIDAD = ("De los expedientes, no guardamos los nombres de las partes ni el texto de las resoluciones: los traemos del Poder "
                       "Judicial en el momento en que los mirás.")
 PORTADA_NAV_COMO = "Cómo funciona"
 # La barra de la portada, en todas las páginas web. «Contacto» va a `/contacto`;
@@ -3944,8 +3966,6 @@ CONTACTO_LINEA_INVITA = ("¿Encontraste un error, algo que no se entiende o ten�
                          "Te contestamos por correo.")
 CONTACTO_NOMBRE = "Nombre y apellido"
 CONTACTO_CORREO = "Correo electrónico"
-CONTACTO_CELULAR = "Celular (opcional)"
-CONTACTO_CELULAR_PARA = "Si preferís que te llamemos."
 CONTACTO_COMENTARIO = "Tu mensaje"
 CONTACTO_SUMA = "Para saber que sos una persona: ¿cuánto es {a} + {b}?"
 CONTACTO_BOTON = "Enviar"
@@ -3954,7 +3974,6 @@ CONTACTO_GRACIAS = "Recibimos tu mensaje. Te contestamos al correo que nos dejas
 CONTACTO_E_NOMBRE = "Escribí tu nombre y apellido."
 CONTACTO_E_NOMBRE_LARGO = "Escribí un nombre más corto."
 CONTACTO_E_CORREO_LARGO = "Escribí una dirección de correo más corta."
-CONTACTO_E_CELULAR = "Ese celular no parece correcto. Escribí solo números, espacios, guiones y el signo +."
 CONTACTO_E_COMENTARIO = "Escribí tu comentario."
 CONTACTO_E_COMENTARIO_LARGO = "Escribí un comentario más corto, o envialo en dos partes."
 CONTACTO_E_SUMA_FALTA = "Escribí el resultado de la suma."
@@ -3980,10 +3999,8 @@ CONTACTO_ASUNTO = "Mensaje desde el formulario de contacto de expe"
 CONTACTO_CUERPO = """\
 {nombre} ({correo}) escribió desde el formulario de contacto de expe el {fecha}.
 
-Celular: {celular}
 
 {comentario}"""
-CONTACTO_SIN_CELULAR = "no lo dejó"
 # Las páginas públicas, dentro de las preguntas donde corresponden: pregunta ->
 # endpoint de `paginas_publicas`, en una línea al final de la respuesta.
 FAQ_MAS_DETALLE = {
@@ -3995,20 +4012,18 @@ PORTADA_NAV_ARIA = "Principal"
 PORTADA_INICIO_ARIA = "expe, inicio"
 SALTAR_AL_CONTENIDO = "Saltar al contenido"
 # LA DEMOSTRACIÓN DE LA PORTADA: dos pantallas de teléfono fijas, con datos inventados enteros (R5).
-PORTADA_DEMO_ALT = "Así se ven un aviso, un recordatorio de audiencia y un expediente en expe, con datos inventados."
+PORTADA_DEMO_ALT = ("Así se ve expe en el celular, con datos inventados. Llega un aviso y se abre el expediente. "
+                    "Después llega el aviso de un edicto y se abre.")
 PORTADA_DEMO_AVISO_TITULO = "Nueva resolución del juzgado"
 PORTADA_DEMO_AVISO_BOTON = "Ver expediente"
-PORTADA_DEMO_JUZGADO = "Juzgado Letrado en lo Civil de 2º turno"
-PORTADA_DEMO_AVISOS = "Los avisos que llegan, uno por vez"
-PORTADA_DEMO_OTRO_AVISO = "Avisos"
+PORTADA_DEMO_JUZGADO = "Juzgado Letrado de Familia de 2º turno"
+PORTADA_DEMO_HORA = "10:00"
+PORTADA_DEMO_SIGUIENTE = "Siguiente"
 PORTADA_DEMO_PAUSAR = "Pausar"
 PORTADA_DEMO_SEGUIR = "Seguir"
-PORTADA_DEMO_PANTALLA = "El expediente, pantalla completa"
 PORTADA_DEMO_NUMERO = "1-12345/2025"
 PORTADA_DEMO_CARATULA = "PÉREZ, ANA C/ GÓMEZ, LUIS. Tenencia."
-PORTADA_DEMO_NUEVO = "Lo último"
-PORTADA_DEMO_RESOLUCION_NUMERO = "4204/26"
-PORTADA_DEMO_NUEVA_FECHA = "05/02/26"
+PORTADA_DEMO_RESOLUCION_NUMERO = "4204/2026"
 PORTADA_DEMO_TEXTO = ("«Del informe del perito, vista a las partes por el término de seis días. Convócase a audiencia complementaria "
                       "el día 12 de febrero a la hora 10:00, a la que las partes deberán comparecer personalmente, bajo los "
                       "apercibimientos legales. Notifíquese a domicilio.»")
@@ -4019,32 +4034,26 @@ PORTADA_DEMO_LLANO = ("El informe del perito ya está en el expediente, y las do
 PORTADA_DEMO_ALIAS = "Tenencia"
 # El edicto de la demo, inventado: llega después de la primera pasada por el expediente.
 PORTADA_DEMO_EDICTO_ALIAS = "Mi nombre"
-PORTADA_DEMO_EDICTO_FECHA = "10/02/26"
 PORTADA_DEMO_EDICTO_TEXTO = ("«Cítase y emplázase a Carlos García Moreno a estar a derecho. Si no comparece, se le designará defensor de "
                              "oficio.»")
 PORTADA_DEMO_EDICTO_LLANO = ("El juzgado llama a una persona con ese nombre a presentarse en el juicio. Si no lo hace, le nombra "
                              "un abogado que actúe por ella.")
-PORTADA_DEMO_UBICACION = "Mesa de giro"
-PORTADA_DEMO_AUDIENCIA_DIA = "jueves 12 de febrero"
-PORTADA_DEMO_AUDIENCIA_CUANDO = f"{PORTADA_DEMO_AUDIENCIA_DIA} a las 10:00"
 PORTADA_DEMO_AUDIENCIA_DIRECCION = "Sinclair 2406"
-PORTADA_DEMO_AUDIENCIA_EN_PERSONA = "La resolución dice que tenés que ir en persona."
 PORTADA_DEMO_RECORRIDO = (("08/02/26", ("Mesa de giro",)),
                           ("05/02/26", ("Despacho", "Mesa de giro")),
                           ("21/01/26", ("Mesa de giro", "Despacho")),
                           ("12/12/25", ("Ingreso", "Mesa de giro")))
 PORTADA_DEMO_DIAS_MAS = 21
-PORTADA_DEMO_CONSULTADO = CONSULTADO_AL_PIE.format(fecha="09/02/26", hora="10:00")
 PORTADA_COMO_TITULO = "Cómo funciona"
 PORTADA_CIERRE_TITULO = "Enterate de los movimientos de tu expediente o de los edictos, como tu abogado."
 
 
 def portada_pasos(con_correo):
     """Los tres pasos de «Cómo funciona». El correo se nombra solo con el interruptor que lo prende."""
-    medios = "Telegram, correo electrónico, vía web" if con_correo else "Telegram, vía web"
+    medios = "Telegram o correo electrónico" if con_correo else "Telegram"
     return (
         ("Decinos qué seguir", "El número de tu expediente, o un nombre si querés saber si salió en un edicto."),
-        ("Elegí por dónde", f"{medios} o instalalo en tu celular."),
+        ("Elegí por dónde", f"{medios}. También podés ver todo en la web e instalar expe en tu celular."),
         ("Te avisamos", "Cuando hay un movimiento, te llega un aviso con lo que pasó y las palabras explicadas."),
     )
 

@@ -197,7 +197,7 @@ def test_faqs_abrir_despliega_solo_la_pregunta_pedida(montar):
     html = cliente.get("/faqs?abrir=instalar").get_data(as_text=True)
     assert re.search(r'<details class="faq" id="[^"]*" open>\s*<summary>(?:<span id="[^"]*"></span>)*<h3>'
                      + re.escape(textos.PREGUNTA_INSTALAR), html)
-    assert "Añadir app a la pantalla de inicio" in html
+    assert "Instalar página como aplicación" in html
 
 
 def test_las_anclas_vacias_del_summary_no_son_items_del_flex():

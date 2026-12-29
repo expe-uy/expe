@@ -10,7 +10,6 @@ body.portada main p, body.portada main ol, body.portada main ul { max-width: non
 .px-ancho { max-width: var(--px-ancho); margin: 0 auto; padding-inline: clamp(1.25rem, 5vw, 3rem); }
 .px-solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 body.portada a:focus-visible, body.portada button:focus-visible { outline: 3px solid var(--realce); outline-offset: 3px; }
-
 .px-barra { border-bottom: 1px solid var(--px-linea); }
 .px-barra__fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; min-height: 4.5rem; }
 .px-inicio { display: flex; align-items: center; gap: .6rem; color: var(--texto); text-decoration: none; min-height: 2.75rem; }
@@ -21,7 +20,6 @@ body.portada a:focus-visible, body.portada button:focus-visible { outline: 3px s
 .px-nav { display: flex; align-items: center; gap: 1.25rem; }
 .px-nav__enlace { color: var(--texto-2); text-decoration: none; font-size: calc(var(--t-sm) * .9375); font-weight: 500; display: inline-flex; align-items: center; min-height: 2.75rem; }
 .px-nav__enlace:hover { color: var(--texto); text-decoration: underline; }
-
 .px-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 3rem; align-items: center; padding-block: clamp(3rem, 9vw, 6.5rem); }
 .px-sobre { margin: 0 0 1.25rem; font-size: var(--t-base); font-weight: 600; color: var(--acento); }
 .px-titular { margin: 0; font-size: min(clamp(2rem, 6vw, 4.25rem), 12vw); line-height: 1.04; letter-spacing: -.035em; font-weight: 700; max-width: 14ch; color: var(--texto); overflow-wrap: anywhere; }
@@ -36,11 +34,6 @@ body.portada a:focus-visible, body.portada button:focus-visible { outline: 3px s
 .px-boton--sec { background: transparent; border: 1.5px solid var(--btn-borde); color: var(--texto); }
 .px-boton--sec:hover { border-color: var(--acento); color: var(--texto); }
 .px-boton--apagado { background: transparent; border: 1.5px solid var(--texto-2); color: var(--texto-2); cursor: default; }
-
-.px-telefono__marco { width: 100%; max-width: 23rem; border-radius: 2rem; padding: .75rem; background: var(--alrededor); border: 1px solid var(--borde); box-sizing: border-box; }
-.px-telefono__pantalla { border-radius: 1.5rem; background: var(--superficie); padding: 1.25rem 1.1rem 1.5rem; display: flex; flex-direction: column; gap: .9rem; }
-.px-chat__boton { display: inline-block; border: 1px solid var(--borde-chip); color: var(--acento); border-radius: 999px; padding: .35rem .8rem; font-weight: 600; font-size: .875rem; margin-top: .25rem; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
-
 .px-franja { border-top: 1px solid var(--px-linea); }
 .px-franja--honda { background: var(--px-honda); }
 .px-seccion { padding-block: clamp(3rem, 8vw, 5.5rem); }
@@ -59,7 +52,6 @@ body.portada a:focus-visible, body.portada button:focus-visible { outline: 3px s
 .px-punto__icono { flex: none; width: 2.75rem; height: 2.75rem; border-radius: .8rem; background: var(--acento-2); color: var(--acento); display: flex; align-items: center; justify-content: center; }
 .px-cierre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2rem; padding-block: clamp(3rem, 8vw, 5rem); }
 .px-cierre .px-botones { margin-top: 0; }
-
 .px-pie { border-top: 1px solid var(--px-linea); }
 .px-pie__fila { padding-block: 2.5rem; display: flex; flex-wrap: wrap; gap: 1.5rem 3rem; align-items: flex-end; align-items: last baseline; justify-content: space-between; }
 .px-pie__marca { flex: 1 1 min(18rem, 100%); max-width: 24rem; min-width: 0; overflow-wrap: anywhere; }
@@ -71,7 +63,6 @@ body.portada a:focus-visible, body.portada button:focus-visible { outline: 3px s
 .px-pie .pie-sitio__enlaces { display: flex; flex-wrap: wrap; gap: 0 1.25rem; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
 .px-pie .pie-sitio__enlaces { font-size: .8125rem; }
 .px-pie .pie-sitio__enlaces a { color: var(--texto-2); text-decoration: underline; font-size: inherit; white-space: nowrap; }
-
 /* La barra pasa al ☰ antes que el resto de la portada: en un renglón necesita 1115 px. */
 @media (max-width: 70rem) {
   .px-nav__enlace--solo-escritorio { display: none; }
@@ -100,181 +91,36 @@ body.portada a:focus-visible, body.portada button:focus-visible { outline: 3px s
   .px-barra__marca { column-gap: 0; }
 }
 @media (prefers-reduced-motion: reduce) { body.portada * { transition: none !important; } }
-.px-demo { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 1rem; }
-.px-demo .px-telefono__marco { flex: 1 1 13.5rem; max-width: 20rem; }
-.px-demo p { margin: 0; line-height: 1.45; font-size: .9rem; overflow-wrap: anywhere; }
-.px-demo p.px-demo__rotulo { display: flex; align-items: center; gap: .4rem; font-size: 1.15rem; font-weight: 700; color: var(--texto); padding-bottom: .6rem; border-bottom: 1px solid var(--borde-2); }
-.px-demo .px-iso { width: 1.5rem; height: 1.5rem; }
-.px-demo p.px-demo__numero { font-weight: 700; font-size: 1rem; }
-.px-demo p.px-demo__caratula { color: var(--texto-2); }
-.px-demo p.px-demo__titulo { font-weight: 600; }
-.px-demo p.px-demo__enlace { color: var(--acento); text-decoration: underline; font-weight: 600; }
-.px-demo p.px-demo__texto { color: var(--texto-2); }
-.px-demo__caja { background: var(--elevada); border: 1px solid var(--borde-2); border-radius: .8rem; padding: .75rem; display: flex; flex-direction: column; gap: .5rem; }
-.px-demo__pantalla { height: 31rem; box-sizing: border-box; }
-.px-demo__avisos { display: flex; overflow-y: auto; }
-.px-demo__avisos.con-js { overflow: hidden; }
-.px-demo__aviso[hidden] { display: none; }
-.px-demo__ventana { display: block; overflow-y: auto; }
-.px-demo__rollo { display: flex; flex-direction: column; gap: .9rem; }
-.px-demo__ventana.corre { overflow: hidden; }
-/* Con `demo.js` se ven de a una: el panel, el expediente (baja una vez), llega el aviso del edicto, el edicto, y de nuevo.
-   El 100% es el alto del rollo y 28rem lo que se ve de la pantalla. */
-.px-demo__ventana.corre .px-demo__rollo { display: none; margin-top: 0; }
-.px-demo__ventana.corre .px-demo__panel { display: flex; animation: px-panel 6s ease-in-out forwards; }
-.px-demo__ventana.corre.en-expediente .px-demo__panel, .px-demo__ventana.corre.con-edicto .px-demo__expediente { display: none; }
-.px-demo__ventana.corre.en-expediente .px-demo__expediente { display: flex; animation: px-rollo 16s ease-in-out 2s forwards; }
-.px-demo__ventana.corre.explicado .px-demo__expediente { animation: px-resto 40s ease-in-out forwards; }
-.px-demo__ventana.corre.llega-edicto .px-demo__expediente { animation: px-espera 3s linear forwards; }
-.px-demo__ventana.corre.con-edicto .px-demo__expediente { display: none; }
-.px-demo__ventana.corre.con-edicto .px-demo__edicto { display: flex; animation: px-pedir 6s ease-in-out 1s forwards; }
-.px-demo__ventana.corre.explicado-edicto .px-demo__edicto { animation: px-edicto 16s ease-in-out forwards; }
-.px-demo__ventana.corre:hover .px-demo__rollo, .px-demo__ventana.corre:hover .px-demo__abre,
-.px-demo__ventana.corre.parado .px-demo__rollo, .px-demo__ventana.corre.parado .px-demo__abre { animation-play-state: paused; }
-.px-demo__rollo + .px-demo__rollo { margin-top: 1.5rem; }
-/* El toque en «Ver expediente», justo antes de abrirlo. */
-.px-demo__ventana.corre .px-demo__abre { animation: px-toque .5s ease-in-out 5s; }
-@keyframes px-toque { 50% { transform: scale(.92); filter: brightness(.9); } }
-/* Si el panel no entra entero (pantalla angosta o letra grande), baja hasta el final antes de abrir el expediente. */
-@keyframes px-panel { 0%, 45% { transform: translateY(0); } 80%, 100% { transform: translateY(min(0px, calc(28rem - 100%))); } }
-/* Las solapas bajan enteras de renglón: ninguna palabra se corta por la mitad. */
-.px-demo p.px-demo__solapas { display: flex; flex-wrap: wrap; gap: .25rem .5rem; font-size: .75rem; }
-.px-demo__solapas > * { white-space: nowrap; }
-.px-demo p.px-demo__solapas strong { border-bottom: 2px solid var(--acento); }
-/* Hasta la resolución, con una parada a mitad de camino (la audiencia). `--resolucion` la mide `demo.js`. */
-@keyframes px-rollo {
-  0%, 12% { transform: translateY(0); }
-  35%, 55% { transform: translateY(calc(var(--resolucion) * .55)); }
-  80%, 100% { transform: translateY(var(--resolucion)); }
-}
-/* Ya explicada: se queda para leerla y después sigue hasta el final. */
-@keyframes px-resto {
-  0%, 25% { transform: translateY(var(--resolucion)); }
-  40%, 50% { transform: translateY(calc(var(--resolucion) * .66 + (28rem - 100%) * .34)); }
-  65%, 74% { transform: translateY(calc(var(--resolucion) * .33 + (28rem - 100%) * .67)); }
-  90%, 100% { transform: translateY(min(0px, calc(28rem - 100%))); }
-}
-@keyframes px-pedir { 0%, 40% { transform: translateY(0); } 70%, 100% { transform: translateY(var(--resolucion)); } }
-@keyframes px-edicto {
-  0%, 45% { transform: translateY(var(--resolucion)); }
-  80%, 100% { transform: translateY(min(0px, calc(28rem - 100%))); }
-}
-/* Los tres segundos en que se ve llegar el aviso, con el expediente quieto al final. */
-@keyframes px-espera { from, to { transform: translateY(min(0px, calc(28rem - 100%))); } }
-.px-demo__avisos .px-demo__rotulo { order: -2; }
-.px-demo__aviso.llego { order: -1; animation: px-llega .6s ease-out; }
-@keyframes px-llega { from { opacity: 0; transform: translateY(-1rem); } }
-.px-demo .px-demo__audiencia p.px-demo__titulo { font-size: 1.15rem; font-weight: 700; }
-.px-demo p.px-demo__cuando { font-size: .95rem; font-weight: 600; line-height: 1.35; }
-.px-demo p.px-demo__pie { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .4rem; }
-.px-demo__rollo p.px-demo__pie .px-chat__boton { padding-inline: .4rem; }
-.px-demo p.px-demo__control { margin-top: .75rem; text-align: center; }
-.px-demo p.px-demo__alias { font-weight: 700; font-size: 1.15rem; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
-.px-demo__chip { font-size: .8rem; font-weight: 700; padding: .1rem .5rem; border-radius: .4rem; background: var(--acento-2); color: var(--acento); }
-.px-demo p.px-demo__cita { border-left: 3px solid var(--borde-2); padding-left: .6rem; font-family: Georgia, serif; }
-.px-demo p.px-demo__botones { display: flex; flex-wrap: wrap; gap: .4rem; }
-.px-demo__recorrido { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .3rem; font-size: .9rem; }
-.px-chat__boton--lleno { background: var(--btn-lleno); border-color: var(--btn-lleno); color: var(--btn-sobre); }
-.px-demo__avisos > * { flex: none; }
-
 @media (max-width: 30rem) { .px-pie .pie-sitio__enlaces { font-size: .75rem; justify-content: flex-start; gap: 0 .875rem; } .px-pie .pie-sitio__enlaces li { min-width: min(8.75rem, 100%); max-width: 100%; } .px-pie .pie-sitio__enlaces a { white-space: normal; } }
-.px-demo__llano { border-left: 3px solid var(--acento); padding-left: .75rem; margin-bottom: .75rem; }
-.px-demo__derecha { text-align: right; }
-.px-demo__centro { text-align: center; }
-.px-demo__tenue { color: var(--texto-2); font-size: .9rem; }
-.px-demo__preguntas { list-style: none; margin: 0; padding: 0; font-weight: 600; font-size: .95rem; }
-.px-demo__preguntas li { padding: .75rem 0 .75rem 1rem; border-top: 1px solid var(--px-linea); position: relative; }
-.px-demo__preguntas li::before { content: "▸"; position: absolute; left: 0; color: var(--acento); }
-.px-demo .px-telefono__pantalla { background: var(--fondo); }
-.px-demo__caja, .px-demo__aviso { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); box-shadow: var(--sombra); padding: 1rem; gap: .65rem; }
-.px-demo__rollo p, .px-demo__aviso p { font-size: .95rem; line-height: 1.55; }
-.px-demo__nuevo { background: var(--realce-2); border-left: 4px solid var(--realce-barra); }
-.px-demo__rollo .px-chat__boton { background: var(--superficie); border: 1.5px solid var(--texto-2); color: var(--texto); border-radius: .6rem; padding: .5rem .9rem; font-size: .95rem; margin-top: .15rem; }
-.px-demo__rollo .px-chat__boton--lleno { background: var(--btn-lleno); border-color: var(--btn-lleno); color: var(--btn-sobre); }
-.px-demo .px-demo__aviso .px-chat__boton { background: var(--superficie); border: 1.5px solid var(--texto-2); color: var(--texto); border-radius: .6rem; padding: .5rem .9rem; font-size: .95rem; }
-.px-demo p.px-demo__cita { border: 2px solid var(--texto-2); border-radius: 1rem; padding: .9rem 1rem; font-family: Georgia, "Times New Roman", serif; font-size: 1rem; line-height: 1.55; color: var(--texto); background: var(--fondo); }
-.px-demo__chip { font: 600 .85rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .02em; padding: .15rem .55rem; border-radius: .5rem; border: 1px solid var(--borde-chip); }
-.px-demo p.px-demo__titulo { font-size: 1.05rem; }
-.px-demo__ficha .px-demo__alias { font-size: 1.5rem; }
-.px-demo__llano { border-left: 4px solid var(--realce-barra); padding-left: .9rem; }
-.px-demo__recorrido { gap: .5rem; font-size: .95rem; }
-.px-demo .px-telefono__pantalla { padding: 1rem .9rem 1.25rem; gap: .7rem; }
-.px-demo__rollo p, .px-demo__aviso p { font-size: .875rem; line-height: 1.45; }
-.px-demo p.px-demo__titulo { font-size: .875rem; }
-.px-demo p.px-demo__rotulo { font-size: 1rem; }
-.px-demo__ficha .px-demo__alias { font-size: 1.15rem; }
-.px-demo__chip { font-size: .875rem; }
-.px-demo__caja, .px-demo__aviso { padding: .75rem; gap: .5rem; }
-.px-demo__rollo .px-chat__boton, .px-demo .px-demo__aviso .px-chat__boton { font-size: .875rem; padding: .25rem .6rem; border-width: 1px; border-radius: .45rem; }
-.px-demo p.px-demo__cita { font-size: .875rem; padding: .65rem .8rem; border-width: 1.5px; border-radius: .8rem; }
-.px-demo__recorrido, .px-demo__tenue { font-size: .875rem; }
-.px-demo__preguntas { font-size: .875rem; }
-.px-demo__preguntas li { padding: .55rem 0 .55rem .9rem; }
-.px-demo__rollo.px-demo__panel { gap: .5rem; }
-.px-demo__panel .px-demo__caja { gap: .35rem; }
-/* El panel, más chico que el expediente, para que la tarjeta se vea entera. */
-.px-demo__panel p, .px-demo__panel .px-chat__boton { font-size: .8125rem; line-height: 1.35; }
-.px-demo__panel p.px-demo__alias { font-size: 1rem; gap: .25rem .4rem; }
-.px-demo__panel .px-demo__chip { font-size: .75rem; padding: .05rem .35rem; }
-.px-demo__panel p.px-demo__botones { gap: .3rem; }
-.px-demo__panel .px-demo__botones .px-chat__boton, .px-demo__panel .px-demo__centro .px-chat__boton { padding: .2rem .45rem; font-size: .75rem; }
-.px-demo .px-demo__ventana.px-telefono__pantalla { padding-inline: .6rem; }
-.px-demo p.px-demo__solapas { gap: .25rem; justify-content: space-between; }
-.px-demo__panel .px-demo__caja { padding: .55rem; }
-/* La explicación no viene abierta: primero el botón y el toque. Quieta (sin `demo.js`) se ve explicada. */
-.px-demo p.px-demo__explicar { display: none; }
-.px-demo .px-demo__ventana.corre:not(.explicado) .px-demo__expediente .px-demo__explicar,
-.px-demo .px-demo__ventana.corre:not(.explicado-edicto) .px-demo__edicto .px-demo__explicar { display: block; }
-.px-demo__ventana.corre:not(.explicado) .px-demo__expediente .px-demo__llano,
-.px-demo__ventana.corre:not(.explicado-edicto) .px-demo__edicto .px-demo__llano { display: none; }
-.px-demo__ventana.corre .px-demo__expediente .px-demo__explicar .px-chat__boton { animation: px-toque .5s ease-in-out 17.2s; }
-.px-demo__ventana.corre .px-demo__edicto .px-demo__explicar .px-chat__boton { animation: px-toque .5s ease-in-out 6.2s; }
-.px-demo__explicar .px-chat__boton { display: inline-block; }
-.px-demo__ventana.corre:hover .px-demo__explicar .px-chat__boton,
-.px-demo__ventana.corre.parado .px-demo__explicar .px-chat__boton { animation-play-state: paused; }
-/* La audiencia, con la disposición y las proporciones de la página real en el celular: el botón lleno a todo el ancho y,
-   abajo, «Agregar al calendario» y «Copiar» en una fila, a la misma altura. */
-.px-demo .px-demo__audiencia p.px-demo__titulo { font-size: 1.125rem; }
-.px-demo .px-demo__audiencia p.px-demo__cuando { font-size: 1rem; }
-.px-demo__sede { color: var(--acento); text-decoration: underline; }
-.px-demo__audiencia p.px-demo__centro, .px-demo__audiencia p.px-demo__pie { display: flex; flex-wrap: nowrap; gap: .4rem; }
-.px-demo__audiencia .px-demo__centro .px-chat__boton, .px-demo__audiencia .px-demo__pie .px-chat__boton { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 2.25rem; margin: 0; padding: .2rem .5rem; font-size: .75rem; font-weight: 600; white-space: nowrap; }
-.px-demo__audiencia .px-demo__centro .px-chat__boton, .px-demo__audiencia .px-demo__pie .px-chat__boton:first-child { flex: 1 1 auto; }
-.px-demo__rollo { --resolucion: 0px; }   /* la mide `demo.js` */
-/* «Hay N días más», como en el expediente real: las flechas a los costados y el texto en el medio. */
-.px-demo p.px-demo__paginas { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.px-demo__paginas .px-demo__tenue { display: block; }
-.px-demo__paginas .px-chat__boton { flex: none; }
-/* Un puntero llega hasta «Explicar» y lo toca, para que se vea de dónde sale la explicación. */
-.px-demo p.px-demo__explicar { position: relative; }
-.px-demo__puntero { display: none; position: absolute; left: 7rem; top: 1rem; width: 1.75rem; height: 1.75rem; fill: var(--texto); stroke: var(--fondo); stroke-width: 1.5; pointer-events: none; }
-.px-demo__ventana.corre .px-demo__puntero { display: block; }
-.px-demo__ventana.corre .px-demo__expediente .px-demo__puntero { animation: px-puntero 2.4s ease-in-out 15.6s both; }
-.px-demo__ventana.corre .px-demo__edicto .px-demo__puntero { animation: px-puntero 2.2s ease-in-out 4.8s both; }
-.px-demo__ventana.corre:hover .px-demo__puntero, .px-demo__ventana.corre.parado .px-demo__puntero { animation-play-state: paused; }
-@keyframes px-puntero {
-  0% { opacity: 0; transform: translate(5rem, 4rem); }
-  15% { opacity: 1; }
-  62%, 68% { opacity: 1; transform: none; }
-  76% { opacity: 1; transform: scale(.75); }
-  86%, 100% { opacity: 1; transform: none; }
-}
-.px-demo__ventana.corre.explicado .px-demo__expediente .px-demo__llano,
-.px-demo__ventana.corre.explicado-edicto .px-demo__edicto .px-demo__llano { animation: px-llega .9s ease-out; }
-/* La audiencia: el puntero toca «Recordarme la audiencia» y en el mismo lugar queda la confirmación. */
-.px-demo__recordar { display: grid; align-items: center; }
-.px-demo__recordar > * { grid-area: 1 / 1; }
-.px-demo__recordar > p:first-child { position: relative; }
-.px-demo__recordado { visibility: hidden; }
-.px-demo__ventana.corre .px-demo__recordar .px-demo__puntero { left: 70%; animation: px-puntero 2s ease-in-out 7.6s both, px-sale .1s linear 10s forwards; }
-.px-demo__ventana.corre .px-demo__recordar .px-chat__boton { animation: px-toque .5s ease-in-out 9s, px-sale .1s linear 9.6s forwards; }
-.px-demo__ventana.corre .px-demo__recordado { animation: px-entra .5s ease-out 9.6s forwards; }
-.px-demo__ventana.corre:hover .px-demo__recordar *, .px-demo__ventana.corre.parado .px-demo__recordar * { animation-play-state: paused; }
-@keyframes px-sale { to { opacity: 0; visibility: hidden; } }
-@keyframes px-entra { from { opacity: 0; visibility: visible; } to { opacity: 1; visibility: visible; } }
 /* El pie: el párrafo con Instagram arriba y los enlaces debajo, centrados; en un solo renglón donde entran. */
 .px-pie__fila { flex-direction: column; align-items: stretch; }
 .px-pie__marca { flex: none; }
 .px-pie .pie-sitio__enlaces { flex: none; justify-content: center; gap: 0 1.25rem; }
 .px-pie .pie-sitio__enlaces li { min-width: 0; }
 .px-pie .pie-sitio__enlaces a { justify-content: center; }
+/* La demo: un solo teléfono. La pantalla mide 375 × 740, como un celular, y se achica entera (`--px-escala`). */
+.px-demo { margin: 0; display: flex; flex-direction: column; align-items: center; gap: .75rem; --px-escala: .85333; }
+.px-cel { padding: .7rem; border-radius: 2.6rem; background: #050504; border: 1px solid var(--borde); }
+.px-cel__vidrio { position: relative; overflow: hidden; width: 320px; height: 631.5px; border-radius: 2rem; background: var(--fondo); }
+.px-cel__pantalla { position: absolute; top: 0; left: 0; width: 375px; height: 740px; border: 0; visibility: hidden; transform: scale(var(--px-escala)); transform-origin: 0 0; }
+.px-cel__pantalla.ve { visibility: visible; }
+.px-cel__bloqueo { position: absolute; inset: 0; display: none; flex-direction: column; gap: 2rem; padding: 4.5rem 1rem 1rem; box-sizing: border-box; background: var(--fondo); }
+.px-cel__bloqueo.ve { display: flex; }
+.px-cel__bloqueo p { margin: 0; line-height: 1.4; font-size: .95rem; }
+.px-cel__bloqueo p.px-cel__hora { text-align: center; font-size: 4rem; font-weight: 300; line-height: 1; color: var(--texto); }
+.px-cel__aviso { display: flex; flex-direction: column; gap: .35rem; padding: 1rem; border-radius: 1.25rem; background: var(--superficie); border: 1px solid var(--borde); color: var(--texto); }
+.px-cel__bloqueo.ve .px-cel__aviso { animation: px-llega .5s ease-out both; }
+@keyframes px-llega { from { opacity: 0; transform: translateY(-2rem); } to { opacity: 1; transform: none; } }
+.px-cel__bloqueo p.px-cel__de { display: flex; align-items: center; gap: .4rem; font-weight: 700; }
+.px-cel__bloqueo .px-iso { width: 1.25rem; height: 1.25rem; }
+.px-cel__bloqueo p.px-cel__titulo { font-weight: 700; }
+.px-cel__boton { display: inline-block; margin-top: .5rem; padding: .55rem 1.1rem; border-radius: var(--radio-chico); background: var(--btn-lleno); color: var(--btn-sobre); font-weight: 700; }
+.px-cel__boton.demo-toque { filter: brightness(.8); transform: scale(.96); }
+.px-cel__cursor { position: absolute; top: 0; left: 0; z-index: 2; width: 2rem; height: 2rem; fill: #fff; stroke: #000; stroke-width: 1.5; pointer-events: none; opacity: 0; }
+.px-demo p.px-demo__control { margin: 0; display: flex; gap: .75rem; }
+.px-demo__control [hidden] { display: none; }
+@media (max-width: 25rem) { .px-demo { --px-escala: .78; } .px-cel { padding: .5rem; } .px-cel__vidrio { width: 292.5px; height: 577px; } }
+@media (max-width: 22rem) { .px-demo { --px-escala: .68; } .px-cel__vidrio { width: 255px; height: 503px; } }
+/* En una computadora petisa, el teléfono entero tiene que entrar en la ventana. */
+@media (min-width: 52.01rem) and (max-height: 56rem) { .px-demo { --px-escala: .8; } .px-cel__vidrio { width: 300px; height: 592px; } }
+@media (min-width: 52.01rem) and (max-height: 45rem) { .px-demo { --px-escala: .68; } .px-cel__vidrio { width: 255px; height: 503px; } }

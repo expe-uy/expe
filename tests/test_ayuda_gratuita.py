@@ -170,12 +170,12 @@ def test_sin_fecha_no_inventa_una(montar, monkeypatch):
     assert "Información actualizada" not in plano
 
 
-def test_la_pagina_no_lleva_token_ni_se_indexa(montar):
-    """Lista blanca de indexables: una página de datos que nadie nuestro comprobó no se ofrece a los buscadores todavía."""
+def test_la_pagina_no_lleva_token_y_se_indexa(montar):
+    """Los datos ya se comprobaron (29/12/2026): la página se ofrece a los buscadores, y sin ningún token."""
     cliente, _ = montar()
     html = cliente.get("/ayuda-gratuita").get_data(as_text=True)
     assert "/v/" not in html
-    assert "noindex" in html
+    assert "noindex" not in html
 
 
 # --- El enlace desde las páginas

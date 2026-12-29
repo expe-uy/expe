@@ -15,7 +15,8 @@ RESPUESTA = ("No. El Poder Judicial no tiene una consulta pública de expediente
              "hechas para que cualquiera las lea. expe busca tu nombre en ellos, con sus reglas: "
              "[cómo funciona](https://expe.com.uy/edictos).")
 # Lo único que se indexa. Todo lo demás, incluidas `/alta` y `/contacto`, lleva `noindex`.
-INDEXABLES = {"portada", "faqs", "privacidad", "terminos", "como_ver_un_expediente", "edictos_info", "sobre_expe"}
+INDEXABLES = {"portada", "faqs", "privacidad", "terminos", "como_ver_un_expediente", "edictos_info", "sobre_expe",
+              "ayuda_gratuita"}
 
 
 def test_solo_se_indexan_las_publicas_y_todo_lo_demas_lleva_noindex(montar):
@@ -24,8 +25,7 @@ def test_solo_se_indexan_las_publicas_y_todo_lo_demas_lleva_noindex(montar):
     for ruta, esperado in (("/", "index, follow"), ("/faqs", "index, follow"), ("/edictos", "index, follow"),
                            ("/alta", "noindex, nofollow"), ("/contacto", "noindex, nofollow"),
                            ("/edictos/alta", "noindex, nofollow"),
-                           # Los datos están copiados y nadie de expe los verificó; queda afuera.
-                           ("/ayuda-gratuita", "noindex, nofollow"),
+                           ("/ayuda-gratuita", "index, follow"),
                            ("/no-existe-b722", "noindex, nofollow")):
         r = cliente.get(ruta)
         assert r.headers["X-Robots-Tag"] == esperado, ruta

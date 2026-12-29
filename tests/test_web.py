@@ -1322,7 +1322,7 @@ def test_ninguna_pagina_con_token_puede_indexarse(montar):
 def test_la_lista_blanca_es_chica_y_explicita(montar):
     """Lista blanca de indexables, chica. `alta.formulario` salió porque `/alta` redirige."""
     from web import app as mod_app
-    assert mod_app.INDEXABLES == {"portada", "faqs", "privacidad", "terminos", *mod_app.PAGINAS_PUBLICAS}  # (la de términos)
+    assert mod_app.INDEXABLES == {"portada", "faqs", "privacidad", "terminos", "ayuda_gratuita", *mod_app.PAGINAS_PUBLICAS}
 
 
 def test_las_publicas_se_indexan_y_el_resto_no(montar):
@@ -1422,7 +1422,8 @@ def test_el_sitemap_anuncia_las_publicas_y_nada_mas(montar):
     # entró cuando dejó de redirigir a `/alta`, y `/alta` salió cuando empezó a redirigir a `/`. Lo que se anuncia es
     # el destino, no el desvío. Más las tres páginas que contestan lo que la gente busca.
     assert sorted(locs) == sorted(
-        ["https://ej.uy/", "https://ej.uy/faqs", "https://ej.uy/privacidad", "https://ej.uy/terminos"]  # La página de privacidad; B697: la de términos
+        ["https://ej.uy/", "https://ej.uy/faqs", "https://ej.uy/privacidad", "https://ej.uy/terminos",
+         "https://ej.uy/ayuda-gratuita"]
         + [f"https://ej.uy{v[0]}" for v in mod_app.PAGINAS_PUBLICAS.values()])
 
     for loc in locs:
@@ -4098,7 +4099,7 @@ def test_la_web_es_instalable_y_el_service_worker_no_guarda_nada(montar):
     html = cliente.get("/").get_data(as_text=True)
     assert 'rel="manifest"' in html and 'rel="apple-touch-icon"' in html
     # La portada dice cómo instalarla.
-    assert "/faqs?abrir=instalar#android" in html and "/faqs?abrir=instalar#iphone" in html
+    assert "/instalar?en=android" in html and "/instalar?en=iphone" in html
 
 
 # ---------------------------------------------------------------- El número de expediente, primero en la ficha

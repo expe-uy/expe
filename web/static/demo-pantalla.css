@@ -1,0 +1,6 @@
+/* Lo que se suma a `base.css` dentro de la pantalla del teléfono de la portada: se mira, no se usa. */
+html { scrollbar-width: none; scroll-behavior: auto !important; }
+::-webkit-scrollbar { display: none; }
+[hidden] { display: none !important; }
+a, button, summary, input, label, select { pointer-events: none; }
+.demo-toque { filter: brightness(.8); transform: scale(.96); }

@@ -15,7 +15,7 @@ import textos
 
 # Además de las de posicionamiento, que las pasa la app. Cada una vale también para lo que cuelga de ella.
 PAGINAS = ("/alta", "/edictos", "/faqs", "/contacto", "/mis-expedientes", "/privacidad", "/terminos", "/licencia",
-           "/ayuda-gratuita")
+           "/ayuda-gratuita", "/instalar")
 _BAJO_INFO = re.compile(r"(/[mve]/[A-Za-z0-9_-]+)/info(/.+)")
 _DE_UN_ENLACE = re.compile(r"(/[mve]/[A-Za-z0-9_-]+)(/.*)?")
 _CLAVE = "expe.adentro"

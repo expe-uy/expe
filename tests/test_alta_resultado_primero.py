@@ -216,7 +216,7 @@ def test_B500_el_paso_1_no_dice_elegi_como_solo_con_la_llave_prendida(montar, mo
     monkeypatch.setattr(politicas, "BOT_PUBLICO", False)
     monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
     cliente, *_ = montar()
-    for ruta, con, sin in (("/alta", "Te avisamos cada vez que se mueva el expediente en el Juzgado.", "Te avisamos cada vez que se mueva el expediente en el Juzgado. ¿Por dónde querés que te avisemos?"),
+    for ruta, con, sin in (("/alta", "Te avisamos cada vez que se mueva el expediente en el juzgado.", "Te avisamos cada vez que se mueva el expediente en el juzgado. ¿Por dónde querés que te avisemos?"),
                            # La línea de edictos dice buscar y avisar, con la ventana en palabras.
                            ("/edictos/alta", "Buscamos en los edictos del último año y te avisamos si tu nombre aparece en uno nuevo.",
                             "Buscamos en los edictos del último año y te avisamos si tu nombre aparece en uno nuevo. ¿Por dónde querés que te avisemos?")):

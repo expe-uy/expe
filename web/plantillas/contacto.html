@@ -31,14 +31,6 @@
       <input type="email" id="correo" name="correo" value="{{ campos.correo }}" maxlength="{{ largos.CONTACTO_LARGO_CORREO + 40 }}"{{ invalido("correo") }}
              aria-required="true" autocomplete="email" inputmode="email">
     </div>
-    {{ error_del("celular") }}
-    <div class="campo">
-      <label for="celular">{{ textos.CONTACTO_CELULAR }}</label>
-      <input type="tel" id="celular" name="celular" value="{{ campos.celular }}" maxlength="{{ largos.CONTACTO_LARGO_CELULAR + 40 }}"{% if error and campo_error == "celular" %} aria-invalid="true" aria-describedby="error-contacto celular-para" autofocus data-foco{% else %} aria-describedby="celular-para"{% endif %}
-             autocomplete="tel" inputmode="tel">
-      {# Para qué es, con la misma forma que la ayuda del número en `alta.html`, y leído con el campo. #}
-      <span class="tenue" id="celular-para">{{ textos.CONTACTO_CELULAR_PARA }}</span>
-    </div>
     {{ error_del("comentario") }}
     <div class="campo">
       <label for="comentario">{{ textos.CONTACTO_COMENTARIO }}</label>

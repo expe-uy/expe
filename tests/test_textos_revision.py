@@ -73,13 +73,13 @@ def _portada(montar, monkeypatch, web, bot):
 def test_con_el_bot_y_sin_el_correo_la_portada_no_nombra_el_correo_como_canal(montar, monkeypatch):
     plano = _portada(montar, monkeypatch, web=False, bot=True)
     assert "El aviso por correo está en preparación" in plano
-    assert "Telegram, vía web o instalalo en tu celular" in plano   # El paso 2, sin el punto que lo repetía
+    assert "Telegram. También podés ver todo en la web" in plano   # El paso 2, sin el punto que lo repetía
     assert "correo electrónico" not in plano, "dice las dos cosas a la vez: que el correo está en preparación y que es un canal"
 
 
 def test_con_las_dos_llaves_la_portada_dice_los_dos_canales(montar, monkeypatch):
     plano = _portada(montar, monkeypatch, web=True, bot=True)
-    assert "Telegram, correo electrónico, vía web o instalalo en tu celular" in plano
+    assert "Telegram o correo electrónico. También podés ver todo en la web" in plano
     assert "El aviso por correo está en preparación" not in plano
 
 

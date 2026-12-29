@@ -211,6 +211,8 @@ def escenarios():
         ("privacidad (B636)", "/privacidad", sin_nada()),
         ("asesoramiento gratuito (B913)", "/ayuda-gratuita", sin_nada()),
         ("sobre expe", "/sobre-expe", sin_nada()),
+        ("instalar en Android", "/instalar?en=android", sin_nada()),
+        ("instalar en iPhone", "/instalar?en=iphone", sin_nada()),
         ("contacto (B627)", "/contacto", sin_nada()),
         ("cómo ver un expediente", "/como-ver-un-expediente", sin_nada()),
         ("edictos (información)", "/edictos", sin_nada()),

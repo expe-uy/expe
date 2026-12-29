@@ -19,7 +19,7 @@ def test_el_pie_dice_cuando_se_abrio_la_pagina_y_no_se_confunde_con_la_revision(
 
 
 def test_la_portada_dice_de_donde_salen_los_nombres_y_las_resoluciones():
-    assert textos.PORTADA_PRIVACIDAD == ("No guardamos los nombres de las partes ni el texto de las resoluciones: los "
+    assert textos.PORTADA_PRIVACIDAD == ("De los expedientes, no guardamos los nombres de las partes ni el texto de las resoluciones: los "
                                          "traemos del Poder Judicial en el momento en que los mirás.")
 
 

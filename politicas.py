@@ -931,7 +931,6 @@ SUMA_VENCE_SEGUNDOS = 3600
 # puede traer el relato de un caso.
 CONTACTO_LARGO_NOMBRE = 120
 CONTACTO_LARGO_CORREO = 254
-CONTACTO_LARGO_CELULAR = 40
 CONTACTO_LARGO_COMENTARIO = 3000
 
 # El techo de los PDF de edictos, muy por encima de lo que publica la fuente:

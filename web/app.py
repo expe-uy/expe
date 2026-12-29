@@ -89,7 +89,7 @@ PAGINAS_PUBLICAS = {
         textos.PAGINA_SOBRE_DESCRIPCION, textos.PAGINA_SOBRE_RESPUESTA,
         textos.PAGINA_SOBRE_SECCIONES, textos.PAGINA_SOBRE_FUENTES),
 }
-INDEXABLES = frozenset({"portada", "faqs", "privacidad", "terminos", *PAGINAS_PUBLICAS})
+INDEXABLES = frozenset({"portada", "faqs", "privacidad", "terminos", "ayuda_gratuita", *PAGINAS_PUBLICAS})
 
 
 def paginas_indexables():
@@ -99,6 +99,7 @@ def paginas_indexables():
             "faqs": (textos.TITULO_QUE_ES, textos.FAQS_DESCRIPCION),
             "privacidad": (textos.PAGINA_PRIVACIDAD_TITULO, textos.PAGINA_PRIVACIDAD_DESCRIPCION),
             "terminos": (textos.PAGINA_TERMINOS_TITULO, textos.PAGINA_TERMINOS_DESCRIPCION),
+            "ayuda_gratuita": (textos.AYUDA_GRATUITA_TITULO, textos.AYUDA_GRATUITA_RESPUESTA),
             **{e: (v[1], v[2]) for e, v in PAGINAS_PUBLICAS.items()}}
 
 # Ninguna página se guarda en caché, sin excepciones. Ir atrás en el alta puede
@@ -1362,6 +1363,15 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                                                            revisada=textos.PAGINA_SOBRE_REVISADA_EL if _endpoint == "sobre_expe"
                                                            else textos.PAGINA_REVISADA_EL))
 
+    @app.get("/instalar")
+    def instalar():
+        """Cómo poner expe en la pantalla de inicio. Sale elegido el celular de quien mira, según lo que dice su navegador, o
+        el que pidió con `?en=`; no se guarda ni se loguea. Sin token: no habla de ningún expediente."""
+        celular = request.args.get("en")
+        if celular not in ("android", "iphone"):
+            celular = "iphone" if re.search(r"iPhone|iPad|iPod", request.headers.get("User-Agent", "")) else "android"
+        return render_template("instalar.html", textos=textos, token=None, celular=celular)
+
     @app.get("/privacidad")
     def privacidad():
         """Qué datos guarda expe, para qué, con quién, cuánto tiempo y cómo se borran. Sin token: no habla de ningún expediente."""
@@ -1949,10 +1959,15 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             return textos.CUENTA_NIVEL_MENOS.format(alias=e["alias"], avisa=reglas.lo_que_avisa(reglas.MENOS)), None, None, None
         return _pagina_cuenta(token, accion)
 
+    def _medios_para_entrar():
+        """Por dónde entrar: con el bot anunciado se elige Telegram o correo; sin él, solo el correo. El `start` no es de la lista de
+        puertas, así que el bot contesta como a un `/start` y muestra lo que la persona sigue."""
+        return {"modo": "ambos" if politicas.BOT_PUBLICO else "correo", "bot_url": textos.bot_telegram_url("cuenta")}
+
     @app.get("/mis-expedientes")
     def mis_expedientes():
         """Cómo llegar por primera vez al enlace de «Tus expedientes»: se pide con el correo y llega por correo."""
-        return render_template("mis_expedientes.html", textos=textos, error=None, email="")
+        return render_template("mis_expedientes.html", textos=textos, error=None, email="", medios=_medios_para_entrar())
 
     @app.post("/mis-expedientes")
     def mis_expedientes_pedir():
@@ -1963,11 +1978,12 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         email = (request.form.get("email") or "").strip().lower()
         if not alta.RE_EMAIL.match(email) or len(email) > 254:
             return render_template("mis_expedientes.html", textos=textos, error=textos.MIS_EXPEDIENTES_ERROR,
-                                   email=email), 400
+                                   email=email, medios=_medios_para_entrar()), 400
         # Manda un correo a la dirección escrita: pasa por la misma prueba de trabajo que el alta.
         sin_prueba = alta.motivo_de_la_prueba(_conectar, request.form, _ahora())
         if sin_prueba:
-            return render_template("mis_expedientes.html", textos=textos, error=sin_prueba, email=email), 400
+            return render_template("mis_expedientes.html", textos=textos, error=sin_prueba, email=email,
+                                   medios=_medios_para_entrar()), 400
         with _conectar() as conn:
             usuario = repo.usuario_de_email(conn, email)
             if usuario:

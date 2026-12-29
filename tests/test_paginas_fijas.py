@@ -111,17 +111,6 @@ def test_abiertas_dice_cerrar_todas(montar):
 # --- Sobre expe, privacidad, ayuda gratuita -----------------------------------
 
 
-# --- Contacto ------------------------------------------------------------------
-
-def test_el_celular_dice_para_que_es_y_se_lee_con_el_campo(montar):
-    cliente, _ = montar(fila())
-    html = cliente.get("/contacto").get_data(as_text=True)
-    assert '<span class="tenue" id="celular-para">Si preferís que te llamemos.</span>' in html
-    campo = re.search(r'<input type="tel" id="celular"[^>]*>', html).group(0)
-    assert 'aria-describedby="celular-para"' in campo
-    assert "aria-invalid" not in campo
-
-
 def test_los_recuadros_de_los_campos_tienen_mas_contraste():
     """La norma pide 3:1 (lo mide `test_contraste`); la usuaria no veía dónde empezaba el campo, así que B936 pide
     4,5:1 en los dos temas, contra la superficie y contra el fondo."""

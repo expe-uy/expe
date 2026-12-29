@@ -91,7 +91,7 @@ def test_lleva_solo_a_las_preguntas_frecuentes_y_el_bot_dice_proximamente(montar
     assert textos.PORTADA_PROXIMAMENTE in cuerpo
     destinos = set(re.findall(r'href="([^"]+)"', cuerpo))
     # La barra lleva «Preguntas frecuentes», «Sobre expe» y «Contacto»; el pie ya no lleva el enlace a las preguntas frecuentes.
-    assert destinos == {"/", "#como", "/faqs", "/como-ver-un-expediente", "/faqs?abrir=instalar#android", "/faqs?abrir=instalar#iphone", "/sobre-expe", "/contacto", "/privacidad", "/terminos", "#contenido", "#menu-enlaces", textos.INSTAGRAM_URL}, destinos  # Instagram; B1232: «Saltar al contenido»; B636: «Privacidad» en el pie; B697: «Términos de uso» al lado
+    assert destinos == {"/", "#como", "/faqs", "/como-ver-un-expediente", "/instalar?en=android", "/instalar?en=iphone", "/sobre-expe", "/contacto", "/privacidad", "/terminos", "#contenido", "#menu-enlaces", textos.INSTAGRAM_URL}, destinos  # Instagram; B1232: «Saltar al contenido»; B636: «Privacidad» en el pie; B697: «Términos de uso» al lado
     assert "/edictos" not in destinos, "con la puerta apagada no se ofrece"
 
 
@@ -246,7 +246,7 @@ def test_la_portada_lleva_la_linea_de_instalar(montar):
     """La misma línea que las altas, con los dos enlaces a la pregunta frecuente."""
     cliente, *_ = montar()
     cuerpo = _html(cliente)
-    assert cuerpo.count("/faqs?abrir=instalar") == 2 and textos.ALTA_INSTALAR_LINEA in cuerpo
+    assert cuerpo.count("/instalar?en=") == 2 and textos.ALTA_INSTALAR_LINEA in cuerpo
     assert textos.PREGUNTA_INSTALAR in cliente.get("/faqs").get_data(as_text=True)
 
 

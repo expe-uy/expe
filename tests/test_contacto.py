@@ -45,7 +45,7 @@ def _leer(html):
 
 def _datos(html, **cambios):
     suma, ficha, desafio = _leer(html)
-    d = {"nombre": MARCA, "correo": "persona@ej.uy", "celular": "099 123 456", "comentario": COMENTARIO,
+    d = {"nombre": MARCA, "correo": "persona@ej.uy", "comentario": COMENTARIO,
          "suma": str(suma), "ficha_suma": ficha, "desafio": desafio, "solucion": str(prueba_de_trabajo.resolver(desafio)),
          "desde": "0", "sitio": ""}
     d.update(cambios)
@@ -67,7 +67,7 @@ def test_la_pagina_tiene_los_cuatro_campos_con_etiqueta_y_la_suma(montar):
     r = cliente.get("/contacto")
     html = r.get_data(as_text=True)
     assert r.status_code == 200
-    for etiqueta in (textos.CONTACTO_NOMBRE, textos.CONTACTO_CORREO, textos.CONTACTO_CELULAR, textos.CONTACTO_COMENTARIO):
+    for etiqueta in (textos.CONTACTO_NOMBRE, textos.CONTACTO_CORREO, textos.CONTACTO_COMENTARIO):
         assert f">{etiqueta}</label>" in html
     assert "Para saber que sos una persona: ¿cuánto es" in html
     # La línea que invita y ninguna sobre qué se guarda (`test_contacto_pide_lo_de_tus_datos.py`).
@@ -102,7 +102,7 @@ def test_un_mensaje_valido_manda_un_correo_a_la_direccion_fija_con_reply_to(mont
     assert msg["Reply-To"] == "persona@ej.uy"
     assert msg["Subject"] == con_marca(textos.CONTACTO_ASUNTO) == "expe: Mensaje desde el formulario de contacto de expe"
     cuerpo = msg.get_content()
-    for esperado in (MARCA, "persona@ej.uy", "099 123 456", "MARCA-COMENTARIO-7731"):
+    for esperado in (MARCA, "persona@ej.uy", "MARCA-COMENTARIO-7731"):
         assert esperado in cuerpo
     assert re.search(r"\d\d/\d\d/\d{4} \d\d:\d\d", cuerpo)
 
@@ -111,13 +111,6 @@ def test_el_destinatario_no_se_toma_del_formulario(montar):
     cliente, transp, _ = montar()
     _mandar(cliente, to="otra@ej.uy", destino="otra@ej.uy", destinatario="otra@ej.uy", para="otra@ej.uy")
     assert [m["To"] for m in transp.enviados] == [direcciones.DESTINO_FORMULARIO_CONTACTO]
-
-
-def test_el_celular_es_opcional(montar):
-    cliente, transp, _ = montar()
-    r = _mandar(cliente, celular="")
-    assert r.status_code == 200 and len(transp.enviados) == 1
-    assert textos.CONTACTO_SIN_CELULAR in transp.enviados[0].get_content()
 
 
 @pytest.mark.parametrize("campo,error,codigo", [
@@ -139,7 +132,7 @@ def test_con_un_error_los_otros_campos_siguen_llenos_y_la_suma_es_otra(montar):
     cliente, transp, _ = montar()
     r = _mandar(cliente, correo="no-es-un-correo")
     html = r.get_data(as_text=True)
-    assert MARCA in html and "MARCA-COMENTARIO-7731" in html and "099 123 456" in html
+    assert MARCA in html and "MARCA-COMENTARIO-7731" in html
     assert transp.enviados == []
 
 
@@ -156,13 +149,6 @@ def test_los_saltos_de_linea_del_nombre_no_llegan_a_ninguna_cabecera(montar):
     msg = transp.enviados[0]
     assert msg["Bcc"] is None and "otra@ej.uy" not in str(msg["To"]) + str(msg["Reply-To"]) + str(msg["Subject"])
     assert "Ana Bcc: otra@ej.uy" in msg.get_content()
-
-
-@pytest.mark.parametrize("celular", ["llamame", "099<script>", "1" * 50, "+++"])
-def test_un_celular_raro_se_rechaza(montar, celular):
-    cliente, transp, _ = montar()
-    r = _mandar(cliente, celular=celular)
-    assert r.status_code == 400 and textos.CONTACTO_E_CELULAR in r.get_data(as_text=True) and transp.enviados == []
 
 
 def test_un_comentario_demasiado_largo_se_rechaza(montar):
@@ -397,7 +383,7 @@ def test_ningun_valor_del_formulario_llega_a_la_tabla_de_metricas(montar):
     assert len(filas) == 3
     for fecha, clave, cuanto in filas:
         assert fecha == datetime.now(politicas.TZ).date() and cuanto == 1 and clave.startswith("contacto_")
-        for valor in (MARCA, "persona@ej.uy", "099 123 456", "MARCA-COMENTARIO-7731", "MARCA-TRAMPA-4410", "127.0.0.1"):
+        for valor in (MARCA, "persona@ej.uy", "MARCA-COMENTARIO-7731", "MARCA-TRAMPA-4410", "127.0.0.1"):
             assert valor not in clave
 
 
