@@ -7,7 +7,7 @@ Description=Consulta el PJ y encola avisos
 # con un warning en el journal y el timer dispara en la hora del servidor.
 # Requiere systemd >= 252; en uno más viejo hay que poner el server en
 # America/Montevideo con timedatectl.
-OnCalendar=Mon..Fri *-*-* 07,11,19:00:00 America/Montevideo
+OnCalendar=Mon..Fri *-*-* 07,13,20:00:00 America/Montevideo
 # Y UNA el sábado a las 09:00 (politicas.HORA_CORRIDA_SABADO). El domingo no corre.
 OnCalendar=Sat *-*-* 09:00:00 America/Montevideo
 # Recupera la corrida perdida si el servidor estuvo caído. Es lo que launchd

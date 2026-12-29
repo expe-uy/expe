@@ -208,14 +208,14 @@ FRASE_LARGA = ("Cítese: el juzgado cita y emplaza por el término de treinta d�
                " a TORRES, ALFA, quien deberá comparecer.")
 
 
-def test_b420_una_frase_larga_del_juzgado_con_la_persona_es_fuerte():
+def test_una_frase_larga_del_juzgado_con_la_persona_es_fuerte():
     """El grupo tiene más de cinco palabras (con la regla de la carátula sería
     débil) y las dos buscadas quedan a una palabra de distancia."""
     assert len(edictos.palabras(FRASE_LARGA)) > 5
     assert _hallazgo(FRASE_LARGA, "Torres", "Alfa") == (True, False)
 
 
-def test_b420_una_lista_de_hermanos_en_un_grupo_sale_fuerte_y_es_comportamiento_conocido():
+def test_una_lista_de_hermanos_en_un_grupo_sale_fuerte_y_es_comportamiento_conocido():
     """COMPORTAMIENTO CONOCIDO Y ACEPTADO (decisión): en «Alfa TORRES y Beta MONTES» el nombre de uno y el apellido del
     otro no son una persona, y sale fuerte igual, porque están en un solo grupo y a menos de N palabras. Se eligió
     el aviso de más: en un edicto el silencio pesa más. Si este test se pone rojo, alguien cambió esa decisión."""
@@ -224,13 +224,13 @@ def test_b420_una_lista_de_hermanos_en_un_grupo_sale_fuerte_y_es_comportamiento_
     assert _hallazgo(texto, "Torres", "Alfa") == (True, False)
 
 
-def test_b420_dos_grupos_de_padron_siguen_siendo_debiles_aunque_esten_cerca():
+def test_dos_grupos_de_padron_siguen_siendo_debiles_aunque_esten_cerca():
     """El caso original: estaban a cinco palabras, así que la proximidad sola no
     lo resuelve; lo resuelven las barreras."""
     assert _hallazgo(PADRONES, "Torres", "Delta") == (False, True)
 
 
-def test_b420_dentro_del_grupo_la_distancia_tiene_que_ser_menor_que_n():
+def test_dentro_del_grupo_la_distancia_tiene_que_ser_menor_que_n():
     """Mismo grupo, sin ninguna barrera, pero las dos palabras buscadas quedan
     separadas por N o más palabras: no es una persona. Con N-1 entre medio, sí."""
     import politicas
@@ -242,12 +242,12 @@ def test_b420_dentro_del_grupo_la_distancia_tiene_que_ser_menor_que_n():
     assert _hallazgo(cerca, "Torres", "Alfa") == (True, False)
 
 
-def test_b420_la_caratula_no_cambia_una_parte_de_seis_palabras_sigue_debil():
+def test_la_caratula_no_cambia_una_parte_de_seis_palabras_sigue_debil():
     seis = f"en autos caratulados: ALFA BETA GAMA LUGONES PAREDES, ZETA {IUE} Cítese."
     assert _hallazgo(seis, "Paredes", "Zeta") == (False, True)
 
 
-def test_b420_la_distancia_se_mide_dentro_del_grupo_y_no_cruzando_una_barrera():
+def test_la_distancia_se_mide_dentro_del_grupo_y_no_cruzando_una_barrera():
     """El único caso donde la distancia del grupo decide algo que la zona no
     decidió ya: un grupo con las dos palabras LEJOS entre sí y, del otro lado de
     una barrera, una de ellas pegada a la otra. La proximidad cruzando la
@@ -271,7 +271,7 @@ def _medidor():
 
 
 @solo_en_el_taller
-def test_b426_el_instrumento_no_arma_una_persona_a_traves_de_un_numero():
+def test_el_instrumento_no_arma_una_persona_a_traves_de_un_numero():
     # «Alfa TORRES» + número + «Beta» + «MONTES»: sin cortar en el número saldría
     # una persona armada a través de él (Beta TORRES no existe en el texto).
     e = _entrada("Cítese a Alfa 12345 Beta TORRES y a Gama MONTES.")
@@ -281,7 +281,7 @@ def test_b426_el_instrumento_no_arma_una_persona_a_traves_de_un_numero():
 
 
 @solo_en_el_taller
-def test_b426_el_instrumento_no_cuenta_las_personas_de_la_caratula():
+def test_el_instrumento_no_cuenta_las_personas_de_la_caratula():
     texto = ("Autos caratulados \"TORRES, Alfa c/ MONTES, Beta\" IUE 999-99999/2099. "
              "Cítese a Gama PAREDES.")
     e = _entrada(texto)

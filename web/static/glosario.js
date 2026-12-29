@@ -78,7 +78,7 @@
     var caja = parte("span", "definicion", "");
     caja.id = "definicion-abierta";
     caja.setAttribute("role", "note");
-    var boton = parte("button", "secundario boton-accion", glosario.querySelector("dl").getAttribute("data-cerrar"));
+    var boton = parte("button", "secundario boton-accion", document.querySelector("dl[data-cerrar]").getAttribute("data-cerrar"));
     boton.type = "button";
     boton.addEventListener("click", function () { cerrar(true); });
     caja.appendChild(parte("strong", "definicion__termino", termino.textContent));

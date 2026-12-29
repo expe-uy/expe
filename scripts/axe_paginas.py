@@ -27,7 +27,7 @@ from web import app as mod_app                             # noqa: E402
 from web import decreto as mod_decreto                     # noqa: E402
 
 import test_alta                                           # noqa: E402
-import test_b959_llano_ia as test_llano                    # noqa: E402
+import test_llano_ia as test_llano                    # noqa: E402
 import test_web                                            # noqa: E402
 from web import alta as mod_alta                          # noqa: E402
 from test_web import RepoFalso, fila, mov                  # noqa: E402

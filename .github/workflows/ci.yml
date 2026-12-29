@@ -17,11 +17,11 @@ jobs:
   suite:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # La suite en dos máquinas, por archivo (`tests/conftest.py`, `CI_PARTE` y `CI_PARTES`). `ci-verde` espera a la matriz entera.
+    # La suite en tres máquinas, por archivo (`tests/conftest.py`, `CI_PARTE` y `CI_PARTES`). `ci-verde` espera a la matriz entera.
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2]
+        parte: [1, 2, 3]
     services:
       postgres:
         image: postgres:17
@@ -41,7 +41,7 @@ jobs:
       PGPASSWORD: postgres
       DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:5432/expe_integracion
       CI_PARTE: ${{ matrix.parte }}
-      CI_PARTES: "2"
+      CI_PARTES: "3"
     steps:
       - uses: actions/checkout@v4.2.2
 
@@ -120,7 +120,7 @@ jobs:
         run: |
           archivos="tests/test_botones_todo_el_sitio.py tests/test_axe_paginas.py tests/test_portada_navegador.py"
           # Estos dos usan material que no está en la copia pública: se corren donde están.
-          for f in tests/test_b1223_donde_se_toca.py tests/test_b1231_botones_a_la_derecha.py; do
+          for f in tests/test_donde_se_toca.py tests/test_botones_a_la_derecha.py; do
             if [ -f "$f" ]; then archivos="$archivos $f"; fi
           done
           python -m pytest -q --no-header -p no:cacheprovider -rs $archivos | tee navegador.txt

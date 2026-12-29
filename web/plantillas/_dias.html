@@ -32,13 +32,13 @@
 
     {% for r in dia.resoluciones %}
       {% if r.res.estado == decreto.OK %}
+        {% set a = r.audiencia %}{% include "_audiencia.html" %}
         <div class="resolucion">{{ r.html|safe }}</div>
         {# Con la llave prendida, una sola caja: «En lenguaje llano» con su botón; la respuesta vuelve a esta
            misma página con el resumen en esta caja. Solo donde hay token: en el alta todavía no hay vista que lo reciba, y ahí queda
            la caja de frases. #}
         {% set con_caja_ia = llano_activo and sus is defined and sus.token %}
         {% if con_caja_ia %}{% set caja_id = "en-llano-" ~ (r.numero | replace("/", "-")) %}{% set tok = sus.token %}{% set numero = r.numero %}{% set en_llano = r.en_llano %}{% set volver_a = {"pagina": "actual" if todo else "aviso", "desde": desde or 0} %}{% include "_en_llano.html" %}{% endif %}
-        {% set a = r.audiencia %}{% include "_audiencia.html" %}
         {% if not con_caja_ia %}{% set llano = r.llano %}{% include "_formulas_llano.html" %}{% endif %}
       {% elif r.res.estado == decreto.RESERVADO %}
         <p class="aviso">{{ textos.DECRETO_RESERVADO }}</p>

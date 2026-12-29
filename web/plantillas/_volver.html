@@ -1,5 +1,7 @@
 {# La salida de cualquier página, en un solo lugar: con token vuelve al expediente y sin token a la portada. Va al final y en
    secundario. #}
+{# Desde adentro no va: está la barra de abajo. #}
+{% if not barra_de_adentro %}
 <p class="volver">
   {% if volver_a %}
     {# De una acción de la página del edicto se vuelve a ese edicto. #}
@@ -11,3 +13,4 @@
     <a class="boton secundario boton-accion" href="/">{{ textos.VOLVER_A_LA_PORTADA }}</a>
   {% endif %}
 </p>
+{% endif %}

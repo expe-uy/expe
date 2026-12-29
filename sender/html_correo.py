@@ -27,9 +27,11 @@ PILA_FIJA = "ui-monospace,Menlo,Consolas,'Liberation Mono',monospace"
 # legal (`#6f6c63`) son más oscuros que los del diseño porque el objetivo de accesibilidad del producto es AA (4,5:1). El aviso
 # legal va fuera de la caja: se mide contra `fondo`, no contra el blanco.
 CLARO = dict(fondo="#f4f2ec", superficie="#ffffff", texto="#1f1e1a", apoyo="#555555", resp="#6f6c63", legal="#6f6c63", linea="#ece8de",
-             borde_sec="#d6c9a4", boton="#e8c46a", sobre_boton="#1a1606", barra="#e8c46a", enlace="#1f1e1a")
+             borde_sec="#d6c9a4", boton="#e8c46a", sobre_boton="#1a1606", barra="#e8c46a", enlace="#1f1e1a",
+             realce="#fdf5e0")
 OSCURO = dict(fondo="#12120e", superficie="#1a1a15", texto="#f2f0ea", apoyo="#b3aea3", resp="#a39e93", legal="#a39e93", linea="#302f28",
-              borde_sec="#6b5f3a", boton="#e8c46a", sobre_boton="#1a1606", barra="#e8c46a", enlace="#e8c46a")
+              borde_sec="#6b5f3a", boton="#e8c46a", sobre_boton="#1a1606", barra="#e8c46a", enlace="#e8c46a",
+              realce="#2a2413")
 C = CLARO
 
 _PREFIJO_DIA, _RESTO_DIA = textos.LINEA_DIA.split("{fecha}")
@@ -106,10 +108,6 @@ def _enlazar(linea, entrar=False):
     partes, ultimo = [], 0
     for m in _URL.finditer(linea):
         url, resto = _partir(m.group(0))
-        frase = linea[:m.start()].rstrip()
-        if url == textos.AYUDA_GRATUITA_URL and not resto and not ultimo and frase.endswith(":") and not linea[m.end():].strip():
-            # «Dónde atienden y cómo contactarlos: https://…»: la frase es el enlace, como en la web.
-            return _ancla(url, frase[:-1])
         etiqueta = _texto_del_enlace(url) if _es_secundario(url) and not resto and not linea[m.end():].strip() else None
         if etiqueta == textos.CORREO_ENLACE_CUENTA and entrar:
             etiqueta = textos.CORREO_ENLACE_ENTRAR  # puede ser de quien solo busca edictos: no es «Tus expedientes»
@@ -144,9 +142,13 @@ def _parrafo(lineas, clase="x-texto", margen="0 0 16px", tamano="16px"):
     return f'<p class="{clase}" style="margin:{margen};font-size:{tamano};line-height:1.55">{_unir(lineas)}</p>'
 
 
-def _boton(linea, frase=None):
-    """El enlace principal: el botón del diseño (ámbar `#e8c46a`, texto `#1a1606`, 12 px por 20 px, 15 px en 600, esquinas de 8 px), centrado y del ancho de su texto, en una celda con
-    `bgcolor` para Outlook. El botón dice la ACCIÓN; la dirección de respaldo («Si el botón no funciona…») va al final de la caja, después de la firma."""
+# El botón ocupa el ancho en el teléfono; en una computadora no pasa de acá y queda centrado.
+_BOTON_ANCHO_MAXIMO = 320
+
+
+def _boton(linea, frase=None, margen="24px auto 16px"):
+    """El enlace principal: el botón del diseño (ámbar `#e8c46a`, texto `#1a1606`, 12 px por 20 px, 15 px en 600, esquinas de 8 px), a todo el ancho hasta 320 px, en una celda con
+    `bgcolor` para Outlook. El botón dice la ACCIÓN; la dirección de respaldo va al pie, detrás de «Abrí este enlace»."""
     url, resto = _partir(linea.strip())
     # El de «primero el detalle» trae una frase larga delante, que no entra como rótulo: lo dice la dirección.
     rotulo = (textos.CORREO_BOTONES[0][1] if "/edictos/alta/verificar/" in url and url.endswith("/detalle")
@@ -155,16 +157,16 @@ def _boton(linea, frase=None):
               # La confirmación de dirección: su frase es larga y queda a la vista, así que el rótulo sale de la dirección.
               else textos.CORREO_BOTONES[0][1] if frase is None and "/alta/verificar/" in url
               else _etiqueta_del_boton(frase))
-    return (f'<table role="presentation" align="left" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;border-collapse:separate"><tr>'
+    return (f'<table role="presentation" width="100%" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:{margen};max-width:{_BOTON_ANCHO_MAXIMO}px;border-collapse:separate"><tr>'
             f'<td class="x-boton" bgcolor="{C["boton"]}" style="background:{C["boton"]};border-radius:8px">'
             f'<a class="x-boton-a" href="{html.escape(url, quote=True)}" style="display:block;padding:12px 20px;font-size:15px;font-weight:600;line-height:1;'
-            f'color:{C["sobre_boton"]};text-decoration:none;text-align:center;font-family:{PILA_DE_LETRA}">{html.escape(rotulo)}</a></td></tr></table><div style="clear:both;font-size:0;line-height:0">&nbsp;</div>'
+            f'color:{C["sobre_boton"]};text-decoration:none;text-align:center;font-family:{PILA_DE_LETRA}">{html.escape(rotulo)}</a></td></tr></table>'
             + (f'<p class="x-texto" style="margin:0 0 16px;font-size:16px;line-height:1.55">{html.escape(resto)}</p>' if resto else ""))
 
 
-def _boton_secundario(url, etiqueta, *otros, arriba="24px"):
+def _boton_secundario(url, etiqueta, *otros, arriba="12px"):
     """El botón secundario del diseño (borde de 1,5 px `#d6c9a4`, texto `#1f1e1a`, mismo tamaño que el principal). Con más de uno (`otros` = pares (url, etiqueta)) van uno debajo del otro,
-    con 10 px de aire, todos del ancho del texto más largo, que sale de la tabla misma y NO de un ancho mínimo fijo."""
+    con 10 px de aire, todos a todo el ancho hasta 320 px."""
     filas = []
     pares = ((url, etiqueta),) + otros
     for k, (u, e) in enumerate(pares):
@@ -172,8 +174,8 @@ def _boton_secundario(url, etiqueta, *otros, arriba="24px"):
                      f'<a class="x-boton-2-a" href="{html.escape(u, quote=True)}" style="display:block;padding:12px 20px;font-size:15px;font-weight:600;line-height:1;'
                      f'color:{C["texto"]};text-decoration:none;text-align:center;font-family:{PILA_DE_LETRA}">{html.escape(e)}</a></td></tr>'
                      + ('<tr><td style="height:10px;line-height:10px;font-size:0">&nbsp;</td></tr>' if k < len(pares) - 1 else ""))
-    return (f'<table role="presentation" align="left" cellpadding="0" cellspacing="0" border="0" style="margin:{arriba} 0 24px;border-collapse:separate">'
-            + "".join(filas) + '</table><div style="clear:both;font-size:0;line-height:0">&nbsp;</div>')
+    return (f'<table role="presentation" width="100%" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:{arriba} auto 0;max-width:{_BOTON_ANCHO_MAXIMO}px;border-collapse:separate">'
+            + "".join(filas) + '</table>')
 
 
 def _dia(lineas, ubicacion=None):
@@ -186,6 +188,135 @@ def _dia(lineas, ubicacion=None):
     return (f'<div class="x-dia" style="margin:0 0 16px;padding:8px 0 8px 14px;border-left:3px solid {C["barra"]}">'
             f'<b class="x-texto" style="display:block;font-size:16px;font-weight:700">{html.escape(titulo)}</b>'
             f'<span class="x-apoyo" style="font-size:15px;color:{C["apoyo"]}">{html.escape(sub)}</span>{resto}</div>')
+
+
+_ROTULOS_DEL_EXPEDIENTE = tuple(t.split("{")[0] for t in (textos.EXPEDIENTE_NUMERO, textos.EXPEDIENTE_JUZGADO))
+_ES_RESOLUCION = re.compile(r"resoluci(ón|ones) del juzgado", re.I)
+
+
+def _cuerpo_del_movimiento(bloques, ubicacion):
+    """El cuerpo del aviso de novedad: número y juzgado en gris; la resolución sola en su caja, con su botón
+    adentro; los demás movimientos en una lista de fecha y paso."""
+    datos, dias, otros, principal = [], [], [], None
+    for bloque in bloques:
+        if _es_datos(bloque):
+            datos += bloque
+            continue
+        resto, dia = [], None
+        for l in bloque:
+            m = _DIA.match(l)
+            url = _partir(l.strip())[0]
+            if m:
+                titulo = l[m.end():].strip().rstrip(".")
+                dia = [m.group(1), titulo, []]
+                dias.append(dia)
+            elif dia is not None and l.startswith(" "):
+                dia[2].append(l.strip())
+            elif principal is None and _URL.fullmatch(url) and "/v/" in url:
+                frase = resto.pop() if resto and resto[-1].rstrip().endswith(":") else None
+                principal = (l, frase)
+                dia = None
+            else:
+                resto.append(l)
+                dia = None
+        if resto:
+            otros.append(_bloque(resto, ubicacion=ubicacion))
+
+    def esta_en(fecha):
+        return f"{fecha} · ahora está en {ubicacion[0]}" if ubicacion and ubicacion[1] == fecha else ""
+
+    def aclaraciones(lineas):
+        return "".join(f'<br><span class="x-apoyo" style="font-size:15px;color:{C["apoyo"]}">{html.escape(l)}</span>' for l in lineas if l)
+
+    boton = _boton(*principal, margen="14px auto 0") if principal else ""
+    nuevas = [d for d in dias if _ES_RESOLUCION.search(d[1])]
+    resto_dias = [d for d in dias if d not in nuevas]
+    salida = []
+    if datos:
+        salida.append(_datos(datos))
+    if nuevas:
+        dentro = "".join(f'<p class="x-texto" style="margin:{"0" if k == 0 else "14px 0 0"};font-size:18px;line-height:1.35"><b>{html.escape(t)}</b><br>'
+                         f'<span class="x-apoyo" style="font-size:15px;color:{C["apoyo"]}">{html.escape(esta_en(f) or f)}</span>{aclaraciones(l)}</p>'
+                         for k, (f, t, l) in enumerate(nuevas))
+        salida.append(_caja(dentro + boton))
+    if resto_dias:
+        if nuevas:
+            salida.append(f'<h2 class="x-apoyo" style="margin:24px 0 4px;font-size:14px;line-height:1.4;color:{C["apoyo"]}">'
+                          f'{html.escape(textos.CORREO_TAMBIEN_SE_MOVIO)}</h2>')
+        celda = f'class="x-fila" style="padding:10px 0;border-top:1px solid {C["linea"]};font-size:15px;line-height:1.45;vertical-align:top'
+        filas = "".join(f'<tr><td {celda};width:56px"><span class="x-apoyo" style="color:{C["apoyo"]}">{html.escape(f[:5])}</span></td>'
+                        f'<td {celda}"><span class="x-texto">{html.escape(t)}</span>{aclaraciones([esta_en(f)] + l)}</td></tr>' for f, t, l in resto_dias)
+        salida.append(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:{0 if nuevas else "20px"} 0 0;border-collapse:collapse">{filas}</table>')
+    if otros:
+        salida.append('<div style="margin:20px 0 0">' + "\n".join(otros) + "</div>")
+    if boton and not nuevas:
+        salida.append(boton)
+    return "\n".join(salida)
+
+
+def _datos(lineas):
+    """El número y el juzgado, en gris y sin rótulos."""
+    valores = [l[len(next(r for r in _ROTULOS_DEL_EXPEDIENTE if l.startswith(r))):] for l in lineas]
+    return (f'<p class="x-apoyo" style="margin:0 0 16px;font-size:15px;line-height:1.55;color:{C["apoyo"]}">'
+            + "<br>".join(html.escape(v) for v in valores) + "</p>")
+
+
+def _es_datos(bloque):
+    return all(l.startswith(_ROTULOS_DEL_EXPEDIENTE) for l in bloque)
+
+
+def _caja(dentro):
+    """La caja de color: lo que importa del correo."""
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 0;border-collapse:separate"><tr>'
+            f'<td class="x-nueva" bgcolor="{C["realce"]}" style="background:{C["realce"]};border-radius:12px;padding:16px">{dentro}</td></tr></table>')
+
+
+def _frase_con_alias(plantilla):
+    return re.compile(re.escape(plantilla).replace(re.escape("{alias}"), "(?P<alias>.+?)"))
+
+
+_EDICTO_ENCONTRADO = tuple(map(_frase_con_alias, (textos.EDICTOS_CORREO_ENCONTRADO_ALIAS, textos.EDICTOS_CORREO_ENCONTRADOS_ALIAS)))
+
+
+def _cuerpo_en_bloques(bloques, ubicacion):
+    """El cuerpo de los demás correos: número y juzgado arriba; el nombre del edicto, o qué hacer si el expediente
+    dejó de verse, en su caja."""
+    salida = [_datos(b) for b in bloques if _es_datos(b)]
+    bloques = [b for b in bloques if not _es_datos(b)]
+    saber, k = None, 0
+    while k < len(bloques):
+        b = bloques[k]
+        texto = " ".join(l.strip() for l in b)
+        encontrado = next(filter(None, (r.fullmatch(texto) for r in _EDICTO_ENCONTRADO)), None)
+        if encontrado:
+            dentro = (f'<p class="x-texto" style="margin:0 0 6px;font-size:18px;line-height:1.35"><b>'
+                      f'{html.escape(textos.CORREO_NOMBRE_GUARDADO.format(alias=encontrado["alias"]))}</b></p>')
+            k += 1
+            while k < len(bloques):
+                if any(_URL.search(l) for l in bloques[k]):
+                    dentro += _bloque(bloques[k]).replace("margin:24px auto 16px", "margin:14px auto 0")
+                    k += 1
+                    break
+                dentro += _parrafo(bloques[k], "x-apoyo", "0", "15px")
+                k += 1
+            salida.append(_caja(dentro))
+            continue
+        if texto == textos.DESAPARECIDO_PREGUNTAR:
+            dentro = f'<p class="x-texto" style="margin:0;font-size:16px;line-height:1.55"><b>{html.escape(texto)}</b></p>'
+            saber, k = _caja(dentro), k + 1
+            continue
+        if texto.startswith("Para saber "):
+            saber, k = _caja(_bloque(b).replace("margin:0 0 16px", "margin:0")), k + 1
+            continue
+        # La caja de «qué hacer» va después de la explicación y antes del botón.
+        if saber and any(_URL.fullmatch(l.strip()) for l in b):
+            salida.append(saber)
+            saber = None
+        salida.append(_bloque(b, ubicacion=ubicacion))
+        k += 1
+    if saber:
+        salida.append(saber)
+    return "\n".join(salida)
 
 
 def _es_seccion(lineas):
@@ -283,6 +414,30 @@ def _de_la_audiencia(bloque):
     return m.groups() if m and m.group(1) in rotulos else None
 
 
+def _cuerpo_de_la_audiencia(bloques, ubicacion):
+    """De quién es arriba; cuándo, grande, y dónde, en su caja. Las líneas son las de
+    `textos.audiencia_recordatorio`: la primera frase, el número, el día y la hora, el juzgado y el teléfono."""
+    primera, *resto = [l.strip() for l in bloques[0]]
+    numero = next((l for l in resto if l.startswith(_ROTULOS_DEL_EXPEDIENTE)), None)
+    cuando, *donde = [l for l in resto if l != numero]
+    alias = re.search(r"«.+»", primera)
+    salida = []
+    if alias:
+        salida.append(f'<p class="x-texto" style="margin:0 0 2px;font-size:18px;line-height:1.4"><b>{html.escape(alias.group(0))}</b></p>')
+    if numero:
+        salida.append(_datos([numero]).replace("margin:0 0 16px", "margin:0"))
+    dia, _, hora = cuando.rpartition(", ") if cuando.endswith(" hs") else (cuando, "", "")
+    dentro = "".join(f'<p class="x-texto" style="margin:0;font-size:21px;line-height:1.35"><b>{html.escape(x)}</b></p>' for x in (dia, hora) if x)
+    if donde:
+        nombre, _, direccion = donde[0].partition(" · ")
+        dentro += (f'<p class="x-texto" style="margin:14px 0 0;font-size:16px;line-height:1.45"><b>{html.escape(nombre)}</b></p>'
+                   + "".join(f'<p class="x-apoyo" style="margin:4px 0 0;font-size:15px;line-height:1.5">{_enlazar(x)}</p>'
+                             for x in [direccion, *donde[1:]] if x))
+    salida.append(_caja(dentro))
+    salida += [_bloque(b, ubicacion=ubicacion) for b in bloques[1:]]
+    return "\n".join(salida)
+
+
 def _botones_de_la_audiencia(cuerpo, bloques):
     """Los tres enlaces del recordatorio como botones: «Más información», que abre la resolución, es el principal; los otros, secundarios."""
     pares = dict(filter(None, map(_de_la_audiencia, bloques)))
@@ -328,15 +483,15 @@ def _reglas(c, prefijo=""):
             f"{prefijo}.x-tarjeta{{background:{c['superficie']} !important}}"
             f"{prefijo}.x-texto,{prefijo}.x-titulo{{color:{c['texto']} !important}}"
             f"{prefijo}.x-apoyo{{color:{c['apoyo']} !important}}"
-            f"{prefijo}.x-resp,{prefijo}.x-resp a{{color:{c['resp']} !important}}"
-            f"{prefijo}.x-resp{{border-color:{c['linea']} !important}}"
             f"{prefijo}.x-legal{{color:{c['legal']} !important}}"
-            f"{prefijo}a.x-enlace,{prefijo}.x-firma a{{color:{c['enlace']} !important}}"
+            f"{prefijo}a.x-enlace{{color:{c['enlace']} !important}}"
             f"{prefijo}.x-boton{{background:{c['boton']} !important}}"
             f"{prefijo}.x-boton-a{{color:{c['sobre_boton']} !important}}"
             f"{prefijo}.x-boton-2{{border-color:{c['borde_sec']} !important;background:{c['superficie']} !important}}"
             f"{prefijo}a.x-boton-2-a{{color:{c['texto']} !important}}"
-            f"{prefijo}.x-dia{{border-color:{c['barra']} !important}}")
+            f"{prefijo}.x-dia{{border-color:{c['barra']} !important}}"
+            f"{prefijo}.x-nueva{{background:{c['realce']} !important}}"
+            f"{prefijo}.x-fila{{border-color:{c['linea']} !important}}")
 
 
 def _marca(texto, principal=None):
@@ -354,7 +509,7 @@ def _marca(texto, principal=None):
 
 _FIRMAS = (textos.FIRMA_CORREO, "Muchas gracias,\nexpe\nexpe.com.uy", "Muchas gracias,\nexpe · expe.com.uy")
 # La forma de `textos.BOT_DONDE_ESTA` («Desde el D está en X.»). Si el texto cambia y esto no, la línea deja de
-# fundirse con su día y nada falla: lo sostiene test_b907_los_21 con el texto armado desde la constante.
+# fundirse con su día y nada falla: lo sostiene test_los_21 con el texto armado desde la constante.
 _UBICACION = re.compile(r"Desde el (?P<fecha>\d{2}/\d{2}/\d{4}) está en (?P<oficina>.+?)\.")
 # El renglón de cuándo consultamos del aviso (`textos.AVISO_VISTO`), armado desde la constante: va en su párrafo, gris
 # y más chico, y nunca se funde con la ubicación (sin esto, `_UBICACION` lo tomaba como parte del nombre de la oficina).
@@ -389,75 +544,74 @@ def a_html(texto, asunto):
                 del bloques[k]
             break
     corte = _inicio_del_pie(bloques)
-    cuerpo = "\n".join(_bloque(b, ubicacion=ubicacion) for b in bloques[:corte] if not _de_la_audiencia(b))
-    pie_bloques = bloques[corte:]
-    # «Entrar a mi cuenta» es un botón secundario de la caja, en todos los avisos.
+    antes, pie_bloques = bloques[:corte], bloques[corte:]
+    # «Si no lo pediste, ignorá este correo.» va al pie, debajo de la caja.
+    ignorar = [b for b in antes if " ".join(l.strip() for l in b).startswith("Si no lo pediste")]
+    antes = [b for b in antes if b not in ignorar]
+    visibles = [b for b in antes if not _de_la_audiencia(b)]
+    armar = _cuerpo_del_movimiento if es_movimiento else _cuerpo_en_bloques
+    if any(map(_de_la_audiencia, antes)):
+        armar = _cuerpo_de_la_audiencia
+    cuerpo = armar(visibles, ubicacion)
     cuenta = next((b for b in pie_bloques if len(b) == 1 and b[0].startswith(_CUENTA)), None)
-    de_la_cuenta = ()
+    url_cuenta = None
     if cuenta:
         pie_bloques.remove(cuenta)
-        de_la_cuenta = ((cuenta[0][len(_CUENTA):].strip(), textos.ENTRAR_A_MI_CUENTA),)
-        if not es_movimiento:
-            cuerpo += "\n" + _boton_secundario(*de_la_cuenta[0], arriba="0")
-    cuerpo = _botones_de_la_audiencia(cuerpo, bloques[:corte])
-    enlaces_baja = []
-    if asunto == textos.ASUNTOS[textos.BIENVENIDA]:
-        # En la bienvenida «Dejar de seguirlo» es un BOTÓN secundario, centrado, debajo de «Ver expediente» (`margin-top:0` en el diseño); sale del pie
-        for i, b in enumerate(pie_bloques):
-            url = next((l.strip() for l in b if _URL.fullmatch(l.strip()) and "/b/" in l and "/borrar" not in l), None)
-            if url:
-                cuerpo += "\n" + _boton_secundario(url, textos.CORREO_BOTON_DEJAR_DE_SEGUIRLO, arriba="0")
-                del pie_bloques[i]
-                break
-    elif es_movimiento:
-        # En el aviso, «Ver expediente» es el botón secundario; «Dejar de seguir» va al pie como enlace (abajo)
-        vista = next((m.group(0) for m in _URL.finditer(texto) if "/v/" in m.group(0) and "/actual" not in m.group(0)), None)
-        if vista:
-            cuerpo += "\n" + _boton_secundario(vista.rstrip(".,") + "/actual", textos.CORREO_BOTON_VER_MOVIMIENTOS, *de_la_cuenta)
-        elif de_la_cuenta:
-            cuerpo += "\n" + _boton_secundario(*de_la_cuenta[0], arriba="0")
-    # La baja de un expediente es un enlace del pie, fuera de la caja y junto a «Menos avisos», antes del aviso legal: en la caja,
-    # como botón o como lo único que se toca, invitaba a irse justo cuando la persona está desorientada. Los demás secundarios (apagar…) siguen en la caja.
-    resto_pie, bajas = [], []
+        url_cuenta = cuenta[0][len(_CUENTA):].strip()
+    cuerpo = _botones_de_la_audiencia(cuerpo, antes)
+    # La baja, «Dejar de buscar» y las demás salidas son enlaces del pie, fuera de la caja: como botón invitaban a irse.
+    salidas = []
+    etiqueta_baja = textos.CORREO_BOTON_DEJAR_DE_SEGUIR if es_movimiento else textos.CORREO_ENLACE_BAJA
+
+    def al_pie(url):
+        par = (url, etiqueta_baja if "/b/" in url and "/borrar" not in url else _texto_del_enlace(url))
+        if par not in salidas:
+            salidas.append(par)
+
+    en_cuerpo = re.compile(r'<p class="x-(?:texto|apoyo)" style="[^"]*"><a class="x-enlace" href="([^"]*(?:/apagar|/b/)[^"]*)"[^>]*>[^<]*</a></p>')
+    for m in en_cuerpo.finditer(cuerpo):
+        al_pie(html.unescape(m.group(1)))
+    cuerpo = en_cuerpo.sub("", cuerpo)
+    resto_pie = []
     for b in pie_bloques:
-        url = next((l.strip() for l in b if _URL.fullmatch(l.strip()) and _es_secundario(l) and _texto_del_enlace(l.strip())), None)
-        if url and "/b/" in url and "/borrar" not in url:
-            bajas.append(url)
-        elif url:
-            enlaces_baja.append(url)
+        url = next((_partir(m.group(0))[0] for l in b for m in _URL.finditer(l)), None)
+        if url and textos.ANCLA_MENOS_AVISOS in url:
+            salidas.insert(0, (url, textos.CUENTA_BOTON_MENOS))
+        elif url and _es_secundario(url) and _texto_del_enlace(url):
+            al_pie(url)
         else:
             resto_pie.append(b)
-    pie_fijo = _normal(textos.PIE)
-    donde = next((i for i, b in enumerate(resto_pie) if _normal("\n".join(b)) == pie_fijo), len(resto_pie))
-    etiqueta_baja = textos.CORREO_BOTON_DEJAR_DE_SEGUIR if es_movimiento else textos.CORREO_ENLACE_BAJA
-    parrafos = [_parrafo(b, "x-legal", "0", "12px") if _normal("\n".join(b)) == pie_fijo or not _URL.search(b[0])
-                else f'<p class="x-legal" style="margin:0;font-size:13px;line-height:2.2">{_unir(b)}</p>' for b in resto_pie]
-    parrafos[donde:donde] = [f'<p class="x-legal" style="margin:0;font-size:13px;line-height:2.2"><a class="x-enlace" href="{html.escape(u, quote=True)}" '
-                             f'style="color:{C["enlace"]};text-decoration:underline">{html.escape(etiqueta_baja)}</a></p>' for u in bajas]
-    pie = "\n".join(parrafos)
-    # En los correos de edictos «Dejar de recibir estos avisos» es un botón secundario, centrado debajo de «Ver el edicto»
-    if 'class="x-boton-a"' in cuerpo:
-        cuerpo = re.sub(r'<p class="x-texto" style="[^"]*"><a class="x-enlace" href="([^"]*/apagar[^"]*)"[^>]*>[^<]*</a></p>',
-                        lambda m: _boton_secundario(html.unescape(m.group(1)), _texto_del_enlace(m.group(1)), arriba="0"), cuerpo)
-        apagar = [u for u in enlaces_baja if "/apagar" in u]
-        if apagar:
-            cuerpo += "\n" + _boton_secundario(apagar[0], _texto_del_enlace(apagar[0]), arriba="0")
-            enlaces_baja = [u for u in enlaces_baja if u not in apagar]
-    if enlaces_baja:
-        cuerpo += "\n" + "".join(
-            f'<p class="x-apoyo" style="margin:0 0 4px;font-size:14px;line-height:1.5;text-align:left;color:{C["apoyo"]}">'
-            f'<a class="x-enlace" href="{html.escape(u, quote=True)}" style="color:{C["enlace"]};text-decoration:underline">{html.escape(_texto_del_enlace(u))}</a></p>' for u in enlaces_baja)
+    boton = re.search(r'class="x-boton-a" href="([^"]+)"[^>]*>([^<]*)</a>', cuerpo)
+    if url_cuenta and es_movimiento:
+        cuerpo += "\n" + _boton_secundario(url_cuenta, textos.CORREO_BOTON_VER_MOVIMIENTOS, arriba="24px")
+    elif es_movimiento:
+        vista = next((m.group(0) for m in _URL.finditer(texto) if "/v/" in m.group(0) and "/actual" not in m.group(0)), None)
+        if vista:
+            cuerpo += "\n" + _boton_secundario(vista.rstrip(".,") + "/actual", textos.CORREO_BOTON_VER_MOVIMIENTOS, arriba="24px")
+    elif url_cuenta and boton and boton.group(2) == textos.CORREO_BOTON_VER_MOVIMIENTOS:
+        # «Ver expediente» entra a la cuenta, que es donde está el expediente: un solo botón.
+        cuerpo = cuerpo.replace(f'href="{boton.group(1)}"', f'href="{html.escape(url_cuenta, quote=True)}"')
+    elif url_cuenta and boton:
+        cuerpo += "\n" + _boton_secundario(url_cuenta, textos.ENTRAR_A_MI_CUENTA)
+    elif url_cuenta:
+        cuerpo += "\n" + _boton(url_cuenta, textos.ENTRAR_A_MI_CUENTA)
+        cuerpo = cuerpo.replace(f">{textos.CORREO_BOTON_POR_DEFECTO}</a>", f">{textos.ENTRAR_A_MI_CUENTA}</a>")
     titulo = html.escape(asunto or "")
     encabezado = html.escape(titulo_propio) if titulo_propio else titulo
     principal = re.search(r'class="x-boton-a" href="([^"]+)"', cuerpo)
     marca = _marca(texto, html.unescape(principal.group(1)) if principal else None)
-    respaldo = (f'<p class="x-resp" style="margin:24px 0 0;padding-top:16px;border-top:1px solid {C["linea"]};font-size:13px;line-height:1.5;color:{C["resp"]};word-break:break-all;overflow-wrap:anywhere">'
-                f'{html.escape(textos.CORREO_SI_EL_BOTON_NO_FUNCIONA)}<br><a href="{principal.group(1)}" style="color:{C["resp"]}">{principal.group(1)}</a></p>'
-                if principal else "")
-    firma = (f'<p class="x-firma x-texto" style="margin:28px 0 0;font-size:16px;line-height:1.55;color:{C["texto"]}">Muchas gracias,<br>expe<br>'
-             f'<a href="https://expe.com.uy" style="color:{C["texto"]}">expe.com.uy</a></p>')
+    # El pie, centrado: las salidas, los textos fijos y, si el botón no anda, el enlace.
+    pie = []
+    if salidas:
+        fila = " · ".join(_ancla(u, e) for u, e in salidas)
+        pie.append(f'<p class="x-legal" style="margin:0 0 10px;font-size:13px;line-height:1.8">{fila}</p>')
+    pie += [_parrafo(b, "x-legal", "0 0 10px", "12px") for b in ignorar + resto_pie]
+    if principal:
+        pie.append(f'<p class="x-legal" style="margin:0;font-size:12px;line-height:1.6">{html.escape(textos.CORREO_NO_ANDA_EL_BOTON)} '
+                   f'<a class="x-enlace" href="{principal.group(1)}" style="color:{C["enlace"]};text-decoration:underline">{html.escape(textos.CORREO_ABRIR_ESTE_ENLACE)}</a></p>')
+    pie = "\n".join(pie)
     letra = f"font-family:{PILA_DE_LETRA};font-size:16px;line-height:1.55;color:{C['texto']}"
-    fila_legal = (f'<tr><td class="x-legal-fila" style="padding:16px 16px 0;font-family:{PILA_DE_LETRA};font-size:12px;line-height:1.5;color:{C["legal"]};text-align:left">'
+    fila_legal = (f'<tr><td class="x-legal-fila" style="padding:16px 16px 0;font-family:{PILA_DE_LETRA};font-size:12px;line-height:1.5;color:{C["legal"]};text-align:center">'
                   f'{pie}</td></tr>' if pie else "")
     return f"""<!DOCTYPE html>
 <html lang="es">
@@ -490,8 +644,6 @@ a[x-apple-data-detectors] {{ color:inherit !important; text-decoration:none !imp
 {marca}
 <h1 class="x-titulo" style="margin:0 0 16px;font-size:21px;line-height:1.3;font-weight:700;letter-spacing:-.01em;color:{C['texto']}">{encabezado}</h1>
 {cuerpo}
-{firma}
-{respaldo}
 </td></tr>
 {fila_legal}
 </table>

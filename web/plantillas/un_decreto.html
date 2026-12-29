@@ -13,6 +13,7 @@
   <div class="dia bloque-resolucion">
     <h2>{% if fecha %}{{ textos.RESOLUCION_ENCABEZADO.format(numero=numero, fecha=fecha | fecha_corta) }}{% else %}{{ textos.COPIAR_TITULO_RESOLUCION_SIN_FECHA.format(numero=numero) }}{% endif %}</h2>
     {% if res.estado == decreto.OK %}
+      {% set a = audiencia %}{% include "_audiencia.html" %}
       {# Con la llave prendida es la única caja de explicación (la de frases no sale), y solo si la persona la
          pidió (condición 6 de R3). Va arriba del texto, como en el expediente. #}
       {% if lectura %}{% if llano_activo %}{% import "_en_llano_compartido.html" as llano with context %}
@@ -33,7 +34,6 @@
                      textos.RESOLUCION_ENCABEZADO.format(numero=numero, fecha=fecha | fecha_corta) if fecha else textos.COPIAR_TITULO_RESOLUCION_SIN_FECHA.format(numero=numero),
                      textos.COPIAR_NOMBRE_RESOLUCION.format(numero=numero)) }}
       {% if not llano_activo %}{% include "_formulas_llano.html" %}{% endif %}
-      {% set a = audiencia %}{% include "_audiencia.html" %}
     {% elif res.estado == decreto.RESERVADO %}
       <p class="aviso"{{ anunciar }}>{{ textos.DECRETO_RESERVADO }}</p>
     {% elif res.estado == decreto.CAIDO %}

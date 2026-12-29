@@ -117,10 +117,28 @@ def prosa():
     return [(n, s) for n, s in cadenas() if " " in s]
 
 
+def _en_todos_los_textos(regla):
+    """Una prueba por regla, que recorre todos los textos y junta todas las fallas en un solo mensaje."""
+    def prueba():
+        textos_en_prosa = prosa()
+        assert textos_en_prosa, "no hay ningún texto para revisar"
+        fallas = []
+        for nombre, texto in textos_en_prosa:
+            try:
+                regla(nombre, texto)
+            except AssertionError as e:
+                fallas.append(f"{nombre}: {e}")
+        assert not fallas, "\n".join(fallas)
+    prueba.__name__ = "test" + regla.__name__
+    prueba.__doc__ = regla.__doc__
+    globals()[prueba.__name__] = prueba
+    return regla
+
+
 # --- Los marcadores --------------------------------------------------------
 
-@pytest.mark.parametrize("nombre,texto", prosa(), ids=[n for n, _ in prosa()])
-def test_oraciones_breves(nombre, texto):
+@_en_todos_los_textos
+def _oraciones_breves(nombre, texto):
     largas = [(len(o.split()), o) for b in bloques(texto)
               for o in oraciones(b) if len(o.split()) > MAX_PALABRAS and o not in ORACIONES_LARGAS_APROBADAS]
     # Los ítems de lista, cada uno por su cuenta.
@@ -129,8 +147,8 @@ def test_oraciones_breves(nombre, texto):
     assert not largas, f"{nombre}: {largas}"
 
 
-@pytest.mark.parametrize("nombre,texto", prosa(), ids=[n for n, _ in prosa()])
-def test_sin_voz_pasiva(nombre, texto):
+@_en_todos_los_textos
+def _sin_voz_pasiva(nombre, texto):
     """Voz activa, y explicitar quién hace cada cosa.
 
     "Se te notificará" esconde quién notifica; "el juzgado te notifica" no. En
@@ -142,8 +160,8 @@ def test_sin_voz_pasiva(nombre, texto):
     assert not hallazgos, f"{nombre}: {hallazgos}"
 
 
-@pytest.mark.parametrize("nombre,texto", prosa(), ids=[n for n, _ in prosa()])
-def test_parrafos_cortos(nombre, texto):
+@_en_todos_los_textos
+def _parrafos_cortos(nombre, texto):
     # El nombre completo Y la base: una excepción puede ser una constante
     # suelta (`PIE`) o una entrada concreta de un diccionario
     # (`PIE_POR_CANAL['email']`). Mirando solo la base, exceptuar una entrada
@@ -151,7 +169,7 @@ def test_parrafos_cortos(nombre, texto):
     # agregue mañana.
     if (nombre in EXCEPCIONES_PARRAFO
             or nombre.split("[")[0] in EXCEPCIONES_PARRAFO):
-        pytest.skip("excepción documentada en este archivo")
+        return  # excepción documentada en este archivo
     for b in bloques(texto):
         lineas = [l for l in b.splitlines() if l.strip()]
         assert len(lineas) <= MAX_LINEAS, f"{nombre}: {len(lineas)} líneas"
@@ -159,14 +177,14 @@ def test_parrafos_cortos(nombre, texto):
         assert n <= MAX_ORACIONES, f"{nombre}: {n} oraciones en un párrafo"
 
 
-@pytest.mark.parametrize("nombre,texto", prosa(), ids=[n for n, _ in prosa()])
-def test_sin_abreviaturas(nombre, texto):
+@_en_todos_los_textos
+def _sin_abreviaturas(nombre, texto):
     hallazgos = ABREVIATURAS.findall(texto)
     assert not hallazgos, f"{nombre}: {hallazgos}"
 
 
-@pytest.mark.parametrize("nombre,texto", prosa(), ids=[n for n, _ in prosa()])
-def test_las_mayusculas_son_comandos_que_existen(nombre, texto):
+@_en_todos_los_textos
+def _las_mayusculas_son_comandos_que_existen(nombre, texto):
     """Sin exceso de mayúsculas: las únicas permitidas son los comandos.
 
     Y de paso verifica algo más fuerte que el marcador de la tesis: que el
@@ -184,8 +202,8 @@ def test_las_mayusculas_son_comandos_que_existen(nombre, texto):
             f"{nombre}: '{hallazgo}' va en mayúsculas y no es un comando")
 
 
-@pytest.mark.parametrize("nombre,texto", prosa(), ids=[n for n, _ in prosa()])
-def test_las_siglas_van_definidas(nombre, texto):
+@_en_todos_los_textos
+def _las_siglas_van_definidas(nombre, texto):
     """"Sin abreviaturas, o con su definición".
 
     `IUE` no se puede evitar: es lo que dice el papel que la persona tiene en
@@ -193,7 +211,7 @@ def test_las_siglas_van_definidas(nombre, texto):
     tiene que estar la palabra que la explica.
     """
     if nombre in SIN_DEFINICION_DE_SIGLA:
-        pytest.skip("excepción documentada en este archivo")
+        return  # excepción documentada en este archivo
     for sigla, definicion in SIGLAS.items():
         if re.search(rf"\b{sigla}\b", texto):
             assert definicion in texto, (
@@ -219,27 +237,27 @@ FORMULAS_DE_TRAMITE = re.compile(
 CONDICIONAL_NOSOTROS = re.compile(r"\b\w+ríamos\b", re.I)
 
 
-@pytest.mark.parametrize("nombre,texto", prosa(), ids=[n for n, _ in prosa()])
-def test_sin_el_mismo_como_pronombre(nombre, texto):
+@_en_todos_los_textos
+def _sin_el_mismo_como_pronombre(nombre, texto):
     hallazgos = [m.group(0) for m in MISMO_PRONOMBRE.finditer(texto)]
     assert not hallazgos, f"{nombre}: {hallazgos}"
 
 
-@pytest.mark.parametrize("nombre,texto", prosa(), ids=[n for n, _ in prosa()])
-def test_sin_formulas_de_tramite(nombre, texto):
+@_en_todos_los_textos
+def _sin_formulas_de_tramite(nombre, texto):
     hallazgos = [m.group(0) for m in FORMULAS_DE_TRAMITE.finditer(texto)]
     assert not hallazgos, f"{nombre}: {hallazgos}"
 
 
-@pytest.mark.parametrize("nombre,texto", prosa(), ids=[n for n, _ in prosa()])
-def test_sin_condicional_de_oficina(nombre, texto):
+@_en_todos_los_textos
+def _sin_condicional_de_oficina(nombre, texto):
     """"Te lo vamos a decir", no "te lo diríamos"."""
     hallazgos = CONDICIONAL_NOSOTROS.findall(texto)
     assert not hallazgos, f"{nombre}: {hallazgos}"
 
 
-@pytest.mark.parametrize("nombre,texto", prosa(), ids=[n for n, _ in prosa()])
-def test_sin_exclamaciones(nombre, texto):
+@_en_todos_los_textos
+def _sin_exclamaciones(nombre, texto):
     """La persona está mirando un asunto serio."""
     assert not re.search(r"[¡!]", texto), nombre
 

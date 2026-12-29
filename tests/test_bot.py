@@ -1843,7 +1843,7 @@ def test_el_alta_dice_donde_esta_hoy_y_cuando_lo_revisamos(monkeypatch):
         f"Está en Mesa de giro desde el 08/09/2026. La última revisión en el Poder Judicial fue hoy a las {hora}.\n\n"
         # La última línea dejó de ser un comando opcional y pasó a ser la pregunta del nombre.
         # La pregunta del nombre sin «celular bloqueado».
-        "¿Con qué nombre querés verlo en los avisos? Elegí uno que no diga de qué es el juicio.\n\nSi no elegís, aparece como «expediente 1».")
+        "¿Qué alias le querés poner? Así lo vas a ver en los avisos.\n\nSi no elegís, queda «expediente 1».")
     # Las marcas: la oficina en negrita y la consulta en cursiva, y sin aplanar
     # lo que `armar` escapó.
     linea = [l for l in r.splitlines() if l.startswith("Está en")][0]
@@ -2442,7 +2442,7 @@ def test_B624_M3_los_textos_del_alias_no_dan_la_materia_del_juicio_de_ejemplo():
         assert "divorcio" not in texto.lower() and "ej:" not in texto.lower() and "por ejemplo" not in texto.lower()
     assert textos.EDICTOS_ALIAS_CONSEJO in textos.BOT_NOMBRE_SIN_ARGUMENTO
     # La del alta dice para qué sirve el nombre sin asustar («celular bloqueado» asustó a la usuaria externa).
-    assert "no diga de qué es el juicio" in textos.BOT_ALTA_ALIAS_PREGUNTA
+    assert "alias" in textos.BOT_ALTA_ALIAS_PREGUNTA
     assert "bloqueado" not in textos.BOT_ALTA_ALIAS_PREGUNTA
 
 

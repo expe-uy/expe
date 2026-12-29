@@ -48,7 +48,7 @@
   <p>{{ textos.AYUDA_GRATUITA_SIN_DATOS }}</p>
   <p><a class="boton secundario boton-accion" href="{{ textos.AYUDA_GRATUITA_SIN_DATOS_ENLACE[1] }}" rel="noopener noreferrer">{{ textos.AYUDA_GRATUITA_SIN_DATOS_ENLACE[0] }}</a></p>
   {% endif %}
-  {% if volver_a %}
+  {% if volver_a and not barra_de_adentro %}
   <p class="volver"><a class="boton secundario boton-accion" href="{{ volver_a }}">{{ textos.VOLVER_AL_EXPEDIENTE }}</a></p>
   {% else %}{% include "_volver.html" %}{% endif %}
   </div>

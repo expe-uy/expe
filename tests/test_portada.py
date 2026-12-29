@@ -271,7 +271,7 @@ def test_cada_enlace_de_instalar_cae_en_el_parrafo_de_su_aparato(montar):
 
 
 B920_CON_EDICTOS = ("expe sigue expedientes judiciales para quien no es abogado: te avisa cuando se mueve el tuyo y te explica qué "
-                    "pasó en castellano llano. Es un proyecto independiente y sin fines de lucro, hecho en Uruguay. Los datos "
+                    "pasó en lenguaje llano. Es un proyecto independiente y sin fines de lucro, hecho en Uruguay. Los datos "
                     "salen de la información pública y de las publicaciones de edictos del Poder Judicial.")
 
 

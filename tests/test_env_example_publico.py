@@ -14,6 +14,7 @@ EJEMPLO = RAIZ / ".env.example"
 NO_SON_CONFIGURACION = {
     "REMOTE_ADDR": "lo pone el servidor web en cada pedido",
     "HTTP_X_REAL_IP": "lo pone el proxy inverso en cada pedido",
+    "PATH_INFO": "lo pone el servidor web en cada pedido",
     "SERVICE_RESULT": "la pone systemd al correr una unidad",
     "EXPE_LOCK_LECTURA": "interruptor interno del taller",
     "PYTEST_XDIST_WORKER": "B1037: la pone pytest-xdist en cada worker; no es configuración",

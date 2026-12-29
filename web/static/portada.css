@@ -66,6 +66,8 @@ body.portada a:focus-visible, body.portada button:focus-visible { outline: 3px s
 .px-pie__nombre { display: flex; align-items: center; gap: .5rem; margin: 0 0 .5rem; font-weight: 700; font-size: 1.25rem; }
 .px-pie__nombre .px-iso { width: 1.6rem; height: 1.6rem; }
 .px-pie__frase { margin: 0; color: var(--texto-2); font-size: .9rem; line-height: 1.5; }
+.px-pie__red { margin: 0; font-size: .9rem; }
+.px-pie__red a { color: var(--texto-2); text-decoration: underline; }
 .px-pie .pie-sitio__enlaces { display: flex; flex-wrap: wrap; gap: 0 1.25rem; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
 .px-pie .pie-sitio__enlaces { font-size: .8125rem; }
 .px-pie .pie-sitio__enlaces a { color: var(--texto-2); text-decoration: underline; font-size: inherit; white-space: nowrap; }
@@ -116,30 +118,63 @@ body.portada a:focus-visible, body.portada button:focus-visible { outline: 3px s
 .px-demo__ventana { display: block; overflow-y: auto; }
 .px-demo__rollo { display: flex; flex-direction: column; gap: .9rem; }
 .px-demo__ventana.corre { overflow: hidden; }
-/* Baja por el expediente con una pausa en cada parte y vuelve. El 100% es el alto del rollo y 28rem lo que se ve de la pantalla. */
-.px-demo__ventana.corre .px-demo__rollo { animation: px-rollo 56s ease-in-out 2s infinite alternate; }
-.px-demo__ventana.corre:hover .px-demo__rollo, .px-demo__ventana.corre.parado .px-demo__rollo { animation-play-state: paused; }
+/* Con `demo.js` se ven de a una: el panel, el expediente (baja una vez), llega el aviso del edicto, el edicto, y de nuevo.
+   El 100% es el alto del rollo y 28rem lo que se ve de la pantalla. */
+.px-demo__ventana.corre .px-demo__rollo { display: none; margin-top: 0; }
+.px-demo__ventana.corre .px-demo__panel { display: flex; animation: px-panel 6s ease-in-out forwards; }
+.px-demo__ventana.corre.en-expediente .px-demo__panel, .px-demo__ventana.corre.con-edicto .px-demo__expediente { display: none; }
+.px-demo__ventana.corre.en-expediente .px-demo__expediente { display: flex; animation: px-rollo 16s ease-in-out 2s forwards; }
+.px-demo__ventana.corre.explicado .px-demo__expediente { animation: px-resto 40s ease-in-out forwards; }
+.px-demo__ventana.corre.llega-edicto .px-demo__expediente { animation: px-espera 3s linear forwards; }
+.px-demo__ventana.corre.con-edicto .px-demo__expediente { display: none; }
+.px-demo__ventana.corre.con-edicto .px-demo__edicto { display: flex; animation: px-pedir 6s ease-in-out 1s forwards; }
+.px-demo__ventana.corre.explicado-edicto .px-demo__edicto { animation: px-edicto 16s ease-in-out forwards; }
+.px-demo__ventana.corre:hover .px-demo__rollo, .px-demo__ventana.corre:hover .px-demo__abre,
+.px-demo__ventana.corre.parado .px-demo__rollo, .px-demo__ventana.corre.parado .px-demo__abre { animation-play-state: paused; }
+.px-demo__rollo + .px-demo__rollo { margin-top: 1.5rem; }
+/* El toque en «Ver expediente», justo antes de abrirlo. */
+.px-demo__ventana.corre .px-demo__abre { animation: px-toque .5s ease-in-out 5s; }
+@keyframes px-toque { 50% { transform: scale(.92); filter: brightness(.9); } }
+/* Si el panel no entra entero (pantalla angosta o letra grande), baja hasta el final antes de abrir el expediente. */
+@keyframes px-panel { 0%, 45% { transform: translateY(0); } 80%, 100% { transform: translateY(min(0px, calc(28rem - 100%))); } }
+/* Las solapas bajan enteras de renglón: ninguna palabra se corta por la mitad. */
+.px-demo p.px-demo__solapas { display: flex; flex-wrap: wrap; gap: .25rem .5rem; font-size: .75rem; }
+.px-demo__solapas > * { white-space: nowrap; }
+.px-demo p.px-demo__solapas strong { border-bottom: 2px solid var(--acento); }
+/* Hasta la resolución, con una parada a mitad de camino (la audiencia). `--resolucion` la mide `demo.js`. */
 @keyframes px-rollo {
-  0%, 5% { transform: translateY(0); }
-  14%, 19% { transform: translateY(calc((28rem - 100%) * .14)); }
-  28%, 33% { transform: translateY(calc((28rem - 100%) * .30)); }
-  42%, 47% { transform: translateY(calc((28rem - 100%) * .52)); }
-  56%, 61% { transform: translateY(calc((28rem - 100%) * .68)); }
-  70%, 75% { transform: translateY(calc((28rem - 100%) * .84)); }
-  86%, 100% { transform: translateY(min(0px, calc(28rem - 100%))); }
+  0%, 12% { transform: translateY(0); }
+  35%, 55% { transform: translateY(calc(var(--resolucion) * .55)); }
+  80%, 100% { transform: translateY(var(--resolucion)); }
 }
+/* Ya explicada: se queda para leerla y después sigue hasta el final. */
+@keyframes px-resto {
+  0%, 25% { transform: translateY(var(--resolucion)); }
+  40%, 50% { transform: translateY(calc(var(--resolucion) * .66 + (28rem - 100%) * .34)); }
+  65%, 74% { transform: translateY(calc(var(--resolucion) * .33 + (28rem - 100%) * .67)); }
+  90%, 100% { transform: translateY(min(0px, calc(28rem - 100%))); }
+}
+@keyframes px-pedir { 0%, 40% { transform: translateY(0); } 70%, 100% { transform: translateY(var(--resolucion)); } }
+@keyframes px-edicto {
+  0%, 45% { transform: translateY(var(--resolucion)); }
+  80%, 100% { transform: translateY(min(0px, calc(28rem - 100%))); }
+}
+/* Los tres segundos en que se ve llegar el aviso, con el expediente quieto al final. */
+@keyframes px-espera { from, to { transform: translateY(min(0px, calc(28rem - 100%))); } }
+.px-demo__avisos .px-demo__rotulo { order: -2; }
+.px-demo__aviso.llego { order: -1; animation: px-llega .6s ease-out; }
+@keyframes px-llega { from { opacity: 0; transform: translateY(-1rem); } }
+.px-demo .px-demo__audiencia p.px-demo__titulo { font-size: 1.15rem; font-weight: 700; }
+.px-demo p.px-demo__cuando { font-size: .95rem; font-weight: 600; line-height: 1.35; }
+.px-demo p.px-demo__pie { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .4rem; }
+.px-demo__rollo p.px-demo__pie .px-chat__boton { padding-inline: .4rem; }
 .px-demo p.px-demo__control { margin-top: .75rem; text-align: center; }
 .px-demo p.px-demo__alias { font-weight: 700; font-size: 1.15rem; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
 .px-demo__chip { font-size: .8rem; font-weight: 700; padding: .1rem .5rem; border-radius: .4rem; background: var(--acento-2); color: var(--acento); }
 .px-demo p.px-demo__cita { border-left: 3px solid var(--borde-2); padding-left: .6rem; font-family: Georgia, serif; }
-.px-demo__marcas { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .25rem; font-size: .9rem; }
-.px-demo__casilla { display: inline-block; width: 1.1rem; height: 1.1rem; line-height: 1.1rem; text-align: center; border-radius: .25rem; background: var(--acento); color: var(--btn-sobre); font-size: .75rem; font-weight: 700; margin-right: .3rem; }
 .px-demo p.px-demo__botones { display: flex; flex-wrap: wrap; gap: .4rem; }
 .px-demo__recorrido { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .3rem; font-size: .9rem; }
 .px-chat__boton--lleno { background: var(--btn-lleno); border-color: var(--btn-lleno); color: var(--btn-sobre); }
-.px-demo__datos { margin: 0; line-height: 1.45; display: flex; flex-direction: column; gap: .3rem; }
-.px-demo__datos dt { margin: 0; font-size: .9rem; font-weight: 600; }
-.px-demo__datos dd { margin: 0; font-size: .9rem; }
 .px-demo__avisos > * { flex: none; }
 
 @media (max-width: 30rem) { .px-pie .pie-sitio__enlaces { font-size: .75rem; justify-content: flex-start; gap: 0 .875rem; } .px-pie .pie-sitio__enlaces li { min-width: min(8.75rem, 100%); max-width: 100%; } .px-pie .pie-sitio__enlaces a { white-space: normal; } }
@@ -172,7 +207,74 @@ body.portada a:focus-visible, body.portada button:focus-visible { outline: 3px s
 .px-demo__caja, .px-demo__aviso { padding: .75rem; gap: .5rem; }
 .px-demo__rollo .px-chat__boton, .px-demo .px-demo__aviso .px-chat__boton { font-size: .875rem; padding: .25rem .6rem; border-width: 1px; border-radius: .45rem; }
 .px-demo p.px-demo__cita { font-size: .875rem; padding: .65rem .8rem; border-width: 1.5px; border-radius: .8rem; }
-.px-demo__datos dt, .px-demo__datos dd, .px-demo__marcas, .px-demo__recorrido, .px-demo__tenue { font-size: .875rem; }
+.px-demo__recorrido, .px-demo__tenue { font-size: .875rem; }
 .px-demo__preguntas { font-size: .875rem; }
 .px-demo__preguntas li { padding: .55rem 0 .55rem .9rem; }
-.px-demo__casilla { width: .95rem; height: .95rem; line-height: .95rem; font-size: .65rem; }
+.px-demo__rollo.px-demo__panel { gap: .5rem; }
+.px-demo__panel .px-demo__caja { gap: .35rem; }
+/* El panel, más chico que el expediente, para que la tarjeta se vea entera. */
+.px-demo__panel p, .px-demo__panel .px-chat__boton { font-size: .8125rem; line-height: 1.35; }
+.px-demo__panel p.px-demo__alias { font-size: 1rem; gap: .25rem .4rem; }
+.px-demo__panel .px-demo__chip { font-size: .75rem; padding: .05rem .35rem; }
+.px-demo__panel p.px-demo__botones { gap: .3rem; }
+.px-demo__panel .px-demo__botones .px-chat__boton, .px-demo__panel .px-demo__centro .px-chat__boton { padding: .2rem .45rem; font-size: .75rem; }
+.px-demo .px-demo__ventana.px-telefono__pantalla { padding-inline: .6rem; }
+.px-demo p.px-demo__solapas { gap: .25rem; justify-content: space-between; }
+.px-demo__panel .px-demo__caja { padding: .55rem; }
+/* La explicación no viene abierta: primero el botón y el toque. Quieta (sin `demo.js`) se ve explicada. */
+.px-demo p.px-demo__explicar { display: none; }
+.px-demo .px-demo__ventana.corre:not(.explicado) .px-demo__expediente .px-demo__explicar,
+.px-demo .px-demo__ventana.corre:not(.explicado-edicto) .px-demo__edicto .px-demo__explicar { display: block; }
+.px-demo__ventana.corre:not(.explicado) .px-demo__expediente .px-demo__llano,
+.px-demo__ventana.corre:not(.explicado-edicto) .px-demo__edicto .px-demo__llano { display: none; }
+.px-demo__ventana.corre .px-demo__expediente .px-demo__explicar .px-chat__boton { animation: px-toque .5s ease-in-out 17.2s; }
+.px-demo__ventana.corre .px-demo__edicto .px-demo__explicar .px-chat__boton { animation: px-toque .5s ease-in-out 6.2s; }
+.px-demo__explicar .px-chat__boton { display: inline-block; }
+.px-demo__ventana.corre:hover .px-demo__explicar .px-chat__boton,
+.px-demo__ventana.corre.parado .px-demo__explicar .px-chat__boton { animation-play-state: paused; }
+/* La audiencia, con la disposición y las proporciones de la página real en el celular: el botón lleno a todo el ancho y,
+   abajo, «Agregar al calendario» y «Copiar» en una fila, a la misma altura. */
+.px-demo .px-demo__audiencia p.px-demo__titulo { font-size: 1.125rem; }
+.px-demo .px-demo__audiencia p.px-demo__cuando { font-size: 1rem; }
+.px-demo__sede { color: var(--acento); text-decoration: underline; }
+.px-demo__audiencia p.px-demo__centro, .px-demo__audiencia p.px-demo__pie { display: flex; flex-wrap: nowrap; gap: .4rem; }
+.px-demo__audiencia .px-demo__centro .px-chat__boton, .px-demo__audiencia .px-demo__pie .px-chat__boton { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 2.25rem; margin: 0; padding: .2rem .5rem; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.px-demo__audiencia .px-demo__centro .px-chat__boton, .px-demo__audiencia .px-demo__pie .px-chat__boton:first-child { flex: 1 1 auto; }
+.px-demo__rollo { --resolucion: 0px; }   /* la mide `demo.js` */
+/* «Hay N días más», como en el expediente real: las flechas a los costados y el texto en el medio. */
+.px-demo p.px-demo__paginas { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.px-demo__paginas .px-demo__tenue { display: block; }
+.px-demo__paginas .px-chat__boton { flex: none; }
+/* Un puntero llega hasta «Explicar» y lo toca, para que se vea de dónde sale la explicación. */
+.px-demo p.px-demo__explicar { position: relative; }
+.px-demo__puntero { display: none; position: absolute; left: 7rem; top: 1rem; width: 1.75rem; height: 1.75rem; fill: var(--texto); stroke: var(--fondo); stroke-width: 1.5; pointer-events: none; }
+.px-demo__ventana.corre .px-demo__puntero { display: block; }
+.px-demo__ventana.corre .px-demo__expediente .px-demo__puntero { animation: px-puntero 2.4s ease-in-out 15.6s both; }
+.px-demo__ventana.corre .px-demo__edicto .px-demo__puntero { animation: px-puntero 2.2s ease-in-out 4.8s both; }
+.px-demo__ventana.corre:hover .px-demo__puntero, .px-demo__ventana.corre.parado .px-demo__puntero { animation-play-state: paused; }
+@keyframes px-puntero {
+  0% { opacity: 0; transform: translate(5rem, 4rem); }
+  15% { opacity: 1; }
+  62%, 68% { opacity: 1; transform: none; }
+  76% { opacity: 1; transform: scale(.75); }
+  86%, 100% { opacity: 1; transform: none; }
+}
+.px-demo__ventana.corre.explicado .px-demo__expediente .px-demo__llano,
+.px-demo__ventana.corre.explicado-edicto .px-demo__edicto .px-demo__llano { animation: px-llega .9s ease-out; }
+/* La audiencia: el puntero toca «Recordarme la audiencia» y en el mismo lugar queda la confirmación. */
+.px-demo__recordar { display: grid; align-items: center; }
+.px-demo__recordar > * { grid-area: 1 / 1; }
+.px-demo__recordar > p:first-child { position: relative; }
+.px-demo__recordado { visibility: hidden; }
+.px-demo__ventana.corre .px-demo__recordar .px-demo__puntero { left: 70%; animation: px-puntero 2s ease-in-out 7.6s both, px-sale .1s linear 10s forwards; }
+.px-demo__ventana.corre .px-demo__recordar .px-chat__boton { animation: px-toque .5s ease-in-out 9s, px-sale .1s linear 9.6s forwards; }
+.px-demo__ventana.corre .px-demo__recordado { animation: px-entra .5s ease-out 9.6s forwards; }
+.px-demo__ventana.corre:hover .px-demo__recordar *, .px-demo__ventana.corre.parado .px-demo__recordar * { animation-play-state: paused; }
+@keyframes px-sale { to { opacity: 0; visibility: hidden; } }
+@keyframes px-entra { from { opacity: 0; visibility: visible; } to { opacity: 1; visibility: visible; } }
+/* El pie: el párrafo con Instagram arriba y los enlaces debajo, centrados; en un solo renglón donde entran. */
+.px-pie__fila { flex-direction: column; align-items: stretch; }
+.px-pie__marca { flex: none; }
+.px-pie .pie-sitio__enlaces { flex: none; justify-content: center; gap: 0 1.25rem; }
+.px-pie .pie-sitio__enlaces li { min-width: 0; }
+.px-pie .pie-sitio__enlaces a { justify-content: center; }

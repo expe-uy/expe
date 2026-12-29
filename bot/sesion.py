@@ -1197,14 +1197,16 @@ def _dar_de_alta(conn, repo, usuario_id, iue, optin, consultar, enlace_preguntas
                else textos.BOT_ALTA_HECHA)
     instalar = _instalar_del_alta(enlace_preguntas) if len(subs) == 1 else ""
     hecha = marcado.unir("\n\n", [p for p in (promesa,
-                                               bloque_donde_esta(conn, repo, expediente_id), cupo, instalar) if p])
+                                               bloque_donde_esta(conn, repo, expediente_id), cupo) if p])
     # El alta termina preguntando el nombre, con el estado ALIAS abierto sobre la suscripción nueva:
     # lo que escriba es el nombre (`responder` lo convierte en `ALIAS …`), un comando lo descarta y queda el
     # automático, y la pregunta vence a los diez minutos.
     # `confirmacion_id` marca que es la pregunta del ALTA: con el nombre puesto, se ofrece ver el expediente.
     repo.guardar_estado(conn, usuario_id, eligiendo=comandos.ALIAS,
                         eligiendo_id=nueva["id"], confirmacion_id=nueva["id"])
-    return marcado.unir("\n\n", [hecha, textos.BOT_ALTA_ALIAS_PREGUNTA.format(alias=nueva["alias"])])
+    pregunta = textos.BOT_ALTA_ALIAS_PREGUNTA.format(alias=nueva["alias"])
+    # La línea de instalar va al final: no es parte del alta ni de la pregunta.
+    return marcado.unir("\n\n", [p for p in (hecha, pregunta, instalar) if p])
 
 
 def _instalar_del_alta(enlace_preguntas):
@@ -1912,7 +1914,7 @@ def _edictos_apagar_confirmar(seg):
     pendiente = seg["rastreo_pedido_at"] and not seg["rastreo_hecho_at"]
     if pendiente:
         partes.append(_nota_prueba(textos.BUSCAR_EDICTOS_BORRAR_PENDIENTE))
-    if seg["rastreo_hecho_at"] or not seg["solo_busqueda"]:
+    if seg.get("hay_edicto", True) and (seg["rastreo_hecho_at"] or not seg["solo_busqueda"]):
         partes.append(textos.BORRAR_NOMBRE_ENLACES)
     # Sin límites es falso: borrar el nombre sí la devuelve.
     if seg["rastreo_hecho_at"] and politicas.LIMITES_EDICTOS:
@@ -1944,7 +1946,7 @@ def tope_de_cambios(conn, repo, usuario_id):
     sesión liberó un cambio en el medio), queda la misma oración sin fecha.
     """
     return (_edictos_tope(conn, repo, usuario_id)
-            or textos.EDICTOS_TOPE_CAMBIOS.split(" Podrás")[0])
+            or textos.EDICTOS_TOPE_CAMBIOS.split(" Vas a poder")[0])
 
 
 def _atender_edictos_expediente(p):
@@ -2211,12 +2213,15 @@ def _edictos_escrito(p, paso):
         datos["alias"] = alias
         _edictos_guardar(p, EDICTOS_CONFIRMAR, datos)
         return _edictos_confirmacion(p.conn, p.repo, p.usuario_id, datos)
-    if not edictos.palabras(texto):
+    incompleto = paso == EDICTOS_APELLIDOS and edictos.palabras(texto) and not edictos.apellido_buscable(texto)
+    if not edictos.palabras(texto) or incompleto:
         if p.repo.sumar_intento(p.conn, p.usuario_id) >= politicas.INTENTOS_PREGUNTA:
             p.repo.guardar_estado(p.conn, p.usuario_id)
             accion, comando = (_PARA_VOLVER_BUSCAR if datos.get("modo") == "buscar"
                                else _PARA_VOLVER[paso])
             return _pregunta_cancelada(accion, comando)
+        if incompleto:
+            return textos.EDICTOS_APELLIDO_INCOMPLETO
         return (textos.EDICTOS_SIN_APELLIDOS if paso == EDICTOS_APELLIDOS
                 else textos.EDICTOS_SIN_NOMBRES)
     if paso == EDICTOS_APELLIDOS:

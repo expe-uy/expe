@@ -633,7 +633,10 @@ def nombre_vigilado(conn, usuario_id, seg_id):
     asociación que R8 protege.
     """
     with conn.cursor(row_factory=dict_row) as cur:
-        cur.execute(f"select {_COLUMNAS_SEGUIMIENTO} from edictos_seguimientos"
+        cur.execute(f"select {_COLUMNAS_SEGUIMIENTO},"
+                    "       exists (select 1 from edictos_avisos a where a.seguimiento_id = edictos_seguimientos.id"
+                    "                  and cardinality(a.publicaciones) >= 1) as hay_edicto"
+                    "  from edictos_seguimientos"
                     "  where id = %s and usuario_id = %s", (seg_id, usuario_id))
         return cur.fetchone()
 

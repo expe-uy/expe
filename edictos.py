@@ -390,6 +390,7 @@ def palabras(texto):
 # Por qué no vale un nombre. Los textos de cara a la persona viven en `textos.py`.
 SIN_APELLIDOS, SIN_NOMBRES = "sin_apellidos", "sin_nombres"
 UN_SOLO_APELLIDO = "un_solo_apellido"
+APELLIDO_INCOMPLETO = "apellido_incompleto"
 
 
 def validar(apellidos, nombres):
@@ -404,6 +405,8 @@ def validar(apellidos, nombres):
         return SIN_APELLIDOS, None
     if not palabras(nombres):
         return SIN_NOMBRES, None
+    if not apellido_buscable(apellidos):
+        return APELLIDO_INCOMPLETO, None
     # La advertencia cuenta apellidos: "Di Marco" o "de la Fuente" son
     # uno solo, aunque sean dos o tres palabras.
     requeridos, _ = _apellidos(apellidos)
@@ -436,6 +439,11 @@ def _apellidos(apellidos):
             requeridos.append(frozenset({w}))
         i += 1
     return requeridos, opcionales
+
+
+def apellido_buscable(apellidos):
+    """False si solo hay letras sueltas o partículas: con eso no se busca a nadie, y aceptarlo haría decir «no lo encontramos»."""
+    return bool(_apellidos(apellidos)[0])
 
 
 def _formas(texto):

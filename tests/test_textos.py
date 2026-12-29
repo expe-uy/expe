@@ -189,7 +189,7 @@ def test_ningun_texto_nombra_la_caratula():
 
     R1 tiene UNA excepción, decidida por el responsable: la pantalla «¿Es tu expediente?» muestra los primeros 15
     caracteres, que es el fragmento y no la palabra; este test sigue afirmando que ningún texto de usuario dice
-    «Carátula», y el alcance del fragmento lo fija `tests/test_b582_fragmento_alcance.py`. Antes hubo un fragmento
+    «Carátula», y el alcance del fragmento lo fija `tests/test_fragmento_alcance.py`. Antes hubo un fragmento
     TAPADO que se revirtió (con apellidos cortos no hay recorte posible)."""
     for motivo, datos in DATOS.items():
         _, cuerpo = textos.armar(motivo, BAJA, **datos)

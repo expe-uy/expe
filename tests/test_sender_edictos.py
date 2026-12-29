@@ -420,7 +420,7 @@ def test_un_reenvio_pedido_no_anuncia_una_busqueda_que_termino(monkeypatch):
     assert ("token", 5, 9) in repo.hecho, "el enlace es nuevo, no el viejo"
 
 
-def test_b733_el_reenvio_del_edicto_de_un_expediente_no_se_lee_como_uno_nuevo():
+def test_el_reenvio_del_edicto_de_un_expediente_no_se_lee_como_uno_nuevo():
     """El reenvío pedido desde
     /e/<token>/nuevo o /v/<token>/edicto/<n>/nuevo salía con el mismo texto del
     aviso, «🔎 Encontramos un edicto…», y en el chat se leía como otro edicto.

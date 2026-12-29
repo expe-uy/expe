@@ -83,7 +83,7 @@ PAGINAS_DE_PASO = {
     "alta.edictos_verificar", "alta.edictos_verificar_confirmar", "alta.edictos_verificar_detalle", "alta.edictos_verificar_detalle_confirmar", "alta.pedir",
     "alta.reenviar", "alta.verificar", "alta.verificar_confirmar", "audiencia_ics", "audiencia_recordar", "baja_confirmar", "borrar",
     "borrar_confirmar", "borrar_no", "como_ver_un_expediente", "cuenta_enlace_nuevo", "nombre_confirmado", "nombre_confirmar", "contacto.enviar", "edicto", "edicto_apagar", "edicto_apagar_confirmar", "edicto_vigilar", "edicto_vigilar_confirmar",
-    "edicto_buscar", "edicto_de_la_historia", "edicto_enlace_nuevo", "edicto_explicacion", "edicto_pdf", "edicto_pj", "edicto_seguir", "entendio",
+    "edicto_buscar", "edicto_de_la_historia", "edicto_enlace_nuevo", "edicto_entendio", "edicto_explicacion", "edicto_pdf", "edicto_pj", "edicto_seguir", "entendio",
     "edictos_info", "explicacion", "faqs_con_vuelta", "favicon", "indexnow_clave", "llms_txt", "manifest", "portada", "que_es_vieja",
     "que_es_vieja_con_vuelta", "renovar", "robots", "salud", "service_worker", "ses.eventos", "sitemap", "sobre_expe",
     "estatico", "licencia", "static", "terminos_cambios", "un_decreto",

@@ -146,7 +146,7 @@ def correos():
                     sumar(nombre, etiqueta or "motivo " + str(motivo), [], f"no se pudo armar: {type(e).__name__}: {e}")
 
         # --- Los avisos de edictos de `sender/edictos.py`: por nombre, y de un expediente seguido
-        from tests.test_b617_correos import RepoConBaja
+        from tests.test_correos_edictos import RepoConBaja
         from tests.test_sender_edictos import TransporteCorreo, _aviso_correo
         from sender import edictos as sender_edictos
         for nombre, estado, kw in (

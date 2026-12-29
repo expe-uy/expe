@@ -74,8 +74,7 @@ def _plano(html):
 def test_un_decreto_que_convoca_con_hora_ofrece_la_frase_el_calendario_y_los_recordatorios(montar, falsas):
     _, html = _pagina(montar, CON_HORA)
     plano = _plano(html)
-    assert "Esta resolución convoca a una audiencia:" in plano
-    assert "Fecha: martes 3 de noviembre de 2099" in plano and "Horario: 10:30 horas" in plano
+    assert "martes 3 de noviembre de 2099 10:30 horas" in plano
     assert textos.AUDIENCIA_MAS_INFO not in plano and "citación" not in plano
     assert f'href="/v/tok/audiencia/{UID}.ics"' in html and textos.AUDIENCIA_CALENDARIO in plano
     assert f'action="/v/tok/audiencia/{UID}/recordar"' in html
@@ -84,7 +83,7 @@ def test_un_decreto_que_convoca_con_hora_ofrece_la_frase_el_calendario_y_los_rec
 
 def test_un_decreto_que_no_convoca_no_ofrece_nada_ni_guarda_nada(montar, falsas):
     _, html = _pagina(montar, SIN_AUDIENCIA)
-    assert "convoca a una audiencia" not in _plano(html) and "/audiencia/" not in html
+    assert textos.AUDIENCIA_AVISOS_PEDIR not in _plano(html) and "/audiencia/" not in html
     assert falsas.guardadas == []
 
 
@@ -95,7 +94,7 @@ def test_sin_hora_se_avisa_igual_sin_calendario_ni_recordatorio_y_cuenta_como_al
     monkeypatch.setattr(mod_app.metricas, "contar", lambda conn, dia, clave, n=1: contadas.append(clave))
     _, html = _pagina(montar, SIN_HORA)
     plano = _plano(html)
-    assert "Fecha: martes 3 de noviembre de 2099" in plano and "Horario: No pudimos leer la hora" in plano
+    assert "martes 3 de noviembre de 2099 No pudimos leer la hora" in plano
     assert "/audiencia/" not in html and textos.AUDIENCIA_CALENDARIO not in plano and textos.AUDIENCIA_AVISOS_TITULO not in plano
     assert metricas.AUDIENCIA_SIN_HORA in contadas
 
@@ -105,7 +104,7 @@ def test_la_oferta_no_lleva_la_iue_ni_nombres_de_las_partes(montar, falsas):
     oferta = html[html.index('class="limite audiencia"'):]
     oferta = oferta[:oferta.index("</div>")]
     # Lo que se lee en la caja. Los enlaces a Google y Outlook sí llevan el número : se miran en
-    # `test_b917_calendario_externo.py`, y acá se sacan para que el `%2F` no haga pasar el test por casualidad.
+    # `test_calendario_externo.py`, y acá se sacan para que el `%2F` no haga pasar el test por casualidad.
     visible = re.sub(r'href="https?://[^"]+"', "", oferta)
     assert IUE not in visible and "RODRIGUEZ" not in oferta and "divorcio" not in oferta.lower()
 
@@ -135,7 +134,7 @@ def test_pedir_recordatorios_los_registra_y_ignora_lo_que_no_es_semana_dia_u_hor
     r = cliente.post(f"/v/tok/audiencia/{UID}/recordar", data={"antes": ["semana", "hora", "mes"]})
     plano = _plano(r.get_data(as_text=True))
     # «Listo», los que quedaron y el botón de volver; ni el párrafo de antes ni otra cosa.
-    assert r.status_code == 200 and "Te vamos a avisar una semana antes y una hora antes de la audiencia." in plano
+    assert r.status_code == 200 and "Te vamos a recordar la audiencia una semana antes y una hora antes." in plano
     assert "Listo" in plano and textos.VOLVER in plano and "ya no llega" not in plano
     assert textos.VOLVER_AL_EXPEDIENTE not in plano, "B928: el enlace puede ser una resolución, no el expediente"
     assert falsas.pedidos == [(5, 1, ("semana", "hora"))]
@@ -165,7 +164,7 @@ def test_si_guardar_revienta_la_pagina_sigue_sin_la_oferta(montar, falsas, monke
         raise RuntimeError("la base no contesta")
     monkeypatch.setattr(falsas, "guardar", romper)
     cliente, html = _pagina(montar, CON_HORA)
-    assert "convoca a una audiencia" not in _plano(html) and "Téngase" not in html
+    assert textos.AUDIENCIA_AVISOS_PEDIR not in _plano(html) and "Téngase" not in html
     assert cliente.get("/v/tok/decreto/3031/2026").status_code == 200
 
 
@@ -225,3 +224,11 @@ def test_en_la_pagina_del_expediente_los_enlaces_de_la_audiencia_llevan_el_token
     assert "/v//" not in html
     assert f'href="/v/tok/audiencia/{UID}.ics"' in html
     assert f'action="/v/tok/audiencia/{UID}/recordar"' in html
+
+
+def test_el_primer_pedido_con_javascript_se_contesta_en_la_caja(montar, falsas):
+    """Agendar los recordatorios no salta a otra página."""
+    cliente, _ = _pagina(montar, CON_HORA)
+    r = cliente.post(f"/v/tok/audiencia/{UID}/recordar", data={"antes": ["semana", "hora"]}, headers={"X-En-El-Lugar": "1"})
+    assert r.status_code == 200 and r.json["ok"] and r.json["pedidos"] == ["semana", "hora"]
+    assert r.json["texto"] == textos.audiencia_avisos_puestos(["semana", "hora"])

@@ -20,20 +20,16 @@ def _visible(html):
 
 def test_el_recordatorio_lleva_botones_y_ninguna_direccion_entera():
     texto = ("Tenés una audiencia el martes 3 de noviembre por «mi juicio»\nNúmero de expediente: 1-12345/2025\n"
+             "Martes 3 de noviembre, 10:00 hs\n"
              "Juzgado Letrado de Ejemplo de 2º Turno · Calle Inventada 123, Villa Inventada\nTel. 1907\n\n"
              f"Ver en el mapa: {MAPA}\n\nAgendar: https://ej.uy/v/tok/audiencia/u.ics\n\nMás información: https://ej.uy/v/tok/decretos")
     html = html_correo.a_html(texto, "Tenés una audiencia")
     assert re.findall(r'class="(x-boton(?:-2)?)-a"[^>]*>([^<]+)<', html) == [
         ("x-boton", "Más información"), ("x-boton-2", "Ver en el mapa"), ("x-boton-2", "Agendar")]
     assert "google.com" not in _visible(html), "la dirección larga no se lee"
-    assert "«mi juicio»<br>Número de expediente" in html and "Villa Inventada<br>Tel. 1907" in html
+    assert "<b>«mi juicio»</b>" in html and "Villa Inventada</p>" in html and "Tel. 1907" in html
+    assert "Número de expediente" not in html and "<b>10:00 hs</b>" in html
     assert 'src="https://ej.uy/static/correo-logo.png"' in html
-
-
-def test_el_asesoramiento_gratuito_es_un_enlace_con_nombre():
-    html = html_correo.a_html(f"No lo encontramos.\n\n{textos.DEFENSORIA_CORREO}", "Un aviso")
-    assert f'href="{textos.AYUDA_GRATUITA_URL}"' in html and ">Dónde atienden y cómo contactarlos</a>" in html
-    assert textos.AYUDA_GRATUITA_URL not in _visible(html)
 
 
 def test_menos_avisos_abre_la_tarjeta_de_ese_expediente():

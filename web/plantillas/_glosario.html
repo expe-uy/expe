@@ -1,20 +1,26 @@
-{# El glosario plegado al pie, para el expediente, la resolución y el alta: las palabras del texto (`terminos`) y las
-   oficinas del recorrido (`oficinas`); sin ninguna, no sale. Con JavaScript la definición se despliega al tocar
-   (`glosario.js`); sin él, el enlace lleva acá. #}
+{# El glosario plegado al pie, para el expediente, la resolución y el alta: las palabras del texto (`terminos`); sin ninguna,
+   no sale. Las oficinas del recorrido (`oficinas`) no van en esa lista: su definición queda escondida y se ve al tocar la
+   oficina (`glosario.js`; sin JavaScript, por `:target`). #}
 {% set oficinas = oficinas or [] %}
-{% if terminos or oficinas %}
+{% if terminos %}
   <details class="glosario" id="glosario">
     <summary>{{ textos.GLOSARIO_TITULO }}</summary>
     <dl data-cerrar="{{ textos.GLOSARIO_CERRAR }}">
-      {% for ancla, t in terminos or [] %}
+      {% for ancla, t in terminos %}
         <dt id="{{ ancla }}">{{ t.frase }}</dt>
         <dd>{{ t.definicion }}</dd>
       {% endfor %}
-      {% for ancla, nombre, explicacion in oficinas %}
-        <dt id="{{ ancla }}">{{ nombre }}</dt>
-        <dd>{{ explicacion }}</dd>
-      {% endfor %}
     </dl>
   </details>
+{% endif %}
+{% if oficinas %}
+  <dl class="oficinas-def" data-cerrar="{{ textos.GLOSARIO_CERRAR }}">
+    {% for ancla, nombre, explicacion in oficinas %}
+      <dt id="{{ ancla }}">{{ nombre }}</dt>
+      <dd>{{ explicacion }}</dd>
+    {% endfor %}
+  </dl>
+{% endif %}
+{% if terminos or oficinas %}
   <script src="{{ estatico('glosario.js') }}" defer></script>
 {% endif %}

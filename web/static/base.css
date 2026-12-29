@@ -714,7 +714,7 @@ p:has(+ .accion-pie) { margin-bottom: 0; }
   color: var(--texto);
 }
 .limite strong { color: var(--realce); }
-.limite .audiencia__titulo { font-size: var(--t-base); font-weight: var(--peso-fuerte); margin: 0 0 var(--e-2); }   /* la audiencia es lo que no se puede pasar por alto; su encabezado va del tamaño de un título de tarjeta */
+.limite .audiencia__titulo { font-size: var(--t-lg); font-weight: var(--peso-fuerte); margin: 0 0 var(--e-2); }   /* la audiencia es lo que no se puede pasar por alto: su nombre es lo más grande de la caja */
 /* La caja en llano de las fórmulas de una resolución. No es una advertencia, así que no lleva el amarillo de
    `.limite`: la barra va en el color del sitio y el fondo es la superficie, para que se lea como nuestra explicación y
    no como el texto del juzgado. */
@@ -733,6 +733,7 @@ p:has(+ .accion-pie) { margin-bottom: 0; }
 .llano .llano__nota { color: var(--texto-2); margin: var(--e-3) 0 0; }
 /* Al responder «¿Se entendió?», `llano.js` esconde la pregunta y los botones con `hidden`; un `display` de botón no debe pisarlo. */
 .llano__entendio [hidden] { display: none; }
+main form.llano__entendio > button.boton-accion[type="submit"][hidden] { display: none; }
 /* Antes de pedir la explicación, la caja es el botón solo; la barra, el fondo y el título llegan con la
    respuesta. El ancla del formulario cae en la caja, y en el teléfono la cabecera queda fija arriba: el margen
    deja el título a la vista. */
@@ -815,7 +816,6 @@ input[type="checkbox"] { width: 1.25rem; height: 1.25rem; margin: 0; flex: none;
 .audiencia form > button { margin-top: var(--e-3); }
 /* Los tres caminos al calendario iguales y en una fila, sin viñeta, que se parte sola si no entran; la nota de «Otros» chica
    debajo; los dos títulos de la caja (el calendario y los avisos) con el mismo estilo. */
-.audiencia .audiencia__calendario { font-size: var(--t-base); font-weight: var(--peso-medio); color: var(--texto); margin: var(--e-6) 0 var(--e-2); }
 .reconoce { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: var(--e-3); margin: var(--e-3) 0 0; }
 .reconoce__pregunta { flex-basis: 100%; margin: 0; max-width: none; text-align: center; font-weight: var(--peso-fuerte); }
 .reconoce .boton { width: 100%; justify-content: center; margin: 0; background: var(--superficie); }
@@ -840,12 +840,42 @@ input[type="checkbox"] { width: 1.25rem; height: 1.25rem; margin: 0; flex: none;
 /* Se ven más chicos (32 px) y se tocan igual (44 px): el borde lo dibuja una capa corrida 6 px hacia adentro. */
 .resolucion + .copiar [data-copiar], .resolucion + .fila-botones button.secundario { position: relative; isolation: isolate; padding-inline: var(--e-2); border-color: transparent; }
 .resolucion + .copiar [data-copiar]::before, .resolucion + .fila-botones button.secundario::before { content: ""; position: absolute; z-index: -1; inset: .375rem 0; border: 1.5px solid var(--btn-borde); border-radius: var(--radio-chico); }
-.compartir__enlace { overflow-wrap: anywhere; font-size: var(--t-sm); user-select: all; }
+.compartir__enlace { overflow-wrap: anywhere; font-size: var(--t-sm); user-select: all; color: var(--acento); background: var(--acento-2); border: 1.5px solid var(--borde-chip); border-radius: var(--radio-chico); padding: var(--e-3); }
 .audiencia__hecho { font-weight: var(--peso-fuerte); color: var(--texto); }
 .audiencia__hecho:empty { display: none; }
 .audiencia__hecho::before { content: "✓ " / ""; }
-.audiencia__cambiar > summary { display: flex; align-items: center; min-height: 2.75rem; cursor: pointer; color: var(--acento); font-weight: var(--peso-medio); }
 .audiencia__calendarios { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: row; flex-wrap: wrap; gap: var(--e-3); }
+/* La audiencia en una sola caja: el nombre manda, después la fecha y la hora, y abajo los botones: el de recordar, lleno; los otros
+   dos, con borde y en una fila, con «Copiar» a la derecha. */
+.audiencia p.audiencia__cuando { margin: 0; font-size: var(--t-decreto); line-height: var(--alto-titulo); font-weight: var(--peso-medio); color: var(--texto); }
+.audiencia__cuando span { display: block; }
+/* Sin nada guardado hay un botón solo; las casillas aparecen después, en «Cambiar». */
+.audiencia__avisos[data-sin-guardar] fieldset { display: none; }
+.audiencia form > button.boton-accion { width: 100%; justify-content: center; margin-top: var(--e-4); }
+.audiencia .audiencia__hecho { margin: var(--e-4) 0 0; }
+.audiencia__pie { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; gap: var(--e-3); margin-top: var(--e-3); }
+.audiencia__agenda { flex: 1 1 auto; }
+.audiencia__agenda[open] { flex-basis: 100%; }
+.audiencia__agenda > summary, .audiencia__cambiar > summary { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--btn-alto); padding: 0 var(--e-4); border: 1.5px solid var(--btn-borde); border-radius: var(--radio-chico); color: var(--texto); font-size: var(--btn-letra); font-weight: var(--peso-medio); text-align: center; list-style: none; cursor: pointer; }
+.audiencia__agenda > summary::-webkit-details-marker, .audiencia__cambiar > summary::-webkit-details-marker { display: none; }
+.audiencia__agenda > summary::before, .audiencia__cambiar > summary::before { content: none; }
+.audiencia__cambiar { margin-top: var(--e-3); }
+.audiencia .audiencia__pie > .audiencia__agenda, .audiencia .audiencia__pie > p.copiar { margin-top: 0; margin-bottom: 0; }
+.audiencia__agenda .audiencia__calendarios { display: grid; grid-template-columns: 1fr 1fr; margin-top: var(--e-3); }
+.audiencia__agenda .audiencia__calendarios li:first-child { grid-column: 1 / -1; }
+.audiencia__agenda .audiencia__calendarios a { display: flex; justify-content: center; align-items: center; width: 100%; box-sizing: border-box; }
+.audiencia__pie p.copiar .boton-accion { margin: 0; }
+.audiencia form > button.boton-accion, .audiencia__agenda > summary, .audiencia .audiencia__pie p.copiar button { min-height: 2.75rem; }
+@media (min-width: 40em) {
+  .audiencia fieldset label { display: inline-flex; margin-right: var(--e-6); }
+  .audiencia form > button.boton-accion { width: auto; }
+  .audiencia__pie { justify-content: flex-start; }
+  .audiencia__agenda { flex: 0 0 auto; }
+  .audiencia__pie p.copiar { margin-left: auto; }
+  .audiencia__cambiar > summary { display: inline-flex; }
+  .audiencia__agenda .audiencia__calendarios { display: flex; }
+  .audiencia__agenda .audiencia__calendarios a { width: auto; }
+}
 /* Las tarjetas del alta parejas entre sí (el mismo ancho y relleno lateral), sin margen arriba del título de
    adentro, con aire entre el título de la página y la primera tarjeta, y sin relleno de más abajo del último elemento. */
 main p.ficha { max-width: none; }
@@ -940,6 +970,9 @@ details.glosario dl { margin-top: var(--e-2); }
 /* Al final: en la caja de un edicto y después de las dos preguntas del expediente, con la misma raya y el mismo aire que lo de arriba. */
 .dia > details.glosario { margin-top: var(--e-6); padding-top: var(--e-2); }
 .preguntas-finales + details.glosario { margin-top: 0; padding-top: var(--e-4); }
+/* Las definiciones de las oficinas no se listan: sin JavaScript, se ve solo la que se tocó. */
+.oficinas-def { margin: 0; }
+.oficinas-def > dt:not(:target), .oficinas-def > dt:not(:target) + dd { display: none; }
 
 dl { margin: var(--e-4) 0 0; }
 /* EL GLOSARIO: término 15/600 y definición 15/400 a 4 px; entre entradas, 16.
@@ -1455,8 +1488,7 @@ main p:has(> .boton-accion:only-child) { max-width: none; }
 .ayuda-gratuita .recurso p { margin: var(--e-1) 0 0; }
 .ayuda-gratuita .recurso h3 { margin-bottom: 0; }
 
-/* La audiencia: fecha, horario y lugar en un bloque seguido, la dirección pegada al juzgado. */
-.audiencia p.audiencia__dato, .audiencia p.juzgado-a-la-vista { margin: var(--e-1) 0 0; }
+.audiencia p.juzgado-a-la-vista { margin: var(--e-3) 0 0; }
 
 /* «+ datos del Juzgado»: los datos arriba; el botón y «Copiar» en una fila. */
 .juzgado-datos { margin-top: var(--e-2); padding: var(--e-3); border: 1px solid var(--borde); border-radius: var(--radio); }
@@ -1554,6 +1586,8 @@ main p:has(> .boton-accion:only-child) { max-width: none; }
 .cuenta-nombre .campo { margin: var(--e-3) 0 0; max-width: 22rem; }
 .cuenta-nombre .campo label { margin-bottom: var(--e-2); }
 .cuenta-nombre .campo button { margin-top: var(--e-3); }
+/* El aviso antes de borrar un nombre va a todo el ancho y alineado con la tarjeta, no pegado a su borde. */
+.cuenta-nombre > form[action$="/edicto/baja"] { max-width: none; padding-inline: .75rem; }
 details.cuenta-nombre:has(> form[action$="/no-es"]) { margin-bottom: var(--e-4); }
 
 /* Enlace «Abrir todas las respuestas»: un blanco de toque cómodo en el teléfono. */
@@ -1582,8 +1616,11 @@ details.cuenta-nombre:has(> form[action$="/no-es"]) { margin-bottom: var(--e-4);
 main .volver, main .volver-arriba, main .confirmar__botones, main .acciones, main .acciones-medios, .pantalla-paso .volver { justify-content: center; text-align: center; }
 main p:has(> .boton-accion:only-child) { text-align: center; }
 main form > .boton-accion, main form > button[type="submit"]:not([class*="pie-"]) { display: flex; margin-inline: auto; }
+/* En /alta y /edictos/alta, «Buscar» y «¿Ya usás expe?» van a la izquierda, como los campos. */
+main form.alta__form > button[type="submit"] { margin-inline: 0 auto; }
+main p.alta__cuenta:has(> .boton-accion:only-child) { text-align: left; }
 /* «Explicar esta resolución» queda donde estaba, a la izquierda de su caja. */
-.bloque-resolucion form > button.boton-accion[type="submit"] { display: inline-flex; margin-inline: 0; }
+.bloque-resolucion form > button.boton-accion[type="submit"], main form.llano__entendio > button.boton-accion[type="submit"] { display: inline-flex; margin-inline: 0; }
 /* Sumar otra tarjeta: un recuadro a lo ancho, punteado y con «+». */
 .cuenta-otro .boton { display: flex; width: 100%; justify-content: center; align-items: center; gap: var(--e-2); min-height: 3.5rem; background: transparent; color: var(--texto); border: 1.5px dashed var(--btn-borde); border-radius: var(--radio); }
 .cuenta-otro a::before { content: "+" / ""; font-size: var(--t-lg); color: var(--acento); }
@@ -1599,13 +1636,13 @@ main form > .boton-accion, main form > button[type="submit"]:not([class*="pie-"]
 /* La 404: tres salidas iguales y aire arriba. */
 .no-encontrada__salidas { max-width: 11.5rem; margin-top: 6rem; gap: var(--e-3); }
 .generada { font-size: calc(var(--t-xs) * .85); }
-/* La historia en una línea: flechas en las puntas y la cantidad de días en el medio. */
-.paginacion .acciones { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--e-2); width: 100%; }
+/* La historia en una línea: la cantidad de días y las flechas pegadas a ella, para que se perciban. */
+.paginacion .acciones { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--e-4); width: 100%; }
 .paginacion__antes, .paginacion__despues { flex: 0 0 3rem; display: flex; align-items: center; justify-content: center; min-height: var(--btn-alto); }
 .paginacion__despues::before { content: "‹" / ""; font-size: var(--t-lg); }
 .paginacion__antes::before { content: "›" / ""; font-size: var(--t-lg); }
 .paginacion__apagada { border: 1px solid var(--borde); border-radius: var(--radio-chico); opacity: .35; }
-.paginacion__dias { flex: 1; text-align: center; font-size: var(--btn-letra); font-weight: var(--peso-medio); }
+.paginacion__dias { flex: 0 1 auto; text-align: center; font-size: var(--btn-letra); font-weight: var(--peso-medio); }
 .paginacion__dias span { display: block; font-weight: var(--peso-cuerpo); color: var(--texto-2); }
 p.volver > a::before, .volver-arriba a::before { content: "‹ " / ""; }
 p.volver.volver--sin-flecha > a::before { content: none; }   /* «No es este» es una acción, no una vuelta */

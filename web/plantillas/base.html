@@ -70,7 +70,7 @@
 {% endwith %}
 {% endblock %}
 
-<main id="contenido" tabindex="-1">{% block contenido %}{% endblock %}</main>
+<main id="contenido" tabindex="-1">{% block contenido %}{% endblock %}{% if barra_de_adentro %}{% import "_barra_abajo.html" as abajo with context %}{{ abajo.barra(**barra_de_adentro) }}{% endif %}</main>
 {# El pie con los enlaces queda SOLO en la portada. Acá queda la línea «Página generada…» de las páginas que la traen; sin ella no hay pie.
    La portada reemplaza el bloque entero por el suyo. #}
 {% block pie_sitio %}{% set generada %}{% block pie_generada %}{% endblock %}{% endset %}{% if generada | trim %}<footer class="pie-sitio">

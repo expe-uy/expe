@@ -59,7 +59,7 @@ def test_el_mismo_texto_en_dos_constantes_entra_entero(tmp_path):
     assert "EDICTOS_ENLACE_VENCIDO" in cs and "EDICTOS_ENLACE_VENCIDO_BOTON" in cs
 
 
-def test_sobre_el_repo_la_lista_esta_vacia_desde_b528():
+def test_sobre_el_repo_la_lista_esta_vacia_desde():
     """El responsable aprobó los 89. Si alguien vuelve a marcar un texto, esto lo dice: una marca nueva es trabajo para
     el responsable, no decoración."""
     salida = _lista()

@@ -63,6 +63,7 @@ def juntar(conn, dia, ahora=None):
     return {
         "dia": dia,
         "conteos": conteos,
+        "entendio_total": metricas.acumulado(conn, metricas.PREFIJO_LLANO_ENTENDIO, dia),
         "envios": envios,
         "cuadre": cuadre_avisos.del_dia(conn, dia),
         "totales": repo.totales(conn),
@@ -755,6 +756,13 @@ def capacidad(datos):
         detalle_l += f"; puntos sin explicar: {sin_explicar}"
     partes.append(_linea("en lenguaje llano", f"{sum(llano.values())} ({detalle_l})" if detalle_l
                          else sum(llano.values())))
+    # Lo que contestaron a «¿Se entendió?», del día y desde el principio, sumadas las versiones de las instrucciones. Sale
+    # aunque esté en cero.
+    def _entendio(conteos):
+        return {r: sum(v for k, v in conteos.items() if k.startswith(metricas.PREFIJO_LLANO_ENTENDIO) and k.endswith(f":{r}"))
+                for r in metricas.ENTENDIO_RESPUESTAS}
+    hoy, total = _entendio(c), _entendio(datos.get("entendio_total", {}))
+    partes.append(_linea("¿se entendió?", f"sí: {hoy['si']}, no: {hoy['no']} (en total: sí: {total['si']}, no: {total['no']})"))
 
     # Por qué puerta entró alguien al bot: agregado del día, sin personas.
     entradas = {k.split(":", 1)[1]: v for k, v in c.items()

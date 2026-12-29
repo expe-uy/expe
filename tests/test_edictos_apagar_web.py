@@ -107,10 +107,16 @@ def test_UN_TOKEN_VENCIDO_IGUAL_DEJA_APAGAR(cliente):
     assert repo.apagados == [(7, 11)]
 
 
+def test_sin_ningun_edicto_encontrado_no_se_habla_de_edictos(cliente):
+    c, _ = cliente(dict(FILA, hay_edicto=False))
+    html = c.get("/e/tok/apagar").get_data(as_text=True)
+    assert textos.CUENTA_EDICTO_SE_BORRA_NOMBRE in html and "edictos ya encontrados" not in html
+
+
 def test_el_texto_es_EL_MISMO_que_el_del_bot():
     """No una segunda versión: es la misma operación y dice lo mismo (sección
     15). Dos redacciones del mismo hecho divergen solas."""
-    assert textos.EDICTOS_APAGAR_CONFIRMAR.startswith("También se borran los edictos")
+    assert textos.EDICTOS_APAGAR_CONFIRMAR.startswith("Se borra el nombre buscado y también los edictos")
     assert textos.EDICTOS_APAGADO == "Listo, dejamos de buscarlo y borramos el nombre."
 
 

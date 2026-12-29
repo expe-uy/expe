@@ -2,8 +2,8 @@
 <ul class="pie-sitio__enlaces" role="list">
     <li><a href="/como-ver-un-expediente">{{ textos.PIE_VER_EXPEDIENTE }}</a></li>
     {% if puerta_edictos_abierta() %}<li><a href="/edictos">{{ textos.PIE_EDICTOS }}</a></li>{% endif %}
+    <li><a href="/faqs">{{ textos.PIE_FAQS }}</a></li>
     <li><a href="/privacidad">{{ textos.PRIVACIDAD_ENLACE }}</a></li>
     <li><a href="/terminos">{{ textos.TERMINOS_ENLACE }}</a></li>
     {% if pie_codigo %}<li><a href="/licencia">{{ textos.CODIGO_ENLACE }}</a></li>{% endif %}
-    <li>{% with rotulo=textos.INSTAGRAM_ENLACE %}{% include "_instagram.html" %}{% endwith %}</li>
   </ul>

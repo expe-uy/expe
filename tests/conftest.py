@@ -20,7 +20,7 @@ def _sin_lanzar_la_busqueda_de_edictos(monkeypatch):
 def _resultado_primero_apagado_por_defecto(monkeypatch):
     """`ALTA_RESULTADO_PRIMERO` vale True en producción, y casi todos los tests del alta son del flujo de siempre (el
     correo primero). Acá nace APAGADA para la suite; el test que la necesita la prende a mano, y el valor de
-    producción lo prueba `tests/test_b576_resultado_primero.py` llamando a `politicas._alta_resultado_primero({})`,
+    producción lo prueba `tests/test_resultado_primero.py` llamando a `politicas._alta_resultado_primero({})`,
     no leyendo este atributo."""
     import politicas
     monkeypatch.setattr(politicas, "ALTA_RESULTADO_PRIMERO", False)
@@ -53,8 +53,8 @@ def pytest_configure(config):
     import bases
     nombre = bases.nombre_de_base(dsn)
     sufijo = next((x for x in bases.SUFIJOS_DE_PRUEBA if nombre.endswith(x)), None)
-    if not sufijo:
-        return
+    if not sufijo or nombre.endswith(f"_{trabajador}{sufijo}"):
+        return   # ya es la de este worker: un test que vuelve a llamar acá no le agrega otra vez el sufijo
     propio = f"{nombre[: -len(sufijo)]}_{trabajador}{sufijo}"
     cabeza, _, cola = dsn.partition("://")[2].partition("/")
     _, signo, consulta = cola.partition("?")

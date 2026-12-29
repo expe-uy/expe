@@ -460,6 +460,7 @@ TERMINOS = [
     Termino(
         "defensor de oficio",
         "Es el abogado que nombra el juzgado para representar a alguien que fue llamado por edictos y no se presentó.",
+        patron=_formas("defensor de oficio", "Defensor de Oficio", "defensora de oficio", "Defensora de Oficio"),
     ),
     # Fuente: Código General del Proceso, art. 253 y 404.
     Termino(

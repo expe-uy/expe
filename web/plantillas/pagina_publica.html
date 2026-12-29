@@ -3,15 +3,12 @@
    plantilla. La respuesta va en el primer párrafo y el detalle después. Los
    textos salen de `textos.py`
    por el prefijo de cada página (`web/app.py`, `PAGINAS_PUBLICAS`). #}
-{# En /edictos, el botón para buscar el nombre, debajo de la definición y otra vez al final (una usuaria leyó la
-   página entera y no encontró dónde). Los mismos de `/edictos/alta`: «Empezar por Telegram» con el bot prendido, y el
-   correo si está prendido, que lleva al formulario ya abierto. Sin botones, `buscar` es None (`web/app.py`). #}
+{# El botón para hacer lo que la página explica, debajo de la definición y otra vez al final (una usuaria leyó la página entera y no
+   encontró dónde). En /edictos va a `/edictos/alta`, que ofrece Telegram o correo; en /como-ver-un-expediente, a `/alta`.
+   Con la puerta cerrada no sale (`web/app.py`). #}
 {% macro botones_buscar() %}
   {% if buscar %}
-  <div class="buscar-edictos">
-    {% if buscar.telegram %}<a class="boton boton-accion medio-telegram" href="{{ buscar.telegram }}" rel="noreferrer noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.3-.2 1.6l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.7c.3-1.3-.5-1.9-1.5-1.4zM8.6 13.6l9.7-6.1c.5-.3.9-.1.5.2l-8.2 7.4-.3 3.4z"/></svg>{{ textos.EDICTOS_ALTA_BOTON_TELEGRAM }}</a>{% endif %}
-    {% if buscar.correo %}<a class="boton boton-accion{{ ' secundario' if buscar.telegram }}" href="/edictos/alta">{{ textos.ALTA_OPCION_CORREO if buscar.telegram else textos.PORTADA_PUERTA_EDICTOS }}</a>{% endif %}
-  </div>
+  <div class="buscar-edictos"><a class="boton boton-accion" href="{{ buscar[0] }}">{{ buscar[1] }}</a></div>
   {% endif %}
 {% endmacro %}
 {% block titulo %}{{ titulo }}{% endblock %}

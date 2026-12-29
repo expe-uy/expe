@@ -19,8 +19,12 @@
                 <summary>{{ textos.CORREO_ENLACE_BORRAR_NOMBRE if v.solo_busqueda else textos.CUENTA_EDICTO_DEJAR }}</summary>
                 <form method="post" action="/m/{{ cuenta }}/edicto/baja" class="campo">
                   <input type="hidden" name="edicto" value="{{ v.id }}">
-                  <p>{{ textos.CUENTA_EDICTO_BORRAR_PREGUNTA if v.solo_busqueda else textos.CUENTA_EDICTO_BAJA_PREGUNTA }}</p>
-                  {% if v.ver %}<p><strong>{{ textos.CUENTA_EDICTO_SE_BORRA }}</strong></p>{% endif %}
+                  {% if v.solo_busqueda and not v.ver %}
+                  <p>{{ textos.CUENTA_EDICTO_BORRAR_PREGUNTA }}</p>
+                  {% else %}
+                  <p>{{ textos.CUENTA_EDICTO_BORRAR_PREGUNTA_CON if v.solo_busqueda else textos.CUENTA_EDICTO_BAJA_PREGUNTA }}</p>
+                  <p><strong>{{ textos.CUENTA_EDICTO_SE_BORRA_NOMBRE if not v.ver else textos.CUENTA_EDICTO_SE_BORRAN if v.varios else textos.CUENTA_EDICTO_SE_BORRA }}</strong></p>
+                  {% endif %}
                   <button type="submit" class="secundario boton-accion">{{ textos.EDICTOS_BORRAR_BUSCADO_BOTON if v.solo_busqueda else textos.CUENTA_EDICTO_BAJA_CONFIRMAR }}</button>
                 </form>
               </details>

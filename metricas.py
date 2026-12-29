@@ -445,3 +445,11 @@ def del_dia(conn, fecha):
         "select clave, valor from metricas_diarias where fecha = %s", (fecha,)
     )
     return {clave: valor for clave, valor in cur.fetchall()}
+
+
+def acumulado(conn, prefijo, hasta):
+    """`{clave: suma}` desde el primer día hasta `hasta` inclusive, de las claves que empiezan con `prefijo`."""
+    cur = conn.execute(
+        "select clave, sum(valor) from metricas_diarias where starts_with(clave, %s) and fecha <= %s group by clave",
+        (prefijo, hasta))
+    return {clave: int(valor) for clave, valor in cur.fetchall()}

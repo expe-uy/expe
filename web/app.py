@@ -25,7 +25,7 @@ from collections import defaultdict, deque
 import psycopg
 import requests
 from urllib.parse import quote, urlsplit, urlunsplit
-from flask import Flask, Response, abort, jsonify, redirect, render_template, request,\
+from flask import Flask, Response, abort, g, jsonify, redirect, render_template, request,\
     send_from_directory
 
 import actividad
@@ -34,6 +34,7 @@ import audiencia_decreto
 import audiencias_db
 import archivo_edictos
 import calendario
+import dataclasses
 import css_servido
 import edictos
 import formulas_llano
@@ -51,6 +52,7 @@ import direcciones
 import textos
 import dias
 import topes
+import ur
 from bot import comandos
 from bot import repositorio as bot_repo
 from bot import sesion as bot_sesion
@@ -58,6 +60,7 @@ from worker import reglas
 from sender import envio as sender_envio
 from sender import transporte as mod_transporte
 from worker import chequeo
+from web import adentro
 from web import alta
 from web import contacto
 from web import ses
@@ -309,7 +312,7 @@ class UnaLecturaPorServidor:
 
 
 def crear_app(dsn=None, sesion_pj=None, transporte=None,
-              remitente=None, base_url=None, ahora=None, llano_cliente=None):
+              remitente=None, base_url=None, ahora=None, llano_cliente=None, valor_ur=None):
     app = Flask(__name__, template_folder="plantillas")
     # El cliente del modelo que explica una resolución en lenguaje llano, con la llave de `politicas`
     # (`EXPE_LLANO_IA=1`); apagada, el botón cuenta el pedido como siempre. Prendida y sin clave, no arranca.
@@ -416,6 +419,9 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
 
     def _enlace_de_la_cuenta():
         """Dentro de la cuenta (`/m/<token>…`), el «Entrar» del menú es «Mi cuenta» y vuelve al tablero, no pide el correo."""
+        barra = g.get("barra_de_adentro")
+        if barra:
+            return barra["inicio"]
         token = (request.view_args or {}).get("token") if request.path.startswith("/m/") else None
         if token:
             return f"/m/{token}"
@@ -694,7 +700,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         # lo que MANDA; `robots.txt` solo pide, y un robot que no lo respeta
         # igual ve esto.
         resp.headers["X-Robots-Tag"] = (
-            "index, follow" if request.endpoint in INDEXABLES
+            "index, follow" if request.endpoint in INDEXABLES and not g.get("barra_de_adentro")
             else "noindex, nofollow")
         # Carátula, decreto, fragmento o token: no se guarda en ningún caché,
         # en ninguna página. Lo único que se guarda son las hojas y los scripts
@@ -788,14 +794,14 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             with _conectar() as conn:
                 guardadas = audiencias_db.de_la_suscripcion(conn, fila["suscripcion_id"], _ahora().date())
             salida = []
-            for g in guardadas:
-                if g["uid"] in ya_vistas:
+            for guardada in guardadas:
+                if guardada["uid"] in ya_vistas:
                     continue
-                if g["hora"] is not None:
+                if guardada["hora"] is not None:
                     request.environ["expe.casillas"] = True
-                salida.append({**g, "decreto": None, "frase": textos.audiencia_frase(g), "con_hora": g["hora"] is not None,
-                               **textos.audiencia_renglones(g), "cuando": textos.audiencia_corta(g),
-                               "en_persona": False, **_avisos_de_la_caja(g, fila)})
+                salida.append({**guardada, "decreto": None, "frase": textos.audiencia_frase(guardada), "con_hora": guardada["hora"] is not None,
+                               **textos.audiencia_renglones(guardada), "cuando": textos.audiencia_corta(guardada),
+                               "en_persona": False, **_avisos_de_la_caja(guardada, fila)})
             return salida
         except Exception as e:
             log.warning("audiencias guardadas no disponibles: %s", type(e).__name__)
@@ -1281,7 +1287,7 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         cabecera. Dos caminos que arman el mismo mensaje: si divergen, una
         página dice una cosa en el HTML y otra en la respuesta, y cuál gana
         depende del robot."""
-        indexable_ = request.endpoint in INDEXABLES
+        indexable_ = request.endpoint in INDEXABLES and not g.get("barra_de_adentro")
         # Canonical, descripción y Open Graph SOLO de las indexables, con las
         # descripciones de abajo (`textos.PORTADA_DESCRIPCION` para la portada):
         # una página que sale de la lista blanca no puede seguir diciéndole a un
@@ -1332,19 +1338,27 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         return {"telegram": textos.bot_telegram_url("edictos") if politicas.BOT_PUBLICO else None,
                 "correo": politicas.ALTA_WEB_ACTIVA}
 
-    def _pagina_publica(titulo, respuesta, secciones, fuentes, buscar_edictos=False,
+    def _boton_para_hacerlo(endpoint):
+        """El botón de /edictos y de /como-ver-un-expediente, `(dirección, rótulo)`; None en las demás o con la puerta cerrada."""
+        if endpoint == "edictos_info" and _botones_buscar_edictos():
+            return "/edictos/alta", textos.BOTON_BUSCAR_NOMBRE_EN_EDICTOS
+        if endpoint == "como_ver_un_expediente" and (politicas.ALTA_WEB_ACTIVA or politicas.BOT_PUBLICO):
+            return "/alta", textos.BOTON_BUSCAR_EXPEDIENTE
+        return None
+
+    def _pagina_publica(titulo, respuesta, secciones, fuentes, endpoint="",
                        revisada=textos.PAGINA_REVISADA_EL):
         def vista():
             return render_template(
                 "pagina_publica.html", textos=textos, token=None,
                 titulo=titulo, respuesta=respuesta, secciones=secciones,
                 fuentes=fuentes, revisada=revisada,
-                buscar=_botones_buscar_edictos() if buscar_edictos else None)
+                buscar=_boton_para_hacerlo(endpoint))
         return vista
 
     for _endpoint, (_ruta, _t, _d, _r, _s, _f) in PAGINAS_PUBLICAS.items():
         app.add_url_rule(_ruta, _endpoint, _pagina_publica(_t, _r, _s, _f,
-                                                           buscar_edictos=_endpoint == "edictos_info",
+                                                           endpoint=_endpoint,
                                                            revisada=textos.PAGINA_SOBRE_REVISADA_EL if _endpoint == "sobre_expe"
                                                            else textos.PAGINA_REVISADA_EL))
 
@@ -1842,8 +1856,9 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             if request.method == "GET":
                 return _agregar(token, True)
             apellidos, nombres = (" ".join((request.form.get(c) or "").split())[:120] for c in ("apellidos", "nombres"))
-            if not edictos.palabras(apellidos) or not edictos.palabras(nombres):
-                return _agregar(token, True, textos.EDICTOS_WEB_SIN_NOMBRE, 400)
+            motivo, _ = edictos.validar(apellidos, nombres)
+            if motivo:
+                return _agregar(token, True, textos.EDICTOS_APELLIDO_INCOMPLETO if motivo == edictos.APELLIDO_INCOMPLETO else textos.EDICTOS_WEB_SIN_NOMBRE, 400)
             usuario_id = fila["usuario_id"]
             if bot_repo.cuantos_nombres_vigilados(conn, usuario_id) >= politicas.MAX_NOMBRES_VIGILADOS:
                 return _agregar(token, True, textos.EDICTOS_TOPE_NOMBRES.format(
@@ -2188,6 +2203,8 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
     def _explicar(res, edicto=False):
         """El resumen en llano de una resolución recién traída, y la cuenta de cómo terminó."""
         en_llano = llano_ia.explicar(res.texto, llano_cliente, edicto=edicto)
+        if en_llano.estado == llano_ia.OK:
+            en_llano = dataclasses.replace(en_llano, texto=ur.con_pesos(en_llano.texto, _ahora().date(), valor_ur or ur.valor_del_mes))
         # Cuántos pedidos y cómo terminó cada uno, por día; el estado es de una lista cerrada y nunca lleva
         # texto de la resolución ni del resumen (R2).
         with _conectar() as conn:
@@ -2319,6 +2336,18 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                 resumen = textos.audiencia_avisos_puestos(quedan) if quedan else ""
                 return jsonify(ok=True, resumen=resumen, texto=textos.audiencia_aviso_cambiado(solo, puesto=not sacar))
             return jsonify(ok=False, texto=textos.audiencia_aviso_tarde(solo))
+        if request.headers.get("X-En-El-Lugar") == "1":
+            # El primer pedido con `audiencia.js`: se contesta en la caja, sin pasar por la pantalla de «Listo».
+            if n:
+                quedaron = pedidos or [c for c in cuando if c not in tarde]
+                # La misma línea que se ve al volver a entrar; si alguno no llega a tiempo, se suma.
+                linea = textos.audiencia_avisos_puestos(quedaron)
+                if tarde:
+                    linea += " " + " ".join(textos.audiencia_aviso_tarde(c) for c in tarde)
+                return jsonify(ok=True, pedidos=quedaron, texto=linea,
+                               cambiar=textos.AUDIENCIA_AVISOS_CAMBIAR, elegir=textos.AUDIENCIA_AVISOS_ELEGIR)
+            return jsonify(ok=False, texto=textos.AUDIENCIA_RECORDATORIOS_VENCIDOS if cuando
+                           else textos.AUDIENCIA_RECORDATORIOS_NINGUNO)
         if sacar:
             lineas = [textos.audiencia_aviso_cambiado(c, puesto=False) for c in sacar]
             if n:
@@ -2514,6 +2543,8 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
                                 textos.EDICTOS_APAGAR_SIN_NOMBRE)
             solo = repo.busqueda_sin_vigilar(conn, fila["aviso_id"]) is not None
             cuerpo = textos.EDICTOS_BORRAR_BUSCADO if solo else textos.EDICTOS_APAGAR_CONFIRMAR
+            if not fila.get("hay_edicto", True):
+                cuerpo = textos.CUENTA_EDICTO_SE_BORRA_NOMBRE
             if repo.rastreo_edictos_hecho(conn, fila.get("seguimiento_id")):
                 cuerpo = f"{cuerpo}\n\n{textos.EDICTOS_APAGAR_WEB_BUSCAR_DE_NUEVO}"
             inicio = _inicio_desde_edicto(conn, fila)
@@ -2789,6 +2820,8 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             n1, medio, a1, otro = campos.values()
             if not edictos.palabras(n1) or not edictos.palabras(a1):
                 return formulario(campos, textos.PRECISAR_FALTA, 400)
+            if not edictos.apellido_buscable(a1):
+                return formulario(campos, textos.EDICTOS_APELLIDO_INCOMPLETO, 400)
             nuevos_nombres = f"{n1} {medio}".strip()
             # El segundo apellido forma parte de la búsqueda solo si ya se buscaba con él; si no, sirve para descartar.
             nuevos_apellidos = f"{a1} {otro}".strip() if apellido2 else a1
@@ -2862,6 +2895,25 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
         en_llano = _explicar(types.SimpleNamespace(texto=texto), edicto=True)
         return render_template("edicto_explicacion.html", textos=textos, token=token, edicto=numero, en_llano=en_llano,
                                llano_ia=llano_ia, volver_cuenta=volver_cuenta)
+
+    @app.post("/e/<token>/entendio")
+    def edicto_entendio(token):
+        """«¿Se entendió?» debajo de la explicación de un edicto. Cuenta lo mismo que la de una resolución (`entendio`): una
+        respuesta de una lista cerrada, sin el edicto ni quién contestó (R2, R8)."""
+        _limitar(token)
+        if not llano_activo:
+            abort(404)
+        ahora = _ahora()
+        with _conectar() as conn:
+            fila = repo.edicto_token(conn, token)
+            if fila is None:
+                return _mensaje(textos.LINK_INVALIDO_TITULO, textos.EDICTOS_ENLACE_INVALIDO, 404)
+            if _vencido(fila):
+                return _mensaje(textos.LINK_VENCIDO_TITULO, textos.EDICTOS_ENLACE_VENCIDO, 410)
+            respuesta = request.form.get("respuesta", "")
+            if respuesta in metricas.ENTENDIO_RESPUESTAS:
+                metricas.contar(conn, ahora.date(), metricas.llano_entendio(respuesta))
+        return "", 204
 
     @app.get("/e/<token>/pj")
     def edicto_pj(token):
@@ -3561,6 +3613,25 @@ def crear_app(dsn=None, sesion_pj=None, transporte=None,
             if politicas.EDICTOS_ACTIVO:
                 salidas.append(("/edictos/alta", textos.NO_ENCONTRADA_EDICTO))
         return render_template("no_encontrada.html", textos=textos, token=None, salidas=salidas), e.code
+
+    def _mirar_enlace(zona, token):
+        """Para las páginas públicas abiertas desde adentro: si el enlace sirve y a dónde lleva «Inicio». Uno vencido no
+        sirve: «Inicio» desde un edicto arma la entrada a la cuenta."""
+        # El tope amplio: leer la ayuda no le gasta a la persona las aperturas de su expediente.
+        _limitar(token, continuacion=True)
+        with _conectar() as conn:
+            if zona == "m":
+                fila = repo.cuenta_token(conn, token)
+                sirve = not _vencido(fila) if fila else repo.compartir_usuario(conn, token) is not None
+                return sirve, f"/m/{token}"
+            fila = repo.resolver(conn, token, "vista") if zona == "v" else repo.edicto_token(conn, token)
+            if fila is None or _vencido(fila):
+                return False, None
+            if zona == "v":
+                return True, f"/v/{token}/cuenta" if fila.get("usuario_id") is not None else None
+            return True, _inicio_desde_edicto(conn, fila)
+
+    adentro.registrar(app, [v[0] for v in PAGINAS_PUBLICAS.values()], _mirar_enlace)
 
     @app.errorhandler(500)
     def algo_fallo(e):

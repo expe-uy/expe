@@ -975,7 +975,7 @@ def test_el_boton_va_debajo_del_texto_de_la_resolucion(montar):
     assert cuerpo.index("resolucion") < cuerpo.index(textos.EXPLICACION_BOTON)
 
 
-def test_b618_la_linea_de_arriba_del_boton_dice_lo_que_hace_hoy(montar):
+def test_la_linea_de_arriba_del_boton_dice_lo_que_hace_hoy(montar):
     """Una línea en letra normal ANTES del botón, asociada a él, que dice que todavía no se explican resoluciones y que tocarlo cuenta que se necesita."""
     cliente, _ = montar(fila(), decretos=DECRETOS)
     cuerpo = cliente.get("/v/tok/decreto/3031/2026").get_data(as_text=True)
@@ -1456,7 +1456,7 @@ def test_ninguna_pagina_publica_queda_sin_salida(montar):
 
     # Con token, la salida es el expediente y NO la portada: la persona está mirando su juicio, no navegando el sitio
     html = cliente.get("/v/tok/faqs").get_data(as_text=True)
-    assert textos.VOLVER_AL_EXPEDIENTE in html
+    assert 'class="barra-abajo__atras" href="/v/tok"' in html
     assert textos.VOLVER_A_LA_PORTADA not in html, (
         "con expediente abierto, volver a la portada lo saca de su juicio")
 
@@ -1575,7 +1575,7 @@ def test_preguntas_frecuentes_EN_LA_BARRA_y_una_sola_vez(montar):
     html = cliente.get("/v/tok").get_data(as_text=True)
     assert html.count('href="/v/tok/faqs"') == 1
     assert html.index('href="/v/tok/faqs"') < html.index("<main"), "arriba, en la barra"
-    assert 'href="/contacto"' in html, "y «Contacto» va al formulario (B627)"
+    assert 'href="/v/tok/info/contacto"' in html, "y «Contacto» va al formulario (B627), con la barra"
 
 
 # --- El pie -----------------------------------------------------------------
@@ -2664,7 +2664,7 @@ def test_el_permiso_de_scripts_se_abre_en_una_sola_direccion_y_solo_a_lo_propio(
     assert not re.search(r"https?:|XMLHttpRequest|sendBeacon|sessionStorage|indexedDB|cookie|\.src\b", casillas)
     # Lo único que guarda: que en este dispositivo ya se abrió el calendario de una audiencia.
     assert re.findall(r"localStorage\.\w+\(([^,)]*)", casillas) == ['"agendada:" + linea.getAttribute("data-agendada"'] * 2
-    assert casillas.count("fetch(") == 1 and 'fetch(form.getAttribute("action")' in casillas
+    assert casillas.count("fetch(") == casillas.count('fetch(form.getAttribute("action")') == 2
     for p in (raiz / "plantillas").glob("*.html"):
         for etiqueta in re.findall(r"<script\b[^>]*>", p.read_text()):
             if "application/ld+json" in etiqueta:
@@ -2892,7 +2892,7 @@ def _plano(cliente):
     return " ".join(cliente.get("/e/tok?completo=1").get_data(as_text=True).split())
 
 
-def test_b367_el_que_ya_sigue_ve_los_movimientos_y_no_el_de_seguir(montar, monkeypatch):
+def test_el_que_ya_sigue_ve_los_movimientos_y_no_el_de_seguir(montar, monkeypatch):
     cliente, repo, _ = _con_iues(montar, monkeypatch, [IUE_EDICTO], seguidas=[IUE_EDICTO])
     html = _plano(cliente)
     assert html_escape(textos.EDICTO_BOTON_VER_MOVIMIENTOS) in html
@@ -2903,7 +2903,7 @@ def test_b367_el_que_ya_sigue_ve_los_movimientos_y_no_el_de_seguir(montar, monke
     assert html.index(textos.EDICTO_BOTON_VER_MOVIMIENTOS) < html.index(textos.PJ_BUSCADOR)
 
 
-def test_b367_el_que_no_lo_sigue_ve_seguir_y_no_los_movimientos(montar, monkeypatch):
+def test_el_que_no_lo_sigue_ve_seguir_y_no_los_movimientos(montar, monkeypatch):
     cliente, repo, _ = _con_iues(montar, monkeypatch, [IUE_EDICTO])
     html = _plano(cliente)
     assert html_escape(textos.EDICTO_BOTON_SEGUIR) in html
@@ -2914,7 +2914,7 @@ def test_b367_el_que_no_lo_sigue_ve_seguir_y_no_los_movimientos(montar, monkeypa
     assert html.index(textos.EDICTO_BOTON_SEGUIR) < html.index(textos.PJ_BUSCADOR)
 
 
-def test_b367_sin_capacidad_de_seguir_no_hay_ningun_boton(montar, monkeypatch):
+def test_sin_capacidad_de_seguir_no_hay_ningun_boton(montar, monkeypatch):
     for seguidas in ([], [IUE_EDICTO]):
         cliente, repo, _ = _con_iues(montar, monkeypatch, [IUE_EDICTO], seguidas=seguidas)
         repo.puede = False
@@ -2926,7 +2926,7 @@ def test_b367_sin_capacidad_de_seguir_no_hay_ningun_boton(montar, monkeypatch):
         assert textos.PJ_BUSCADOR in html, "el enlace al Poder Judicial sigue"
 
 
-def test_b367_con_varios_cada_expediente_lleva_su_boton(montar, monkeypatch):
+def test_con_varios_cada_expediente_lleva_su_boton(montar, monkeypatch):
     cliente, _, _ = _con_iues(montar, monkeypatch, [IUE_EDICTO, IUE_OTRA], seguidas=[IUE_OTRA])
     html = _plano(cliente)
     assert html.count(html_escape(textos.EDICTO_BOTON_SEGUIR)) == 1
@@ -2936,7 +2936,7 @@ def test_b367_con_varios_cada_expediente_lleva_su_boton(montar, monkeypatch):
     assert f"/e/tok/seguir/5/{NUMERO_EDICTO}/1" not in html
 
 
-def test_b419_la_constancia_del_alta_es_lo_que_la_pagina_muestra(montar, monkeypatch):
+def test_la_constancia_del_alta_es_lo_que_la_pagina_muestra(montar, monkeypatch):
     """Lo guardado en `optin_texto` es el rótulo MÁS la línea que la
     página muestra junto al botón; si el texto de la pantalla cambia, la
     constancia cambia con él. No lleva la IUE (R1)."""
@@ -2963,7 +2963,7 @@ def test_el_boton_consulta_al_pj_y_da_de_alta_sin_decir_que_vino_de_un_edicto(mo
     assert alta[4], "lo consultado se guarda: sella el historial (B29)"
 
 
-def test_b591_seguir_desde_un_edicto_pasa_lo_consultado(montar, monkeypatch):
+def test_seguir_desde_un_edicto_pasa_lo_consultado(montar, monkeypatch):
     """El alta recibe las filas enteras que consultó, no solo la marca de que consultó."""
     filas = [("fecha-1", "Decreto", "11/2026"), ("fecha-2", "Decreto", "88/2026")]
     cliente, repo, _ = _con_iues(montar, monkeypatch, [IUE_EDICTO, IUE_OTRA])
@@ -4135,7 +4135,7 @@ def test_B163_sin_numero_en_el_edicto_el_dato_no_aparece(montar, monkeypatch):
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("ruta", ["/v/tok", "/v/tok/decreto/3031/2026"])
-def test_b402_las_dos_rutas_del_decreto_cuentan_veces_y_no_fuentes(montar, monkeypatch, ruta):
+def test_las_dos_rutas_del_decreto_cuentan_veces_y_no_fuentes(montar, monkeypatch, ruta):
     import politicas
     visto = []
     monkeypatch.setattr(politicas, "LENGUAJE_ACTIVO", True)
@@ -4147,7 +4147,7 @@ def test_b402_las_dos_rutas_del_decreto_cuentan_veces_y_no_fuentes(montar, monke
     assert visto and all(f == "decretos" and nueva is False for _, f, nueva in visto)
 
 
-def test_b402_un_decreto_que_no_llego_no_se_cuenta(montar, monkeypatch):
+def test_un_decreto_que_no_llego_no_se_cuenta(montar, monkeypatch):
     import politicas
     visto = []
     monkeypatch.setattr(politicas, "LENGUAJE_ACTIVO", True)
@@ -4158,7 +4158,7 @@ def test_b402_un_decreto_que_no_llego_no_se_cuenta(montar, monkeypatch):
     assert visto == []
 
 
-def test_b402_si_la_base_no_abre_la_pagina_del_decreto_igual_se_ve(montar, monkeypatch):
+def test_si_la_base_no_abre_la_pagina_del_decreto_igual_se_ve(montar, monkeypatch):
     import politicas
     monkeypatch.setattr(politicas, "LENGUAJE_ACTIVO", True)
     cliente, _ = montar(fila(), movimientos=[mov("Decreto", "3031/2026")], decretos=DECRETOS)

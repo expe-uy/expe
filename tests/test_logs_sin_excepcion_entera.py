@@ -17,7 +17,7 @@ PERMITIDOS = {
     ("llano_ia.py", "llano: la API contestó con error: %s"):
         "`ErrorAPI` ya viene limpia de la clave y del texto (B962, `_error_de_la_api`)",
     ("worker/chequeo.py", "%s: fallo de consulta: %s: %s"):
-        "el mensaje de la consulta al PJ nunca trae el cuerpo de la respuesta (B676, test_b676_log_del_chequeo)",
+        "el mensaje de la consulta al PJ nunca trae el cuerpo de la respuesta (B676, test_log_del_chequeo)",
     ("telegram/api.py", "no se pudo leer el menú de comandos: %s"): "`TelegramError` lleva método y código, no texto de usuario",
     ("telegram/api.py", "no se pudo publicar el menú de comandos: %s"): "ídem",
     ("telegram/api.py", "no se pudo publicar %s: %s"): "ídem",

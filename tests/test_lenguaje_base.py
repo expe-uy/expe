@@ -24,7 +24,7 @@ def _fila(conn, fuente="edictos"):
 N = 5  # Cuántas fuentes tenía el umbral que B1012 sacó: con N o más, el texto tampoco se guarda
 
 
-def test_b1012_el_texto_no_se_guarda_en_ninguna_fuente_ni_con_muchas_fuentes(base):
+def test_el_texto_no_se_guarda_en_ninguna_fuente_ni_con_muchas_fuentes(base):
     conteo = _conteo()
     assert conteo[1], "la oración de prueba tiene que ser una fórmula"
     for fuente in lenguaje.FUENTES:
@@ -35,7 +35,7 @@ def test_b1012_el_texto_no_se_guarda_en_ninguna_fuente_ni_con_muchas_fuentes(bas
     assert base.execute("select count(*) from lenguaje_formulas where texto is not null").fetchone()[0] == 0
 
 
-def test_b1012_lenguaje_no_nombra_la_columna_texto_al_escribir():
+def test_lenguaje_no_nombra_la_columna_texto_al_escribir():
     import inspect
     fuente = inspect.getsource(lenguaje.registrar)
     insercion = fuente[fuente.index("insert into lenguaje_formulas"):]
@@ -219,7 +219,7 @@ def test_dos_lotes_del_mismo_expediente_son_una_sola_fuente(base, monkeypatch):
     assert visto == [("movimientos", True), ("movimientos", False)]
 
 
-def test_b1012_la_migracion_040_borra_el_texto_y_dice_cuantas_filas(base):
+def test_la_migracion_040_borra_el_texto_y_dice_cuantas_filas(base):
     import importlib.util
     ruta = pathlib.Path(__file__).resolve().parent.parent / "db" / "migraciones" / "040_formulas_sin_texto.py"
     spec = importlib.util.spec_from_file_location("m040", ruta)

@@ -78,9 +78,9 @@
           <p>{{ textos.PORTADA_DEMO_JUZGADO }}</p>
           <p class="px-demo__botones"><span class="px-chat__boton">{{ textos.AUDIENCIA_AVISO_MAPA }}</span> <span class="px-chat__boton">{{ textos.AUDIENCIA_AVISO_AGENDAR }}</span></p>
         </div>
-        <div class="px-demo__caja px-demo__aviso">
-          <p class="px-demo__titulo">{{ textos.EDICTOS_CORREO_NUEVO_IUE.format(alias=textos.PORTADA_DEMO_ALIAS) }}</p>
-          <p>{{ textos.AUDIENCIA_AVISO_EXPEDIENTE.format(iue=textos.PORTADA_DEMO_NUMERO) }}</p>
+        <div class="px-demo__caja px-demo__aviso px-demo__aviso--edicto">
+          <p class="px-demo__titulo">{{ textos.EDICTOS_AVISO_NUEVO_NOMBRE.split("\n\n")[0] }}</p>
+          <p>{{ textos.EDICTOS_AVISO_NUEVO_NOMBRE.split("\n\n")[1].format(alias=textos.PORTADA_DEMO_EDICTO_ALIAS) }}</p>
           <p><span class="px-chat__boton">{{ textos.DIA_EDICTO_VER }}</span></p>
         </div>
       </div>
@@ -88,7 +88,24 @@
     </div>
     <div class="px-telefono__marco">
       <div class="px-telefono__pantalla px-demo__pantalla px-demo__ventana" tabindex="0" role="group" aria-label="{{ textos.PORTADA_DEMO_PANTALLA }}">
-        <div class="px-demo__rollo">
+        {# Con `demo.js` se ven de a una: el panel, el expediente que se abre y, cuando llega su aviso, el edicto. #}
+        <div class="px-demo__rollo px-demo__panel">
+          <p class="px-demo__rotulo">{% with iso_clase = "px-iso" %}{% include "_isologo.html" %}{% endwith %}<span>{{ textos.NOMBRE }}</span></p>
+          <p class="px-demo__solapas"><strong>{{ textos.CUENTA_SOLAPA_EXPEDIENTES }}</strong><span>{{ textos.CUENTA_SOLAPA_EDICTOS }}</span><span>{{ textos.CUENTA_SOLAPA_CONFIG }}</span></p>
+          <p class="px-demo__alias">{{ textos.TITULO_CUENTA }}</p>
+          <div class="px-demo__caja">
+            <p class="px-demo__alias">{{ textos.PORTADA_DEMO_ALIAS }} <span class="px-demo__chip">{{ textos.PORTADA_DEMO_NUMERO }}</span></p>
+            <p>{{ textos.PORTADA_DEMO_JUZGADO }}</p>
+            <div class="px-demo__caja px-demo__nuevo">
+              <p class="px-demo__titulo">{{ textos.PORTADA_DEMO_NUEVO }}</p>
+              <p><strong>{{ textos.LO_NUEVO_AUDIENCIA }}</strong> <span class="px-demo__enlace">{{ textos.PORTADA_DEMO_AUDIENCIA_CUANDO }}</span></p>
+              <p><strong>{{ textos.LO_NUEVO_ESTA_EN }}</strong> <span class="px-demo__enlace">{{ textos.PORTADA_DEMO_UBICACION }}</span></p>
+            </div>
+            <p class="px-demo__botones"><span class="px-chat__boton px-chat__boton--lleno px-demo__abre">{{ textos.CUENTA_VER }}</span> <span class="px-chat__boton">{{ textos.CUENTA_VER_RESOLUCIONES }}</span></p>
+          </div>
+          <p class="px-demo__centro"><span class="px-chat__boton">{{ textos.CUENTA_SEGUIR_OTRO }}</span></p>
+        </div>
+        <div class="px-demo__rollo px-demo__expediente">
           <p class="px-demo__rotulo">{% with iso_clase = "px-iso" %}{% include "_isologo.html" %}{% endwith %}<span>{{ textos.NOMBRE }}</span></p>
           <div class="px-demo__caja px-demo__ficha">
             <p class="px-demo__alias">{{ textos.PORTADA_DEMO_ALIAS }} <span class="px-demo__chip">{{ textos.PORTADA_DEMO_NUMERO }}</span></p>
@@ -102,9 +119,21 @@
             <p><strong>{{ textos.LO_NUEVO_RESOLUCION }}</strong> <span class="px-demo__enlace">{{ textos.PORTADA_DEMO_RESOLUCION_NUMERO }}</span> {{ textos.LO_NUEVO_FECHA.format(fecha=textos.PORTADA_DEMO_NUEVA_FECHA) }}</p>
             <p><strong>{{ textos.LO_NUEVO_ESTA_EN }}</strong> <span class="px-demo__enlace">{{ textos.PORTADA_DEMO_UBICACION }}</span></p>
           </div>
-          <div class="px-demo__caja">
+          <div class="px-demo__caja px-demo__nuevo px-demo__audiencia">
+            <p class="px-demo__titulo">{{ textos.AUDIENCIA_ENCABEZADO }}</p>
+            <p class="px-demo__cuando">{{ textos.PORTADA_DEMO_AUDIENCIA_DIA }}<br>{{ textos.AUDIENCIA_HORA.format(hora="10:00") }}</p>
+            <p><span class="px-demo__sede">{{ textos.PORTADA_DEMO_JUZGADO }}</span><br><span class="px-demo__tenue">{{ textos.PORTADA_DEMO_AUDIENCIA_DIRECCION }} <span class="px-demo__sede">{{ textos.JUZGADO_MAPA_PAGINA }}</span></span></p>
+            <p><strong>{{ textos.PORTADA_DEMO_AUDIENCIA_EN_PERSONA }}</strong></p>
+            <div class="px-demo__recordar">
+              <p class="px-demo__centro"><span class="px-chat__boton px-chat__boton--lleno">{{ textos.AUDIENCIA_AVISOS_PEDIR }}</span><svg class="px-demo__puntero" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 2l14 12h-7.5l-3.5 8z"/></svg></p>
+              <p class="px-demo__centro px-demo__recordado">{{ textos.audiencia_avisos_puestos(("semana", "dia", "hora")) }}</p>
+            </div>
+            <p class="px-demo__pie"><span class="px-chat__boton">{{ textos.AUDIENCIA_CALENDARIO }}</span> <span class="px-chat__boton">{{ textos.COPIAR_BOTON }}</span></p>
+          </div>
+          <div class="px-demo__caja px-demo__resolucion">
             <p class="px-demo__titulo">{{ textos.RESOLUCION_ENCABEZADO.format(numero=textos.PORTADA_DEMO_RESOLUCION_NUMERO, fecha=textos.PORTADA_DEMO_NUEVA_FECHA) }}</p>
             {% if llano %}
+            <p class="px-demo__explicar"><span class="px-chat__boton px-chat__boton--lleno">{{ textos.EXPLICACION_BOTON_IA }}</span><svg class="px-demo__puntero" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 2l14 12h-7.5l-3.5 8z"/></svg></p>
             <div class="px-demo__llano">
               <p class="px-demo__titulo">{{ textos.LLANO_IA_TITULO }}</p>
               <p>{{ textos.PORTADA_DEMO_LLANO }}</p>
@@ -116,27 +145,39 @@
             <p class="px-demo__texto px-demo__cita">{{ textos.PORTADA_DEMO_TEXTO }}</p>
             <p class="px-demo__derecha"><span class="px-chat__boton">{{ textos.COPIAR_BOTON }}</span></p>
           </div>
-          <div class="px-demo__caja px-demo__audiencia">
-            <p class="px-demo__titulo">{{ textos.AUDIENCIA_ENCABEZADO }}</p>
-            <p>{{ textos.PORTADA_DEMO_AUDIENCIA_FRASE }}</p>
-            <dl class="px-demo__datos">
-              {% for rotulo, valor in textos.PORTADA_DEMO_AUDIENCIA %}<div><dt>{{ rotulo }}</dt><dd>{{ valor }}</dd></div>{% endfor %}
-              <div><dt></dt><dd>{{ textos.PORTADA_DEMO_AUDIENCIA_DIRECCION }}</dd></div>
-            </dl>
-            <p><strong>{{ textos.PORTADA_DEMO_AUDIENCIA_EN_PERSONA }}</strong></p>
-            <p>{{ textos.AUDIENCIA_AVISOS_TITULO }}</p>
-            <ul class="px-demo__marcas">{% for rotulo in textos.AUDIENCIA_ANTES.values() %}<li><span class="px-demo__casilla" aria-hidden="true">✓</span> {{ rotulo }}</li>{% endfor %}</ul>
-            <p class="px-demo__titulo">{{ textos.AUDIENCIA_CALENDARIO }}</p>
-            <p class="px-demo__botones"><span class="px-chat__boton">{{ textos.AUDIENCIA_CALENDARIO_GOOGLE }}</span> <span class="px-chat__boton">{{ textos.AUDIENCIA_CALENDARIO_OUTLOOK }}</span> <span class="px-chat__boton">{{ textos.AUDIENCIA_CALENDARIO_ICS }}</span></p>
-          </div>
           <div class="px-demo__caja">
             <p class="px-demo__titulo">{{ textos.RECORRIDO_TITULO }}</p>
             <ul class="px-demo__recorrido">{% for fecha, oficinas in textos.PORTADA_DEMO_RECORRIDO %}<li>{{ fecha }}: {{ oficinas | join(" → ") }}</li>{% endfor %}</ul>
             <p class="px-demo__derecha"><span class="px-chat__boton">{{ textos.COPIAR_BOTON }}</span></p>
           </div>
-          <p class="px-demo__centro"><span class="px-chat__boton">‹</span> {{ textos.MAS_DIAS.format(n=textos.PORTADA_DEMO_DIAS_MAS) }} {{ textos.MAS_DIAS_DETALLE }} <span class="px-chat__boton">›</span></p>
+          <p class="px-demo__centro px-demo__paginas"><span class="px-chat__boton">‹</span> <span>{{ textos.MAS_DIAS.format(n=textos.PORTADA_DEMO_DIAS_MAS) }} <span class="px-demo__tenue">{{ textos.MAS_DIAS_DETALLE }}</span></span> <span class="px-chat__boton">›</span></p>
           <ul class="px-demo__preguntas"><li>{{ textos.GLOSARIO_TITULO }}</li><li>{{ textos.PREGUNTA_SIN_ABOGADO }}</li><li>{{ textos.PREGUNTA_VER_EN_PJ }}</li></ul>
           <p class="px-demo__tenue">{{ textos.PORTADA_DEMO_CONSULTADO }}</p>
+        </div>
+        {# El edicto: con `demo.js` reemplaza al expediente cuando llega su aviso; sin él va debajo. #}
+        <div class="px-demo__rollo px-demo__edicto">
+          <p class="px-demo__rotulo">{% with iso_clase = "px-iso" %}{% include "_isologo.html" %}{% endwith %}<span>{{ textos.NOMBRE }}</span></p>
+          <p class="px-demo__alias">{{ textos.EDICTOS_PAGINA_TITULO }}</p>
+          <p>{{ textos.EDICTOS_PAGINA_SALVEDAD.split("\n\n")[0] }}</p>
+          <div class="px-demo__caja px-demo__nuevo">
+            <p><strong>{{ textos.PORTADA_DEMO_JUZGADO }}</strong></p>
+            <p>{{ textos.EDICTOS_PAGINA_ENCONTRADO_UNA.format(desde=textos.PORTADA_DEMO_EDICTO_FECHA) }}</p>
+            <p>{{ textos.EDICTOS_PAGINA_ZONA_MENCIONADO }}</p>
+          </div>
+          <div class="px-demo__caja px-demo__resolucion">
+            {% if llano %}
+            <p class="px-demo__explicar"><span class="px-chat__boton px-chat__boton--lleno">{{ textos.EDICTO_LLANO_BOTON }}</span><svg class="px-demo__puntero" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 2l14 12h-7.5l-3.5 8z"/></svg></p>
+            <div class="px-demo__llano">
+              <p class="px-demo__titulo">{{ textos.LLANO_IA_TITULO }}</p>
+              <p>{{ textos.PORTADA_DEMO_EDICTO_LLANO }}</p>
+              <p>{{ textos.LLANO_ENTENDIO_PREGUNTA }}</p>
+              <p><span class="px-chat__boton">{{ textos.LLANO_ENTENDIO_SI }}</span> <span class="px-chat__boton">{{ textos.LLANO_ENTENDIO_NO }}</span></p>
+            </div>
+            {% endif %}
+            <p class="px-demo__texto px-demo__cita">{{ textos.PORTADA_DEMO_EDICTO_TEXTO }}</p>
+            <p class="px-demo__derecha"><span class="px-chat__boton">{{ textos.COPIAR_BOTON }}</span></p>
+          </div>
+          <p class="px-demo__caja px-demo__nuevo">{{ textos.EDICTOS_PAGINA_SALVEDAD.split("\n\n")[1] }}</p>
         </div>
       </div>
       {# Lo que se mueve solo se tiene que poder parar (WCAG 2.2.2). Lo muestra `demo.js`, que es quien lo hace correr. #}
@@ -197,6 +238,7 @@
     <div class="px-pie__marca">
       <p class="px-pie__nombre">{% with iso_clase = "px-iso" %}{% include "_isologo.html" %}{% endwith %}<span>{{ textos.NOMBRE }}</span></p>
       <p class="px-pie__frase">{{ textos.LINEA_EXPE }}</p>
+      <p class="px-pie__red">{% with rotulo=textos.INSTAGRAM_ENLACE %}{% include "_instagram.html" %}{% endwith %}</p>
     </div>
     {% with pie_codigo=codigo_url %}{% include "_pie_enlaces.html" %}{% endwith %}
   </div>

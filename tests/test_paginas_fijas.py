@@ -1,0 +1,131 @@
+"""Páginas fijas: menú con cómo empezar, preguntas sin comandos sueltos en la web, «Sobre expe» sin nota interna, privacidad sin
+nombrar a nadie, ayuda gratuita como instrucción y contacto con contraste. Textos escritos acá.
+"""
+import importlib
+import re
+
+import pytest
+
+import politicas
+import textos
+from tests.test_contraste import _tokens, ratio
+from tests.test_web import fila, montar  # noqa: F401 (fixture)
+
+COMANDOS = ("/buscar_edictos", "/buscar", "/borrar_todo", "/borrar_nombre")
+P_BAJA = "¿Cómo me doy de baja y borro todos mis datos?"
+P_IUE = "¿Dónde encuentro el número de expediente (IUE)?"
+
+
+def _plano(html):
+    sin_en_linea = re.sub(r"</?(?:span|a|strong|em)\b[^>]*>", "", html)
+    return " ".join(re.sub(r"<[^>]+>", " ", sin_en_linea).split())
+
+
+def _recargado(monkeypatch, correo):
+    monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", correo)
+    monkeypatch.setattr(politicas, "EDICTOS_ACTIVO", True)
+    importlib.reload(textos)
+    return textos
+
+
+@pytest.fixture
+def con_correo(monkeypatch):
+    try:
+        yield _recargado(monkeypatch, True)
+    finally:
+        monkeypatch.undo()
+        importlib.reload(textos)
+
+
+@pytest.fixture
+def sin_correo(monkeypatch):
+    try:
+        yield _recargado(monkeypatch, False)
+    finally:
+        monkeypatch.undo()
+        importlib.reload(textos)
+
+
+# --- El menú -------------------------------------------------------------------
+
+@pytest.mark.parametrize("ruta", ["/sobre-expe", "/faqs", "/privacidad", "/contacto", "/"])
+def test_el_menu_tiene_como_empezar(montar, monkeypatch, ruta):
+    monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", True)
+    cliente, _ = montar(fila())
+    html = cliente.get(ruta).get_data(as_text=True)
+    nav = re.search(r'<div class="menu-enlaces" id="menu-enlaces">(.*?)</div>', html, re.S)
+    assert nav, ruta
+    enlaces = re.findall(r'<a [^>]*href="([^"]+)"[^>]*>([^<]+)</a>', nav.group(1))
+    assert ("/alta", "Seguir un expediente") in enlaces, enlaces
+    destinos = [h for h, _ in enlaces]
+    assert destinos.index("/alta") < destinos.index("/sobre-expe"), "va primero"
+
+
+def test_sin_ninguna_forma_de_anotarse_el_menu_no_ofrece_empezar(montar, monkeypatch):
+    """`/alta` redirige a la portada sin el correo ni el bot público: el menú no puede ofrecerla."""
+    monkeypatch.setattr(politicas, "ALTA_WEB_ACTIVA", False)
+    monkeypatch.setattr(politicas, "BOT_PUBLICO", False)
+    cliente, _ = montar(fila())
+    assert 'href="/alta"' not in cliente.get("/sobre-expe").get_data(as_text=True)
+    assert cliente.get("/alta").status_code == 303
+
+
+# --- Las preguntas frecuentes --------------------------------------------------
+
+def _oraciones_con_comando(pares):
+    """Cada oración (o línea de lista) que nombra un comando, con los espacios normalizados."""
+    for _, respuesta in pares:
+        for bloque in respuesta.split("\n\n"):
+            plano = " ".join(bloque.split())
+            for oracion in re.split(r"(?<=[.])\s+", plano):
+                if any(c in oracion for c in COMANDOS):
+                    yield oracion
+
+
+@pytest.mark.parametrize("version", ["con_correo", "sin_correo"])
+def test_ningun_comando_parece_de_la_web(request, version):
+    t = request.getfixturevalue(version)
+    oraciones = list(_oraciones_con_comando((*t._CON_EDICTOS_PLANA, *t.FAQ_SIN_EDICTOS)))
+    assert oraciones
+    sueltas = [o for o in oraciones if "Telegram" not in o]
+    assert not sueltas, sueltas
+
+
+def test_el_boton_que_nombra_la_pregunta_es_el_de_la_pagina_de_baja():
+    """La pregunta nombra el botón de `/b/<token>` con la misma constante: si el botón cambia, la pregunta no puede
+    quedar diciendo otro. La página se arma con la base; acá se fija que use esa constante."""
+    from pathlib import Path
+    fuente = (Path(__file__).resolve().parent.parent / "web" / "app.py").read_text(encoding="utf-8")
+    baja = fuente.split("def baja_confirmar(token):", 1)[1].split("\n    @app.", 1)[0]
+    assert '"boton": textos.BORRAR_OFERTA_BOTON' in baja
+    assert textos.BORRAR_OFERTA_BOTON == "Quiero borrar todo"
+
+
+def test_abiertas_dice_cerrar_todas(montar):
+    cliente, _ = montar(fila())
+    html = cliente.get("/faqs?todas=1").get_data(as_text=True)
+    assert ">Cerrar todas</a>" in html
+    assert "plegarlas" not in html
+
+
+# --- Sobre expe, privacidad, ayuda gratuita -----------------------------------
+
+
+# --- Contacto ------------------------------------------------------------------
+
+def test_el_celular_dice_para_que_es_y_se_lee_con_el_campo(montar):
+    cliente, _ = montar(fila())
+    html = cliente.get("/contacto").get_data(as_text=True)
+    assert '<span class="tenue" id="celular-para">Si preferís que te llamemos.</span>' in html
+    campo = re.search(r'<input type="tel" id="celular"[^>]*>', html).group(0)
+    assert 'aria-describedby="celular-para"' in campo
+    assert "aria-invalid" not in campo
+
+
+def test_los_recuadros_de_los_campos_tienen_mas_contraste():
+    """La norma pide 3:1 (lo mide `test_contraste`); la usuaria no veía dónde empezaba el campo, así que B936 pide
+    4,5:1 en los dos temas, contra la superficie y contra el fondo."""
+    tokens = _tokens()
+    for tema in ("claro", "oscuro"):
+        for fondo in ("--superficie", "--fondo"):
+            assert ratio(tokens[tema]["--borde-campo"], tokens[tema][fondo]) >= 4.5, (tema, fondo)

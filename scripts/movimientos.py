@@ -569,7 +569,7 @@ def titulo_ahora(ficha):
 
 # El aviso explica cada oficina de su línea de ubicación, SALVO las cuyo detalle habla de un plazo. Un plazo que no dice de quién es, en un correo que llega sin pedirlo, queda en la página
 # (`tests/test_envio.py::test_el_mail_no_explica_lo_que_puede_esperar`). Una oficina nueva cuyo detalle nombre un plazo
-# entra acá; lo vigila `tests/test_b758_oficinas_en_el_aviso.py`.
+# entra acá; lo vigila `tests/test_oficinas_en_el_aviso.py`.
 HABLAN_DE_UN_PLAZO = frozenset({"casillero termino", "en confianza"})
 
 

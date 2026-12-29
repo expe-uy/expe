@@ -28,6 +28,8 @@
     <div class="dia bloque-resolucion" id="{{ ancla }}">
       <h2>{% if r.numero %}{{ textos.RESOLUCION_ENCABEZADO.format(numero=r.numero, fecha=dia.fecha | fecha_corta) }}{% else %}{{ textos.DIA_RESOLVIO_PAGINA_FECHA_SIN_NUMERO.format(fecha=dia.fecha | fecha_corta) }}{% endif %}</h2>
       {% if r.res.estado == decreto.OK %}
+        {# La audiencia va primero: es lo que no se puede pasar por alto. #}
+        {% set a = r.audiencia %}{% include "_audiencia.html" %}
         {% set con_caja_ia = llano_activo and (sus.token or lectura) %}
         {% if con_caja_ia and lectura %}{% import "_en_llano_compartido.html" as llano with context %}
           {{ llano.caja("en-llano-" ~ (r.numero | replace("/", "-")), lectura.explicar ~ r.nro, none, textos.EXPLICACION_BOTON_IA, "", "", "") }}
@@ -42,7 +44,6 @@
                        textos.RESOLUCION_ENCABEZADO.format(numero=r.numero, fecha=fecha_copia) if r.numero else textos.DIA_RESOLVIO_PAGINA_FECHA_SIN_NUMERO.format(fecha=fecha_copia),
                        textos.COPIAR_NOMBRE_RESOLUCION.format(numero=r.numero) if r.numero else textos.COPIAR_NOMBRE_RESOLUCION_SIN_NUMERO.format(fecha=fecha_copia)) }}
         {% if not con_caja_ia %}{% set llano = r.llano %}{% include "_formulas_llano.html" %}{% endif %}
-        {% set a = r.audiencia %}{% include "_audiencia.html" %}
         {# La resolución que habla de un edicto lleva a los publicados desde su fecha. No se afirma que sean los que pide. #}
         {% if "edicto" in r.html | lower %}
           {% for e in edictos_exp or [] if e.token and e.fecha >= dia.fecha %}

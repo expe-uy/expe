@@ -174,7 +174,9 @@ def resolver_edicto(conn, token):
             # otro. `null` cuando el aviso es por IUE o no sabe de qué nombre
             # es, y ahí el camino de abajo lo dice.
             "select t.token, t.usuario_id, t.aviso_id, t.vence_at, t.usado_at,"
-            "       a.seguimiento_id, s.solo_busqueda"
+            "       a.seguimiento_id, s.solo_busqueda,"
+            "       exists (select 1 from edictos_avisos x where x.seguimiento_id = a.seguimiento_id"
+            "                  and cardinality(x.publicaciones) >= 1) as hay_edicto"
             "  from edictos_tokens t join edictos_avisos a on a.id = t.aviso_id"
             "  left join edictos_seguimientos s on s.id = a.seguimiento_id"
             " where t.token = %s", (token,))

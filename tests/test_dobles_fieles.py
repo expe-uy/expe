@@ -16,7 +16,7 @@ CASOS = [
     # B9, la salida del seguimiento desde el correo.
     ("tests.test_edictos_apagar_web", "Repo", "web.repositorio"),
     ("tests.test_sender_edictos", "RepoCorreo", "sender.edictos"),
-    ("tests.test_b617_correos", "RepoConBaja", "sender.edictos"),   # Suma `token_de_baja` al doble de correo
+    ("tests.test_correos_edictos", "RepoConBaja", "sender.edictos"),   # Suma `token_de_baja` al doble de correo
     # LOS CINCO QUE FALTABAN. La lista estaba escrita a mano y
     # cubría siete de las catorce clases de doble que hay en `tests/`: el test
     # de abajo ya no deja que una nueva quede afuera.

@@ -791,7 +791,6 @@ acceso
 accion
 aceptarlos
 aconseja
-aconsejarte
 activo
 actuaciones
 actualizacion
@@ -809,7 +808,6 @@ agil
 agilidad
 agosto
 agregado
-agregala
 agregarla
 ahora
 alcanza
@@ -822,12 +820,14 @@ amazon
 amigable
 anadir
 anda
+anio
 ano
 anota
 anotaciones
 anotado
 anotalas
 anotamos
+anotar
 anotarlo
 anotaste
 anterior
@@ -918,7 +918,6 @@ caida
 calendar
 calendario
 calendarios
-calle
 cambia
 cambiado
 cambialo
@@ -941,7 +940,6 @@ cargar
 carpeta
 carteras
 casada
-castellano
 cedemos
 cedula
 celular
@@ -951,7 +949,6 @@ cero
 cerrar
 certeza
 chat
-choca
 cierre
 cifrada
 cifrado
@@ -959,6 +956,7 @@ cinco
 cita
 citacion
 citaciones
+citase
 cito
 claridad
 claro
@@ -971,6 +969,7 @@ collection
 com
 comando
 comentario
+comparece
 comparten
 compartidos
 compartir
@@ -988,7 +987,6 @@ conectar
 conexion
 confidencialidad
 configurados
-configurar
 confirma
 confirmacion
 confirmala
@@ -1069,7 +1067,6 @@ deberia
 debia
 decimos
 decirte
-decis
 defensorias
 defuncion
 dejalo
@@ -1091,11 +1088,11 @@ desactualizado
 desaparece
 desaparicion
 descarga
-descargalo
 descargarla
 descargarlo
 descargas
 deshacer
+designara
 detalle
 detectamos
 detectar
@@ -1142,13 +1139,13 @@ elegi
 elegir
 elegis
 elegiste
-elijas
 ellas
 email
 emilia
 empeza
 empezamos
 emplaza
+emplazase
 encontrado
 encontramos
 encontrar
@@ -1180,6 +1177,7 @@ entrenar
 entres
 envia
 enviado
+enviados
 envialo
 enviame
 enviamos
@@ -1231,6 +1229,7 @@ expe
 experiencia
 expeuy
 expeuybot
+expirara
 explica
 explicaciones
 explicada
@@ -1247,6 +1246,7 @@ fallas
 faltan
 familia
 familiar
+faqs
 favor
 febrero
 fechas
@@ -1276,6 +1276,7 @@ gratis
 gratuita
 gratuito
 gratuitos
+guardada
 guardado
 guardados
 guardamos
@@ -1291,7 +1292,6 @@ habla
 hacelo
 hacemos
 hacerlo
-haces
 hagas
 hago
 haremos
@@ -1305,7 +1305,6 @@ homonimos
 hora
 horario
 horas
-hornero
 hoy
 hs
 https
@@ -1349,7 +1348,6 @@ internet
 interno
 internos
 interoperable
-inventada
 inventados
 ip
 iphone
@@ -1442,6 +1440,7 @@ miras
 mires
 modelos
 modificar
+moreno
 mostramos
 mostrar
 mostrarte
@@ -1509,7 +1508,6 @@ pedi
 pedilo
 pedimos
 pedirlo
-pedirnos
 pedis
 pediselo
 pediste
@@ -1518,7 +1516,6 @@ pensada
 perderla
 perdiste
 perfiles
-perjuicios
 permiti
 permitido
 permitirlo
@@ -1559,7 +1556,6 @@ problema
 produccion
 programas
 pronto
-propiedades
 propietaria
 proposito
 proveedores
@@ -1603,6 +1599,7 @@ reconoces
 reconozcan
 recordamos
 recordar
+recordarme
 recordartela
 recordatorio
 recordatorios
@@ -1613,6 +1610,7 @@ rectificacion
 recuerda
 redaccion
 reemplaza
+reemplazaste
 reenvias
 registrada
 registradas
@@ -1695,6 +1693,7 @@ siguen
 siguiendo
 similar
 simples
+sinclair
 sirva
 sirviendo
 sitio
@@ -1764,6 +1763,7 @@ ultimos
 unica
 unidad
 universidad
+ur
 urcdp
 uruguay
 usamos
@@ -1808,7 +1808,6 @@ viene
 viernes
 vigente
 vigentes
-villa
 vinculo
 violencia
 visto

@@ -444,9 +444,6 @@ def _parrafos(aviso, texto, enlace, base_url, alias, solo_busqueda, expediente, 
             cuerpo.append(textos.EDICTOS_CORREO_SI_ES_PARA_VOS)
         if ficha:
             cuerpo.append(ficha)
-        if not por_nombre:
-            # El de un expediente seguido suma la Defensoría y el enlace a /ayuda-gratuita (el de un nombre, no).
-            cuerpo.append(textos.DEFENSORIA_CORREO)
     return cuerpo
 
 

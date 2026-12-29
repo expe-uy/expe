@@ -301,7 +301,7 @@ def test_un_boton_con_suscripcion_ajena_no_hace_nada(montar):
 
 
 def test_un_boton_propio_actua_sobre_su_expediente(montar):
-    # Con «Más avisos», que actúa de un toque: «Menos avisos» pregunta antes (test_b931_ficha_y_menos.py).
+    # Con «Más avisos», que actúa de un toque: «Menos avisos» pregunta antes (test_ficha_y_menos.py).
     api, _, bot_repo = montar(usuarios={5: 77}, mias=(1,))
     adaptador.procesar(dobles.ConexionFalsa(), api, toque("MAS:1"), ws())
     assert ("nivel", 1, "MAS") in bot_repo.hecho

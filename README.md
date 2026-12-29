@@ -1,9 +1,9 @@
 # expe
 
-> Seguimiento de expedientes judiciales y edictos de Uruguay, explicado en castellano llano.
+> Seguimiento de expedientes judiciales y edictos de Uruguay, explicado en lenguaje llano.
 
 **expe** sigue expedientes judiciales para quien no es abogado: te avisa cuando se mueve el tuyo y te explica qué pasó en
-castellano llano. También te avisa si tu nombre aparece en un edicto del último año o en uno nuevo, y te recuerda tus
+lenguaje llano. También te avisa si tu nombre aparece en un edicto del último año o en uno nuevo, y te recuerda tus
 audiencias. Está pensado para que cualquiera lo pueda usar, de forma gratuita, simple y accesible.
 
 Funciona en [expe.com.uy](https://expe.com.uy) y por Telegram. Un expediente o un nombre se empieza a seguir desde la web o
@@ -142,15 +142,21 @@ ejemplo se inventan enteros, nunca se derivan de uno real cambiándole una parte
 
 - **Abrí un issue antes de un cambio grande**, contando qué problema resuelve para quien usa expe. Las decisiones de
   producto se resuelven a favor de esa persona.
-- **Los datos de ejemplo se inventan enteros.** Una IUE de ejemplo lleva el año 2099 o 2088; `1-12345/2025` es el ejemplo de
-  los textos. `tests/test_garantias.py` frena cualquier otra.
-- **La suite entera pasa antes de un pull request**, y un cambio de comportamiento va con su test. Se corre con
-  `.venv/bin/python -m pytest -q` (ver «Correrlo en local»). El CI (`.github/workflows/ci.yml`) hace lo mismo en cada push
-  a `main` y en cada pull request, contra un PostgreSQL 17 real con los mismos roles y bases, y antes corre
-  `python scripts/verificar.py --r5`, que frena si lo versionado trae un número de expediente que no sea de ejemplo.
-- **Los textos de cara a la persona** van en `textos.py`, en castellano rioplatense, en voseo y sin jerga.
-- **La accesibilidad no es opcional**: un cambio en una página no puede empeorar cómo se lee con lector de pantalla, a 320 px
-  de ancho o con el texto al 200 %.
+
+Para mandar un cambio:
+
+1. Hacé tu copia del repositorio (botón «Fork» de GitHub).
+2. Cambiá lo que haga falta. Si cambia cómo funciona algo, agregá una prueba.
+3. Corré las pruebas con `.venv/bin/python -m pytest -q` (antes, ver «Correrlo en local»).
+4. Abrí un pull request. GitHub vuelve a correr las pruebas solo.
+
+Tres reglas:
+
+- **Nunca uses datos reales.** El número de expediente de ejemplo es `1-12345/2025`; si necesitás otros, que sean del año
+  2099 o 2088.
+- **Escribí los textos en `textos.py`**, en palabras sencillas y tratando de «vos».
+- **Cuidá la accesibilidad.** La página tiene que seguir funcionando con lector de pantalla, en pantallas angostas (320 px)
+  y con la letra al doble.
 
 ## Licencia
 

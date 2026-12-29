@@ -160,26 +160,26 @@ MESES_CONFIRMAR_NOMBRE = 12
 HORAS_DE_PREGUNTAR = range(9, 20)
 
 # Qué días corre el worker, para que el resumen sepa si un día sin corrida es
-# esperable. El timer dispara a las 7, las 11 y las 19, de lunes a viernes
+# esperable. El timer dispara a las 7, las 13 y las 20, de lunes a viernes
 # (la semana del Poder Judicial; `date.weekday`, lunes=0). No es un calendario:
 # no hay feriados (ver `worker/chequeo.py`).
 DIAS_WORKER = (0, 1, 2, 3, 4)  # lunes a viernes
 # Una corrida más, el sábado a las 09:00: el Poder Judicial carga con retardo, y
-# lo del viernes después de las 19:00 no se vería hasta el lunes. `DIAS_WORKER`
+# lo del viernes después de las 20:00 no se vería hasta el lunes. `DIAS_WORKER`
 # sigue siendo la semana del PJ (la usa la franja de edictos);
 # `DIAS_CON_CORRIDA_WORKER` es lo que esperan el resumen y el vigía.
 SABADO = 5
 HORA_CORRIDA_SABADO = 9
 DIAS_CON_CORRIDA_WORKER = DIAS_WORKER + (SABADO,)
 
-# Cada expediente se consulta tres veces por día hábil: a las 7 (lo que se cargó de noche), a las 11 y a las 19 (una hora
-# después de que cierra el juzgado). Cada corrida revisa todos, así que este es el mínimo de antigüedad para que uno vuelva a
-# entrar, y tiene que ser menor que las 4 horas que hay entre las dos primeras. Va junto con el timer de systemd.
+# Cada expediente se consulta tres veces por día hábil: a las 7 (lo que se cargó de noche), a las 13 y a las 20.
+# Cada corrida revisa todos, así que este es el mínimo de antigüedad para que uno vuelva a
+# entrar, y tiene que ser menor que las 6 horas que hay entre las dos primeras. Va junto con el timer de systemd.
 HORAS_ENTRE_CHEQUEOS = 3
 
 # La separación más corta entre dos disparos del timer (`OnCalendar` en systemd): lo que dura una corrida como máximo, y
 # de ahí sale la capacidad del resumen.
-HORAS_ENTRE_DISPAROS_WORKER = 4
+HORAS_ENTRE_DISPAROS_WORKER = 6
 
 # El respaldo de la base: las instantáneas de Lightsail corren a las 05:00 de
 # Montevideo y el resumen sale a las 08:00, así que con 24 se avisa ese mismo día.

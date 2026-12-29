@@ -80,8 +80,8 @@ def comparable_html(html):
     import textos
     v = visible(html)
     for etiqueta in ([e for _, e in textos.CORREO_BOTONES] + [textos.CORREO_BOTON_POR_DEFECTO, textos.CORREO_ENLACE_CUENTA, textos.CUENTA_BOTON_MENOS, textos.CORREO_ENLACE_BAJA,
-                                                              textos.CORREO_ENLACE_APAGAR, textos.CORREO_ENLACE_BORRAR, textos.CORREO_SI_EL_BOTON_NO_FUNCIONA,
-                                                              textos.CORREO_BOTON_VER_MOVIMIENTOS, textos.CORREO_BOTON_DEJAR_DE_SEGUIRLO, textos.CORREO_BOTON_DEJAR_DE_SEGUIR]):
+                                                              textos.CORREO_ENLACE_APAGAR, textos.CORREO_ENLACE_BORRAR, textos.CORREO_NO_ANDA_EL_BOTON, textos.CORREO_ABRIR_ESTE_ENLACE,
+                                                              textos.CORREO_BOTON_VER_MOVIMIENTOS, textos.CORREO_BOTON_DEJAR_DE_SEGUIR]):
         v = v.replace(etiqueta, " ")
     v = v.replace("Muchas gracias, expe expe.com.uy", " ")   # La firma es de la HTML y va siempre al final
     return " ".join(re.sub(r"https?://\S+", "", v).split())
@@ -206,7 +206,7 @@ def test_B518_el_correo_va_en_la_letra_del_sitio_y_el_enlace_principal_es_un_bot
     for secundario in ("https://ej.uy/m/tokenBBB", "https://ej.uy/b/tokenCCC"):
         a = re.search(rf'<a [^>]*href="{secundario}"[^>]*>', html).group(0)
         assert "x-boton" not in a and "text-decoration:underline" in a
-    assert ">https://ej.uy/v/tokenAAA</a></p>" in html, "el texto de la dirección sigue a la vista (B651: al final de la caja, después de la firma)"
+    assert re.search(r'href="https://ej.uy/v/tokenAAA"[^>]*>Abrí este enlace</a>', html), "la salida si el botón no anda"
 
 
 # --- Lo que sumó el rediseño
@@ -223,7 +223,7 @@ def test_B394_el_renglon_corto_con_dos_puntos_entra_en_el_boton_y_le_da_nombre_y
     # Sin una frase corta terminada en dos puntos, el botón dice el texto por defecto y no queda vacío: la dirección
 # sigue debajo
     sin_dos_puntos = _html_de("Hola.\n\nEste renglón no termina en dos puntos\nhttps://ej.uy/v/tokenAAA")
-    assert ">Abrir el enlace</a>" in sin_dos_puntos and ">https://ej.uy/v/tokenAAA</a></p>" in sin_dos_puntos
+    assert ">Abrir el enlace</a>" in sin_dos_puntos and ">Abrí este enlace</a>" in sin_dos_puntos
 
 
 def test_B394_el_pie_empieza_en_la_cuenta_o_en_el_pie_fijo_y_nada_de_antes_va_en_el_pie():
@@ -240,11 +240,12 @@ def _normal_para_test(s):
     return " ".join(s.split())
 
 
-def test_B394_apagar_edictos_y_la_cuenta_no_son_boton_pero_ver_el_edicto_si():
+def test_B394_apagar_edictos_va_al_pie_y_ver_el_edicto_es_el_boton():
     html = _html_de("Hola.\n\nVer el edicto:\nhttps://ej.uy/e/tokenAAA\n\nPara apagar edictos:\nhttps://ej.uy/e/tokenAAA/apagar\n\nTu cuenta: https://ej.uy/m/tokenBBB")
     assert html.count('class="x-boton-a"') == 1 and 'href="https://ej.uy/e/tokenAAA"' in html.split('class="x-boton-a"')[1].split("</a>")[0]
-    # Apagar edictos es un BOTÓN secundario con borde, debajo de «Ver el edicto»; la cuenta sigue siendo un enlace de texto
-    assert 'class="x-boton-2-a" href="https://ej.uy/e/tokenAAA/apagar"' in html and html.index('class="x-boton-a"') < html.index('class="x-boton-2-a"')
+    # Apagar edictos va al pie como enlace, debajo de «Ver el edicto»
+    pie = html.split('class="x-legal-fila"')[1]
+    assert 'class="x-enlace" href="https://ej.uy/e/tokenAAA/apagar"' in pie
     assert 'class="x-enlace" href="https://ej.uy/m/tokenBBB' in html
 
 
@@ -267,7 +268,7 @@ def test_B394_el_resumen_diario_conserva_las_columnas():
 def test_B394_la_marca_es_el_logo_y_es_la_unica_cosa_visible_fuera_del_texto():
     html = _html_de("Hola, esto es todo.")
     assert html.count('aria-hidden="true"') == 1 and html.count("<img ") == 1 and 'alt="expe"' in html
-    assert visible(html) == "Hola, esto es todo. Muchas gracias, expe expe.com.uy"   # La firma, siempre
+    assert visible(html) == "Hola, esto es todo."
 
 
 def test_B394_ningun_correo_pasa_de_los_600_px():
@@ -282,18 +283,13 @@ def test_B394_el_texto_del_correo_de_apagar_edictos_dice_boton_y_ahora_es_cierto
     assert 'class="x-boton-a"' in html
 
 
-def test_B642_el_boton_dice_la_accion_sin_dos_puntos_y_la_direccion_queda_debajo_legible_con_su_linea():
-    """Un lector de pantalla anunciaba el botón con los 43 caracteres del token; ahora el `<a>` lleva solo la ACCIÓN y la dirección va debajo, a la vista, con
-    «Si el botón no funciona, copiá este enlace:» y con el color de texto de apoyo (antes llevaba el de DENTRO del botón y casi no se veía)."""
-    import re
-    import textos
-    from sender import html_correo
+def test_B642_el_boton_dice_la_accion_sin_dos_puntos_y_la_salida_queda_al_pie():
+    """Un lector de pantalla anunciaba el botón con los 43 caracteres del token; el `<a>` lleva solo la ACCIÓN, y la salida dice «Abrí este enlace»."""
     html = _html_de("Hola.\n\nEntrá a tu cuenta:\nhttps://ej.uy/v/tokenAAA")
     a = re.search(r'<a class="x-boton-a"[^>]*>(.*?)</a>', html, re.S).group(1)
     assert "https://" not in a and "Ingresar a expe" in a and not re.sub(r"<[^>]+>", "", a).strip().endswith(":")
-    assert textos.CORREO_SI_EL_BOTON_NO_FUNCIONA in html and ">https://ej.uy/v/tokenAAA</a></p>" in html
-    direccion = re.search(r'<p class="x-resp" style="([^"]*)">' + re.escape(textos.CORREO_SI_EL_BOTON_NO_FUNCIONA), html).group(1)
-    assert f'color:{html_correo.CLARO["resp"]}' in direccion and "word-break:break-all" in direccion, "el color de apoyo y cortada en cualquier carácter"
+    assert "https://" not in visible(html)
+    assert re.search(r'href="https://ej.uy/v/tokenAAA"[^>]*>Abrí este enlace</a>', html)
 
 
 def test_B642_la_direccion_de_respaldo_tiene_un_contraste_de_4_5_o_mas_en_los_dos_temas():
@@ -382,12 +378,12 @@ def test_sin_boton_el_logo_sale_del_ultimo_enlace_que_es_el_del_pie():
     assert _origen_del_logo(html_correo.a_html(texto, "A")) == [("https://ej.uy", "https://ej.uy")]
 
 
-def test_el_correo_de_entrar_es_un_boton_con_la_direccion_completa_abajo():
+def test_el_correo_de_entrar_es_un_boton_con_salida_si_no_anda():
     import textos
     url = "https://ej.uy/m/abcdefghijklmnopqrstuvwxyz0123456789"
     html = html_correo.a_html(textos.CUERPO_ENTRAR.format(link=url), textos.ASUNTO_ENTRAR)
     assert re.search(rf'class="x-boton-a" href="{url}"[^>]*>(?:<[^>]+>)*Ingresar a expe<', html)
-    assert textos.CORREO_SI_EL_BOTON_NO_FUNCIONA in html and f">{url}</a>" in html
+    assert re.search(rf'href="{url}"[^>]*>Abrí este enlace</a>', html)
 
 
 def test_todo_aviso_lleva_entrar_a_mi_cuenta_como_boton_secundario():
@@ -395,4 +391,6 @@ def test_todo_aviso_lleva_entrar_a_mi_cuenta_como_boton_secundario():
     url = "https://ej.uy/m/tokcuenta"
     for asunto in (textos.ASUNTOS_DEL_MOVIMIENTO[0], "Otro aviso"):
         html = html_correo.a_html(f"Hola.\n\nVer:\nhttps://ej.uy/v/tok\n\n{textos.CUENTA_PIE.format(enlace=url)}\n\n{textos.PIE}", asunto)
-        assert len(re.findall(rf'class="x-boton-2-a" href="{url}"[^>]*>Ingresar a expe</a>', html)) == 1, asunto
+        # En el aviso de novedad la entrada a la cuenta se llama «Ver expediente».
+        rotulo = "Ver expediente" if asunto in textos.ASUNTOS_DEL_MOVIMIENTO else "Ingresar a expe"
+        assert len(re.findall(rf'class="x-boton-2-a" href="{url}"[^>]*>{rotulo}</a>', html)) == 1, asunto

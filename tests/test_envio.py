@@ -382,8 +382,8 @@ def test_el_segundo_aviso_dice_que_es_el_segundo_y_la_misma_fecha(monkeypatch):
                                            "primer_aviso": LOTE})
     assert repo.tokens[0][1].date() == date(2026, 11, 7)
     assert transp.enviados[0].get_content().startswith(
-        "Es el segundo aviso que te enviamos. Hace 9 meses que no hay movimientos en el expediente «divorcio». "
-        "El último que registramos es del 08/01/2026. Si no hacés nada, el 07/11/2026 dejamos de seguirlo.\n\n")
+        "Es el segundo aviso que te enviamos. El expediente «divorcio» no tiene movimientos desde hace 9 meses. "
+        "El último que registramos fue el 08/01/2026. Si querés que lo sigamos mirando, tocá «Seguir recibiendo avisos» antes del 07/11/2026: ese día vamos a dejar de seguirlo.\n\n")
 
 
 def test_el_segundo_aviso_que_sale_tarde_corre_la_fecha_y_no_la_adelanta(monkeypatch):
@@ -391,13 +391,13 @@ def test_el_segundo_aviso_que_sale_tarde_corre_la_fecha_y_no_la_adelanta(monkeyp
     repo, transp, _ = correr(monkeypatch, {"motivo": textos.INACTIVIDAD, "fecha_lote": date(2026, 10, 18),
                                            "primer_aviso": LOTE})
     assert repo.tokens[0][1].date() == date(2026, 11, 17)
-    assert "el 17/11/2026 dejamos de seguirlo" in transp.enviados[0].get_content()
+    assert "antes del 17/11/2026: ese día vamos a dejar de seguirlo" in transp.enviados[0].get_content()
 
 
 def test_inactividad_cuenta_los_meses_quieto(monkeypatch):
     _, transp, _ = correr(monkeypatch, {"motivo": textos.INACTIVIDAD,
                                         "ultimo_mov_at": date(2026, 1, 8)})
-    assert "Hace 8 meses" in transp.enviados[0].get_content()
+    assert "desde hace 8 meses" in transp.enviados[0].get_content()
 
 
 def test_con_el_expediente_en_archivo_el_aviso_de_inactividad_lo_dice(monkeypatch):
@@ -411,7 +411,7 @@ def test_con_el_expediente_en_archivo_el_aviso_de_inactividad_lo_dice(monkeypatc
     assert "El 08/01/2026, el último día que registramos, pasó por la oficina de Archivo.\n\n" in cuerpo
     assert "terminado" not in cuerpo
     # Sigue siendo el aviso de inactividad: la pregunta y la salida no cambian
-    assert "Hace 8 meses" in cuerpo and "dejamos de seguirlo" in cuerpo
+    assert "desde hace 8 meses" in cuerpo and "vamos a dejar de seguirlo" in cuerpo
 
 
 def test_sin_archivo_el_aviso_de_inactividad_no_lo_nombra(monkeypatch):
@@ -424,7 +424,7 @@ def test_sin_archivo_el_aviso_de_inactividad_no_lo_nombra(monkeypatch):
                           tipos_ultimo_dia=["Casillero Para Archivar", "Mesa De Giro"])
     cuerpo = transp.enviados[0].get_content()
     assert "Archivo" not in cuerpo
-    assert "Hace 8 meses" in cuerpo
+    assert "desde hace 8 meses" in cuerpo
 
 
 def test_motivo_desconocido_es_error(monkeypatch):

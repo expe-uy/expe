@@ -77,7 +77,7 @@ def test_los_dos_avisos_de_inactividad_de_la_galeria_dicen_la_misma_fecha():
         for nombre, estado, m in armados:
             if nombre == f"Aviso: {asunto}":
                 plano = m.get_body(preferencelist=("plain",)).get_content()
-                fechas.setdefault(estado, []).extend(re.findall(r"el (\d{2}/\d{2}/\d{4}) dejamos de seguirlo", plano))
+                fechas.setdefault(estado, []).extend(re.findall(r"antes del (\d{2}/\d{2}/\d{4}): ese día", plano))
         assert {"primer aviso", "segundo aviso"} <= set(fechas), fechas
         assert fechas["primer aviso"] and set(fechas["primer aviso"]) == set(fechas["segundo aviso"]), fechas
 

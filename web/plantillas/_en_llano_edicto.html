@@ -1,6 +1,6 @@
-{# La caja «En lenguaje llano» de UN edicto, igual a la de una resolución (`_en_llano.html`) pero sin «¿Se entendió?»
-   (esa pregunta se cuenta por la vista del expediente y el edicto no la tiene). Necesita `en_llano` (None si nadie lo pidió),
-   `token` (el del edicto), `edicto` (su número) y `caja_id`, único en la página. Solo existe con la llave prendida. #}
+{# La caja «En lenguaje llano» de UN edicto, igual a la de una resolución (`_en_llano.html`), con «¿Se entendió?». Necesita
+   `en_llano` (None si nadie lo pidió), `token` (el del edicto), `edicto` (su número) y `caja_id`, único en la página. Solo existe
+   con la llave prendida. #}
 <section class="llano llano--ia{% if not en_llano %} llano--pedir{% endif %}" id="{{ caja_id }}"{% if en_llano %} aria-labelledby="{{ caja_id }}-titulo" tabindex="-1" data-foco{% endif %}>
   {% if en_llano %}
   <h3 class="llano__titulo" id="{{ caja_id }}-titulo">{{ textos.LLANO_IA_TITULO }}</h3>
@@ -8,6 +8,14 @@
       <div id="{{ caja_id }}-texto">{% for renglon in en_llano.texto.splitlines() if renglon.strip() %}<p>{{ renglon }}</p>{% endfor %}</div>
       {% import "_copiar.html" as copia with context %}
       {{ copia.boton(caja_id ~ "-texto", textos.COPIAR_TITULO_EXPLICACION_EDICTO, textos.COPIAR_NOMBRE_EXPLICACION_EDICTO, lineas="p") }}
+      {# Cuenta lo mismo que la de las resoluciones: un sí o un no, sin el edicto ni quién contestó (R2, R8). #}
+      <form method="post" action="/e/{{ token }}/entendio" class="llano__entendio"
+            aria-labelledby="{{ caja_id }}-entendio" data-gracias="{{ textos.LLANO_ENTENDIO_GRACIAS }}">
+        <p class="llano__entendio-pregunta" id="{{ caja_id }}-entendio">{{ textos.LLANO_ENTENDIO_PREGUNTA }}</p>
+        <button type="submit" name="respuesta" value="si" class="secundario boton-accion">{{ textos.LLANO_ENTENDIO_SI }}</button>
+        <button type="submit" name="respuesta" value="no" class="secundario boton-accion">{{ textos.LLANO_ENTENDIO_NO }}</button>
+        <p class="llano__gracias" role="status" aria-live="polite" tabindex="-1" hidden></p>
+      </form>
     {% else %}
       <div id="{{ caja_id }}-sin"><p>{{ textos.EDICTO_LLANO_FALLO if en_llano.estado == llano_ia.FALLO else textos.EDICTO_LLANO_MUY_LARGO if en_llano.motivo == llano_ia.DEMASIADO_LARGO else textos.EDICTO_LLANO_SIN_RESUMEN }}</p></div>
     {% endif %}

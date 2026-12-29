@@ -485,16 +485,16 @@ def test_el_techo_sale_de_la_separacion_del_timer_y_no_de_la_cadencia():
     """La ventana de una corrida es la separación más corta entre disparos del timer, y cada corrida revisa todo."""
     s = _capacidad()
     caben = int((60 * politicas.HORAS_ENTRE_DISPAROS_WORKER - politicas.MINUTOS_MARGEN_CHEQUEO) * 60 / (14000 / 1000 / 10))
-    assert caben == 10071
+    assert caben == 15214
     assert str(caben) in s
 
 
 @pytest.mark.parametrize("cambios, esperado", [
     (dict(totales={"suscripciones_activas": 1, "usuarios_activos": 1,
                    "expedientes_seguidos": 600}), "por corrida, y pasado"),
-    # 100 s por expediente: 141 por corrida.
+    # 150 s por expediente: 142 por corrida.
     (dict(conteos={metricas.EXPEDIENTES_CHEQUEADOS: 10,
-                   metricas.WORKER_MS: 1_000_000},
+                   metricas.WORKER_MS: 1_500_000},
           totales={"suscripciones_activas": 1, "usuarios_activos": 1,
                    "expedientes_seguidos": 120}), "no se mueve con plata"),
     (dict(conteos={metricas.SENDER_CORRIDAS_CON_COLA: 2}), "envíos esperando"),
@@ -1077,7 +1077,7 @@ def test_el_resumen_dice_la_fecha_y_el_addon_tambien_cuando_esta_bien():
     assert "último respaldo automático ninguno" in ninguna
 
 
-def test_b591_la_falla_del_alta_es_una_alerta():
+def test_la_falla_del_alta_es_una_alerta():
     assert job.alerta_alta_novedades({}) == []
     texto = " ".join(" ".join(job.alerta_alta_novedades({metricas.ALTA_NOVEDADES_FALLIDAS: 2})).split())
     assert texto.startswith("REVISAR:") and "2 vez/veces" in texto

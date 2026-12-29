@@ -1,28 +1,25 @@
-{# La audiencia que el decreto convoca: «Importante», la frase, la fecha, el horario y el lugar; «Copiar», los avisos (si la
-   persona los quiere) y el calendario. Sin hora no hay calendario ni avisos. #}
+{# La audiencia que el decreto convoca, en una sola caja: la fecha y la hora en grande, el lugar, el botón de
+   los recordatorios y, abajo, «Agregar al calendario» y «Copiar». Sin hora no hay calendario ni recordatorios. #}
 {% if a %}
   {# La página de la resolución pasa `token`; la del expediente (`_resolucion.html`) trae solo `sus.token`. #}
   {% set token_vista = token or sus.token %}
   <div class="limite audiencia" id="audiencia-{{ a.uid }}">
     {# Su propio encabezado, así quien salta por encabezados la encuentra. #}
     <h3 class="audiencia__titulo">{{ textos.AUDIENCIA_ENCABEZADO }}</h3>
-    <p>{{ a.frase }}</p>
-    <p class="audiencia__dato" id="audiencia-{{ a.uid }}-cuando"><strong>{{ textos.AUDIENCIA_FECHA_ROTULO }}</strong> {{ a.fecha_texto }}</p>
-    <p class="audiencia__dato"><strong>{{ textos.AUDIENCIA_HORA_ROTULO }}</strong> {{ a.hora_texto }}</p>
+    {# La frase solo si dice algo más que «convoca a una audiencia»: que se pasó de fecha o que la cita un edicto. #}
+    {% if a.frase != textos.AUDIENCIA_CONVOCA %}<p>{{ a.frase }}</p>{% endif %}
+    <p class="audiencia__cuando"><span id="audiencia-{{ a.uid }}-cuando">{{ a.fecha_texto }}</span>{% if a.con_hora %}<span>{{ a.hora_texto }}</span>{% endif %}</p>
+    {% if not a.con_hora %}<p>{{ a.hora_texto }}</p>{% endif %}
     {# El nombre lleva a los datos del juzgado de la ficha (teléfono, correo y horario están ahí); acá, solo la dirección. #}
     {% if juzgado %}
       {% set nombre = juzgado.nombre_completo or (juzgado.nombre | sede_legible) %}
-      <p class="juzgado-a-la-vista"><span class="juzgado-linea"><strong>{{ textos.AUDIENCIA_LUGAR_ROTULO }}</strong> {% if juzgado.tiene_datos %}<a href="{% if not lectura %}/v/{{ token_vista }}{% endif %}#juzgado-datos">{{ nombre }}</a>{% else %}{{ nombre }}{% endif %}</span>
+      <p class="juzgado-a-la-vista"><span class="juzgado-linea">{% if juzgado.tiene_datos %}<a href="{% if not lectura %}/v/{{ token_vista }}{% endif %}#juzgado-datos">{{ nombre }}</a>{% else %}{{ nombre }}{% endif %}</span>
         {% if juzgado.suprimida %}<span class="juzgado-linea aviso">{{ textos.JUZGADO_SUPRIMIDA }}</span>{% endif %}
         {% if juzgado.atendido_en %}<span class="tenue juzgado-linea">{{ textos.JUZGADO_SE_ATIENDE_EN }}</span><span class="tenue juzgado-linea">{{ juzgado.atendido_en }}</span>{% endif %}
         {% if juzgado.direccion %}<span class="tenue juzgado-linea">{% set partes = juzgado.direccion.rsplit(" ", 1) %}{% if partes|length > 1 %}{{ partes[0] }} {% endif %}<span class="con-mapa">{{ partes[-1] }} <a class="mapa-chico" href="{{ juzgado.direccion | enlace_mapa }}" rel="noreferrer" target="_blank" aria-label="{{ textos.JUZGADO_MAPA }}">{{ textos.JUZGADO_MAPA_PAGINA }}</a></span></span>{% endif %}</p>
     {% endif %}
     {# Solo cuando la resolución se lo pide a las partes sin salvedades (`audiencia_decreto.pide_ir_en_persona`); con duda, nada. #}
     {% if a.en_persona %}<p><strong>{{ textos.AUDIENCIA_EN_PERSONA }}</strong></p>{% endif %}
-    {% import "_copiar.html" as copia with context %}
-    {% set copiado = textos.COPIAR_TITULO_AUDIENCIA.format(cuando=a.cuando) %}
-    {% if juzgado %}{% set copiado = copiado ~ "\n" ~ textos.AUDIENCIA_LUGAR_ROTULO ~ " " ~ (juzgado.nombre_completo or (juzgado.nombre | sede_legible)) %}{% endif %}
-    {{ copia.boton("audiencia-" ~ a.uid ~ "-cuando", copiado, textos.COPIAR_NOMBRE_AUDIENCIA, solo_titulo=true) }}
     {% if a.con_hora and not lectura %}
       {# Con avisos pedidos se dice cuáles en una línea y las casillas quedan plegadas en «Cambiar los avisos»: antes y después de
          pedirlos la caja no puede verse igual. #}
@@ -46,13 +43,17 @@
         {% else %}<button type="submit" class="boton-accion">{{ textos.AUDIENCIA_AVISOS_PEDIR }}</button>{% endif %}
       </form>
       {% if pedidos %}</details>{% endif %}
+      {% endif %}
+    <section class="audiencia__pie">
+    {% if a.con_hora and not lectura %}
+      <details class="audiencia__agenda">
+      <summary>{{ textos.AUDIENCIA_CALENDARIO }}</summary>
       {# El `.ics` solo se descarga y Google Calendar web no lo toma. Google y Outlook por su enlace de «crear evento»,
          con el número y el enlace a esta resolución, sin alias ni carátula (`audiencias_db.enlaces_externos`);
          `noreferrer` para que la dirección de esta página no viaje como Referer. El `.ics` sigue para Apple y los demás. #}
       {% set ext = enlaces_calendario(a, juzgado, sus.iue, token_vista) %}
       {# Tres botones iguales en una fila que se parte sola; a la vista solo el servicio, y el
-         «Agregar a…» y la pestaña nueva solo para el lector de pantalla. Sin `div` adentro: la caja termina en su `</div>`. #}
-      <h4 class="audiencia__calendario">{{ textos.AUDIENCIA_CALENDARIO }}</h4>
+         «Agregar a…» y la pestaña nueva solo para el lector de pantalla. #}
       {# Lo llena `audiencia.js`: que ya se tocó un calendario se recuerda solo en este dispositivo. #}
       <p class="audiencia__hecho" data-agendada="{{ a.uid }}" data-texto="{{ textos.AUDIENCIA_CALENDARIO_USADO }}" hidden></p>
       <ul class="audiencia__calendarios">
@@ -62,6 +63,12 @@
         {% endif %}
         <li><a class="boton secundario boton-accion" href="/v/{{ token_vista }}/audiencia/{{ a.uid }}.ics"><span class="solo-lector">{{ textos.AUDIENCIA_CALENDARIO_AGREGAR_A }}</span>{{ textos.AUDIENCIA_CALENDARIO_ICS }}<span class="solo-lector">{{ textos.AUDIENCIA_CALENDARIO_ICS_LECTOR }}</span></a></li>
       </ul>
+      </details>
     {% endif %}
+    {% import "_copiar.html" as copia with context %}
+    {% set copiado = textos.COPIAR_TITULO_AUDIENCIA.format(cuando=a.cuando) %}
+    {% if juzgado %}{% set copiado = copiado ~ "\n" ~ textos.AUDIENCIA_LUGAR_ROTULO ~ " " ~ (juzgado.nombre_completo or (juzgado.nombre | sede_legible)) %}{% endif %}
+    {{ copia.boton("audiencia-" ~ a.uid ~ "-cuando", copiado, textos.COPIAR_NOMBRE_AUDIENCIA, solo_titulo=true) }}
+    </section>
   </div>
 {% endif %}

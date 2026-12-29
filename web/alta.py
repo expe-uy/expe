@@ -616,9 +616,13 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         """
         apellidos = " ".join((request.form.get("apellidos") or "").split())[:120]
         nombres = " ".join((request.form.get("nombres") or "").split())[:120]
-        if not edictos.palabras(apellidos) or not edictos.palabras(nombres):
+        if edictos.validar(apellidos, nombres)[0]:
             return None, None
         return apellidos, nombres
+
+    def _error_del_nombre():
+        motivo, _ = edictos.validar(request.form.get("apellidos") or "", request.form.get("nombres") or "")
+        return textos.EDICTOS_APELLIDO_INCOMPLETO if motivo == edictos.APELLIDO_INCOMPLETO else textos.EDICTOS_WEB_SIN_NOMBRE
 
     @bp.get("/edictos/alta")
     def edictos_formulario():
@@ -650,7 +654,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
                 medios=_medios("edictos"), resultado_primero=True, campo_error=campo), codigo
 
         if apellidos is None:
-            return _volver(textos.EDICTOS_WEB_SIN_NOMBRE)
+            return _volver(_error_del_nombre())
         frenada = _parece_programa(request.form)
         if frenada:
             with conectar() as conn:
@@ -761,7 +765,7 @@ def crear_blueprint(conectar, sesion_pj, transporte, remitente, base_url,
         if not RE_EMAIL.match(email):
             return _volver(error_del_correo(email), campo="email")
         if apellidos is None:
-            return _volver(textos.EDICTOS_WEB_SIN_NOMBRE)
+            return _volver(_error_del_nombre())
 
         # No se descarta en silencio, igual que el de expedientes: quien llenó
         # rápido tiene que enterarse de que el pedido no salió.
